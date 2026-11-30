@@ -197,6 +197,17 @@ def test_the_top_line_frames_the_records_to_identify_among_every_bc_record(brows
     assert page.inner_text("#mixn") == want and page.errors == []
 
 
+def test_the_french_top_line_wraps_inside_a_phone(browser, totals_site):
+    base, _ = totals_site
+    page = ib.open_identify(browser, base, "#lvl=1", size=(390, 800))
+    page.wait_for_function("document.getElementById('mixn').textContent.includes(' of ')")
+    page.evaluate("localStorage.setItem('wtid-lang', 'fr')")
+    page.reload()
+    page.wait_for_function("document.getElementById('mixn').textContent.includes(' des ')")
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390
+    assert page.errors == []
+
+
 def test_without_the_totals_the_top_line_counts_the_records_to_identify(browser, site):
     base, pts = site
     page = ib.open_identify(browser, base, "#lvl=1", size=(1100, 800))
