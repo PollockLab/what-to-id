@@ -16,7 +16,7 @@ Newest first, close to what iNaturalist shows today, is the control for both.
 ## Proposed set-up for BC
 
 - Four lists: newest first (the control), data-poor places first, look-alikes together, and unfamiliar photos first. An earlier draft of this protocol proposed two lists, newest first and data-poor places first, and left the other two to a later round. The four-list design replaces it.
-- Four weeks in November 2026.
+- Two weeks in January 2027.
 - All ten iNaturalist taxon groups.
 - Participants join an iNaturalist project, so the analysis knows who took part.
 - The page is hosted on the PollockLab GitHub Pages site and works in any web browser; a laptop works best, because Identify is built for a large screen.
@@ -35,7 +35,7 @@ Verified 2026-09-11 in a logged-in browser: an Identify URL with an explicit `id
 
 ## The lists
 
-The page is rebuilt every day from the British Columbia records that need an ID and have a photo at that time, observed since 2025-01-01. Each record goes to one list by a keyed hash of its record id, so it stays on the same list in every daily build and the lists hold the same mix of taxa and observers on average. The key is kept privately and opened after the read-back. Each daily build serves the first 20 batches per list and taxon group, so the newest-first list stays new through the four weeks and records that were identified in the meantime drop out.
+The page is rebuilt every day from the British Columbia records that need an ID and have a photo at that time, observed since 2025-01-01. Each record goes to one list by a keyed hash of its record id, so it stays on the same list in every daily build and the lists hold the same mix of taxa and observers on average. The key is kept privately and opened after the read-back. Each daily build serves the first 20 batches per list and taxon group, so the newest-first list stays new through the two weeks and records that were identified in the meantime drop out.
 
 - Newest first: batches are the newest records, as iNaturalist shows them today.
 - Data-poor places first: batches are drawn from cells where iNaturalist has few or old records, using the where-to-blitz map scores. An ID there is often the only species record for that cell and goes straight into the models the lab uses to name 2027 field sites.
