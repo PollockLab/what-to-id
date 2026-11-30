@@ -2,7 +2,7 @@
 [data-explain][aria-expanded="true"]{text-decoration-style:solid}
 .xpop{position:fixed;z-index:30;width:300px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:10px 36px 10px 12px;
   background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);
-  font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left}
+  font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left}
 .xpop[popover]{inset:auto;margin:0;overflow:visible}
 .xpop p{margin:0}
 .xpop .xuse{margin-top:6px;color:var(--muted)}

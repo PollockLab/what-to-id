@@ -121,19 +121,20 @@ SITE_MARK = (
 MORE_LINKS = {"survey-days": BLITZ}
 
 CSS = """
-:root{--bg:#fbfbf9;--panel:#fff;--ink:#1d1d1b;--muted:#5f5e58;--line:#dcdbd3;--dot:42,120,214;
-  --bar:#206dcb;--total:#d5e3f5;--share:#c2410c;--chip:#f0efe9;--on:#1d1d1b;--onink:#fff;
+:root{--bg:#fdfdfb;--panel:#fff;--ink:#1a2e1a;--muted:#4f5f4b;--line:#dce5d8;--dot:42,120,214;
+  --bar:#2d5a27;--total:#d1e7d1;--share:#c2410c;--chip:#f1f7f1;--on:#2d5a27;--onink:#fff;
 --warn:#8a4b00;--warnbg:#fdf0dc;--good:#1a7f37;
-  --shadow:0 4px 16px rgba(0,0,0,.18)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1a19;--panel:#222220;
-  --ink:#fff;--muted:#c3c2b7;--line:#3a3a37;--dot:57,135,229;--bar:#529aeb;--total:#2b3a4d;
---share:#fb923c;--chip:#2c2c2a;--on:#fff;
-  --onink:#1a1a19;--warn:#ffc27a;--warnbg:#3a2a14;--good:#57d17a;
+  --shadow:0 4px 16px rgba(20,40,17,.16)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a11;--panel:#1a2419;
+  --ink:#f1f7f1;--muted:#b9c7b5;--line:#33402f;--dot:57,135,229;--bar:#8fc48a;--total:#2a3d27;
+--share:#fb923c;--chip:#222e20;--on:#b8d8b8;
+  --onink:#0a1409;--warn:#ffc27a;--warnbg:#3a2a14;--good:#57d17a;
   --shadow:0 4px 16px rgba(0,0,0,.5)}}
-:root[data-theme="dark"]{--bg:#1a1a19;--panel:#222220;--ink:#fff;--muted:#c3c2b7;--line:#3a3a37;
-  --dot:57,135,229;--bar:#529aeb;--total:#2b3a4d;--share:#fb923c;--chip:#2c2c2a;--on:#fff;
---onink:#1a1a19;--warn:#ffc27a;
+:root[data-theme="dark"]{--bg:#121a11;--panel:#1a2419;--ink:#f1f7f1;--muted:#b9c7b5;--line:#33402f;
+  --dot:57,135,229;--bar:#8fc48a;--total:#2a3d27;--share:#fb923c;--chip:#222e20;--on:#b8d8b8;
+--onink:#0a1409;--warn:#ffc27a;
   --warnbg:#3a2a14;--good:#57d17a;--shadow:0 4px 16px rgba(0,0,0,.5)}
+::selection{background:var(--total);color:var(--ink)}
 :focus-visible{outline:3px solid var(--bar);outline-offset:2px}
 ::placeholder{color:var(--muted);opacity:1}  /* the browser's grey is under 4.5:1 on dark panels */
 @media (prefers-reduced-motion:reduce){*,::before,::after{
@@ -145,7 +146,7 @@ padding:10px 14px;
 .site-skip:focus{transform:none}
 .site-shell{grid-area:nav;min-width:0;display:flex;align-items:center;gap:0 16px;padding:0 16px;
   background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line);
-  font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+  font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 .site-brand{display:inline-flex;align-items:center;min-height:44px;font-weight:700;font-size:15px;
   color:var(--ink);text-decoration:none;white-space:nowrap}
 .site-nav{position:relative;display:flex;flex:1 1 auto;min-width:0;gap:0 4px;
@@ -328,7 +329,7 @@ HELP_LINKS = (
 HELP_CSS = """
 .appbar{max-width:1100px;margin:0 auto;padding:0 12px;display:flex;align-items:center;
   justify-content:space-between;gap:8px;min-height:44px;
-  font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+  font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 .appbar .site-brand{color:var(--ink)}
 .bl{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:12px;min-width:0}
 .lng{font-size:12px;color:var(--muted)}

@@ -280,6 +280,8 @@ function step(d){
   var b=LINKS[BI];
   if(b){$('go').href=b.n===1?one(b.lo):b.url;$('go').textContent=ONE&&LINKS.length<2?ONE:b.n===1?'Identify this record on iNaturalist':'Identify these '+nf.format(b.n)+' on iNaturalist';}
   $('bn').textContent=LINKS.length>1?'Batch '+(BI+1)+' of '+LINKS.length:'';
+  // the arrows pick what the button opens, not the cards shown: name the cards it covers
+  var lo=BI*IdentifyLinks.BATCH;$('br').textContent=LINKS.length>1&&b?'cards '+nf.format(lo+1)+'–'+nf.format(lo+b.n):'';
   $('prev').hidden=$('next').hidden=LINKS.length<2;
   $('prev').disabled=BI===0;$('next').disabled=BI>=LINKS.length-1;
 }

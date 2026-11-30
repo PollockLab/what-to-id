@@ -33,7 +33,7 @@ from what_to_id.page_order_text import order_name
 
 __all__ = ["METHOD_CSS", "ORDER_DETAIL", "ORDER_TEXT", "method_section"]
 
-_SG = 'system-ui,-apple-system,"Segoe UI",sans-serif'
+_SG = 'Inter,system-ui,-apple-system,"Segoe UI",sans-serif'
 
 METHOD_JS = """
 (function() {

@@ -1,4 +1,4 @@
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 main{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--first:#2e8b3a;--before:#8d8c84;max-width:1500px;margin:0 auto;padding:0 var(--s3) var(--s5)}
 h1{font-size:20px;margin:var(--s3) 0 var(--s1)}
 a{color:var(--bar)}

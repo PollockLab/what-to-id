@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
-  font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+  font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 body{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;
   grid-template-areas:"nav nav" "head head" "side map" "side time"}
 header{grid-area:head;padding:10px 16px;border-bottom:1px solid var(--line);display:flex;

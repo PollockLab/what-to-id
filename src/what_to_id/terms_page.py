@@ -77,7 +77,7 @@ GROUPS = {
 CSS = (
     """
 body{margin:0;background:var(--bg);color:var(--ink);
-  font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+  font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:55ch;margin:0 auto;padding:16px}  /* about 75 characters a line */
 main p,main dd,main li{text-wrap:pretty}
 h1{font-size:28px;line-height:1.2;margin:8px 0}h2{font-size:22px;line-height:1.25;margin:32px 0 8px}
