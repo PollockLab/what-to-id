@@ -476,6 +476,7 @@ def test_the_arrows_show_the_cards_of_their_batch(browser, site):
     assert cards()[:2] == ids[:2]
     page.click("#next")
     assert page.locator("#bn").inner_text() == f"Batch 2 of {n}"
+    assert page.locator("#br").inner_text() == "cards 3–4"  # which cards a batch is
     assert cards()[:2] == ids[2:4] and set(cards()[:2]) == opened()
     page.click("#prev")
     assert cards()[:2] == ids[:2] and set(cards()[:2]) == opened()
