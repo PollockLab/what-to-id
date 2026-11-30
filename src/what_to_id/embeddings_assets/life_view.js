@@ -173,7 +173,7 @@ function layers(pts,dim,filt,grp){
   function lbl(id,data,weight,f){
     return new deck.TextLayer({id:id,data:data,getPosition:function(d){return d.pos;},getText:function(d){return d.text;},
       getSize:function(d){return d.size;},sizeUnits:'common',sizeMaxPixels:weight==='800'?22:30,
-      fontFamily:'system-ui,-apple-system,"Segoe UI",sans-serif',fontWeight:weight,characterSet:'auto',
+      fontFamily:'Inter,system-ui,-apple-system,"Segoe UI",sans-serif',fontWeight:weight,characterSet:'auto',
       getColor:[29,29,27,f?55:235],fontSettings:{sdf:true},outlineWidth:3,outlineColor:[255,255,255,f?55:220],pickable:true});
   }
   function lbls(id,data,weight){
