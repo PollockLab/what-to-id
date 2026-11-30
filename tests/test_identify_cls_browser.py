@@ -37,7 +37,7 @@ def test_the_empty_tabs_and_chips_are_as_tall_as_the_filled_ones(browser, site, 
 LATE = """(()=>{sortb.hidden=false;showall.hidden=false;showall.textContent='Show all';
 count.textContent='5,417 cards · 3 per species of 73,367 records, the best 5%';
 go.textContent='Identify these 200 on iNaturalist';prev.hidden=next.hidden=false;
-bn.textContent='Batch 1 of 28'})()"""
+bn.textContent='Batch 1 of 28';br.textContent='cards 1–200'})()"""
 
 
 def test_level_3_bar_holds_the_lines_that_arrive_late_on_a_phone(browser, site):

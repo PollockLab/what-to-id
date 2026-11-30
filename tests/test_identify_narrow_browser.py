@@ -304,7 +304,9 @@ def test_a_drop_after_show_more_keeps_the_batch_and_the_counts(browser, site):
     page.wait_for_load_state("networkidle")
     view = page.evaluate("__identify.view()")[3]
     assert int(page.inner_text("#cap").split(" cards")[0].replace(",", "")) == len(view)
-    left = len(view) - page.locator("#grid .card").count()
+    left = (
+        len(view) - 3 - page.locator("#grid .card").count()
+    )  # after Next, the tiles start at batch 2
     more = page.locator("#more")
     assert more.is_hidden() if not left else more.inner_text() == f"Show more ({left} left)"
     n = -(-len(view) // 3)
