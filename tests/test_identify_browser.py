@@ -453,6 +453,44 @@ def test_the_batch_links_cover_the_listed_ids(browser, site):
     assert page.errors == []
 
 
+def test_the_arrows_show_the_cards_of_their_batch(browser, site):
+    base, _ = site
+    page = open_identify(browser, base)
+    page.evaluate(  # two records per batch
+        "() => { const f = IdentifyLinks.batches; IdentifyLinks.batches = (ids, kept) => "
+        "Array.from({length: Math.ceil(ids.length / 2)}, "
+        "(_, k) => f(ids.slice(2 * k, 2 * k + 2), kept)[0]); }"
+    )
+    tab(page, 1).click()
+    tab(page, 5).click()
+    ids = page.evaluate("__identify.view()")[5]
+    n = (len(ids) + 1) // 2
+    last = 2 * (n - 1)  # where the last batch starts
+
+    def cards():
+        return page.locator("#grid .card").evaluate_all("c => c.map(x => +x.dataset.id)")
+
+    def opened():
+        return {int(i) for i in page.get_attribute("#go", "href").split("&id=")[1].split(",")}
+
+    assert cards()[:2] == ids[:2]
+    page.click("#next")
+    assert page.locator("#bn").inner_text() == f"Batch 2 of {n}"
+    assert cards()[:2] == ids[2:4] and set(cards()[:2]) == opened()
+    page.click("#prev")
+    assert cards()[:2] == ids[:2] and set(cards()[:2]) == opened()
+    for _ in range(n - 1):
+        page.click("#next")
+    # the last batch: its cards alone, nothing more to show, the focus off the disabled arrow
+    assert cards() == ids[last:] and page.locator("#more").is_hidden()
+    assert (
+        page.locator("#next").is_disabled() and page.evaluate("document.activeElement.id") == "prev"
+    )
+    tab(page, 1).click()  # another list starts at its first batch again
+    assert cards()[:2] == page.evaluate("__identify.view()")[1][:2]
+    assert page.errors == []
+
+
 def test_the_batches_follow_the_card_order_not_the_newest_ids(browser, site):
     base, _ = site
     page = open_identify(browser, base)
