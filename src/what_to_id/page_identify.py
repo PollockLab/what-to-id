@@ -129,7 +129,7 @@ def analytics(code: str | None) -> str:
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,49}", code):
         raise ValueError(f"not a GoatCounter site code: {code!r}")
     return (
-        # the counter sends location.search with every hit: no page view on the sign in's ?code=… return
+        # the counter sends location.search with every hit: no page view on the ?code=… return
         "<script>if(/[?&]code=/.test(location.search))window.goatcounter={no_onload:true};</script>"
         f'<script data-goatcounter="https://{code}.goatcounter.com/count" '
         """data-goatcounter-settings='{"allow_frame":true}' async """
