@@ -70,13 +70,14 @@ const pick = k => Math.floor(rnd() * k);
 const mkArr = (T, f) => T.from({length: n}, f);
 const scores = {ties: () => pick(3) / 4, spread: () => rnd() * 1.7, flat: () => 0};
 const ok = {};
-for (const base of ['new', 'old', 'rand']) {
+for (const base of ['new', 'old', 'rand', 'var']) {
   for (const fine of [false, true]) {
     for (const [name, sc] of Object.entries(scores)) {
       // few distinct keys, scores and ids (ids repeat so ties reach the last field), ids past 2^31
       const o = {
         key: mkArr(Uint16Array, () => pick(4) + 8), id: mkArr(Uint32Array, () => 3e9 + pick(400)),
         score: mkArr(Float64Array, sc), base, seed: 7,
+        varied: mkArr(Uint16Array, () => pick(3) ? pick(60) : 65535),  // ranks repeat
         fine: fine ? mkArr(Float64Array, () => -pick(70000)) : null,
       };
       for (const pre of [false, true]) {
@@ -102,4 +103,4 @@ def test_the_radix_sort_gives_the_comparator_order_ties_included():
     script = SRC.read_text() + RSORT
     out = subprocess.run([NODE], input=script, capture_output=True, text=True, check=True).stdout
     got = json.loads(out)
-    assert len(got) == 37 and got == dict.fromkeys(got, True), got
+    assert len(got) == 49 and got == dict.fromkeys(got, True), got

@@ -242,11 +242,10 @@ def _identify_main(args, manifest: dict) -> int:
         raise ValueError(f"pool {args.pool} has no column {missing[0]!r}")
     pool = pd.read_parquet(args.pool, columns=cols)
     taxa, T = read_taxa_vectors(args.taxa_names, args.taxa_vectors)
-    scores = identify.identify_scores(
-        pool, np.load(args.emb, mmap_mode="r"), np.load(args.ids), taxa, T, tree
-    )
+    E, ids = np.load(args.emb, mmap_mode="r"), np.load(args.ids)
+    scores = identify.identify_scores(pool, E, ids, taxa, T, tree)
     bc = pd.read_parquet(args.bc_counts).set_index("name")["count"] if args.bc_counts else None
-    out = identify.identify_levels(scores, bc_counts=bc)
+    out = identify.varied_column(identify.identify_levels(scores, bc_counts=bc), pool, E, ids)
     out.to_parquet(Path(args.atlas_dir) / "identify.parquet", index=False)
     built_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     # the range tables (`level_ranges`, keyed by record id) stay registered across a rescore

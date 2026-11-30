@@ -51,6 +51,8 @@ IDENTIFY_COLUMNS = ("id", "taxon_id", "level", "score", "score2", "looks_like")
 NONE, EASY, TAXONOMIST, NARROW, WEIRD, MISLABEL = 0, 1, 2, 3, 4, 5
 CATEGORIES = ("looks_like", "runner_up")
 LEVEL_NAMES = ("none", "easy", "taxonomist", "narrow", "weird", "mislabel")
+VARIED_CAP = 20_000  # records ranked by `varied_rank` per level and group
+VARIED_POOL = 50_000  # and the most it ranks them among
 
 
 class Frozen(NamedTuple):
@@ -295,6 +297,47 @@ def identify_levels(
     )
 
 
+def varied_rank(X: np.ndarray, k: int) -> np.ndarray:
+    """Row positions of the first `k` rows of `X` (L2-normalised) in farthest-first order.
+
+    Starts at the row nearest the mean, then takes the row farthest (by cosine) from all picked.
+    One pass over `X` per pick, never an n by n matrix.
+    """
+    k = min(k, len(X))
+    if k <= 0:
+        return np.zeros(0, np.int64)
+    pick = int(np.argmax(X @ X.mean(axis=0)))  # the nearest to the mean, as the rows have norm 1
+    near = np.full(len(X), np.inf, np.float32)  # the distance to the closest pick
+    out = np.empty(k, np.int64)
+    for j in range(k):
+        out[j] = pick
+        np.minimum(near, 1 - X @ X[pick], out=near)
+        near[pick] = -np.inf
+        pick = int(np.argmax(near))
+    return out
+
+
+def varied_column(
+    out: pd.DataFrame, pool: pd.DataFrame, E: np.ndarray, ids: np.ndarray, cap: int = VARIED_CAP
+) -> pd.DataFrame:
+    """`out` with an int32 `varied`: a record's place in `varied_rank` of its level and iconic
+    group (the first `cap` of them), -1 for the rest, level 0 and records without a vector."""
+    pos = pd.Series(np.arange(len(ids)), index=ids).reindex(out["id"].to_numpy()).to_numpy()
+    group = out["id"].map(pool.drop_duplicates("id").set_index("id")["iconic_taxon"]).fillna("")
+    varied = np.full(len(out), -1, np.int32)
+    ok = (out["level"].to_numpy() != NONE) & ~np.isnan(pos)
+    for _, rows in out[ok].groupby([out["level"], group], sort=False).indices.items():
+        rows = np.flatnonzero(ok)[rows]
+        if len(rows) > VARIED_POOL:
+            # shortcut: a larger group is ranked within a fixed random sample, as a pass per pick
+            # over a million vectors takes the job from minutes to an hour; rank all if it is cheap
+            rows = np.sort(np.random.default_rng(0).choice(rows, VARIED_POOL, replace=False))
+        X = np.asarray(E[pos[rows].astype(np.int64)], dtype=np.float32)
+        first = varied_rank(X, cap)
+        varied[rows[first]] = np.arange(len(first), dtype=np.int32)
+    return out.assign(varied=varied)
+
+
 def identify_delta(
     base: pd.DataFrame,
     pool: pd.DataFrame,
@@ -326,6 +369,8 @@ def identify_delta(
     add = identify_levels(identify_scores(todo, E, ids, taxa, T, tree), bc_counts, frozen)
     kept = base[base["id"].isin(pool["id"]) & ~base["id"].isin(add["id"])]
     out = pd.concat([kept, add], ignore_index=True)
+    if "varied" in out:  # new rows are unranked until a full run
+        out["varied"] = out["varied"].fillna(-1).astype(np.int32)
     cat = {k: out[k].astype("string").astype("category").to_numpy() for k in CATEGORIES}
     return out.assign(**cat)
 

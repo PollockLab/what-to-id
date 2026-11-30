@@ -65,8 +65,11 @@ def serve(root, frame, score, projects=None, totals=None, ranges=None):
             "score2": (i % 5 * 0.012).astype("float32"),  # close, fair and clear margins
             "looks_like": pd.Series([LOOKS[k % 3] for k in i], dtype="category"),
             "runner_up": pd.Series([LOOKS[(k + 1) % 3] for k in i], dtype="category"),
+            "varied": (i * 13 % len(i)).astype(
+                "int32"
+            ),  # a farthest-first place unlike the id order
         }
-    )[[*IDENTIFY_COLUMNS, "runner_up"]]
+    )[[*IDENTIFY_COLUMNS, "runner_up", "varied"]]
     scored.loc[scored.index[scored["level"] == 4][0], "level"] = 5  # the one mislabel
     scored.to_parquet(root / "identify.parquet")
     pool_levels.build(root, parquet=root / "identify.parquet", ranges=ranges and ranges(root, pts))
@@ -75,7 +78,7 @@ def serve(root, frame, score, projects=None, totals=None, ranges=None):
         ("127.0.0.1", 0), functools.partial(Quiet, directory=str(root))
     )
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    return server, pts.assign(level=scored["level"].to_numpy())
+    return server, pts.assign(level=scored["level"].to_numpy(), varied=scored["varied"].to_numpy())
 
 
 @pytest.fixture(scope="module")

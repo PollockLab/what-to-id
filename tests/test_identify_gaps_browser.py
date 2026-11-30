@@ -611,3 +611,29 @@ def test_a_level_1_records_at_risk_view_ignores_the_risk_weight(browser, site):
         page.wait_for_function("window.__identify && __identify.view()[1].length > 0")
         views.append(page.evaluate("__identify.view()[1]"))
     assert views[0] == views[1]
+
+
+def test_the_most_varied_preset_orders_the_cards_by_their_varied_place(browser, site):
+    base, pts = site
+    place = dict(zip(pts["id"].tolist(), pts["varied"].tolist(), strict=True))
+    page = open_with(browser, base, "")
+    page.click("#sortb")
+    page.click(".pchip[data-preset=varied]")
+    page.wait_for_function("location.hash.includes('base=var')")
+    for _ in range(2):  # the preset, then the same link opened cold
+        page.wait_for_function(
+            "document.getElementById('sortb').textContent.includes('Most varied')"
+        )
+        page.wait_for_function(
+            "p=>{var v=__identify.view()[3].map(i=>p[i]);"
+            "return v.length>3&&v.every((x,k)=>!k||v[k-1]<=x)}",
+            arg={str(k): v for k, v in place.items()},
+        )
+        page.reload()
+        page.wait_for_function("window.__identify && __identify.ids().length > 0")
+    page.click("#sortb")
+    assert page.input_value("#pbase") == "var"
+    page.select_option("#pbase", "old")
+    assert "base=old" in page.evaluate("location.hash")
+    assert page.errors == []
+    page.close()
