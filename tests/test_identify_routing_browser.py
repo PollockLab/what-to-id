@@ -281,6 +281,8 @@ def test_goatcounter_is_off_unless_a_site_code_is_given():
     assert 'data-goatcounter="https://wtid.goatcounter.com/count"' in tag
     assert f'integrity="{page_identify.GOATCOUNTER_SRI}"' in tag and "async" in tag
     assert tag in page_identify.render(goatcounter="wtid")
+    # the OAuth code in the redirect's query never reaches the counter
+    assert tag.index("no_onload:true") < tag.index("data-goatcounter=") and "[?&]code=" in tag
     for bad in ("Wtid", "a b", "x.evil.com/", "-a", "a" * 51):
         with pytest.raises(ValueError, match="GoatCounter"):
             page_identify.analytics(bad)
