@@ -121,7 +121,6 @@ SITE_MARK = (
 MORE_LINKS = {"survey-days": BLITZ}
 
 CSS = """
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap");
 :root{--bg:#fdfdfb;--panel:#fff;--ink:#1a2e1a;--muted:#4f5f4b;--line:#dce5d8;--dot:42,120,214;
   --bar:#2d5a27;--total:#d1e7d1;--share:#c2410c;--chip:#f1f7f1;--on:#2d5a27;--onink:#fff;
 --warn:#8a4b00;--warnbg:#fdf0dc;--good:#1a7f37;

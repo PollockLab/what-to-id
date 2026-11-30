@@ -24,7 +24,7 @@ LIGHT_BAR = """() => {
   const c = document.getElementById('hist'), w = c.width, h = c.height;
   const d = c.getContext('2d').getImageData(0, 0, w, h).data;
   for (let i = 0; i < d.length; i += 4)
-    if (d[i] === 213 && d[i + 1] === 227 && d[i + 2] === 245 && d[i + 3] === 255) return true;
+    if (d[i] === 209 && d[i + 1] === 231 && d[i + 2] === 209 && d[i + 3] === 255) return true;
   return false;
 }"""
 
