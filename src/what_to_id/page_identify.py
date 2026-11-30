@@ -67,7 +67,7 @@ GOATCOUNTER_SRI = "sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugb
 # Placeholder: set INAT_CLIENT_ID to the approved app's client id. Empty hides Sign in, and the
 # cards keep their Identify links. The app's redirect URI must be INAT_REDIRECT exactly.
 INAT_CLIENT_ID = ""
-INAT_REDIRECT = "https://pollocklab.github.io/what-to-id/identify.html"
+INAT_REDIRECT = "https://id.openbiodiversity.ca/identify.html"
 SCRIPTS = {
     "__IDENTIFY_FR__": ASSETS / "identify_fr.js",
     "__IDENTIFY_I18N__": ASSETS / "identify_i18n.js",
