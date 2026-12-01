@@ -11,9 +11,9 @@
 var IdentifyGaps=(function(){
 'use strict';
 var BASE='https://pollocklab.github.io/where-to-blitz/',DIR=BASE+'cluster_results/checklist/',RES='25000',ALL='All biodiversity',
-  KEYS=['conf','gap','risk','inv','out'],LEG=[0,33,67,100],DEFAULT={conf:40,gap:100,risk:60,inv:0,out:0},LEGACY={conf:1,gap:1,risk:0,inv:0,out:0},LIT0=30,
+  KEYS=['conf','gap','risk','vary','inv','out'],LEG=[0,33,67,100],DEFAULT={conf:40,gap:100,risk:60,vary:0,inv:0,out:0},LEGACY={conf:1,gap:1,risk:0,vary:0,inv:0,out:0},VCAP=20000,LIT0=30,
   NAMES={conf:['Level order','level order'],gap:['Survey gap','biggest survey gaps'],risk:['At risk','at-risk species'],inv:['Introduced','introduced species'],
-    out:['Out of range','records out of range']},
+    out:['Out of range','records out of range'],vary:['Variety','most varied']},
   EXPLAIN={conf:'level-order',gap:'survey-days'},
   PRESETS=[['blitz','Blitz the gap',{gap:100,risk:60,conf:40}],['quick','Quick wins',{conf:100}],['unusual','Unusual',{out:100,conf:40}],['newest','Newest',{},'new'],['varied','Most varied',{},'var']],  // a fourth entry is the base the preset sets
   GRIP='<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true" focusable="false" fill="currentColor">'+[3,8,13].map(function(y){return '<circle cx="3" cy="'+y+'" r="1.5"/><circle cx="7" cy="'+y+'" r="1.5"/>';}).join('')+'</svg>',
@@ -136,7 +136,7 @@ var F=function(ctx){
     hash();clearTimeout(T);
     T=setTimeout(function(){ctx.redraw();},wait||0);
   }
-  function applies(k,lv){return k==='risk'||k==='inv'?lv===3:k==='out'?!!ctx.hasOut():true;}
+  function applies(k,lv){return k==='risk'||k==='inv'?lv===3:k==='out'?!!ctx.hasOut():k==='vary'?!!ctx.mayVary():true;}
   function score(i,lv){
     var w=st.w,s=0;
     if(st.legacy){
@@ -150,6 +150,7 @@ var F=function(ctx){
     if(w.gap&&days&&days[i]!==NODAYS)s+=w.gap*(1-Math.min(days[i],LIT)/LIT);
     if(lv===3&&(w.risk||w.inv)){var g=ctx.flag(i,!!w.inv);s+=w.risk*ctx.risk(i)+w.inv*(g>>1&1);}
     if(w.out&&ctx.hasOut())s+=w.out*ctx.out(i);
+    if(w.vary&&ctx.hasVaried()){var r=ctx.varied()[i];if(r<VCAP)s+=w.vary*(1-r/VCAP);}  // the farthest-first place, first 1, unranked 0
     return s/100;
   }
   // the weighted rows by weight, then the others
@@ -295,7 +296,7 @@ var F=function(ctx){
       var sc=BUF[0],fn=null,k,i,fine=st.w.conf>0||!st.explicit&&!alloff();
       for(k=0;k<ord.length;k++)sc[ord[k]]=score(ord[k],lv);
       if(fine){fn=BUF[1];for(k=0;k<ord.length;k++){i=ord[k];fn[i]=ctx.fine(i,lv);}}
-      if(st.base==='var')ctx.loadVaried();
+      if(st.base==='var'||st.w.vary>0&&!st.legacy)ctx.loadVaried();
       rsort(ord,{key:key,score:sc,fine:fn,base:st.base==='var'&&!ctx.hasVaried()?'new':st.base,seed:st.seed,id:P.id,varied:st.base==='var'?ctx.varied():null});
     },
     // the gap badge of a record in a gap, else null: the badge keeps the cells with that many days or fewer, the arrow opens where-to-blitz at the cell

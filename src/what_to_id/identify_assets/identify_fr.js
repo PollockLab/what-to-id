@@ -88,7 +88,7 @@ var words={
 "Another species matches the photo slightly better than the label does (by the model's match score).":"Une autre espèce correspond un peu mieux à la photo que l'étiquette (selon le score de correspondance du modèle).",
 "Photos that match no species well (often hands, eggs, close-ups).":"Photos qui ne correspondent bien à aucune espèce (souvent des mains, des œufs, des gros plans).",
 "Prioritize":"Prioriser","Range":"Aire","Then":"Puis","Shuffle":"Mélanger","newest":"plus récentes","oldest":"plus anciennes","random":"au hasard","most varied":"plus variées",
-"Newest":"Plus récentes","Most varied":"Plus variées","Quick wins":"Gains rapides","Unusual":"Inhabituelles","Blitz the gap":"Combler la lacune","Survey gap":"Lacune d'inventaire",
+"Newest":"Plus récentes","Most varied":"Plus variées","Quick wins":"Gains rapides","Unusual":"Inhabituelles","Blitz the gap":"Combler la lacune","Survey gap":"Lacune d'inventaire","Variety":"Variété",
 "Label":"Étiquette","Combine":"Combiner","Best":"Meilleurs","Fewest IDs in a genus":"Moins d'identifications dans un genre","Fewest survey days":"Moins de jours d'inventaire",
 "Biggest survey gaps first, then at-risk species, then level order":"D'abord les plus grandes lacunes d'inventaire, puis les espèces à risque, puis l'ordre des niveaux",
 "Biggest survey gaps first, then at-risk species, then level order (reading the where-to-blitz checklist…)":"D'abord les plus grandes lacunes d'inventaire, puis les espèces à risque, puis l'ordre des niveaux (lecture de la liste des lieux à blitzer…)",
