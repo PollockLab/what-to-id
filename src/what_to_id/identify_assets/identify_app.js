@@ -434,9 +434,10 @@ function firstOf(F){
 // The first list of the selection while the records load, when it is one built (no filter or one group) with no area, lasso,
 // photo search or range toggle, and a map view that takes in every record: the split view's map posts its view on load,
 // beside a phone it is hidden and posts ''. Any other selection waits for the records.
+// Level 3 with the varied file waits too: the default order weighs variety there, which the first cards do not.
 function early(){
   var h=location.hash.slice(1),b=FIRST.bbox,I=VIEW&&SpaceMask.areaIndex(VIEW),
-    s=saved()!==6&&!AREA&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
+    s=saved()!==6&&!(saved()===3&&META.files.varied)&&!AREA&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
       return MapArea.inside(I,b[c[0]],b[c[1]]);}))&&FIRST.s[sel()]||null;
   if(s===SHOWN)return;SHOWN=s;P=s&&FIRST.P;
   if(!s){view=[];$('grid').textContent='';$('none').hidden=$('more').hidden=$('batch').hidden=true;
@@ -506,27 +507,27 @@ async function load(){
   var shards=Promise.all(META.shards.map(function(s){return get(new URL(s.file,MAP)).then(function(b){var d=L.decodeShard(b,s.n);MapGroups.grp(META,d.grp);return d;});}));
   var lev=file('levels'),lkp=null,rkp=null,pcp=null,rg=file('range').catch(function(){return null;}),ftp=META.files.fit?file('fit').catch(function(){return null;}):null;  // optional: no range maps without it; ftp: level 3's fits-the-suggestion bits
   function lk(){return lkp||(lkp=file('looks').catch(function(){return null;}));}function rk(){return rkp||(rkp=file('rank').catch(function(){return null;}));}  // optional: level 3 by score bucket without it
-  // the farthest-first order file, read once when the base asks for it (optional: the base falls back to newest first without it)
-  var VR=null,vrp=null;
-  function varied(){if(vrp||!META.files.varied)return;vrp=file('varied').then(function(b){var n=P.n,j;b=b&&new Uint8Array(b);if(!b||b.length!==2*n)return;VR=new Uint16Array(n);for(j=0;j<n;j++)VR[j]=b[j]|b[n+j]<<8;redraw(true);}).catch(function(){});}
+  // the farthest-first order file, read with the records: the default order weighs variety on level 3 (optional: newest first and no variety without it)
+  var VR=null,vrp=META.files.varied?file('varied').catch(function(){return null;}):null;
+  function varied(b){var n=P.n,j;b=b&&new Uint8Array(b);if(!b||b.length!==2*n)return;VR=new Uint16Array(n);for(j=0;j<n;j++)VR[j]=b[j]|b[n+j]<<8;}
   function rank(b){var m=0,j,k=0,r;for(j=0;j<P.n;j++)if(KIND[j]===3)m++;if(!b||b.byteLength!==4*m)return false;b=new Uint8Array(b);r=new Uint32Array(P.n);for(j=0;j<P.n;j++)if(KIND[j]===3){r[j]=(b[k]|b[m+k]<<8|b[2*m+k]<<16|b[3*m+k]<<24)>>>0;k++;}RK=r;N3=m;return true;}  // byte planes of the level-3 records only
   function pct(b){var m=0,j,k=0,c;for(j=0;j<P.n;j++)if(KIND[j]===3)m++;if(!b||b.byteLength!==m)return false;b=new Uint8Array(b);c=new Uint8Array(P.n);for(j=0;j<P.n;j++)if(KIND[j]===3)c[j]=b[k++];PC=c;return true;}  // one percentile (1 to 100) per level-3 record
   function fit(b){var m=0,j,k=0,f;for(j=0;j<P.n;j++)if(KIND[j]===3)m++;if(!b||b.byteLength!==m+7>>3)return;b=new Uint8Array(b);f=new Uint8Array(P.n);for(j=0;j<P.n;j++)if(KIND[j]===3){f[j]=b[k>>3]>>(k&7)&1;k++;}FT=f;}  // one bit per level-3 record, 1 when the suggestion's range holds its cell
   if(!FIRST)status('Downloading the records…');
-  var d=await Promise.all([shards,taxa,lev,saved()===3?rk():null]);  // level 3 opens on its rank
+  var d=await Promise.all([shards,taxa,lev,saved()===3?rk():null,vrp]);  // level 3 opens on its rank
   P=L.pool(d[0],META.bbox);BYID=byId(P);TAXA=d[1];LOOKS=null;LKS=false;
   var raw=new Uint8Array(d[2]);
   if(raw.length!==P.n)throw new Error('the levels file holds '+raw.length+' records, the map '+P.n);
   LEVEL=new Uint8Array(P.n);KIND=new Uint8Array(P.n);SUB=new Uint8Array(P.n);Q=new Uint8Array(P.n);
   for(var j=0;j<P.n;j++){var v=raw[j],g=v&15;LEVEL[j]=TAB[g]||g;KIND[j]=g;SUB[j]=SUBK[g]||0;Q[j]=v>>4;}
-  rank(d[3]);var ftd=ftp?ftp.then(fit):Promise.resolve();
+  rank(d[3]);varied(d[4]);var ftd=ftp?ftp.then(fit):Promise.resolve();
   GP=IdentifyGaps({P:P,groups:META.groups,keep:function(i){return LEVEL[i]>0;},band:function(i){return IdentifyNarrow.band(RK[i],N3);},
     pct:function(i){return RK?(RK[i]+1)/N3:PC?PC[i]/100:null;},hasRank:function(){return !!RK;},
     conf:function(i,lv){return RK&&lv===3?3-IdentifyNarrow.band(RK[i],N3):Q[i]*3/(STEPS-1);},
     cont:function(i,lv){return RK&&lv===3?1-RK[i]/N3:Q[i]/(STEPS-1);},
     fine:function(i,lv){return RK&&lv===3?-RK[i]:Q[i];},
     flag:function(i,inv){return LKS&&WW?WW.flag(i,inv):0;},risk:function(i){return LKS&&WW?WW.score(i):0;},hasOut:function(){return !!R;},out:function(i){return R?R.outside()[i]:0;},
-    mayVary:function(){return !!META.files.varied;},loadVaried:varied,hasVaried:function(){return !!VR;},varied:function(){return VR;},
+    mayVary:function(){return !!META.files.varied;},hasVaried:function(){return !!VR;},varied:function(){return VR;},
     redraw:redraw});  // a failed or missing checklist leaves every gap at 0
   X=IdentifyUnconfirmed({P:P,taxa:TAXA,ranks:META.ranks,area:function(){return AREA;},redraw:redraw});
   // Not yet identified by me asks iNaturalist within the pool's extent: Identify has no map viewport of its own
