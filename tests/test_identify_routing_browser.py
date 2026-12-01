@@ -281,6 +281,34 @@ def test_goatcounter_is_off_unless_a_site_code_is_given():
     assert 'data-goatcounter="https://wtid.goatcounter.com/count"' in tag
     assert f'integrity="{page_identify.GOATCOUNTER_SRI}"' in tag and "async" in tag
     assert tag in page_identify.render(goatcounter="wtid")
+    # the OAuth code in the redirect's query never reaches the counter
+    assert tag.index("no_onload:true") < tag.index("data-goatcounter=") and "[?&]code=" in tag
     for bad in ("Wtid", "a b", "x.evil.com/", "-a", "a" * 51):
         with pytest.raises(ValueError, match="GoatCounter"):
             page_identify.analytics(bad)
+
+
+def test_the_sign_in_return_sends_the_counter_nothing(browser):
+    """The real counting script in a browser: one page view on a plain visit, no request at all on
+    the sign in's ?code=… return."""
+    html = page_identify.render(goatcounter="wtid")
+
+    def hits(query):
+        page = browser.new_page()
+        seen = []
+        page.route("http://site.test/**", lambda r: r.fulfill(body=html, content_type="text/html"))
+        page.on("request", lambda r: "wtid.goatcounter.com" in r.url and seen.append(r.url))
+        page.route("https://wtid.goatcounter.com/**", lambda r: r.abort())
+        loaded = []
+        page.on("response", lambda r: r.url == page_identify.GOATCOUNTER_JS and loaded.append(r.ok))
+        page.goto(f"http://site.test/identify.html{query}")
+        if loaded != [True]:
+            pytest.skip("the counting script did not load (offline?)")
+        page.wait_for_function("!!(window.goatcounter && goatcounter.count)")
+        page.wait_for_timeout(1000)
+        page.close()
+        return seen
+
+    plain = hits("")
+    assert len(plain) == 1 and "p=%2Fidentify.html" in plain[0]
+    assert hits("?code=SECRET&state=s") == []

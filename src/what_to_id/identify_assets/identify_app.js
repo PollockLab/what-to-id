@@ -19,7 +19,7 @@ function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function status(t,err){var s=$('status');s.textContent=t;s.classList.toggle('err',!!err);}  // an error shows on Batches too
 // A GoatCounter event when the page has its script (page_identify --goatcounter); never a login or record id.
-function track(name){var g=window.goatcounter;if(g&&g.count)try{g.count({path:'identify/'+name,title:name,event:true});}catch(e){}}
+function track(name){var g=window.goatcounter;if(g&&g.count&&!/[?&]code=/.test(location.search))try{g.count({path:'identify/'+name,title:name,event:true});}catch(e){}}
 function get(url){return fetchOnce(url).then(L.gunzip,function(e){
   throw new Error('Could not load '+String(url).split('/').pop().split('?')[0]+' ('+e.message+')');});}
 

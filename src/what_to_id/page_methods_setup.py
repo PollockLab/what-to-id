@@ -125,7 +125,7 @@ def design_section(m: Manifest, f: dict, doc: Doc) -> str:
         [
             "Dates",
             f"Records added up to {m.freeze}. The build was given {m.d1} as the blitz start. "
-            "The draft protocol proposes four weeks in November 2026 and leaves the dates open.",
+            "The draft protocol proposes two weeks in January 2027 and leaves the dates open.",
         ],
         ["Analysis plan", "A draft for the BC team. It is not registered."],
     ]
