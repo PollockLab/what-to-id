@@ -374,16 +374,16 @@ def test_a_handle_moves_its_row_with_the_arrow_keys_and_keeps_focus(browser, sit
     page = open_with(browser, base, "&pri=conf:40,gap:100")
     page.click("#sortb")
     handle = "#sorto .pw:has(#pw-conf) .pgrip"
-    assert page.get_attribute(handle, "aria-label") == "Move Level order, position 2 of 4"
+    assert page.get_attribute(handle, "aria-label") == "Move Level order, position 2 of 5"
     page.focus(handle)
     page.keyboard.press("ArrowUp")
     page.wait_for_function("document.getElementById('pw-conf').value === '100'")
     assert page.input_value("#pw-conf") == "100" and page.input_value("#pw-gap") == "40"
     assert page.evaluate(ORDER)[0] == "pw-conf"
     assert page.evaluate("document.activeElement.getAttribute('aria-label')") == (
-        "Move Level order, position 1 of 4"
+        "Move Level order, position 1 of 5"
     )
-    assert "Level order moved to position 1 of 4" in page.inner_text("#sorto .vh")
+    assert "Level order moved to position 1 of 5" in page.inner_text("#sorto .vh")
     assert "pri=conf:100,gap:40" in page.evaluate("location.hash")
     assert page.eval_on_selector("#psum", "e => e.textContent").startswith("Level order first")
     assert page.query_selector("#sorto .pw button[aria-label$=' up']") is None
@@ -637,3 +637,17 @@ def test_the_most_varied_preset_orders_the_cards_by_their_varied_place(browser, 
     assert "base=old" in page.evaluate("location.hash")
     assert page.errors == []
     page.close()
+
+
+def test_the_variety_weight_alone_orders_the_cards_by_their_varied_place(browser, site):
+    base, pts = site
+    place = dict(zip(pts["id"].tolist(), pts["varied"].tolist(), strict=True))
+    page = open_with(browser, base, "&pri=vary:100")
+    page.wait_for_function(
+        "p=>{var v=__identify.view()[3].map(i=>p[i]);"
+        "return v.length>3&&v.every((x,k)=>!k||v[k-1]<=x)}",
+        arg={str(k): v for k, v in place.items()},
+    )
+    page.click("#sortb")
+    assert page.is_visible("#pw-vary") and page.input_value("#pw-vary") == "100"
+    assert page.errors == []
