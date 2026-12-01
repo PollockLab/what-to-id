@@ -87,6 +87,24 @@ def test_a_narrow_card_posts_the_species_once(browser, site):
     assert page.errors == []
 
 
+def test_a_name_two_taxa_share_posts_nothing(browser, site):
+    page = open_page(browser, site, init=SIGNED_IN)
+    posts = []
+    mock_inat(page, posts)
+    twins = [{"id": 52775, "name": "Bombus vosnesenskii"}, {"id": 1, "name": "Bombus vosnesenskii"}]
+    page.route(
+        "https://api.inaturalist.org/v1/taxa?*", lambda r: r.fulfill(json={"results": twins})
+    )
+    page.wait_for_function("document.querySelectorAll('#cards > li').length > 0")
+    card = page.locator("#cards > li", has_text="Likely visitors of White Clover")
+    b = card.locator(".lk li").first.locator(".post")
+    b.click()
+    page.wait_for_function(
+        "document.querySelector('.lk .post').textContent.startsWith('Not posted')"
+    )
+    assert posts == [] and not b.is_disabled() and page.errors == []
+
+
 def test_a_confirm_card_agrees_with_its_taxon(browser, site):
     page = open_page(browser, site + "#q=does&x=Bombus%20mixtus&y=Rosa", init=SIGNED_IN)
     posts = []
