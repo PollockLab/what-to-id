@@ -312,3 +312,11 @@ def test_the_sign_in_return_sends_the_counter_nothing(browser):
     plain = hits("")
     assert len(plain) == 1 and "p=%2Fidentify.html" in plain[0]
     assert hits("?code=SECRET&state=s") == []
+
+
+def test_no_event_is_counted_on_the_sign_in_return(browser, site):
+    base, _ = site
+    page = counted(browser, base, "?code=SECRET&state=s")
+    tab(page, 5).click()
+    kind(page, "Odd shots").click()
+    assert events(page) == [] and page.errors == []
