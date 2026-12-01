@@ -410,3 +410,36 @@ def test_french_names_ship_only_where_they_differ_and_only_with_a_cache(tmp_path
     assert set(first["fr"]) <= set(got) and first["fr"][str(ids[1])] == taxa_fr[ids[1]]
     assert pool_levels.main(args) == 0  # a later build without the cache drops the stale file
     assert site_files.path(site, "taxa_fr") is None
+
+
+def test_the_varied_file_round_trips_and_is_skipped_without_the_column(tmp_path):
+    varied = np.array([0, 4999, -1, 3, 70000])
+    raw = gzip.decompress(pool_levels.pack_varied(varied))
+    got = (
+        np.frombuffer(raw[: len(varied)], np.uint8)
+        | np.frombuffer(raw[len(varied) :], np.uint8).astype(np.uint16) << 8
+    )
+    assert got.tolist() == [0, 4999, 65535, 3, 65535]
+    assert len(gzip.decompress(pool_levels.pack_varied(np.zeros(0, np.int32)))) == 0
+    site, points = write_site(tmp_path)
+    df = scored_frame(points)
+    df.to_parquet(tmp_path / "identify.parquet")
+    assert (
+        pool_levels.main(["--out", str(site), "--parquet", str(tmp_path / "identify.parquet")]) == 0
+    )
+    assert site_files.path(site, "varied") is None
+    df.assign(varied=np.arange(len(df), dtype=np.int32)).to_parquet(tmp_path / "identify.parquet")
+    assert (
+        pool_levels.main(["--out", str(site), "--parquet", str(tmp_path / "identify.parquet")]) == 0
+    )
+    raw = gzip.decompress(site_files.path(site, "varied").read_bytes())
+    lo, hi = np.frombuffer(raw[:N], np.uint8), np.frombuffer(raw[N:], np.uint8)
+    got = lo.astype(np.int64) | hi.astype(np.int64) << 8
+    row = df.reset_index(drop=True).set_index("id")
+    want = [
+        int(np.flatnonzero(df["id"] == pid)[0])
+        if pid in row.index and row.at[pid, "taxon_id"] == t
+        else 65535
+        for pid, t in zip(points["id"], points["taxon_id"], strict=True)
+    ]
+    assert got.tolist() == want

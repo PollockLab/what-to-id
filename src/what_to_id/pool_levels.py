@@ -18,6 +18,10 @@ whose label changed since it was scored, is level 0.
 record in record order (m the count of level 3), its place in its level by score, 0 the highest
 (shown first), so level 3 lists in strict score order.
 
+``pool-levels-varied.bin``: gzip of two planes of n bytes (low byte, high byte) of uint16, per
+record its place in the farthest-first order of its level and group (identify.parquet's
+``varied``, 0 to show first), 65535 for none. Written only when identify.parquet has ``varied``.
+
 ``pool-levels-pct.bin``: gzip of one uint8 per level-3 record in record order, its percentile
 ceil(100 (r + 1) / m) for the rank r above (1 to 100), enough for level 3's Best x% count without
 the rank file.
@@ -100,6 +104,7 @@ STEPS = 16
 NO_LOOK = 0xFFFF
 RANGE_NAME = "pool-levels-range.bin"
 RANK_NAME = "pool-levels-rank.bin"
+VARIED_NAME = "pool-levels-varied.bin"
 FIT_NAME = "pool-levels-fit.bin"
 PCT_NAME = "pool-levels-pct.bin"
 TAXA_FR_NAME = "pool-taxa-fr.bin"
@@ -138,6 +143,12 @@ def pack_rank(level: np.ndarray, score: np.ndarray) -> bytes:
     """The gzipped rank file: each level-3 record's place in its level, as four byte planes."""
     plane = ranks(level, score)[level == NARROW].astype("<u4")
     return gzip.compress(plane.view(np.uint8).reshape(-1, 4).T.tobytes(), mtime=0)
+
+
+def pack_varied(varied: np.ndarray) -> bytes:
+    """The gzipped varied file: per record its place in the farthest-first order, 65535 for none."""
+    v = np.where((varied >= 0) & (varied < NO_LOOK), varied, NO_LOOK).astype("<u2")
+    return gzip.compress(v.view(np.uint8).reshape(-1, 2).T.tobytes(), mtime=0)
 
 
 def pack_pct(level: np.ndarray, score: np.ndarray) -> bytes:
@@ -461,6 +472,12 @@ def build(
         margin[hit] = scored["score2"].to_numpy(np.float64)[at[hit]]
         why_blob = pack_why(level, looks, runner, margin)
     site_files.publish(site, "why", WHY_NAME, why_blob)
+    varied = None
+    if "varied" in scored:
+        v = np.full(len(ids), -1, np.int64)
+        v[hit] = scored["varied"].to_numpy(np.int64)[at[hit]]
+        varied = pack_varied(v)
+    site_files.publish(site, "varied", VARIED_NAME, varied)
     site_files.publish(site, "range", RANGE_NAME, None)  # a stale one would no longer line up
     site_files.publish(site, "fit", FIT_NAME, None)
     far = None

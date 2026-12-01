@@ -261,3 +261,38 @@ def test_a_base_without_runner_up_gains_the_column_for_the_why_file():
         base.drop(columns="runner_up"), pool, E[:0], ids[:0], taxa, T, TREE
     )
     assert "runner_up" in out and out["runner_up"].isna().all()
+
+
+def test_new_rows_are_unranked_and_a_base_without_varied_stays_without():
+    pool, E, ids, taxa, T = identify_bundle()
+    base = identify.identify_levels(identify.identify_scores(pool, E, ids, taxa, T, TREE))
+    half = pool.iloc[: len(pool) // 2]
+    ranked = base[base["id"].isin(half["id"])].assign(varied=np.int32(2))
+    out = identify.identify_delta(ranked, pool, E, ids, taxa, T, TREE)
+    new = ~out["id"].isin(half["id"])
+    assert new.any() and out["varied"].dtype == np.int32
+    assert (out.loc[new, "varied"] == -1).all() and (out.loc[~new, "varied"] == 2).all()
+    out = identify.identify_delta(ranked.drop(columns="varied"), pool, E, ids, taxa, T, TREE)
+    assert "varied" not in out
+
+
+def test_varied_rank_alternates_between_far_clusters_and_handles_the_edges():
+    rng = np.random.default_rng(1)
+    a, b = np.eye(8, dtype=np.float32)[0], np.eye(8, dtype=np.float32)[1]
+    X = np.vstack([a + 0.01 * rng.normal(size=(20, 8)), b + 0.01 * rng.normal(size=(20, 8))])
+    X = (X / np.linalg.norm(X, axis=1, keepdims=True)).astype(np.float32)
+    got = identify.varied_rank(X, 4)
+    assert len(set(got.tolist())) == 4 and (got[0] < 20) != (got[1] < 20)
+    assert sorted(identify.varied_rank(X, 99).tolist()) == list(range(40))
+    assert len(identify.varied_rank(X[:0], 5)) == 0 and len(identify.varied_rank(X, 0)) == 0
+    one = identify.varied_rank(X[:1], 3)
+    assert one.tolist() == [0]
+
+
+def test_varied_column_ranks_per_level_and_group_and_leaves_level_0_and_the_rest_unranked():
+    X = np.eye(4, dtype=np.float32)
+    out = pd.DataFrame({"id": [1, 2, 3, 4, 5], "level": [1, 1, 1, 0, 1]})
+    pool = pd.DataFrame({"id": [1, 2, 3, 4, 5], "iconic_taxon": ["A", "A", "B", "A", None]})
+    got = identify.varied_column(out, pool, X, np.array([1, 2, 3, 4]), cap=1)
+    assert got["varied"].dtype == np.int32
+    assert got["varied"].tolist() == [0, -1, 0, -1, -1]  # 5 has no vector, 4 is level 0

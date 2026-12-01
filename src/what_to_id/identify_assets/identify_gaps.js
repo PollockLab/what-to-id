@@ -7,7 +7,7 @@
 // Gaps come from where-to-blitz's checklist layer (one 25 km PNG per group, read at run time) for every record of every level. A failed load leaves every gap at 0.
 // IdentifyGaps(ctx), ctx {P, groups (META.groups), keep(i) the records to read, pct(i) the place of a level 3 record in its level 0..1, band(i) 0..3,
 // hasRank(), conf(i,lv) and fine(i,lv) the tiered confidence score 0..3 and its finer order (higher better), cont(i,lv) the confidence 0..1, flag(i,inv) 1 at risk | 2 invasive, risk(i) 0..1 the level 3 record's expected at-risk value (the pri order),
-// hasOut(), out(i) 1 outside its range, redraw(late) with late true when records arrived}. IdentifyGaps.compare(o) is the pure comparator.
+// hasOut(), out(i) 1 outside its range, redraw(late) with late true when records arrived, mayVary() the site has a varied file, loadVaried() starts reading it once, hasVaried(), varied() its uint16 array by record}. IdentifyGaps.compare(o) is the pure comparator.
 var IdentifyGaps=(function(){
 'use strict';
 var BASE='https://pollocklab.github.io/where-to-blitz/',DIR=BASE+'cluster_results/checklist/',RES='25000',ALL='All biodiversity',
@@ -15,9 +15,9 @@ var BASE='https://pollocklab.github.io/where-to-blitz/',DIR=BASE+'cluster_result
   NAMES={conf:['Level order','level order'],gap:['Survey gap','biggest survey gaps'],risk:['At risk','at-risk species'],inv:['Introduced','introduced species'],
     out:['Out of range','records out of range']},
   EXPLAIN={conf:'level-order',gap:'survey-days'},
-  PRESETS=[['blitz','Blitz the gap',{gap:100,risk:60,conf:40}],['quick','Quick wins',{conf:100}],['unusual','Unusual',{out:100,conf:40}],['newest','Newest',{}]],
+  PRESETS=[['blitz','Blitz the gap',{gap:100,risk:60,conf:40}],['quick','Quick wins',{conf:100}],['unusual','Unusual',{out:100,conf:40}],['newest','Newest',{},'new'],['varied','Most varied',{},'var']],  // a fourth entry is the base the preset sets
   GRIP='<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true" focusable="false" fill="currentColor">'+[3,8,13].map(function(y){return '<circle cx="3" cy="'+y+'" r="1.5"/><circle cx="7" cy="'+y+'" r="1.5"/>';}).join('')+'</svg>',
-  BASES={new:'newest first',old:'oldest first',rand:'random order'},NODAYS=65535;
+  BASES={new:'newest first',old:'oldest first',rand:'random order',var:'most varied first'},NODAYS=65535;
 function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 // where-to-blitz's Lambert azimuthal equal area (WGS 84, centre 45N 100W) forward: [x, y] metres of lat, lon in degrees
@@ -39,12 +39,12 @@ function png(url){
       var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);
       return {w:im.width,h:im.height,d:x.getImageData(0,0,im.width,im.height).data};});
 }
-// A comparator that leaves the best last: o {key (the groups of the level's order), score, fine (or null), base 'new'|'old'|'rand', seed, id}, arrays by record.
+// A comparator that leaves the best last: o {key (the groups of the level's order), score, fine (or null), base 'new'|'old'|'rand'|'var', seed, id, varied (var only: the place in the farthest-first order, 65535 for none)}, arrays by record.
 function rnd(o,i){var x=(o.id[i]^o.seed)>>>0;x=Math.imul(x^x>>>16,0x45d9f3b)>>>0;x=Math.imul(x^x>>>16,0x45d9f3b)>>>0;return (x^x>>>16)>>>0;}
 function compare(o){
   return function(x,y){
     return o.key[x]-o.key[y]||o.score[x]-o.score[y]||(o.fine?o.fine[x]-o.fine[y]:0)||
-      (o.base==='old'?o.id[y]-o.id[x]:o.base==='rand'?rnd(o,x)-rnd(o,y):o.id[x]-o.id[y]);};
+      (o.base==='old'?o.id[y]-o.id[x]:o.base==='rand'?rnd(o,x)-rnd(o,y):o.base==='var'&&o.varied[y]-o.varied[x]||o.id[x]-o.id[y]);};
 }
 // ord.sort(compare(o)) without a comparator: a stable LSD radix sort of the positions, 16 bits a pass, least significant field first (ties keep ord's order, as the stable sort does).
 // A pass whose digit is the same everywhere is skipped, and so is a field that the order so far already holds in order (build fills it by key, then by id). Shortcuts: scores are >= 0 (their IEEE bits then sort as integers), fine is integer valued and spans < 2^32, the platform is little-endian.
@@ -61,6 +61,7 @@ function rsort(ord,o){
   function by(g){for(k=0;k<m;k++)w[k]=g(ord[k]);if(!asc()){pass(0);pass(16);}}
   function asc(){for(var j=1;j<m;j++)if(w[p[j]]<w[p[j-1]])return false;return true;}  // p already orders w: a pass would change nothing
   by(o.base==='old'?function(i){return ~o.id[i];}:o.base==='rand'?function(i){return rnd(o,i);}:function(i){return o.id[i];});
+  if(o.base==='var')by(function(i){return 65535-o.varied[i];});  // ranked records after the unranked, rank 0 last; the id pass above orders the unranked
   if(o.fine){for(k=0;k<m;k++)mn=Math.min(mn,o.fine[ord[k]]);by(function(i){return o.fine[i]-mn;});}
   for(k=0;k<m;k++)f[k]=o.score[ord[k]];
   for(var j=0;j<2;j++){for(k=0;k<m;k++)w[k]=u[2*k+j];pass(0);pass(16);}
@@ -82,7 +83,7 @@ function read(){
     var l=s.split(',');w=Object.assign({},LEGACY);legacy=true;
     if(l.indexOf('conf')<0||l.indexOf('gaps')<0){w.conf=+(l.indexOf('conf')>=0);w.gap=+(l.indexOf('gaps')>=0);}
   }
-  var bm=b&&/^(?:(new|old)|rand:(\d+))$/.exec(b),gm=g&&/^(\d+)(?:-(\d+))?$/.exec(g),gap=null;
+  var bm=b&&/^(?:(new|old|var)|rand:(\d+))$/.exec(b),gm=g&&/^(\d+)(?:-(\d+))?$/.exec(g),gap=null;
   if(gm){var lo=gm[2]==null?0:+gm[1],hi=Math.min(LIT0,gm[2]==null?+gm[1]:+gm[2]);if(lo>hi)lo=hi;gap=lo===0&&hi>=LIT0?null:[lo,hi];}
   return {top:top>=1&&top<=100?top:5,gap:gap,w:w,legacy:legacy,sort:p==null?s:null,
     base:bm?bm[1]||'rand':'new',seed:bm&&bm[2]?+bm[2]:1,explicit:!!bm};
@@ -95,7 +96,7 @@ var F=function(ctx){
   function isdef(){return st.top===5&&st.gap==null&&!st.explicit&&!st.legacy&&KEYS.every(function(k){return st.w[k]===DEFAULT[k];});}
   // the preset the weights are, null for Custom
   function preset(){
-    var hit=PRESETS.filter(function(x){return !st.legacy&&KEYS.every(function(k){return st.w[k]===(x[2][k]||0);})&&(x[0]!=='newest'||st.base==='new');})[0];
+    var hit=PRESETS.filter(function(x){return !st.legacy&&KEYS.every(function(k){return st.w[k]===(x[2][k]||0);})&&(!x[3]||st.base===x[3]);})[0];
     return hit?hit[0]:null;
   }
   function load(){
@@ -176,8 +177,9 @@ var F=function(ctx){
     var pre=el('div','ppre'),sum=el('p','psum'),box=el('div','prows'),chips={},rows={},sel={},bars={},outs={},ins={},grips={},drop=el('div','pdrop'),live=el('p','vh');
     sum.id='psum';sum.setAttribute('aria-live','polite');live.setAttribute('aria-live','polite');drop.hidden=true;box.appendChild(drop);
     PRESETS.forEach(function(x){
+      if(x[3]==='var'&&!ctx.mayVary())return;  // no varied file on this site
       var b=el('button','qchip pchip',x[1]);b.type='button';b.dataset.preset=x[0];chips[x[0]]=b;
-      b.onclick=function(){toNew();KEYS.forEach(function(k){st.w[k]=x[2][k]||0;});if(x[0]==='newest'){st.base='new';st.explicit=false;}change();};
+      b.onclick=function(){toNew();KEYS.forEach(function(k){st.w[k]=x[2][k]||0;});if(x[3]){st.base=x[3];st.explicit=x[3]!=='new';}change();};
       pre.appendChild(b);});
     KEYS.forEach(function(k){
       var r=el('div','pw'),i=el('input'),b=el('b'),h=el('button','pgrip'),bar=el('span','pbar'),f=el('i');
@@ -195,7 +197,7 @@ var F=function(ctx){
       rows[k]=r;grips[k]=h;ins[k]=i;outs[k]=b;bars[k]=f;});
     var bs=el('select'),br=el('div','prow2'),bl=el('label',null,'Then'),sh=el('button','lnk','Shuffle'),rs=el('button','lnk','Reset to defaults');
     bl.htmlFor=bs.id='pbase';sh.type=rs.type='button';rs.id='preset';
-    [['new','newest'],['old','oldest'],['rand','random']].forEach(function(x){var op=el('option',null,x[1]);op.value=x[0];bs.appendChild(op);});
+    [['new','newest'],['old','oldest'],['rand','random'],['var','most varied']].forEach(function(x){if(x[0]==='var'&&!ctx.mayVary())return;var op=el('option',null,x[1]);op.value=x[0];bs.appendChild(op);});
     bs.onchange=function(){st.base=bs.value;st.explicit=true;if(st.base==='rand')st.seed=1+Math.floor(Math.random()*1e6);change();};
     sh.onclick=function(){st.seed=1+Math.floor(Math.random()*1e6);change();};
     rs.onclick=function(){st=Object.assign(read(),{top:5,gap:null,w:Object.assign({},DEFAULT),legacy:false,sort:null,base:'new',explicit:false});change();};
@@ -293,7 +295,8 @@ var F=function(ctx){
       var sc=BUF[0],fn=null,k,i,fine=st.w.conf>0||!st.explicit&&!alloff();
       for(k=0;k<ord.length;k++)sc[ord[k]]=score(ord[k],lv);
       if(fine){fn=BUF[1];for(k=0;k<ord.length;k++){i=ord[k];fn[i]=ctx.fine(i,lv);}}
-      rsort(ord,{key:key,score:sc,fine:fn,base:st.base,seed:st.seed,id:P.id});
+      if(st.base==='var')ctx.loadVaried();
+      rsort(ord,{key:key,score:sc,fine:fn,base:st.base==='var'&&!ctx.hasVaried()?'new':st.base,seed:st.seed,id:P.id,varied:st.base==='var'?ctx.varied():null});
     },
     // the gap badge of a record in a gap, else null: the badge keeps the cells with that many days or fewer, the arrow opens where-to-blitz at the cell
     badge:function(i){
@@ -328,7 +331,7 @@ var F=function(ctx){
       UI.lo.setAttribute('aria-valuetext',g[0]+' survey days');UI.hi.setAttribute('aria-valuetext',g[1]+' survey days');
       KEYS.forEach(function(k){UI.rows[k].hidden=!applies(k,lv);});
       show();if(!UI.hold)order();labels();
-      PRESETS.forEach(function(x){UI.chips[x[0]].setAttribute('aria-pressed',String(pr===x[0]));});
+      PRESETS.forEach(function(x){if(UI.chips[x[0]])UI.chips[x[0]].setAttribute('aria-pressed',String(pr===x[0]));});
       UI.base.value=st.base;UI.shuffle.hidden=st.base!=='rand';UI.reset.hidden=isdef();
       UI.sum.hidden=!!pr;
       UI.sum.textContent=summary(lv)+(state==='load'&&(st.w.gap||st.gap)?' (reading the where-to-blitz checklist…)':
