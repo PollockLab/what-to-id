@@ -317,7 +317,7 @@ def test_without_the_checklist_level_3_lists_by_confidence_without_errors(browse
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     eb.stub_inat(page, None)
     stub_checklist(page, True)
-    page.goto(f"{base}/identify.html#lvl=3&conf=all")
+    page.goto(f"{base}/identify.html#lvl=3&conf=all&pri=gap:100,risk:60,conf:40")  # no variety
     page.wait_for_function("window.__identify && __identify.ids().length > 0")
     page.wait_for_function("document.getElementById('psum').textContent.includes('did not')")
     rank = dict(zip(pts["id"].tolist(), rank_plane(base).tolist(), strict=True))
@@ -501,7 +501,7 @@ def test_the_default_order_is_the_blitz_the_gap_preset(browser, site):
     page = open_with(browser, base, "")
     default = view(page)
     page.close()
-    page = open_with(browser, base, "&pri=gap:100,risk:60,conf:40")
+    page = open_with(browser, base, "&pri=gap:100,risk:60,conf:40,vary:40")
     assert len(default) > 3 and view(page) == default
     assert page.inner_text("#sortb").strip().startswith("Blitz the gap")
 

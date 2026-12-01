@@ -577,7 +577,9 @@ def test_a_level_lists_the_newest_records_first_within_a_score_bucket_across_sha
         assert list(tmp_path.glob("pool-1.*.bin"))  # the older shard
         _, q = pool_levels.unpack(site_files.path(tmp_path, "levels").read_bytes())
         bucket = dict(zip(site_records(tmp_path)[0].tolist(), q.tolist(), strict=True))
-        page = open_identify(browser, f"http://127.0.0.1:{server.server_port}", "#lvl=1")
+        page = open_identify(
+            browser, f"http://127.0.0.1:{server.server_port}", "#lvl=1&pri=gap:100,risk:60,conf:40"
+        )  # no variety
         level = dict(zip(pts["id"], pts["level"], strict=True))
         for rows in page.evaluate("__identify.view()"):
             for a, b in zip(rows or [], (rows or [])[1:], strict=False):
