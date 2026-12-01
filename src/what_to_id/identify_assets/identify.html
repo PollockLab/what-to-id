@@ -3,7 +3,9 @@
 <title>Identify: What to ID next</title>
 __PRELOADS__
 __ANALYTICS__
-<script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');</script>
+<script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');
+// a host page without a dark mode pins the frame's theme: ?theme=light (or dark)
+(function(){var t=/[?&]theme=(light|dark)\b/.exec(location.search);if(t)document.documentElement.dataset.theme=t[1];})();</script>
 <style>
 __SITE_CSS__
 body{margin:0;background:var(--bg);color:var(--ink);
