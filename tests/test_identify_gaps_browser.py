@@ -374,16 +374,16 @@ def test_a_handle_moves_its_row_with_the_arrow_keys_and_keeps_focus(browser, sit
     page = open_with(browser, base, "&pri=conf:40,gap:100")
     page.click("#sortb")
     handle = "#sorto .pw:has(#pw-conf) .pgrip"
-    assert page.get_attribute(handle, "aria-label") == "Move Level order, position 2 of 5"
+    assert page.get_attribute(handle, "aria-label") == "Move Level order, position 2 of 6"
     page.focus(handle)
     page.keyboard.press("ArrowUp")
     page.wait_for_function("document.getElementById('pw-conf').value === '100'")
     assert page.input_value("#pw-conf") == "100" and page.input_value("#pw-gap") == "40"
     assert page.evaluate(ORDER)[0] == "pw-conf"
     assert page.evaluate("document.activeElement.getAttribute('aria-label')") == (
-        "Move Level order, position 1 of 5"
+        "Move Level order, position 1 of 6"
     )
-    assert "Level order moved to position 1 of 5" in page.inner_text("#sorto .vh")
+    assert "Level order moved to position 1 of 6" in page.inner_text("#sorto .vh")
     assert "pri=conf:100,gap:40" in page.evaluate("location.hash")
     assert page.eval_on_selector("#psum", "e => e.textContent").startswith("Level order first")
     assert page.query_selector("#sorto .pw button[aria-label$=' up']") is None
@@ -650,4 +650,18 @@ def test_the_variety_weight_alone_orders_the_cards_by_their_varied_place(browser
     )
     page.click("#sortb")
     assert page.is_visible("#pw-vary") and page.input_value("#pw-vary") == "100"
+    assert page.errors == []
+
+
+def test_the_rarity_weight_alone_orders_the_cards_by_their_rarity(browser, site):
+    base, pts = site
+    rare = dict(zip(pts["id"].tolist(), pts["rare"].tolist(), strict=True))
+    page = open_with(browser, base, "&pri=rare:100")
+    page.wait_for_function(
+        "p=>{var v=__identify.view()[3].map(i=>p[i]);"
+        "return v.length>3&&v.every((x,k)=>!k||v[k-1]>=x)}",
+        arg={str(k): v for k, v in rare.items()},
+    )
+    page.click("#sortb")
+    assert page.is_visible("#pw-rare") and page.input_value("#pw-rare") == "100"
     assert page.errors == []

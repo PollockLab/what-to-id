@@ -246,6 +246,8 @@ def _identify_main(args, manifest: dict) -> int:
     scores = identify.identify_scores(pool, E, ids, taxa, T, tree)
     bc = pd.read_parquet(args.bc_counts).set_index("name")["count"] if args.bc_counts else None
     out = identify.varied_column(identify.identify_levels(scores, bc_counts=bc), pool, E, ids)
+    if bc is not None:
+        out = identify.rare_column(out, pool, bc)
     out.to_parquet(Path(args.atlas_dir) / "identify.parquet", index=False)
     built_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     # the range tables (`level_ranges`, keyed by record id) stay registered across a rescore

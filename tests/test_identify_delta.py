@@ -296,3 +296,23 @@ def test_varied_column_ranks_per_level_and_group_and_leaves_level_0_and_the_rest
     got = identify.varied_column(out, pool, X, np.array([1, 2, 3, 4]), cap=1)
     assert got["varied"].dtype == np.int32
     assert got["varied"].tolist() == [0, -1, 0, -1, -1]  # 5 has no vector, 4 is level 0
+
+
+def test_rare_column_falls_by_the_log_of_the_bc_count_and_marks_unknown_taxa():
+    out = pd.DataFrame({"taxon_id": [1, 2, 3, 4, 5]})
+    pool = pd.DataFrame({"taxon_id": [1, 2, 3, 4], "taxon_name": ["a", "b", "c", "d"]})
+    bc = pd.Series([1, 1000, 5000, 30], index=["a", "b", "c", "x"])
+    got = identify.rare_column(out, pool, bc)["rare"]
+    assert got.dtype == np.uint8
+    assert got.tolist() == [254, 0, 0, 255, 255]  # 4 has no count, 5 no name
+
+
+def test_new_rows_are_unrated_for_rarity():
+    pool, E, ids, taxa, T = identify_bundle()
+    base = identify.identify_levels(identify.identify_scores(pool, E, ids, taxa, T, TREE))
+    half = pool.iloc[: len(pool) // 2]
+    rated = base[base["id"].isin(half["id"])].assign(rare=np.uint8(9))
+    out = identify.identify_delta(rated, pool, E, ids, taxa, T, TREE)
+    new = ~out["id"].isin(half["id"])
+    assert new.any() and out["rare"].dtype == np.uint8
+    assert (out.loc[new, "rare"] == 255).all() and (out.loc[~new, "rare"] == 9).all()
