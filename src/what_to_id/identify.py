@@ -53,6 +53,8 @@ CATEGORIES = ("looks_like", "runner_up")
 LEVEL_NAMES = ("none", "easy", "taxonomist", "narrow", "weird", "mislabel")
 VARIED_CAP = 20_000  # records ranked by `varied_rank` per level and group
 VARIED_POOL = 50_000  # and the most it ranks them among
+RARE_CAP = 1000  # BC verifiable records of a taxon from which it counts as common
+NO_RARE = 255
 
 
 class Frozen(NamedTuple):
@@ -338,6 +340,16 @@ def varied_column(
     return out.assign(varied=varied)
 
 
+def rare_column(out: pd.DataFrame, pool: pd.DataFrame, bc_counts: pd.Series) -> pd.DataFrame:
+    """`out` with a uint8 `rare`: 254 for a taxon with at most one verifiable BC record, falling by
+    the log of its count to 0 at `RARE_CAP`, 255 (`NO_RARE`) when `bc_counts` (name -> count) lacks
+    it."""
+    name = out["taxon_id"].map(pool.drop_duplicates("taxon_id").set_index("taxon_id")["taxon_name"])
+    c = name.map(bc_counts.groupby(level=0).sum()).to_numpy(np.float64)
+    r = np.round(254 * (1 - np.log(np.clip(c, 1, RARE_CAP)) / np.log(RARE_CAP)))
+    return out.assign(rare=np.where(np.isnan(c), NO_RARE, r).astype(np.uint8))
+
+
 def identify_delta(
     base: pd.DataFrame,
     pool: pd.DataFrame,
@@ -371,6 +383,8 @@ def identify_delta(
     out = pd.concat([kept, add], ignore_index=True)
     if "varied" in out:  # new rows are unranked until a full run
         out["varied"] = out["varied"].fillna(-1).astype(np.int32)
+    if "rare" in out:  # nor are they rated for rarity
+        out["rare"] = out["rare"].fillna(NO_RARE).astype(np.uint8)
     cat = {k: out[k].astype("string").astype("category").to_numpy() for k in CATEGORIES}
     return out.assign(**cat)
 

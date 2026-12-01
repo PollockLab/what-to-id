@@ -7,13 +7,13 @@
 // Gaps come from where-to-blitz's checklist layer (one 25 km PNG per group, read at run time) for every record of every level. A failed load leaves every gap at 0.
 // IdentifyGaps(ctx), ctx {P, groups (META.groups), keep(i) the records to read, pct(i) the place of a level 3 record in its level 0..1, band(i) 0..3,
 // hasRank(), conf(i,lv) and fine(i,lv) the tiered confidence score 0..3 and its finer order (higher better), cont(i,lv) the confidence 0..1, flag(i,inv) 1 at risk | 2 invasive, risk(i) 0..1 the level 3 record's expected at-risk value (the pri order),
-// hasOut(), out(i) 1 outside its range, redraw(late) with late true when records arrived, mayVary() the site has a varied file, hasVaried(), varied() its uint16 array by record}. IdentifyGaps.compare(o) is the pure comparator.
+// hasOut(), out(i) 1 outside its range, redraw(late) with late true when records arrived, mayVary() the site has a varied file, hasVaried(), varied() its uint16 array by record, hasRare(), rare() its uint8 array by record (higher rarer, 255 unknown)}. IdentifyGaps.compare(o) is the pure comparator.
 var IdentifyGaps=(function(){
 'use strict';
 var BASE='https://pollocklab.github.io/where-to-blitz/',DIR=BASE+'cluster_results/checklist/',RES='25000',ALL='All biodiversity',
-  KEYS=['conf','gap','risk','vary','inv','out'],LEG=[0,33,67,100],DEFAULT={conf:40,gap:100,risk:60,vary:40,inv:0,out:0},LEGACY={conf:1,gap:1,risk:0,vary:0,inv:0,out:0},VCAP=20000,LIT0=30,
+  KEYS=['conf','gap','risk','vary','rare','inv','out'],LEG=[0,33,67,100],DEFAULT={conf:40,gap:100,risk:60,vary:40,rare:0,inv:0,out:0},LEGACY={conf:1,gap:1,risk:0,vary:0,rare:0,inv:0,out:0},VCAP=20000,NORARE=255,LIT0=30,
   NAMES={conf:['Level order','level order'],gap:['Survey gap','biggest survey gaps'],risk:['At risk','at-risk species'],inv:['Introduced','introduced species'],
-    out:['Out of range','records out of range'],vary:['Variety','most varied']},
+    out:['Out of range','records out of range'],vary:['Variety','most varied'],rare:['Rarity','rarest']},
   EXPLAIN={conf:'level-order',gap:'survey-days'},
   PRESETS=[['blitz','Blitz the gap',{gap:100,risk:60,conf:40,vary:40}],['quick','Quick wins',{conf:100}],['unusual','Unusual',{out:100,conf:40}],['newest','Newest',{},'new'],['varied','Most varied',{},'var']],  // a fourth entry is the base the preset sets
   GRIP='<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true" focusable="false" fill="currentColor">'+[3,8,13].map(function(y){return '<circle cx="3" cy="'+y+'" r="1.5"/><circle cx="7" cy="'+y+'" r="1.5"/>';}).join('')+'</svg>',
@@ -136,7 +136,7 @@ var F=function(ctx){
     hash();clearTimeout(T);
     T=setTimeout(function(){ctx.redraw();},wait||0);
   }
-  function applies(k,lv){return k==='risk'||k==='inv'?lv===3:k==='out'?!!ctx.hasOut():k==='vary'?lv===3&&!!ctx.mayVary():true;}
+  function applies(k,lv){return k==='risk'||k==='inv'?lv===3:k==='out'?!!ctx.hasOut():k==='vary'?lv===3&&!!ctx.mayVary():k==='rare'?!!ctx.hasRare():true;}
   function score(i,lv){
     var w=st.w,s=0;
     if(st.legacy){
@@ -151,6 +151,7 @@ var F=function(ctx){
     if(lv===3&&(w.risk||w.inv)){var g=ctx.flag(i,!!w.inv);s+=w.risk*ctx.risk(i)+w.inv*(g>>1&1);}
     if(w.out&&ctx.hasOut())s+=w.out*ctx.out(i);
     if(lv===3&&w.vary&&ctx.hasVaried()){var r=ctx.varied()[i];if(r<VCAP)s+=w.vary*(1-r/VCAP);}  // the farthest-first place, first 1, unranked 0
+    if(w.rare&&ctx.hasRare()){var q=ctx.rare()[i];if(q<NORARE)s+=w.rare*q/(NORARE-1);}  // 254 the rarest taxon in BC, 0 a common one, 255 unknown
     return s/100;
   }
   // the weighted rows by weight, then the others

@@ -443,3 +443,17 @@ def test_the_varied_file_round_trips_and_is_skipped_without_the_column(tmp_path)
         for pid, t in zip(points["id"], points["taxon_id"], strict=True)
     ]
     assert got.tolist() == want
+
+
+def test_the_rare_file_is_one_byte_a_record_and_skipped_without_the_column(tmp_path):
+    assert gzip.decompress(pool_levels.pack_rare(np.array([0, 254, 255]))) == bytes([0, 254, 255])
+    site, points = write_site(tmp_path)
+    df = scored_frame(points)
+    df.to_parquet(tmp_path / "identify.parquet")
+    args = ["--out", str(site), "--parquet", str(tmp_path / "identify.parquet")]
+    assert pool_levels.main(args) == 0
+    assert site_files.path(site, "rare") is None
+    df.assign(rare=np.uint8(7)).to_parquet(tmp_path / "identify.parquet")
+    assert pool_levels.main(args) == 0
+    raw = gzip.decompress(site_files.path(site, "rare").read_bytes())
+    assert len(raw) == N and set(raw) <= {7, 255}

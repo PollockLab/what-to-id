@@ -68,8 +68,9 @@ def serve(root, frame, score, projects=None, totals=None, ranges=None):
             "varied": (i * 13 % len(i)).astype(
                 "int32"
             ),  # a farthest-first place unlike the id order
+            "rare": (i * 29 % 200).astype("uint8"),  # a rarity unlike the varied place
         }
-    )[[*IDENTIFY_COLUMNS, "runner_up", "varied"]]
+    )[[*IDENTIFY_COLUMNS, "runner_up", "varied", "rare"]]
     scored.loc[scored.index[scored["level"] == 4][0], "level"] = 5  # the one mislabel
     scored.to_parquet(root / "identify.parquet")
     pool_levels.build(root, parquet=root / "identify.parquet", ranges=ranges and ranges(root, pts))
@@ -78,7 +79,11 @@ def serve(root, frame, score, projects=None, totals=None, ranges=None):
         ("127.0.0.1", 0), functools.partial(Quiet, directory=str(root))
     )
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    return server, pts.assign(level=scored["level"].to_numpy(), varied=scored["varied"].to_numpy())
+    return server, pts.assign(
+        level=scored["level"].to_numpy(),
+        varied=scored["varied"].to_numpy(),
+        rare=scored["rare"].to_numpy(),
+    )
 
 
 @pytest.fixture(scope="module")

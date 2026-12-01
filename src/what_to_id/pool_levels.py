@@ -22,6 +22,10 @@ record in record order (m the count of level 3), its place in its level by score
 record its place in the farthest-first order of its level and group (identify.parquet's
 ``varied``, 0 to show first), 65535 for none. Written only when identify.parquet has ``varied``.
 
+``pool-levels-rare.bin``: gzip of one uint8 per record (identify.parquet's ``rare``): 254 for a
+taxon with one verifiable BC record (any grade, ``bc_counts``) down to 0 at 1,000, 255 for none.
+Written only when identify.parquet has ``rare``.
+
 ``pool-levels-pct.bin``: gzip of one uint8 per level-3 record in record order, its percentile
 ceil(100 (r + 1) / m) for the rank r above (1 to 100), enough for level 3's Best x% count without
 the rank file.
@@ -105,6 +109,7 @@ NO_LOOK = 0xFFFF
 RANGE_NAME = "pool-levels-range.bin"
 RANK_NAME = "pool-levels-rank.bin"
 VARIED_NAME = "pool-levels-varied.bin"
+RARE_NAME = "pool-levels-rare.bin"
 FIT_NAME = "pool-levels-fit.bin"
 PCT_NAME = "pool-levels-pct.bin"
 TAXA_FR_NAME = "pool-taxa-fr.bin"
@@ -149,6 +154,11 @@ def pack_varied(varied: np.ndarray) -> bytes:
     """The gzipped varied file: per record its place in the farthest-first order, 65535 for none."""
     v = np.where((varied >= 0) & (varied < NO_LOOK), varied, NO_LOOK).astype("<u2")
     return gzip.compress(v.view(np.uint8).reshape(-1, 2).T.tobytes(), mtime=0)
+
+
+def pack_rare(rare: np.ndarray) -> bytes:
+    """The gzipped rarity file: one byte per record."""
+    return gzip.compress(rare.astype(np.uint8).tobytes(), mtime=0)
 
 
 def pack_pct(level: np.ndarray, score: np.ndarray) -> bytes:
@@ -478,6 +488,12 @@ def build(
         v[hit] = scored["varied"].to_numpy(np.int64)[at[hit]]
         varied = pack_varied(v)
     site_files.publish(site, "varied", VARIED_NAME, varied)
+    rare = None
+    if "rare" in scored:
+        r = np.full(len(ids), 255, np.uint8)
+        r[hit] = scored["rare"].to_numpy(np.uint8)[at[hit]]
+        rare = pack_rare(r)
+    site_files.publish(site, "rare", RARE_NAME, rare)
     site_files.publish(site, "range", RANGE_NAME, None)  # a stale one would no longer line up
     site_files.publish(site, "fit", FIT_NAME, None)
     far = None
