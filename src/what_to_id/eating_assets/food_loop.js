@@ -131,9 +131,10 @@ function taxon(n){var i=E.taxonId(n);return 'https://www.inaturalist.org/taxa/'+
 var QUALITY={needs_id:'Needs ID',research:'Research grade',casual:'Casual'};
 // a signed-in viewer posts an ID from an insect card, as Identify's Agree does (identify_inat.js); no oauth config (Food web) or no client: links only
 var IN=typeof IdentifyInat!=='undefined'&&EATING_CONFIG.oauth?IdentifyInat(EATING_CONFIG.oauth):null;
-// the taxon's iNaturalist id: from the data, else its exact name in /v1/taxa (the metaweb carries no ids)
+// the taxon's iNaturalist id: from the data, else its exact name in /v1/taxa (the metaweb carries no ids);
+// a name two active taxa share (a plant and an insect genus) posts nothing rather than guess
 function taxonOf(n){var i=E.taxonId(n);return i?Promise.resolve(+i):fetch(API+'taxa?is_active=true&q='+encodeURIComponent(n)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
-  .then(function(j){var t=(j.results||[]).filter(function(x){return x.name===n;})[0];if(!t)throw new Error('No taxon');return t.id;});}
+  .then(function(j){var t=(j.results||[]).filter(function(x){return x.name===n;});if(t.length!==1)throw new Error(t.length?'Shared name':'No taxon');return t[0].id;});}
 function post(text,obs,n,label){
   var b=E.el('button','post',text);b.type='button';b.setAttribute('aria-label',label);
   b.onclick=function(){b.disabled=true;b.textContent='Posting…';
