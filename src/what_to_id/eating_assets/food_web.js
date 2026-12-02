@@ -19,11 +19,13 @@ function top(side){
   if(!c.size)M.pairs.forEach(function(q){var n=q[side==='pred'?0:1];c.set(n,(c.get(n)||0)+1);});
   return Array.from(c.keys()).sort(function(a,b){return c.get(b)-c.get(a)||(a<b?-1:1);})[0]||null;
 }
+// a class or source change that leaves a named species with no photo gives way to the species that have some
+function repick(){var h=resolve(hash());if(h.q&&!L.left().length&&!document.querySelector('#cards li'))go({q:h.q});}
 // the question the hash asks with every blank or unknown taxon replaced: q, x, y as Latin names
 function resolve(h){
   var q=['eats','eaten','does'].indexOf(h.q)>=0?h.q:'',r={q:q};
   if(q==='eats'||q==='does')r.x=E.find(h.x,ALL)||L.best()||top('pred');
-  if(q==='eaten'||q==='does')r.y=E.find(h.y,ALL)||(q==='does'&&r.x&&(L.best(r.x)||(E.preys(r.x).filter(function(x){return !E.seen(r.x,x[1]);})[0]||E.preys(r.x)[0]||[])[1]))||top('prey');
+  if(q==='eaten'||q==='does')r.y=E.find(h.y,ALL)||(q==='does'&&r.x&&(L.best(r.x)||(E.preys(r.x).filter(function(x){return !E.seen(r.x,x[1]);})[0]||E.preys(r.x)[0]||[])[1]))||q==='eaten'&&L.best('','prey')||top('prey');
   return r;
 }
 // one rank per axis: species with a common name when there are enough, else species, else whatever the metaweb holds
@@ -210,9 +212,9 @@ Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
   if(C.page){$('kind').hidden=false;seg($('kind'),[['food-web.html','Predation','Predation: who eats whom'],['pollination.html','Pollination','Pollination: who visits flowers of what']],function(u){location.href=u;});ticked($('kind'),C.page);}
   seg($('modes'),MODES,function(q){go(q?{q:q}:{});});
   // the predator's class limits the cards; ticked() on the click too, as the hash does not change
-  seg($('classes'),L.CLASSES.map(function(c){return [c[0],c[1],c[0]?c[1]+' ('+c[0]+')':'Predators of any class'];}),function(c){L.setClass(c);ticked($('classes'),c);said();var h=resolve(hash());if(c&&h.x&&!E.inClass(h.x,c))go({q:h.q,y:h.q==='does'?'':h.y});});  // a predator outside the class gives way to one inside it
+  seg($('classes'),L.CLASSES.map(function(c){return [c[0],c[1],c[0]?c[1]+' ('+c[0]+')':'Predators of any class'];}),function(c){L.setClass(c);ticked($('classes'),c);said();repick();});
   // the source filter only means something with the model study's file
-  if(d[2]){$('sources').hidden=false;seg($('sources'),L.SOURCES,function(c){L.setSource(c);ticked($('sources'),c);study();});}
+  if(d[2]){$('sources').hidden=false;seg($('sources'),L.SOURCES,function(c){L.setSource(c);ticked($('sources'),c);study();repick();});}
   var tr=$('try');TRY.forEach(function(x){var h={};Object.keys(x[2]).forEach(function(k){h[k]=k==='q'?x[2][k]:E.find(x[2][k],ALL);});
     if(Object.keys(h).some(function(k){return !h[k];}))return;
     var b=el('button','chip');b.type='button';b.onclick=function(){go(h);};b.append(el('span',null,x[0]),el('em',null,x[1]));tr.append(b);$('tryw').hidden=false;});
