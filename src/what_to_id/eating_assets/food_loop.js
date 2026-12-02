@@ -22,7 +22,7 @@ var CLASSES=[['','All classes'],['Aves','Birds'],['Mammalia','Mammals'],['Reptil
     ['eggs','[P] is eating or handling eggs',['yes','unsure','no'],'eggs','Eggs'],['carrion','[P] is eating a dead animal it did not kill: a carcass, roadkill, scraps',['yes','unsure','no'],'carrion','Carrion']],
   // SHEET: the study's Apps Script web app (foodweb-sheet.gs), one row per model-study answer; it only appends, nothing is read back
   SHEET='https://script.google.com/macros/s/AKfycbx2YiInLT6cz0ja4k5KZxaq091f-AuaQbODLMmVfV02xA61o2KkvQ-QXP16ekD-OVrPGQ/exec',
-  KEY='wtid-loop',SHARED=10,FOOD=['eating','eats','ate','feeding','prey','caught','predation'],WEAK=['prey','caught'],OBS='https://www.inaturalist.org/observations/',API='https://api.inaturalist.org/v1/',TEN=10,W=(typeof EATING_CONFIG!=='undefined'&&EATING_CONFIG.words)||{},CAND=W.cand||'candidate observation',SHOW=8,$=function(id){return document.getElementById(id);};
+  KEY='wtid-loop',SHARED=10,COMMON=50,FOOD=['eating','eats','ate','feeding','prey','caught','predation'],WEAK=['prey','caught'],OBS='https://www.inaturalist.org/observations/',API='https://api.inaturalist.org/v1/',TEN=10,W=(typeof EATING_CONFIG!=='undefined'&&EATING_CONFIG.words)||{},CAND=W.cand||'candidate observation',SHOW=8,$=function(id){return document.getElementById(id);};
 // #record=<id> (a shared card): read before the page rewrites its hash, drawn first once it fits the question
 var WANT=+((/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1))||[])[1]||0);
 // #part=i/n (one link per annotator, 1-based): this reader only draws observations with id % n = i-1, so no photo goes to two of them; kept in localStorage
@@ -42,7 +42,16 @@ function study(c){return source(c.r)==='study';}
 function mix(id,salt){var n=id^salt;n=Math.imul(n^n>>>16,0x85ebca6b);n=Math.imul(n^n>>>13,0xc2b2ae35);return (n^n>>>16)>>>0;}
 // one photo in SHARED also goes to a second annotator, so their agreement can be measured at a tenth more work; every photo keeps its id % n owner
 function shared(id){return !!S.part&&S.part[1]>1&&mix(id,7)%SHARED===0;}
-function mine(id){if(!S.part)return true;var n=S.part[1],k=id%n,i=S.part[0]-1;return k===i||shared(id)&&(k+1+mix(id,11)%(n-1))%n===i;}
+// the common set: COMMON model-study photos every annotator answers first, to compare each one with all the others on the same photos
+var CS=null;
+function common(id){
+  if(!S.part||S.part[1]<2||!H)return false;
+  if(!CS)CS=new Set(Object.keys(H.obs).map(Number).sort(function(a,b){return mix(a,17)-mix(b,17)||a-b;}).slice(0,COMMON));
+  return CS.has(id);
+}
+// the export's overlap column: all for the common set, 1 for a photo shared with one other annotator
+function overlap(id){return common(id)?'all':shared(id)?1:'';}
+function mine(id){if(!S.part||common(id))return true;var n=S.part[1],k=id%n,i=S.part[0]-1;return k===i||shared(id)&&(k+1+mix(id,11)%(n-1))%n===i;}
 // food web and pollination share the marks, but each page keeps its own class filter
 function save(){S.by=S.by||{};S.by[location.pathname]=S.cls;try{localStorage.setItem(KEY,JSON.stringify({ann:S.ann,src:S.src,part:S.part,by:S.by}));}catch(e){}}
 function lc(s){return String(s||'').toLowerCase();}
@@ -180,7 +189,7 @@ function ranked(){
   // insect cards: narrow, then confirm, then the already identified
   var late=function(c){return H?(c.e.tier===4)*2-(source(c.r)==='study'):0;};
   // the model study alone is drawn in a fixed scrambled order: best first would show the model's confidence through the order
-  if(H&&S.src==='study')out.forEach(function(c){c.s=mix(c.r.o.id,3);});
+  if(H&&S.src==='study')out.forEach(function(c){c.s=mix(c.r.o.id,3)+(common(c.r.o.id)?4294967296:0);});  // the common set first
   return out.sort(function(a,b){return late(a)-late(b)||KINDS.indexOf(a.e.kind)-KINDS.indexOf(b.e.kind)||b.s-a.s||(a.r.o.on===b.r.o.on?a.r.o.id-b.r.o.id:b.r.o.on>a.r.o.on?1:-1);}).filter(function(c){return !one.has(c.r.o.id)&&one.add(c.r.o.id);});
 }
 function state(pred,prey){
@@ -275,7 +284,7 @@ function focus(i,quiet){
 function put(c,t,pred,prey){
   var a={v:verdict(t),st:t.slice(),on:new Date().toISOString().slice(0,10),ask:[c.e.pred,c.e.prey]};if(c.lab)a.lab=c.lab;if(pred){a.pred=pred;a.prey=prey;}
   var id=c.r.o.id;
-  if(study(c))a.out={observation_id:id,part:S.part?S.part.join('/'):'',shared:shared(id)?1:'',answer:a.v,is_predator:t[0],is_prey:t[1],is_eating:t[2],label:a.lab||'',
+  if(study(c))a.out={observation_id:id,part:S.part?S.part.join('/'):'',shared:overlap(id),answer:a.v,is_predator:t[0],is_prey:t[1],is_eating:t[2],label:a.lab||'',
     predator:a.pred||'',prey:a.prey||'',seconds:c.t0?Math.round((Date.now()-c.t0)/1000):'',saved_at:new Date().toISOString(),version:document.lastModified};
   S.ann[id]=a;save();status(c);change();next();meter();send(id);
 }
@@ -374,7 +383,7 @@ function shown(){return deck.length;}
 function csv(){
   var q=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';};
   return ['observation_id,url,predator,prey,answer,date,is_predator,is_prey,is_eating,label,model_p,shared'].concat(Object.keys(S.ann).map(function(i){var a=S.ann[i]||{};
-    return [i,OBS+i,a.pred,a.prey,a.v,a.on].concat(steps(a).length?steps(a):['','',''],a.lab,H&&H.obs[i]?H.obs[i].p:'',shared(+i)?1:'').map(q).join(',');})).join('\n')+'\n';
+    return [i,OBS+i,a.pred,a.prey,a.v,a.on].concat(steps(a).length?steps(a):['','',''],a.lab,H&&H.obs[i]?H.obs[i].p:'',overlap(+i)).map(q).join(',');})).join('\n')+'\n';
 }
 function exportCsv(){
   var u=URL.createObjectURL(new Blob([csv()],{type:'text/csv'})),a=E.el('a');a.href=u;a.download='food-web-annotations'+(S.part?'-part-'+S.part[0]+'-of-'+S.part[1]:'')+'.csv';document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},1000);

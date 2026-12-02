@@ -227,34 +227,39 @@ def _served(browser, tmp_path, monkeypatch, part=""):
     page.keyboard.press("2")
     row = page.evaluate("FoodLoop.csv()").strip().split("\n")[1]
     assert page.errors == []
-    marked = {int(row.split('"')[1]): row.endswith(',"1"')}
+    marked = {int(row.split('"')[1]): row.rsplit(",", 1)[1].strip('"')}
     return drawn + page.evaluate("FoodLoop.left()"), marked, page
 
 
-IDS = range(300, 360)
+IDS = range(300, 700)
 
 
 def test_the_model_study_is_served_in_a_fixed_order_that_hides_the_models_score(
     browser, tmp_path, monkeypatch
 ):
     first, _, page = _served(browser, tmp_path, monkeypatch)
-    assert page.inner_text("#cand") == "1 of 60 photos answered."  # counted after each answer
+    assert page.inner_text("#cand") == "1 of 400 photos answered."  # counted after each answer
     again = _served(browser, tmp_path, monkeypatch)[0]
     assert sorted(first) == list(IDS) and first == again
     down = sum(first[i] > first[i + 1] for i in range(len(first) - 1))  # best first: every step
-    assert 15 < down < 45
+    assert 150 < down < 250
 
 
-def test_a_shared_photo_goes_to_two_annotators_and_the_rest_to_one(browser, tmp_path, monkeypatch):
+def test_the_common_set_goes_to_all_a_shared_photo_to_two_and_the_rest_to_one(
+    browser, tmp_path, monkeypatch
+):
     parts = [_served(browser, tmp_path, monkeypatch, f"part={i}/3") for i in (1, 2, 3)]
-    ids = [set(p[0]) for p in parts]
+    ids = [p[0] for p in parts]
     times = {i: sum(i in s for s in ids) for i in IDS}
+    common = {i for i in IDS if times[i] == 3}
     shared = {i for i in IDS if times[i] == 2}
-    assert 2 <= len(shared) <= 12 and set(times.values()) == {1, 2}
+    assert len(common) == 50 and 15 <= len(shared) <= 60 and set(times.values()) == {1, 2, 3}
+    assert all(set(order[:50]) == common for order in ids)  # the common set comes first
     for n, mine in enumerate(ids):
-        assert {i for i in IDS if i % 3 == n} <= mine  # every photo keeps its owner
-    # the csv marks the card each part answered as shared or not
-    assert all(v == (i in shared) for p in parts for i, v in p[1].items())
+        assert {i for i in IDS if i % 3 == n} <= set(mine)  # every photo keeps its owner
+    # the csv marks the card each part answered: all, shared with one other, or neither
+    want = {**dict.fromkeys(shared, "1"), **dict.fromkeys(common, "all")}
+    assert all(v == want.get(i, "") for p in parts for i, v in p[1].items())
     # a part link is the annotator's page: no question, web or network
     page = parts[0][2]
     assert not page.locator(".st1, .st2, .st4").first.is_visible()
