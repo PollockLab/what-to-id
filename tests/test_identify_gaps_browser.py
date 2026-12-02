@@ -606,7 +606,8 @@ def test_a_level_1_records_at_risk_view_ignores_the_risk_weight(browser, site):
     views = []
     for pri in ("risk:100", "risk:5"):
         page = open_genus(browser, base, f"#lvl=3&conf=all&pri={pri}", [951, 1003])
-        page.goto(f"{base}/identify.html#lvl=1&risk=1&pri={pri}")
+        # mix=off: the two pages are two visitors, each with its own order of the top cards
+        page.goto(f"{base}/identify.html#lvl=1&risk=1&mix=off&pri={pri}")
         page.reload()
         page.wait_for_function("window.__identify && __identify.view()[1].length > 0")
         views.append(page.evaluate("__identify.view()[1]"))
@@ -664,4 +665,26 @@ def test_the_rarity_weight_alone_orders_the_cards_by_their_rarity(browser, site)
     )
     page.click("#sortb")
     assert page.is_visible("#pw-rare") and page.input_value("#pw-rare") == "100"
+    assert page.errors == []
+
+
+def test_mix_the_top_cards_is_on_by_default_kept_in_the_hash_and_hidden_under_an_exact_order(
+    browser, site
+):
+    base, _ = site
+    page = open_with(browser, base, "")
+    box = page.locator("#pmix")
+    assert box.is_checked() and "mix=" not in page.url
+    assert page.get_attribute("#pmix", "aria-describedby") == "pmixn"
+    box.evaluate("b => b.click()")
+    page.wait_for_function("location.hash.includes('mix=off')")
+    page.reload()
+    page.wait_for_function("window.__identify && document.querySelector('#pmix')")
+    assert not page.locator("#pmix").is_checked() and "mix=off" in page.url
+    page.evaluate("document.querySelector('#preset').click()")
+    page.wait_for_function("!location.hash.includes('mix=')")
+    assert page.locator("#pmix").is_checked()
+    for exact in ("&pri=none", "&base=old"):  # an exact order: nothing to mix
+        page = open_with(browser, base, exact)
+        assert page.evaluate("document.querySelector('.pmix').hidden && pmixn.hidden")
     assert page.errors == []

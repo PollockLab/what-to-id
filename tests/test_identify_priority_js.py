@@ -104,3 +104,44 @@ def test_the_radix_sort_gives_the_comparator_order_ties_included():
     out = subprocess.run([NODE], input=script, capture_output=True, text=True, check=True).stdout
     got = json.loads(out)
     assert len(got) == 49 and got == dict.fromkeys(got, True), got
+
+
+MIX = """
+const n = 1000, id = Uint32Array.from({length: n}, (_, i) => (i * 2654435761) >>> 0);
+const key = Uint16Array.from({length: n}, (_, i) => i < 600 ? 7 : 3);  // 600 cards lead
+const rows = () => [...Array(n).keys()];
+const draw = seed => { const r = rows(); return [IdentifyGaps.mix(r, key, id, seed), r]; };
+const [b, a] = draw(11), c = draw(11)[1], seeds = [...Array(30).keys()].map(s => draw(s + 1)[1]);
+let share = 0, pairs = 0;
+for (let i = 0; i < seeds.length; i++) for (let j = i + 1; j < seeds.length; j++, pairs++)
+  share += seeds[i].slice(0, 12).filter(x => seeds[j].slice(0, 12).includes(x)).length;
+const small = [...Array(47).keys()];
+console.log(JSON.stringify({
+  b, same: a.join() === c.join(), moved: a.slice(0, b).join() !== rows().slice(0, b).join(),
+  band: a.slice(0, b).sort((x, y) => x - y).join() === rows().slice(0, b).join(),
+  rest: a.slice(b).join() === rows().slice(b).join(), share: share / pairs,
+  group: IdentifyGaps.mix(rows().slice(560), key, id, 5),  // 40 cards lead, then another group
+  small: IdentifyGaps.mix(small, key, id, 5), kept: small.join() === [...Array(47).keys()].join(),
+  empty: IdentifyGaps.mix([], key, id, 5),
+}));
+"""
+
+
+def test_mix_reorders_only_the_top_band_of_the_leading_group_by_the_visitors_seed():
+    out = subprocess.run(
+        [NODE], input=SRC.read_text() + MIX, capture_output=True, text=True, check=True
+    ).stdout
+    got = json.loads(out)
+    share = got.pop("share")
+    assert got == {
+        "b": 120,  # a quarter of the group, 120 at most
+        "same": True,
+        "moved": True,
+        "band": True,
+        "rest": True,
+        "group": 0,  # a quarter of 40 cards would not fill a screen
+        "small": 0,
+        "kept": True,
+        "empty": 0,
+    }
+    assert share < 2  # two visitors' first 12 cards: 1.2 in common on average, not all 12

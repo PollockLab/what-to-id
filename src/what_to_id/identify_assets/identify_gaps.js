@@ -4,6 +4,8 @@
 // (1 - observer-days/30, 0 without data), At risk, Invasive and Out of range (0 or 1). The old pri values 0..3 read as 0, 33, 67, 100.
 // A link without pri= starts from the Blitz the gap preset; an old sort=conf or sort=gaps link keeps the tiered order it always had (the confidence band and the gap tier).
 // Presets are sets of weights. Ties go to the confidence order when base= is absent and a prioritizer is on, else to the base order (hash base=new|old|rand:<seed>).
+// The best cards of a level are put in the visitor's own order (mix, below): people who identify at the same time then start on different records. Hash mix=off keeps the exact order,
+// mix=<seed> pins one visitor's; without it the seed is the visitor's own, drawn once and kept in localStorage.
 // Gaps come from where-to-blitz's checklist layer (one 25 km PNG per group, read at run time) for every record of every level. A failed load leaves every gap at 0.
 // IdentifyGaps(ctx), ctx {P, groups (META.groups), keep(i) the records to read, pct(i) the place of a level 3 record in its level 0..1, band(i) 0..3,
 // hasRank(), conf(i,lv) and fine(i,lv) the tiered confidence score 0..3 and its finer order (higher better), cont(i,lv) the confidence 0..1, flag(i,inv) 1 at risk | 2 invasive, risk(i) 0..1 the level 3 record's expected at-risk value (the pri order),
@@ -11,7 +13,7 @@
 var IdentifyGaps=(function(){
 'use strict';
 var BASE='https://pollocklab.github.io/where-to-blitz/',DIR=BASE+'cluster_results/checklist/',RES='25000',ALL='All biodiversity',
-  KEYS=['conf','gap','risk','vary','rare','inv','out'],LEG=[0,33,67,100],DEFAULT={conf:40,gap:100,risk:60,vary:40,rare:0,inv:0,out:0},LEGACY={conf:1,gap:1,risk:0,vary:0,rare:0,inv:0,out:0},VCAP=20000,NORARE=255,LIT0=30,
+  KEYS=['conf','gap','risk','vary','rare','inv','out'],LEG=[0,33,67,100],DEFAULT={conf:40,gap:100,risk:60,vary:40,rare:0,inv:0,out:0},LEGACY={conf:1,gap:1,risk:0,vary:0,rare:0,inv:0,out:0},VCAP=20000,NORARE=255,LIT0=30,BAND=120,MK='wtid-mix',
   NAMES={conf:['Level order','level order'],gap:['Survey gap','biggest survey gaps'],risk:['At risk','at-risk species'],inv:['Introduced','introduced species'],
     out:['Out of range','records out of range'],vary:['Variety','most varied'],rare:['Rarity','rarest']},
   EXPLAIN={conf:'level-order',gap:'survey-days'},
@@ -68,11 +70,29 @@ function rsort(ord,o){
   for(k=0;k<m;k++)w[k]=o.key[ord[k]];if(!asc())pass(0);
   t=ord.slice();for(k=0;k<m;k++)ord[k]=t[p[k]];
 }
-// the state in the hash: top (conf=), gap (gap=), w (pri=, else the Blitz the gap weights), base and seed (base=). legacy: an old sort= link, so w holds the old 0..3 levels.
+// The visitor's own order of the best cards. rows is a level's cards, best first: the first b of its leading group of the level's order (a quarter of the group, BAND at most)
+// are put in an order drawn from seed, so every visitor's first cards come from the same top band and differ. Returns b, 0 when the band would not fill a screen and nothing moved.
+function mix(rows,key,id,seed){
+  var m=1,b,o={id:id,seed:seed};
+  while(m<rows.length&&key[rows[m]]===key[rows[0]])m++;
+  if(!rows.length||(b=Math.min(BAND,m>>2))<12)return 0;
+  var top=rows.slice(0,b).sort(function(x,y){return rnd(o,x)-rnd(o,y)||x-y;});
+  for(m=0;m<b;m++)rows[m]=top[m];
+  return b;
+}
+// the visitor's own seed for mix: drawn once, kept in localStorage (a private window draws one a visit)
+var OWN=0;
+function own(){
+  if(OWN)return OWN;
+  try{OWN=Math.floor(+localStorage.getItem(MK));}catch(e){}
+  if(!(OWN>0)){OWN=1+Math.floor(Math.random()*1e6);try{localStorage.setItem(MK,OWN);}catch(e){}}
+  return OWN;
+}
+// the state in the hash: top (conf=), gap (gap=), w (pri=, else the Blitz the gap weights), base and seed (base=), mix and pin (mix=off, mix=<seed>). legacy: an old sort= link, so w holds the old 0..3 levels.
 function read(){
   var h=location.hash.slice(1),w=Object.assign({},DEFAULT),legacy=false;
   function m(k){var r=new RegExp('(?:^|&)'+k+'=([^&]*)').exec(h);return r?decodeURIComponent(r[1]):null;}
-  var c=m('conf'),g=m('gap'),p=m('pri'),s=m('sort'),b=m('base'),top=c==='all'?100:Math.round(+c);
+  var c=m('conf'),g=m('gap'),p=m('pri'),s=m('sort'),b=m('base'),x=m('mix'),top=c==='all'?100:Math.round(+c);
   if(p!=null){
     var v={};legacy=false;
     KEYS.forEach(function(k){w[k]=0;});
@@ -86,14 +106,15 @@ function read(){
   var bm=b&&/^(?:(new|old|var)|rand:(\d+))$/.exec(b),gm=g&&/^(\d+)(?:-(\d+))?$/.exec(g),gap=null;
   if(gm){var lo=gm[2]==null?0:+gm[1],hi=Math.min(LIT0,gm[2]==null?+gm[1]:+gm[2]);if(lo>hi)lo=hi;gap=lo===0&&hi>=LIT0?null:[lo,hi];}
   return {top:top>=1&&top<=100?top:5,gap:gap,w:w,legacy:legacy,sort:p==null?s:null,
-    base:bm?bm[1]||'rand':'new',seed:bm&&bm[2]?+bm[2]:1,explicit:!!bm};
+    base:bm?bm[1]||'rand':'new',seed:bm&&bm[2]?+bm[2]:1,explicit:!!bm,mix:x!=='off',pin:/^[1-9]\d{0,8}$/.test(x||'')?+x:0};
 }
 var F=function(ctx){
   var P=ctx.P,st=read(),state='load',settle,ready=new Promise(function(r){settle=r;}),tier=null,days=null,names=null,LIT=LIT0,UI=null,T=0,BUF=null;
   function alloff(){return !KEYS.some(function(k){return st.w[k]>0;});}
   function disp(k){return st.legacy?LEG[st.w[k]]:st.w[k];}  // the weight as the sliders show it, 0..100
   function toNew(){if(st.legacy){KEYS.forEach(function(k){st.w[k]=disp(k);});st.legacy=false;st.sort=null;}}  // a touched slider leaves the old tiered order
-  function isdef(){return st.top===5&&st.gap==null&&!st.explicit&&!st.legacy&&KEYS.every(function(k){return st.w[k]===DEFAULT[k];});}
+  function exact(){return st.explicit||st.legacy||alloff();}  // an order mix leaves as it is: a chosen Then order, an old sort= link, every prioritizer off
+  function isdef(){return st.top===5&&st.gap==null&&!st.explicit&&!st.legacy&&st.mix&&!st.pin&&KEYS.every(function(k){return st.w[k]===DEFAULT[k];});}
   // the preset the weights are, null for Custom
   function preset(){
     var hit=PRESETS.filter(function(x){return !st.legacy&&KEYS.every(function(k){return st.w[k]===(x[2][k]||0);})&&(!x[3]||st.base===x[3]);})[0];
@@ -123,12 +144,13 @@ var F=function(ctx){
   }
   // the hash holds only what differs from the defaults; a legacy link keeps its sort= and its tiers until a weight is touched (pri= values under 4 would read as the old levels, so they are written as 4)
   function hash(){
-    var t=location.hash.slice(1).split('&').filter(function(x){return x&&!/^(sort|conf|gap|pri|base)=/.test(x);});
+    var t=location.hash.slice(1).split('&').filter(function(x){return x&&!/^(sort|conf|gap|pri|base|mix)=/.test(x);});
     if(st.top!==5)t.push('conf='+(st.top===100?'all':st.top));
     if(st.gap)t.push('gap='+st.gap[0]+'-'+st.gap[1]);
     if(st.legacy){if(st.sort)t.push('sort='+st.sort);}
     else if(!KEYS.every(function(k){return st.w[k]===DEFAULT[k];}))t.push('pri='+(alloff()?'none':KEYS.filter(function(k){return st.w[k];}).map(function(k){return k+':'+Math.max(4,st.w[k]);}).join(',')));
     if(st.explicit)t.push('base='+(st.base==='rand'?'rand:'+st.seed:st.base));
+    if(!st.mix)t.push('mix=off');else if(st.pin)t.push('mix='+st.pin);
     history.replaceState(null,'','#'+t.join('&'));
   }
   // the hash at once, the redraw after wait ms (a slider drags on without redrawing every step)
@@ -202,8 +224,11 @@ var F=function(ctx){
     [['new','newest'],['old','oldest'],['rand','random'],['var','most varied']].forEach(function(x){if(x[0]==='var'&&!ctx.mayVary())return;var op=el('option',null,x[1]);op.value=x[0];bs.appendChild(op);});
     bs.onchange=function(){st.base=bs.value;st.explicit=true;if(st.base==='rand')st.seed=1+Math.floor(Math.random()*1e6);change();};
     sh.onclick=function(){st.seed=1+Math.floor(Math.random()*1e6);change();};
-    rs.onclick=function(){st=Object.assign(read(),{top:5,gap:null,w:Object.assign({},DEFAULT),legacy:false,sort:null,base:'new',explicit:false});change();};
+    rs.onclick=function(){st=Object.assign(read(),{top:5,gap:null,w:Object.assign({},DEFAULT),legacy:false,sort:null,base:'new',explicit:false,mix:true,pin:0});change();};
     br.append(bl,bs,sh);
+    var mx=el('input'),ml=el('label','pmix'),mn=el('p','pnote','You get your own order of the best cards, so people identifying at the same time start on different records.');
+    mx.type='checkbox';mx.id='pmix';mn.id='pmixn';mx.setAttribute('aria-describedby',mn.id);ml.append(mx,'Mix the top cards');
+    mx.onchange=function(){st.mix=mx.checked;st.pin=0;change();};
     var top=slider('ptop',1,100,'Best','best-match'),dual=el('div','prow2 pdl'),dl=el('span'),gv=el('b'),lo=el('input'),hi=el('input'),box2=el('div','pdual'),cap=el('div','pcap');
     top.input.oninput=function(){st.top=+top.input.value;change(150);};
     dl.textContent='Survey days';dl.dataset.explain='survey-days';
@@ -215,8 +240,8 @@ var F=function(ctx){
     box2.append(lo,hi);cap.append(el('span',null,'none'),el('span',null,'enough'));dual.append(dl,gv,box2,cap);
     var fl=el('div','pgrp');fl.append(top.row,dual);
     var hr=el('hr');
-    o.append(pre,sum,box,live,br,hr,fl);
-    (UI={sum:sum,chips:chips,rows:rows,grips:grips,drop:drop,live:live,box:box,ins:ins,outs:outs,bars:bars,top:top,lo:lo,hi:hi,gv:gv,base:bs,shuffle:sh,reset:rs,hold:false});
+    o.append(pre,sum,box,live,br,ml,mn,hr,fl);
+    (UI={sum:sum,chips:chips,rows:rows,grips:grips,drop:drop,live:live,box:box,ins:ins,outs:outs,bars:bars,top:top,lo:lo,hi:hi,gv:gv,base:bs,shuffle:sh,reset:rs,mix:mx,mixl:ml,mixn:mn,hold:false});
     var ft=$('pfoot');if(ft)ft.prepend(rs);
   }
   function show(){KEYS.forEach(function(k){var v=disp(k);UI.ins[k].value=v;UI.outs[k].textContent=v?v+'%':'off';UI.bars[k].style.width=v+'%';
@@ -299,6 +324,8 @@ var F=function(ctx){
       if(fine){fn=BUF[1];for(k=0;k<ord.length;k++){i=ord[k];fn[i]=ctx.fine(i,lv);}}
       rsort(ord,{key:key,score:sc,fine:fn,base:st.base==='var'&&!ctx.hasVaried()?'new':st.base,seed:st.seed,id:P.id,varied:st.base==='var'?ctx.varied():null});
     },
+    // rows (a level's cards, best first, after the per-species cut) with its top band in the visitor's own order; 0 when the order is exact or mix is off
+    mix:function(rows,key){return st.mix&&!exact()?mix(rows,key,P.id,st.pin||own()):0;},
     // the gap badge of a record in a gap, else null: the badge keeps the cells with that many days or fewer, the arrow opens where-to-blitz at the cell
     badge:function(i){
       var t=tier?tier[i]:0;
@@ -334,6 +361,7 @@ var F=function(ctx){
       show();if(!UI.hold)order();labels();
       PRESETS.forEach(function(x){if(UI.chips[x[0]])UI.chips[x[0]].setAttribute('aria-pressed',String(pr===x[0]));});
       UI.base.value=st.base;UI.shuffle.hidden=st.base!=='rand';UI.reset.hidden=isdef();
+      UI.mix.checked=st.mix;UI.mixl.hidden=UI.mixn.hidden=exact();
       UI.sum.hidden=!!pr;
       UI.sum.textContent=summary(lv)+(state==='load'&&(st.w.gap||st.gap)?' (reading the where-to-blitz checklist…)':
         state==='failed'?'. The where-to-blitz checklist did not load, so gaps are ignored.':'');
@@ -343,7 +371,7 @@ var F=function(ctx){
     }
   };
 };
-F.compare=compare;F.rsort=rsort;
+F.compare=compare;F.rsort=rsort;F.mix=mix;
 F.label=function(){var t=read().top;return t<100?'Best '+t+'%':'';};  // the hash's cut, before the records (and the instance) land
 return F;
 })();
