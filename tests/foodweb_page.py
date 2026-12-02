@@ -126,15 +126,21 @@ ALL_SOURCES = (
 )
 
 
+def sheet(page, route):
+    """A stand-in for the study's Apps Script: a POST is a row, a GET the queue's state."""
+    if route.request.method == "GET":
+        return route.fulfill(json=page.queue, headers={"access-control-allow-origin": "*"})
+    page.rows.append(json.loads(route.request.post_data))
+    route.fulfill(body="ok")
+
+
 def open_page(browser, url, init=None, study=False):
     page = browser.new_page()
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.rows = []  # what the page posts to the study's Sheet; never the real one
-    page.route(
-        "https://script.google.com/**",
-        lambda r: (page.rows.append(json.loads(r.request.post_data)), r.fulfill(body="ok")),
-    )
+    page.queue = {"done": [], "more": []}  # what the Sheet's GET says
+    page.route("https://script.google.com/**", lambda r: sheet(page, r))
     if not study:
         page.add_init_script(ALL_SOURCES)
     if init:

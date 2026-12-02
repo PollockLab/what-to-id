@@ -6,7 +6,7 @@ import pytest
 
 from . import foodweb_page
 from . import test_embeddings_browser as eb
-from .foodweb_page import build_site, open_page
+from .foodweb_page import build_site, open_page, sheet
 
 browser = eb.browser
 HASH = "#q=eats&x=Strix varia"
@@ -108,7 +108,9 @@ def test_key_6_saves_carrion_with_its_label_in_the_csv(browser, tmp_path, monkey
     rows = page.evaluate("FoodLoop.csv()").strip().split("\n")
     assert rows[0].endswith(",is_eating,label,model_p,shared")
     assert rows[1].startswith('"1",')
-    assert rows[1].endswith('"yes","unsure","no","carrion","0.99",""')
+    assert rows[1].endswith(
+        '"yes","unsure","no","carrion","0.99","all"'
+    )  # one study photo: the common set
     assert page.errors == []
 
 
@@ -134,10 +136,7 @@ def test_an_unsent_answer_says_so_and_is_sent_on_the_next_visit(browser, tmp_pat
         "document.querySelector('#cards li .sum').textContent.includes('Not sent yet')"
     )
     page.unroute("https://script.google.com/**")
-    page.route(
-        "https://script.google.com/**",
-        lambda r: (page.rows.append(json.loads(r.request.post_data)), r.fulfill(body="ok")),
-    )
+    page.route("https://script.google.com/**", lambda r: sheet(page, r))
     page.reload()
     page.wait_for_function("!JSON.parse(localStorage.getItem('wtid-loop')).ann[1].out")
     assert [r["label"] for r in page.rows] == ["not_eating"]
@@ -239,10 +238,48 @@ def test_the_model_study_is_served_in_a_fixed_order_that_hides_the_models_score(
 ):
     first, _, page = _served(browser, tmp_path, monkeypatch)
     assert page.inner_text("#cand") == "1 of 400 photos answered."  # counted after each answer
-    again = _served(browser, tmp_path, monkeypatch)[0]
-    assert sorted(first) == list(IDS) and first == again
-    down = sum(first[i] > first[i + 1] for i in range(len(first) - 1))  # best first: every step
-    assert 150 < down < 250
+    assert sorted(first) == list(IDS)
+    for order in (first, _served(browser, tmp_path, monkeypatch, "part=1/1")[0]):
+        down = sum(order[i] > order[i + 1] for i in range(len(order) - 1))  # best first: all
+        assert 150 < down < 250
+    page.reload()  # the same browser keeps its order
+    page.wait_for_selector("#cards li")
+    drawn = page.locator("#cards li > figure > a").evaluate_all(
+        "a => a.map(x => +x.href.split('/').pop())"
+    )
+    assert drawn + page.evaluate("FoodLoop.left()") == first[1:]
+
+
+def test_the_shared_queue_skips_done_photos_and_asks_unclear_ones_again(
+    browser, tmp_path, monkeypatch
+):
+    order = _served(browser, tmp_path, monkeypatch)[0]
+    common, rest = order[:50], order[50:]
+    done, more = rest[:100], rest[-5:]
+
+    def queued(page):
+        page.queue = {"done": done + common[:3], "more": more}
+        page.reload()
+        page.wait_for_selector("#cards li")
+        drawn = page.locator("#cards li > figure > a").evaluate_all(
+            "a => a.map(x => +x.href.split('/').pop())"
+        )
+        return drawn + page.evaluate("FoodLoop.left()")
+
+    page = _served(browser, tmp_path, monkeypatch)[2]
+    got = queued(page)
+    answered = {int(i) for i in page.evaluate("Object.keys(FoodLoop.S.ann)")}
+    assert not set(done) & set(got) and len(answered) == 1
+    assert set(got[:49]) == set(common) - answered  # the common set stays, and comes first
+    assert set(got[49:54]) == set(more)  # then the photos wanting another answer
+    page.fill("#who", "Ada")
+    page.press("#who", "Tab")
+    page.locator("#cards li").first.click()
+    page.keyboard.press("2")
+    page.wait_for_function("document.querySelector('#cards li .sum').textContent.endsWith('Sent')")
+    row = page.rows[-1]
+    assert row["name"] == "Ada" and len(row["annotator"]) == 8 and row["part"] == ""
+    assert page.errors == []
 
 
 def test_the_common_set_goes_to_all_a_shared_photo_to_two_and_the_rest_to_one(
