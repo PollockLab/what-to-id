@@ -52,7 +52,8 @@ def test_a_part_link_draws_only_that_annotators_share(browser, base):
     ids = page.locator("#cards li > figure > a").evaluate_all(
         "a => a.map(x => +x.href.split('/').pop())"
     )
-    assert ids and all(i % 2 == 1 for i in ids)
+    odd = [i for i in ids if i % 2]  # an even id here is a photo shared with part 1
+    assert odd and len(odd) > len(ids) - len(odd)
     assert page.locator("#cand").inner_text().startswith("Your share: part 2 of 2.")
     assert page.errors == []
 
@@ -105,8 +106,9 @@ def test_key_6_saves_carrion_with_its_label_in_the_csv(browser, tmp_path, monkey
     page = _study_page(browser, tmp_path, monkeypatch)
     page.keyboard.press("6")
     rows = page.evaluate("FoodLoop.csv()").strip().split("\n")
-    assert rows[0].endswith(",is_eating,label,model_p")
-    assert rows[1].endswith('"yes","unsure","no","carrion","0.99"') and rows[1].startswith('"1",')
+    assert rows[0].endswith(",is_eating,label,model_p,shared")
+    assert rows[1].startswith('"1",')
+    assert rows[1].endswith('"yes","unsure","no","carrion","0.99",""')
     assert page.errors == []
 
 
@@ -174,3 +176,55 @@ def test_a_class_with_no_study_photos_names_the_filter_not_a_finish(browser, tmp
     assert page.locator("#qf summary").inner_text().endswith("Insects")
     assert page.inner_text("#cand").startswith("No photos left for this question.")
     assert page.errors == []
+
+
+def _served(browser, tmp_path, monkeypatch, part=""):
+    """The model study ids in the order this reader gets them, and the ones its csv marks shared."""
+    obs = json.loads(json.dumps(foodweb_page.OBS))
+    model = {k: v for k, v in obs["obs"][0].items() if k != "f"}
+    obs["obs"] = [{**model, "id": i, "k": "model"} for i in IDS]
+    monkeypatch.setattr(foodweb_page, "OBS", obs)
+    monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
+    hints = {str(i): {"p": i / 1000, "prey": []} for i in IDS}  # best first is the highest id down
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": hints})
+    page = open_page(browser, next(build_site(tmp_path)) + "#" + part, study=True)
+    page.wait_for_selector("#cards li")
+    drawn = page.locator("#cards li > figure > a").evaluate_all(
+        "a => a.map(x => +x.href.split('/').pop())"
+    )
+    page.keyboard.press("2")
+    row = page.evaluate("FoodLoop.csv()").strip().split("\n")[1]
+    assert page.errors == []
+    marked = {int(row.split('"')[1]): row.endswith(',"1"')}
+    return drawn + page.evaluate("FoodLoop.left()"), marked, page
+
+
+IDS = range(300, 360)
+
+
+def test_the_model_study_is_served_in_a_fixed_order_that_hides_the_models_score(
+    browser, tmp_path, monkeypatch
+):
+    first, _, page = _served(browser, tmp_path, monkeypatch)
+    assert page.inner_text("#cand") == "1 of 60 photos answered."  # counted after each answer
+    again = _served(browser, tmp_path, monkeypatch)[0]
+    assert sorted(first) == list(IDS) and first == again
+    down = sum(first[i] > first[i + 1] for i in range(len(first) - 1))  # best first: every step
+    assert 15 < down < 45
+
+
+def test_a_shared_photo_goes_to_two_annotators_and_the_rest_to_one(browser, tmp_path, monkeypatch):
+    parts = [_served(browser, tmp_path, monkeypatch, f"part={i}/3") for i in (1, 2, 3)]
+    ids = [set(p[0]) for p in parts]
+    times = {i: sum(i in s for s in ids) for i in IDS}
+    shared = {i for i in IDS if times[i] == 2}
+    assert 2 <= len(shared) <= 12 and set(times.values()) == {1, 2}
+    for n, mine in enumerate(ids):
+        assert {i for i in IDS if i % 3 == n} <= mine  # every photo keeps its owner
+    # the csv marks the card each part answered as shared or not
+    assert all(v == (i in shared) for p in parts for i, v in p[1].items())
+    # a part link is the annotator's page: no question, web or network
+    page = parts[0][2]
+    assert not page.locator(".st1, .st2, .st4").first.is_visible()
+    assert page.locator("#export").is_visible()
+    assert "of 3." in page.locator("#cand").inner_text()

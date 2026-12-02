@@ -47,21 +47,23 @@ def test_the_class_filter_narrows_the_candidates_and_the_drawn_cards(browser, ba
     assert checked(page) == "Predators of any class"
     assert page.get_by_role("radiogroup", name="Predator class").get_by_role("radio").count() == 6
     page.get_by_role("radio", name="Predators of any class").click()
-    assert page.inner_text("#cand").startswith("19 candidate observations")
+    assert page.inner_text("#cand").startswith("9 candidate observations")  # 19, ten already drawn
     page.get_by_role("radio", name="Mammals (Mammalia)").click()
-    assert page.inner_text("#cand").startswith("3 candidate observations")
-    page.click("#draw")
+    page.wait_for_function(
+        "document.querySelectorAll('#cards li').length==3"
+    )  # drawn without a click
     cards = page.locator("#cards li .pair").all_inner_texts()
     assert len(cards) == 3 and all(c.startswith("Red Fox") for c in cards)
     page.get_by_role("radio", name="Birds (Aves)").click()
-    assert page.inner_text("#cand").startswith("16 candidate observations")
+    page.wait_for_function("document.querySelectorAll('#cards li').length==10")
+    assert page.inner_text("#cand").startswith("6 candidate observations")  # 16, ten already drawn
     page.click("#draw")
     assert all(
         c.startswith("Barred Owl") for c in page.locator("#cards li .pair").all_inner_texts()
     )
     page.get_by_role("radio", name="Reptiles (Reptilia)").click()
-    assert page.inner_text("#cand") == "No more observations for this question."
-    assert page.locator("#draw").is_disabled() and page.errors == []
+    assert page.inner_text("#cand").startswith("No photo for this question yet.")
+    assert page.locator("#draw").is_hidden() and page.errors == []
 
 
 def test_the_class_filter_is_a_keyboard_radiogroup_and_is_remembered(browser, base):
@@ -70,7 +72,7 @@ def test_the_class_filter_is_a_keyboard_radiogroup_and_is_remembered(browser, ba
     page.keyboard.press("ArrowRight")
     page.keyboard.press("ArrowRight")
     assert checked(page) == "Mammals (Mammalia)" and page.locator("#cards li").count() == 0
-    assert page.inner_text("#cand") == "No more observations for this question."
+    assert page.inner_text("#cand").startswith("No photo for this question yet.")
     page.reload()
     page.wait_for_function("window.__food && window.__text")
     assert checked(page) == "Mammals (Mammalia)"
@@ -100,7 +102,7 @@ def test_marks_saved_before_the_three_checks_still_load(browser, base):
 
 def test_the_four_options_save_the_three_checks_and_only_eating_shows_it(browser, base):
     page = open_page(browser, base + "#q=eats&x=Strix varia")
-    while page.locator("#draw").is_enabled():
+    while page.locator("#draw").is_visible():
         page.click("#draw")
     card = page.locator("#cards li", has_text="Description mentions “myodes”")
     assert card.locator(".ask").inner_text() == "Is Barred Owl eating Myodes?"
@@ -128,7 +130,7 @@ def test_the_four_options_save_the_three_checks_and_only_eating_shows_it(browser
     with page.expect_download() as d:
         page.click("#export")
     line = [r for r in Path(d.value.path()).read_text().splitlines() if r.startswith('"502"')][0]
-    assert line.endswith('"yes","yes","yes","",""') and page.errors == []
+    assert line.endswith('"yes","yes","yes","","",""') and page.errors == []
 
 
 def test_keys_1_to_4_answer_the_current_card_with_one_press(browser, base):
