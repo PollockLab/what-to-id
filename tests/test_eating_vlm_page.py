@@ -112,6 +112,38 @@ def test_key_6_saves_carrion_with_its_label_in_the_csv(browser, tmp_path, monkey
     assert page.errors == []
 
 
+def test_a_study_answer_posts_its_row_to_the_sheet_and_the_card_says_sent(
+    browser, tmp_path, monkeypatch
+):
+    page = _study_page(browser, tmp_path, monkeypatch)
+    page.keyboard.press("6")
+    page.wait_for_function("document.querySelector('#cards li .sum').textContent.endsWith('Sent')")
+    (row,) = page.rows
+    assert row["observation_id"] == 1 and row["label"] == "carrion" and row["answer"] == "no"
+    assert [row["is_predator"], row["is_prey"], row["is_eating"]] == ["yes", "unsure", "no"]
+    assert isinstance(row["seconds"], int) and row["version"] and row["saved_at"]
+    assert page.errors == []
+
+
+def test_an_unsent_answer_says_so_and_is_sent_on_the_next_visit(browser, tmp_path, monkeypatch):
+    page = _study_page(browser, tmp_path, monkeypatch)
+    page.unroute("https://script.google.com/**")
+    page.route("https://script.google.com/**", lambda r: r.abort())
+    page.keyboard.press("2")
+    page.wait_for_function(
+        "document.querySelector('#cards li .sum').textContent.includes('Not sent yet')"
+    )
+    page.unroute("https://script.google.com/**")
+    page.route(
+        "https://script.google.com/**",
+        lambda r: (page.rows.append(json.loads(r.request.post_data)), r.fulfill(body="ok")),
+    )
+    page.reload()
+    page.wait_for_function("!JSON.parse(localStorage.getItem('wtid-loop')).ann[1].out")
+    assert [r["label"] for r in page.rows] == ["not_eating"]
+    assert page.errors == []
+
+
 def test_key_4_on_a_study_card_opens_the_picker_with_no_guess(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
     page.keyboard.press("4")
