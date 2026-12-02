@@ -130,6 +130,11 @@ def open_page(browser, url, init=None, study=False):
     page = browser.new_page()
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.rows = []  # what the page posts to the study's Sheet; never the real one
+    page.route(
+        "https://script.google.com/**",
+        lambda r: (page.rows.append(json.loads(r.request.post_data)), r.fulfill(body="ok")),
+    )
     if not study:
         page.add_init_script(ALL_SOURCES)
     if init:

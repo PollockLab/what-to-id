@@ -1,7 +1,7 @@
 // The evidence search of the Food web page: shows the most promising BC observations for the question ten at a time, each with the
 // pair it may show and why it was drawn, and the reader answers one question with four options (keys 1-4: not this predator, not eating,
 // can't tell, eating), saved as the three checks (predator, prey, eating) the export has. Annotations,
-// the annotations live in localStorage only (one key, read defensively); nothing goes to iNaturalist.
+// the annotations live in localStorage (one key, read defensively); model-study answers also go to the study's Sheet, nothing goes to iNaturalist.
 // The next ten come when the last card is answered, or on More photos.
 // Rank = the pair's p in the metaweb x the evidence: 4 the field names the pair, 3 it names a coarse ancestor of one animal, 2 the
 // description, tags or field text mention a candidate (common or Latin name), 1 they only talk about food (a text hit then names no prey) or the field is empty.
@@ -20,6 +20,8 @@ var CLASSES=[['','All classes'],['Aves','Birds'],['Mammalia','Mammals'],['Reptil
   STUDY=[['no [P] in the photo','or the animal shown is a different species, or you cannot tell whether it is a [P]',['no','unsure','unsure'],'no_predator','Predator not here'],['[P] is not eating','it is there, but resting, hunting, feeding on plants, or near other animals without contact',['yes','yes','no'],'not_eating','Not eating'],
     ['cannot tell','[P] is there, but the photo cannot show whether it is eating prey: too far, blurred, cropped or hidden, or the prey is only inferred (a bulge, a bloody mouth)',['unsure','unsure','unsure'],'cannot_tell','Cannot tell'],['[P] is eating prey','holding, carrying, killing or swallowing an animal; then name the prey',['yes','yes','yes'],'eating_prey','Eating'],
     ['eggs','[P] is eating or handling eggs',['yes','unsure','no'],'eggs','Eggs'],['carrion','[P] is eating a dead animal it did not kill: a carcass, roadkill, scraps',['yes','unsure','no'],'carrion','Carrion']],
+  // SHEET: the study's Apps Script web app (foodweb-sheet.gs), one row per model-study answer; it only appends, nothing is read back
+  SHEET='https://script.google.com/macros/s/AKfycbx2YiInLT6cz0ja4k5KZxaq091f-AuaQbODLMmVfV02xA61o2KkvQ-QXP16ekD-OVrPGQ/exec',
   KEY='wtid-loop',SHARED=10,FOOD=['eating','eats','ate','feeding','prey','caught','predation'],WEAK=['prey','caught'],OBS='https://www.inaturalist.org/observations/',API='https://api.inaturalist.org/v1/',TEN=10,W=(typeof EATING_CONFIG!=='undefined'&&EATING_CONFIG.words)||{},CAND=W.cand||'candidate observation',SHOW=8,$=function(id){return document.getElementById(id);};
 // #record=<id> (a shared card): read before the page rewrites its hash, drawn first once it fits the question
 var WANT=+((/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1))||[])[1]||0);
@@ -258,7 +260,7 @@ function question(c){return study(c)?'Is '+E.label(c.e.pred)+' ('+c.e.pred+') ea
 function status(c){
   var a=S.ann[c.r.o.id],li=c.li,s=li.querySelector('.res'),busy=!li.querySelector('.which').hidden,got=busy?c.ans:steps(a);
   li.querySelector('.ask').textContent=a&&!busy?'':question(c);
-  li.querySelector('.sum').textContent=got.map(function(x,i){return STEPS[i]+': '+SAY[x];}).join(' · ');
+  li.querySelector('.sum').textContent=got.map(function(x,i){return STEPS[i]+': '+SAY[x];}).join(' · ')+(!a||busy?'':a.out?' · Not sent yet, retried on your next visit':a.sent?' · Sent':'');
   s.textContent=!a||busy?'':a.v==='yes'?'Shows it'+(a.pred&&a.prey?': '+pairText({pred:a.pred,prey:a.prey,tier:4}).replace(' eats ',' eating '):''):a.lab==='eggs'?'Eggs':a.lab==='carrion'?'Carrion':a.v==='no'?'Not visible':'Can’t tell';
   li.classList.toggle('done',!!a);
   var h=li.querySelector('.hand'),y=!!a&&!busy&&a.v==='yes'&&!!a.pred&&!!a.prey;h.hidden=!y;li.querySelector('a.open').hidden=y;  // one link to the observation: the hand-off, else the plain one
@@ -267,12 +269,23 @@ function status(c){
 }
 function next(){for(var k=1;k<=deck.length;k++){var i=(cur+k)%deck.length;if(!S.ann[deck[i].r.o.id]){focus(i);return;}}draw();}
 function focus(i,quiet){
-  cur=i;deck.forEach(function(c,j){c.li.classList.toggle('cur',j===i);});
+  cur=i;deck.forEach(function(c,j){c.li.classList.toggle('cur',j===i);});if(deck[i])deck[i].t0=deck[i].t0||Date.now();
   if(deck[i]&&!quiet)deck[i].li.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 }
 function put(c,t,pred,prey){
   var a={v:verdict(t),st:t.slice(),on:new Date().toISOString().slice(0,10),ask:[c.e.pred,c.e.prey]};if(c.lab)a.lab=c.lab;if(pred){a.pred=pred;a.prey=prey;}
-  S.ann[c.r.o.id]=a;save();status(c);change();next();meter();
+  var id=c.r.o.id;
+  if(study(c))a.out={observation_id:id,part:S.part?S.part.join('/'):'',shared:shared(id)?1:'',answer:a.v,is_predator:t[0],is_prey:t[1],is_eating:t[2],label:a.lab||'',
+    predator:a.pred||'',prey:a.prey||'',seconds:c.t0?Math.round((Date.now()-c.t0)/1000):'',saved_at:new Date().toISOString(),version:document.lastModified};
+  S.ann[id]=a;save();status(c);change();next();meter();send(id);
+}
+// posts a study answer's row to the Sheet; it stays in a.out (localStorage) until the post goes through, and is sent again on the next visit
+// no-cors: the reply is unreadable, so a reached network counts as sent
+function send(id){
+  var a=S.ann[id];if(!a||!a.out)return;
+  fetch(SHEET,{method:'POST',mode:'no-cors',body:JSON.stringify(a.out)}).then(function(){
+    if(S.ann[id]!==a)return;delete a.out;a.sent=1;save();deck.forEach(function(c){if(c.r.o.id===+id)status(c);});
+  },function(){});
 }
 function copy(t,cs){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){cs.textContent='Copied';},function(){cs.textContent='Copy failed';});}
 // the model's best prey guess for an observation among the names, or a species within the card's prey (its Latin name, "Latin (common)" read as Latin)
@@ -378,7 +391,7 @@ function reload(){
 }
 function init(core,onChange){
   E=core;change=onChange;load();
-  reload();
+  reload();Object.keys(S.ann).forEach(send);
   $('draw').onclick=function(){draw();};$('export').onclick=exportCsv;
   document.addEventListener('keydown',function(e){
     var t=e.target;if(e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||!deck.length||Z.c)return;
