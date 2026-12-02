@@ -180,13 +180,20 @@ def test_none_yet_reads_its_species_again_when_the_tab_is_shown_again(browser, s
     assert page.errors == []
 
 
-def test_a_drawn_card_whose_record_left_needs_id_goes_when_the_tab_is_shown_again(browser, site):
+@pytest.mark.parametrize("back", [SHOW, "dispatchEvent(new Event('focus'))"])
+def test_a_drawn_card_whose_record_left_needs_id_goes_when_the_tab_is_shown_again(
+    browser, site, back
+):
     page = opened(browser, site, "#lvl=1")
     drawn = "[...document.querySelectorAll('#grid .card')].map(c=>+c.dataset.id)"
     page.wait_for_function("document.querySelectorAll('#grid .card .ph img').length === 8")
     first = page.evaluate(drawn)[0]
     calls = ib.eb.stub_inat(page, first)  # another identifier made it Research Grade
-    page.evaluate(SHOW)
+    page.evaluate(back)  # inside the first minute: the cards were just checked
+    page.wait_for_timeout(300)
+    assert first in page.evaluate(drawn) and calls == []
+    page.evaluate("Date.now = (n => () => n() + 6e4)(Date.now)")
+    page.evaluate(back)
     page.wait_for_function(f"!{drawn}.includes({first})")
     assert len(page.evaluate(drawn)) == N - 1 and page.errors == []
     assert len(calls) == 1  # one request, and none from a tab left open
