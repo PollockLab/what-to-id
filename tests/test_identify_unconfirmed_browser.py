@@ -151,3 +151,42 @@ def test_the_choice_is_kept_in_the_hash(browser, site):
     assert shown(page) == [2, 3, 4, 5, 6] and picked(page) == "None yet 5"
     assert f"area={area}" in page.url and "rg=none" in page.url
     assert page.errors == []
+
+
+SHOW = "document.dispatchEvent(new Event('visibilitychange'))"
+
+
+def test_none_yet_reads_its_species_again_when_the_tab_is_shown_again(browser, site):
+    page = opened(browser, site, "#lvl=1")
+    set_area(page)
+    page.wait_for_function("!document.querySelector('#rg').hidden")
+    reveal(page, "#rg .segb")
+    seg(page).nth(1).click()
+    page.wait_for_function("__identify.view()[1].length === 5")
+    later = {
+        "total_results": 4,
+        "results": COUNTS["results"]
+        + [{"count": 1, "taxon": {"id": 1002, "rank": "species", "ancestor_ids": [800, 900]}}],
+    }  # someone else took species 1002 to Research Grade meanwhile
+    page.route(
+        "https://api.inaturalist.org/v1/observations/species_counts*",
+        lambda r: r.fulfill(json=later, headers={"access-control-allow-origin": "*"}),
+    )
+    # read again at most every 5 minutes
+    page.evaluate("Date.now = (n => () => n() + 3e5)(Date.now)")
+    page.evaluate(SHOW)
+    page.wait_for_function("__identify.view()[1].length === 4")
+    assert shown(page) == [3, 4, 5, 6] and picked(page) == "None yet 4"
+    assert page.errors == []
+
+
+def test_a_drawn_card_whose_record_left_needs_id_goes_when_the_tab_is_shown_again(browser, site):
+    page = opened(browser, site, "#lvl=1")
+    drawn = "[...document.querySelectorAll('#grid .card')].map(c=>+c.dataset.id)"
+    page.wait_for_function("document.querySelectorAll('#grid .card .ph img').length === 8")
+    first = page.evaluate(drawn)[0]
+    calls = ib.eb.stub_inat(page, first)  # another identifier made it Research Grade
+    page.evaluate(SHOW)
+    page.wait_for_function(f"!{drawn}.includes({first})")
+    assert len(page.evaluate(drawn)) == N - 1 and page.errors == []
+    assert len(calls) == 1  # one request, and none from a tab left open

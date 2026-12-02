@@ -18,7 +18,7 @@ function box(a){
 function make(ctx){
   var T=ctx.taxa,tax=ctx.P.tax,species=new Set(),memo=new Map(),on=/(?:^|&)rg=none(?:&|$)/.test(location.hash.slice(1)),
     have=null,key='',bad='',err='',run=0,capped=false,SEG,note,
-    api=inatGate({say:function(t){note.textContent=t;}});
+    gate=function(){return inatGate({say:function(t){note.textContent=t;}});},api=gate();
   T.forEach(function(t){if(ctx.ranks[t[3]]==='species')species.add(t[2]);});
   // a taxa row's species (its iNaturalist id), 0 when the row is above species
   function up(r){
@@ -29,8 +29,9 @@ function make(ctx){
   function ready(){return !!have&&have.key===ctx.area();}
   // no filtering until the species are read
   function pass(i){if(!on||!ready())return true;var s=up(tax[i]);return !!s&&!have.set.has(s);}
-  function load(a,b){
-    key=a;have=null;
+  // `keep`: a silent read again (refresh), the species read before stay in use until it lands and when it fails
+  function load(a,b,keep){
+    key=a;if(!keep)have=null;
     var me=++run,live=function(){return me===run;},
       q='observations/species_counts?quality_grade=research&verifiable=true&swlat='+b[0].toFixed(4)+'&swlng='+b[1].toFixed(4)+
         '&nelat='+b[2].toFixed(4)+'&nelng='+b[3].toFixed(4)+'&per_page='+PER+'&page=';
@@ -40,8 +41,9 @@ function make(ctx){
       r.items.forEach(function(x){var t=x.taxon||{};
         if(t.rank==='species')s.add(t.id);
         else(t.ancestor_ids||[]).forEach(function(id){if(species.has(id))s.add(id);});});
-      have={key:a,set:s};capped=r.capped;ctx.redraw();
-    }).catch(function(e){if(!live())return;bad=a;key='';err='Could not read iNaturalist ('+e.message+'). Showing all.';ctx.redraw();});
+      var same=keep&&have&&have.set.size===s.size;
+      have={key:a,set:s};capped=r.capped;if(!same)ctx.redraw();
+    }).catch(function(e){if(!live()||keep)return;bad=a;key='';err='Could not read iNaturalist ('+e.message+'). Showing all.';ctx.redraw();});
   }
   function hash(){
     var t=location.hash.slice(1).split('&').filter(function(x){return x&&x.indexOf('rg=')!==0;});
@@ -71,6 +73,8 @@ function make(ctx){
   SEG=seg();
   return {
     pass:pass,
+    // None yet reads its species again: one that got its first Research Grade record since leaves the list
+    refresh:function(){var a=ctx.area(),b=box(a);if(on&&ready()&&b){api=gate();load(a,b,true);}},  // a new gate: the old one keeps its answers
     // the control and its counts, over the selected records of the level; hidden with no area
     draw:function(lv,sel,level){
       if(!SEG)return;
