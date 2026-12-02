@@ -20,13 +20,13 @@ var CLASSES=[['','All classes'],['Aves','Birds'],['Mammalia','Mammals'],['Reptil
   STUDY=[['no [P] in the photo','or the animal shown is a different species, or you cannot tell whether it is a [P]',['no','unsure','unsure'],'no_predator','Predator not here'],['[P] is not eating','it is there, but resting, hunting, feeding on plants, or near other animals without contact',['yes','yes','no'],'not_eating','Not eating'],
     ['cannot tell','[P] is there, but the photo cannot show whether it is eating prey: too far, blurred, cropped or hidden, or the prey is only inferred (a bulge, a bloody mouth)',['unsure','unsure','unsure'],'cannot_tell','Cannot tell'],['[P] is eating prey','holding, carrying, killing or swallowing an animal; then name the prey',['yes','yes','yes'],'eating_prey','Eating'],
     ['eggs','[P] is eating or handling eggs',['yes','unsure','no'],'eggs','Eggs'],['carrion','[P] is eating a dead animal it did not kill: a carcass, roadkill, scraps',['yes','unsure','no'],'carrion','Carrion']],
-  KEY='wtid-loop',FOOD=['eating','eats','ate','feeding','prey','caught','predation'],WEAK=['prey','caught'],OBS='https://www.inaturalist.org/observations/',API='https://api.inaturalist.org/v1/',TEN=10,W=(typeof EATING_CONFIG!=='undefined'&&EATING_CONFIG.words)||{},CAND=W.cand||'candidate observation',SHOW=8,$=function(id){return document.getElementById(id);};
+  KEY='wtid-loop',SHARED=10,FOOD=['eating','eats','ate','feeding','prey','caught','predation'],WEAK=['prey','caught'],OBS='https://www.inaturalist.org/observations/',API='https://api.inaturalist.org/v1/',TEN=10,W=(typeof EATING_CONFIG!=='undefined'&&EATING_CONFIG.words)||{},CAND=W.cand||'candidate observation',SHOW=8,$=function(id){return document.getElementById(id);};
 // #record=<id> (a shared card): read before the page rewrites its hash, drawn first once it fits the question
 var WANT=+((/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1))||[])[1]||0);
 // #part=i/n (one link per annotator, 1-based): this reader only draws observations with id % n = i-1, so no photo goes to two of them; kept in localStorage
 var PART=/(?:^|&)part=(\d+)\/(\d+)(?:&|$)/.exec(location.hash.slice(1));
 // the model study is the default source: Burak's set
-var S={ann:{},cls:'',src:'study',part:null},H=null,E=null,Q={x:null,y:null},ITEMS=[],deck=[],cur=-1,change=function(){},TOK=new Map(),ready=false,booted=false;
+var S={ann:{},cls:'',src:'study',part:null},H=null,E=null,Q={x:null,y:null},ITEMS=[],deck=[],cur=-1,change=function(){},TOK=new Map(),ready=false;
 function load(){
   try{var v=JSON.parse(localStorage.getItem(KEY));
     if(v&&typeof v==='object'){S.ann=v.ann&&typeof v.ann==='object'&&!Array.isArray(v.ann)?v.ann:{};
@@ -36,7 +36,11 @@ function load(){
 }
 function source(r){return H&&H.obs[r.o.id]?'study':r.o.k==='text'?'text':'field';}
 function study(c){return source(c.r)==='study';}
-function mine(id){return !S.part||id%S.part[1]===S.part[0]-1;}
+// a fixed scramble of an observation id: the same for every reader and reload
+function mix(id,salt){var n=id^salt;n=Math.imul(n^n>>>16,0x85ebca6b);n=Math.imul(n^n>>>13,0xc2b2ae35);return (n^n>>>16)>>>0;}
+// one photo in SHARED also goes to a second annotator, so their agreement can be measured at a tenth more work; every photo keeps its id % n owner
+function shared(id){return !!S.part&&S.part[1]>1&&mix(id,7)%SHARED===0;}
+function mine(id){if(!S.part)return true;var n=S.part[1],k=id%n,i=S.part[0]-1;return k===i||shared(id)&&(k+1+mix(id,11)%(n-1))%n===i;}
 // food web and pollination share the marks, but each page keeps its own class filter
 function save(){S.by=S.by||{};S.by[location.pathname]=S.cls;try{localStorage.setItem(KEY,JSON.stringify({ann:S.ann,src:S.src,part:S.part,by:S.by}));}catch(e){}}
 function lc(s){return String(s||'').toLowerCase();}
@@ -173,6 +177,8 @@ function ranked(){
   // with the model's file: a pair the field already names comes last (iNaturalist has it), the model study's observations before the text search's
   // insect cards: narrow, then confirm, then the already identified
   var late=function(c){return H?(c.e.tier===4)*2-(source(c.r)==='study'):0;};
+  // the model study alone is drawn in a fixed scrambled order: best first would show the model's confidence through the order
+  if(H&&S.src==='study')out.forEach(function(c){c.s=mix(c.r.o.id,3);});
   return out.sort(function(a,b){return late(a)-late(b)||KINDS.indexOf(a.e.kind)-KINDS.indexOf(b.e.kind)||b.s-a.s||(a.r.o.on===b.r.o.on?a.r.o.id-b.r.o.id:b.r.o.on>a.r.o.on?1:-1);}).filter(function(c){return !one.has(c.r.o.id)&&one.add(c.r.o.id);});
 }
 function state(pred,prey){
@@ -229,16 +235,19 @@ function hint(o,a,d,own){
   l.title='Model P(feeding) '+h.p.toFixed(2);f.style.width=Math.round(h.p*100)+'%';m.append(f);l.prepend(m);d.append(l);
   if(b){var x=E.el('span','pbox');x.style.cssText='left:'+b[0]/10+'%;top:'+b[1]/10+'%;width:'+(b[2]-b[0])/10+'%;height:'+(b[3]-b[1])/10+'%';a.append(x);}
 }
+// the predator (in the chosen class and source) or, given one, its prey with the most photos left: a blank slot never opens on a question with none
+function best(x){var q=Q,c={},r,side=x?'prey':'pred';Q={x:x};r=ranked();Q=q;r.forEach(function(k){var n=k.e[side];if(n)c[n]=(c[n]||0)+1;});return Object.keys(c).sort(function(a,b){return c[b]-c[a]||(a<b?-1:1);})[0];}
+// the model study photos of this reader's share already answered
+function done(){return Object.keys(S.ann).filter(function(i){return H.obs[i]&&mine(+i);}).length;}
 function pairText(e){return E.label(e.pred)+(e.tier===4?' eats ':' may be eating ')+(e.prey?E.label(e.prey):'something');}
 function meter(){
   var r=ranked(),n=r.length,k=function(x){return r.filter(function(c){return c.e.kind===x;}).length;},m=n-k('confirm')-k('seen'),
     // the pollination page counts its insect cards apart: to narrow, to confirm, already identified
-    got=[m||!k('confirm')&&!k('seen')?E.pl(m,CAND)+(k('narrow')?' to narrow':''):'',k('confirm')?k('confirm')+' to confirm':'',k('seen')?k('seen')+' already identified':''].filter(Boolean).join(', '),
-    none=!n&&ready&&W.nophoto;  // nothing (more) to draw: no button, and say why
-  // study mode has no draw button: the first photos come on their own, the rest after each answer
-  if(H&&S.src==='study'&&ready&&n&&!deck.length)setTimeout(draw,0);
-  $('draw').textContent=deck.length?'More photos':'Show photos';$('draw').disabled=!n||!ready;$('draw').hidden=!!none;
-  $('cand').textContent=(S.part&&S.part[1]>1?'Your share: part '+S.part[0]+' of '+S.part[1]+'. ':'')+(H&&S.src==='study'&&ready?(n?E.pl(n,'photo')+' left to answer.':S.cls||Q.x||Q.y?'No photos left for this question. Open Food web question to widen it.':'All photos answered. Thank you.'):!ready?E.pl(n,CAND)+' so far. Searching descriptions and tags.':n?got+(deck.length||Q.x||Q.y?' for this question.':' across the whole web. Pick a species in the question to draw its photos, or show photos from all of them.'):none?(deck.length?(deck.length>1?'All '+E.pl(deck.length,'card')+' for this question are shown.':'The one card for this question is shown.'):Q.x&&Q.y?W.nophoto:W.noquestion):'No more observations for this question.');
+    got=[m||!k('confirm')&&!k('seen')?E.pl(m,CAND)+(k('narrow')?' to narrow':''):'',k('confirm')?k('confirm')+' to confirm':'',k('seen')?k('seen')+' already identified':''].filter(Boolean).join(', ');
+  // no view waits for a click: the first photos come on their own, the rest after each answer or on More photos
+  if(ready&&n&&!deck.length)setTimeout(function(){if(!deck.length)draw(true);},0);
+  $('draw').hidden=!n||!ready;  // the first photos come on their own, so the button only ever offers more
+  $('cand').textContent=(S.part&&S.part[1]>1?'Your share: part '+S.part[0]+' of '+S.part[1]+'. ':'')+(H&&S.src==='study'&&ready?(n?(S.cls||Q.x||Q.y?E.pl(n,'photo')+' left to answer.':done()+' of '+(done()+n+deck.filter(function(c){return !c.ans;}).length)+' photos answered.'):S.cls||Q.x||Q.y?'No photos left for this question. Open Food web question to widen it.':'All photos answered. Thank you.'):!ready?E.pl(n,CAND)+' so far. Searching descriptions and tags.':n?got+(Q.x||Q.y?' for this question.':' across the whole web.'):deck.length?(deck.length>1?'All '+E.pl(deck.length,'card')+' for this question are shown.':'The one card for this question is shown.'):Q.x&&Q.y?W.nophoto||'No photo of this pair yet. Ask X eats or eats Y to see what there is.':W.noquestion||'No photo for this question yet. Try another class or source.');
 }
 // the three answers of a mark: a saved single mark (yes, no, unsure) is the same answer to all three
 function steps(a){var t=a&&a.st;return Array.isArray(t)&&t.length===3&&t.every(function(x){return ANS.indexOf(x)>=0;})?t:a&&ANS.indexOf(a.v)>=0?[a.v,a.v,a.v]:[];}
@@ -263,7 +272,7 @@ function focus(i,quiet){
 }
 function put(c,t,pred,prey){
   var a={v:verdict(t),st:t.slice(),on:new Date().toISOString().slice(0,10),ask:[c.e.pred,c.e.prey]};if(c.lab)a.lab=c.lab;if(pred){a.pred=pred;a.prey=prey;}
-  S.ann[c.r.o.id]=a;save();status(c);change();next();
+  S.ann[c.r.o.id]=a;save();status(c);change();next();meter();
 }
 function copy(t,cs){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){cs.textContent='Copied';},function(){cs.textContent='Copy failed';});}
 // the model's best prey guess for an observation among the names, or a species within the card's prey (its Latin name, "Latin (common)" read as Latin)
@@ -338,9 +347,8 @@ function draw(auto){
   got.forEach(function(c){deck.push(c);ul.append(card(c));});
   save();meter();if(got.length)focus(first,auto===true);
 }
-// asking starts over. The first ten are drawn when the question has a species (or on the first load, so the
-// survey is not empty), once the food-word file has settled. Switching to the survey draws nothing: pick a species or press Show photos.
-function ask(q){Q=q;deck=[];cur=-1;$('cards').replaceChildren();meter();if(!ready)return;var a=!!(q.x||q.y)||!booted;booted=true;if(a)draw(true);}
+// asking starts over: the first ten are drawn for every question, the survey too, once the food-word file has settled
+function ask(q){Q=q;deck=[];cur=-1;$('cards').replaceChildren();meter();if(ready)draw(true);}
 // what the network export needs: every mark (yes carries its pair, any mark the pair its card asked about), the pairs drawn, the photos shown
 function marks(){return Object.keys(S.ann).filter(function(i){return S.ann[i];}).map(function(i){var a=S.ann[i];return {id:i,v:a.v,pred:a.pred,prey:a.prey,ask:a.ask};});}
 function searched(pred,prey){
@@ -352,11 +360,11 @@ function setClass(c){if(CLASSES.some(function(k){return k[0]===c;})){S.cls=c;sav
 function shown(){return deck.length;}
 function csv(){
   var q=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';};
-  return ['observation_id,url,predator,prey,answer,date,is_predator,is_prey,is_eating,label,model_p'].concat(Object.keys(S.ann).map(function(i){var a=S.ann[i]||{};
-    return [i,OBS+i,a.pred,a.prey,a.v,a.on].concat(steps(a).length?steps(a):['','',''],a.lab,H&&H.obs[i]?H.obs[i].p:'').map(q).join(',');})).join('\n')+'\n';
+  return ['observation_id,url,predator,prey,answer,date,is_predator,is_prey,is_eating,label,model_p,shared'].concat(Object.keys(S.ann).map(function(i){var a=S.ann[i]||{};
+    return [i,OBS+i,a.pred,a.prey,a.v,a.on].concat(steps(a).length?steps(a):['','',''],a.lab,H&&H.obs[i]?H.obs[i].p:'',shared(+i)?1:'').map(q).join(',');})).join('\n')+'\n';
 }
 function exportCsv(){
-  var u=URL.createObjectURL(new Blob([csv()],{type:'text/csv'})),a=E.el('a');a.href=u;a.download='food-web-annotations.csv';document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},1000);
+  var u=URL.createObjectURL(new Blob([csv()],{type:'text/csv'})),a=E.el('a');a.href=u;a.download='food-web-annotations'+(S.part?'-part-'+S.part[0]+'-of-'+S.part[1]:'')+'.csv';document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},1000);
 }
 function reload(){
   var ids=new Set(E.R.all.map(function(r){return r.o.id;})),mod=new Map(E.R.all.filter(function(r){return r.o.k==='model';}).map(function(r){return [r.o.id,r];})),
@@ -380,5 +388,5 @@ function init(core,onChange){
 }
 function go(){ready=true;}
 function hints(v){H=v&&v.obs?v:null;}
-return {likely:likely,hints:hints,init:init,reload:reload,go:go,ask:ask,state:state,pairs:pairs,marks:marks,searched:searched,shown:shown,csv:csv,CLASSES:CLASSES,SOURCES:SOURCES,src:function(){return S.src;},setSource:setSource,cls:function(){return S.cls;},setClass:setClass,steps:steps,verdict:verdict,entries:entries,S:S};
+return {likely:likely,hints:hints,init:init,reload:reload,go:go,ask:ask,state:state,pairs:pairs,marks:marks,searched:searched,shown:shown,csv:csv,best:best,left:function(){return ranked().map(function(c){return c.r.o.id;});},CLASSES:CLASSES,SOURCES:SOURCES,src:function(){return S.src;},setSource:setSource,cls:function(){return S.cls;},setClass:setClass,steps:steps,verdict:verdict,entries:entries,S:S};
 })();

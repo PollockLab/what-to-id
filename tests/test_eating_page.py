@@ -94,7 +94,7 @@ def test_the_example_chips_ask_the_questions_of_the_figure(browser, base):
         ("#q=eats&x=barred owl", ["Barred Owl"]),  # a common name
         ("#q=eaten", ["House Mouse"]),
         ("#q=eaten&y=9999", ["House Mouse"]),
-        ("#q=does", ["Barred Owl", "Myodes"]),
+        ("#q=does", ["Barred Owl", "House Mouse"]),  # the prey with the most photos left
         ("#q=does&x=nonsense&y=3", ["Barred Owl", "House Mouse"]),
         ("#q=nonsense", []),
     ],
@@ -136,7 +136,7 @@ def test_ten_ranked_cards_show_first_and_more_photos_adds_the_rest(browser, base
         "Is Barred Owl (Strix varia) eating something?" in study.inner_text()
     )  # in the model study: blind
     assert study.locator(".mk button").count() == 6 and "Why:" not in study.inner_text()
-    assert page.locator("#draw").is_disabled() and "No more" in page.inner_text("#cand")
+    assert page.locator("#draw").is_hidden() and page.inner_text("#cand").startswith("All 16 cards")
     assert page.errors == []
 
 
@@ -179,15 +179,16 @@ def test_shows_it_asks_which_prey_and_a_confirmed_pair_turns_its_edge_green(brow
     assert page.errors == []
 
 
-def test_switching_to_the_survey_draws_nothing_and_each_question_starts_over(browser, base):
+def test_the_survey_draws_its_first_photos_too_and_each_question_starts_over(browser, base):
     page = open_page(browser, base + "#q=eats&x=Strix varia")
     assert page.locator("#cards li").count() == 10
     page.get_by_role("radio", name="What evidence is there for the food web?").click()
-    page.wait_for_function("document.querySelectorAll('#cards li').length==0")
-    assert "Pick a species" in page.inner_text("#cand") and page.locator("#draw").is_enabled()
+    page.wait_for_function("document.querySelector('#cand').textContent.includes('whole web')")
+    assert page.locator("#cards li").count() == 10  # no click needed
+    assert page.inner_text("#draw") == "More photos" and page.locator("#draw").is_visible()
     page.evaluate("location.hash='#q=eats&x=Strix varia'")
     page.wait_for_function("document.querySelectorAll('#cards li').length==10")
-    assert "No more" not in page.inner_text("#cand")
+    assert "candidate observations" in page.inner_text("#cand")
     assert page.errors == []
 
 
@@ -301,12 +302,12 @@ def test_export_is_a_csv_of_the_annotations(browser, base):
     rows = Path(d.value.path()).read_text().splitlines()
     assert (
         rows[0] == "observation_id,url,predator,prey,answer,date,"
-        "is_predator,is_prey,is_eating,label,model_p"
+        "is_predator,is_prey,is_eating,label,model_p,shared"
     )
     assert len(rows) == 3 and rows[1].startswith('"0","https://www.inaturalist.org/observations/0"')
     assert rows[1].split(",")[4] == '"no"' and rows[2].split(",")[4] == '"no"'
-    assert rows[1].endswith('"yes","unsure","no","carrion","0.95"')
-    assert rows[2].endswith('"yes","yes","no","",""')  # no label off the model study
+    assert rows[1].endswith('"yes","unsure","no","carrion","0.95",""')
+    assert rows[2].endswith('"yes","yes","no","","",""')  # no label off the model study
     assert page.errors == []
 
 
@@ -408,8 +409,8 @@ def test_a_photo_that_does_not_load_leaves_a_link_not_alt_text(browser, base):
 
 def test_empty_states_are_written(browser, base):
     page = open_page(browser, base + "#q=does&x=Buteo&y=Myodes")
-    assert page.inner_text("#cand") == "No more observations for this question."
-    assert page.locator("#draw").is_disabled() and page.inner_text("#netnote").startswith(
+    assert page.inner_text("#cand").startswith("No photo of this pair yet.")
+    assert page.locator("#draw").is_hidden() and page.inner_text("#netnote").startswith(
         "Nothing found yet for Buteo"
     )
 

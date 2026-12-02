@@ -22,8 +22,8 @@ function top(side){
 // the question the hash asks with every blank or unknown taxon replaced: q, x, y as Latin names
 function resolve(h){
   var q=['eats','eaten','does'].indexOf(h.q)>=0?h.q:'',r={q:q};
-  if(q==='eats'||q==='does')r.x=E.find(h.x,ALL)||top('pred');
-  if(q==='eaten'||q==='does')r.y=E.find(h.y,ALL)||(q==='does'&&r.x&&(E.preys(r.x).filter(function(x){return !E.seen(r.x,x[1]);})[0]||E.preys(r.x)[0]||[])[1])||top('prey');
+  if(q==='eats'||q==='does')r.x=E.find(h.x,ALL)||L.best()||top('pred');
+  if(q==='eaten'||q==='does')r.y=E.find(h.y,ALL)||(q==='does'&&r.x&&(L.best(r.x)||(E.preys(r.x).filter(function(x){return !E.seen(r.x,x[1]);})[0]||E.preys(r.x)[0]||[])[1]))||top('prey');
   return r;
 }
 // one rank per axis: species with a common name when there are enough, else species, else whatever the metaweb holds
@@ -210,7 +210,7 @@ Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
   if(C.page){$('kind').hidden=false;seg($('kind'),[['food-web.html','Predation','Predation: who eats whom'],['pollination.html','Pollination','Pollination: who visits flowers of what']],function(u){location.href=u;});ticked($('kind'),C.page);}
   seg($('modes'),MODES,function(q){go(q?{q:q}:{});});
   // the predator's class limits the cards; ticked() on the click too, as the hash does not change
-  seg($('classes'),L.CLASSES.map(function(c){return [c[0],c[1],c[0]?c[1]+' ('+c[0]+')':'Predators of any class'];}),function(c){L.setClass(c);ticked($('classes'),c);said();});
+  seg($('classes'),L.CLASSES.map(function(c){return [c[0],c[1],c[0]?c[1]+' ('+c[0]+')':'Predators of any class'];}),function(c){L.setClass(c);ticked($('classes'),c);said();var h=resolve(hash());if(c&&h.x&&!E.inClass(h.x,c))go({q:h.q,y:h.q==='does'?'':h.y});});  // a predator outside the class gives way to one inside it
   // the source filter only means something with the model study's file
   if(d[2]){$('sources').hidden=false;seg($('sources'),L.SOURCES,function(c){L.setSource(c);ticked($('sources'),c);study();});}
   var tr=$('try');TRY.forEach(function(x){var h={};Object.keys(x[2]).forEach(function(k){h[k]=k==='q'?x[2][k]:E.find(x[2][k],ALL);});
@@ -220,7 +220,7 @@ Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
   var wide=matchMedia('(min-width:700px)');
   [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;f.addEventListener('toggle',function(){if(wide.matches&&!f.open&&!document.body.classList.contains('study'))f.open=true;});});
   // the model study is a focused labeling tool: the question and sections 2 and 4 are tucked into closed folds, the source row and the annotations export stay in view
-  function study(){var on=!!d[2]&&L.src()==='study';if(on===document.body.classList.contains('study'))return;
+  function study(){var on=!!d[2]&&L.src()==='study';document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
     document.body.classList.toggle('study',on);$('qf').open=!on;
     if(on){$('qf').before($('sources'));$('draw').parentNode.append($('export'));}else{$('classes').after($('sources'));$('exportnet').before($('export'));}
     [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=!on&&wide.matches;});}

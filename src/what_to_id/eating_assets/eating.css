@@ -153,6 +153,8 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 .study .slead{margin-top:var(--s2)}
 .about{display:none}.study .about{display:block;max-width:70ch;margin:var(--s2) 0}.about>summary{cursor:pointer}.about p{margin:var(--s1) 0}
 .study .st3>h2>span{display:none}
+/* a part link is an annotator's page: only the photos, their answers and the export */
+.annot .st1,.annot .st2,.annot .st4,.annot #draw,.annot #kind{display:none}
 .study .st1 .qf[open]{flex-basis:100%}
 .study .qf>:not(summary){max-width:36rem}
 /* study cards: the prey step is just the picker and Confirm, no iNat field copy or check summary */
