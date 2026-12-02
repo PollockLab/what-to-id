@@ -171,6 +171,22 @@ function photos(lis,next){
   Meta.fetchObservations(lis.map(function(li){return +li.dataset.id;}).concat(next||[]),function(u){return fetch(I18N.api(u),{signal:sig});},CACHE).then(land,
     function(e){if(!(sig&&sig.aborted)){land();status('Could not load the photos: '+e.message,1);}}).then(function(){lis.forEach(function(li){li.w=null;});});
 }
+// Others identify the same records meanwhile: the drawn cards are asked again when the tab is shown again, at most once a minute and in one
+// request, and a record that left Needs ID since is refilled as on its first answer. ttl=-1: iNaturalist otherwise answers from a 5 minute cache.
+// "None yet" reads its species again at most every 5 minutes (up to 10 requests). No timer: an idle tab asks nothing. A failed ask changes nothing.
+var RC=0,RS=Date.now();
+function recheck(){
+  if(document.hidden||Date.now()-RC<6e4)return;RC=Date.now();
+  var lis=[].slice.call(document.querySelectorAll('li.card[data-id]')),now=new Map();
+  if(X&&Date.now()-RS>=3e5){RS=Date.now();X.refresh();}
+  if(!lis.length)return;
+  Meta.fetchObservations(lis.map(function(li){return +li.dataset.id;}),function(u){return fetch(I18N.api(u+'&ttl=-1'));},now).then(function(){
+    now.forEach(function(o,id){CACHE.set(id,o);});
+    var out=lis.filter(function(li){return li.isConnected&&CARD.gone(li,now.get(+li.dataset.id));});
+    if(out.length)photos(out);
+  },function(){});
+}
+document.addEventListener('visibilitychange',recheck);
 // Whether iNaturalist has answered for record i (drawn as level lv) and it is gone.
 function left(i,lv){var id=P.id[i];return CACHE.has(id)&&CARD.gone({dataset:{lv:String(lv)}},CACHE.get(id));}
 // A card of the grid whose record is gone is refilled in place with the next record not drawn yet (one of the same look-alike where the list is grouped),
