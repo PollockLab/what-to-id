@@ -228,7 +228,7 @@ Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
     [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=!on&&wide.matches;});}
   study();
   paint();window.__food=true;
-  get(C.text,true).then(function(t){L.go();if(t){E.init(d[0],d[1],t);M=E.M();ALL=E.all();L.reload();$('src').textContent=E.how(d[1],t);}
+  Promise.all([get(C.text,true),L.go()]).then(function(v){var t=v[0];if(t){E.init(d[0],d[1],t);M=E.M();ALL=E.all();L.reload();$('src').textContent=E.how(d[1],t);}
     paint();window.__text=true;});
 },function(e){$('src').textContent='Could not load the data ('+e.message+').';$('cand').textContent='The page needs its data and could not load it. Reload to try again.';$('cand').classList.add('err');
   $('mx').replaceChildren(el('p','muted','No data.'));$('net').replaceChildren(el('p','muted','No data.'));});

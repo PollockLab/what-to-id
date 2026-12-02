@@ -306,7 +306,7 @@ def test_export_is_a_csv_of_the_annotations(browser, base):
     )
     assert len(rows) == 3 and rows[1].startswith('"0","https://www.inaturalist.org/observations/0"')
     assert rows[1].split(",")[4] == '"no"' and rows[2].split(",")[4] == '"no"'
-    assert rows[1].endswith('"yes","unsure","no","carrion","0.95",""')
+    assert rows[1].endswith('"yes","unsure","no","carrion","0.95","all"')
     assert rows[2].endswith('"yes","yes","no","","",""')  # no label off the model study
     assert page.errors == []
 
