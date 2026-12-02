@@ -236,7 +236,7 @@ function hint(o,a,d,own){
   if(b){var x=E.el('span','pbox');x.style.cssText='left:'+b[0]/10+'%;top:'+b[1]/10+'%;width:'+(b[2]-b[0])/10+'%;height:'+(b[3]-b[1])/10+'%';a.append(x);}
 }
 // the predator (in the chosen class and source) or, given one, its prey with the most photos left: a blank slot never opens on a question with none
-function best(x){var q=Q,c={},r,side=x?'prey':'pred';Q={x:x};r=ranked();Q=q;r.forEach(function(k){var n=k.e[side];if(n)c[n]=(c[n]||0)+1;});return Object.keys(c).sort(function(a,b){return c[b]-c[a]||(a<b?-1:1);})[0];}
+function best(x,side){var q=Q,c={},r;side=side||(x?'prey':'pred');Q={x:x};r=ranked();Q=q;r.forEach(function(k){var n=k.e[side];if(n)c[n]=(c[n]||0)+1;});return Object.keys(c).sort(function(a,b){return c[b]-c[a]||(a<b?-1:1);})[0];}
 // the model study photos of this reader's share already answered
 function done(){return Object.keys(S.ann).filter(function(i){return H.obs[i]&&mine(+i);}).length;}
 function pairText(e){return E.label(e.pred)+(e.tier===4?' eats ':' may be eating ')+(e.prey?E.label(e.prey):'something');}
@@ -247,7 +247,7 @@ function meter(){
   // no view waits for a click: the first photos come on their own, the rest after each answer or on More photos
   if(ready&&n&&!deck.length)setTimeout(function(){if(!deck.length)draw(true);},0);
   $('draw').hidden=!n||!ready;  // the first photos come on their own, so the button only ever offers more
-  $('cand').textContent=(S.part&&S.part[1]>1?'Your share: part '+S.part[0]+' of '+S.part[1]+'. ':'')+(H&&S.src==='study'&&ready?(n?(S.cls||Q.x||Q.y?E.pl(n,'photo')+' left to answer.':done()+' of '+(done()+n+deck.filter(function(c){return !c.ans;}).length)+' photos answered.'):S.cls||Q.x||Q.y?'No photos left for this question. Open Food web question to widen it.':'All photos answered. Thank you.'):!ready?E.pl(n,CAND)+' so far. Searching descriptions and tags.':n?got+(Q.x||Q.y?' for this question.':' across the whole web.'):deck.length?(deck.length>1?'All '+E.pl(deck.length,'card')+' for this question are shown.':'The one card for this question is shown.'):Q.x&&Q.y?W.nophoto||'No photo of this pair yet. Ask X eats or eats Y to see what there is.':W.noquestion||'No photo for this question yet. Try another class or source.');
+  $('cand').textContent=(S.part&&S.part[1]>1?'Your share: part '+S.part[0]+' of '+S.part[1]+'. ':'')+(H&&S.src==='study'&&ready?(n?(S.cls||Q.x||Q.y?E.pl(n,'photo')+' left to answer.':done()+' of '+(done()+n+deck.filter(function(c){return !c.ans;}).length)+' photos answered.'):S.cls||Q.x||Q.y?'No photos left for this question. Open Food web question to widen it.':'All photos answered. Thank you.'):!ready?E.pl(n,CAND)+' so far. Searching descriptions and tags.':n?got+(Q.x||Q.y?' for this question.':' across the whole web.'):deck.length?(deck.length>1?'All '+E.pl(deck.length,'card')+' for this question are shown.':'The one card for this question is shown.'):Q.x&&Q.y&&!S.cls?W.nophoto||'No photo of this pair yet. Ask X eats or eats Y to see what there is.':W.noquestion||'No photo for this question yet. Try another class or source.');
 }
 // the three answers of a mark: a saved single mark (yes, no, unsure) is the same answer to all three
 function steps(a){var t=a&&a.st;return Array.isArray(t)&&t.length===3&&t.every(function(x){return ANS.indexOf(x)>=0;})?t:a&&ANS.indexOf(a.v)>=0?[a.v,a.v,a.v]:[];}

@@ -71,8 +71,10 @@ def test_the_class_filter_is_a_keyboard_radiogroup_and_is_remembered(browser, ba
     page.get_by_role("radio", name="Predators of any class").focus()
     page.keyboard.press("ArrowRight")
     page.keyboard.press("ArrowRight")
-    assert checked(page) == "Mammals (Mammalia)" and page.locator("#cards li").count() == 0
-    assert page.inner_text("#cand").startswith("No photo for this question yet.")
+    assert checked(page) == "Mammals (Mammalia)"
+    # the owl is no mammal: the question moves to the mammal with the most photos, not an empty page
+    page.wait_for_function("location.hash.includes('Vulpes')")
+    assert page.locator("#cards li").count() == 3
     page.reload()
     page.wait_for_function("window.__food && window.__text")
     assert checked(page) == "Mammals (Mammalia)"
