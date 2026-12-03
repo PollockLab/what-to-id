@@ -1,0 +1,38 @@
+// Signed in: Agree with the record's taxon, and on a card that names a look-alike, ID it as that. The Identify link stays.
+// signin draws the Batches tab's account line: who the IDs post as, and the unseen replies. Signing in and out is the header's (IN.account).
+// IdentifyAgree(ctx), ctx {inat (IdentifyInat), taxa() the TAXA table, pair(i) the compare panel's pair for record i, track(name), study the page has the Batches tab}.
+// Returns {acts(li,t,o) the row of Agree buttons under a card, signin()}.
+var IdentifyAgree=(function(){
+'use strict';
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+return function(ctx){
+  var IN=ctx.inat,POSTED=new Map();  // observation:taxon -> Posting…/Posted this visit, so a card redrawn mid-post keeps its state
+  function mark(k,s,off){if(off)POSTED.set(k,s);else POSTED.delete(k);
+    document.querySelectorAll('.act[data-k="'+k+'"]').forEach(function(x){x.textContent=s||x.dataset.t;x.disabled=off;});}
+  // any post or withdrawal on the page (a card, the panel, the Add ID box): its buttons and the study trace follow
+  document.addEventListener('wtid-posted',function(e){var d=e.detail;mark(d.obs+':'+d.taxon,d.on?'Posted':'',d.on);
+    if(d.on){IdentifyStudy.posted(d.obs,d.taxon,IN.user());ctx.track('post');}else IdentifyStudy.withdrawn(d.obs,d.taxon);});
+  function acts(li,t,o){
+    var id=+li.dataset.id,pr=li.dataset.i&&ctx.pair(+li.dataset.i),row=el('div','acts'),TAXA=ctx.taxa();
+    function act(text,taxon,label){
+      var b=el('button','act',text),k=id+':'+taxon;b.type='button';b.dataset.k=k;b.dataset.t=text;b.setAttribute('aria-label',label);
+      if(POSTED.has(k)){b.textContent=POSTED.get(k);b.disabled=true;}
+      else if((o.identifications||[]).some(function(x){return x.current&&x.user&&x.user.id===IN.user().id&&x.taxon&&x.taxon.id===taxon;})){b.textContent='Your ID';b.disabled=true;}  // posted before this visit
+      b.onclick=function(){mark(k,'Posting…',true);
+        IN.identify(id,taxon).catch(function(){mark(k,'Not posted. Use Identify',false);signin();});};
+      row.appendChild(b);
+    }
+    act('Agree',t.id,'Agree with '+t.name+' on iNaturalist');
+    if(pr)act('ID as '+TAXA[pr[1]][0],TAXA[pr[1]][2],'Identify as '+TAXA[pr[1]][0]+' on iNaturalist');
+    (li.querySelector('.det')||li).append(row);
+  }
+  var RT='';  // the unseen replies line, from identify_suggest.js
+  document.addEventListener('wtid-replies',function(e){RT=e.detail;if(ctx.study)signin();});
+  function signin(){
+    var box=document.querySelector('#study .sin'),u=IN.user();if(!box)return;
+    box.textContent='';if(!IN.on)return;
+    box.append(el('span','muted',u?'IDs you add here are posted as '+u.login+' on iNaturalist. Check Your IDs to see if someone disagreed or commented.':'Sign in at the top right to add IDs from here.'),RT?' ':'',RT?el('b',null,RT):'');
+  }
+  return {acts:acts,signin:signin};
+};
+})();

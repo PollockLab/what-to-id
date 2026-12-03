@@ -111,6 +111,10 @@ SCRIPTS = {
     "__IDENTIFY_SUGGEST__": ASSETS / "identify_suggest.js",
     "__IDENTIFY_BAR__": ASSETS / "identify_bar.js",
     "__IDENTIFY_SHELL__": ASSETS / "identify_shell.js",
+    "__IDENTIFY_DECODE__": ASSETS / "identify_decode.js",
+    "__IDENTIFY_AGREE__": ASSETS / "identify_agree.js",
+    "__IDENTIFY_PHOTOS__": ASSETS / "identify_photos.js",
+    "__IDENTIFY_BATCH__": ASSETS / "identify_batch.js",
     "__IDENTIFY_APP__": ASSETS / "identify_app.js",
 }
 
