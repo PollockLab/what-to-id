@@ -54,10 +54,11 @@
 #cpt{order:1;flex-basis:100%;height:1.4em;line-height:1.4em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}  /* its own reserved line, so the toast never moves Identify */
 .cpbar .copy{font:inherit;font-size:13px;min-height:30px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);cursor:pointer}
 .cptools .copy{font:inherit;font-size:12px;min-height:24px;padding:0 8px;border:1px solid var(--line);border-radius:12px;background:var(--chip);color:var(--ink);cursor:pointer}
-@media (min-width:900px){body.cpon main{margin-right:520px}}
+/* the header keeps to the page's column too, so the account and the page links stay in view beside the panel */
+@media (min-width:900px){body.cpon main,body.cpon .appbar{margin-right:520px}body.cpon .appbar{flex-wrap:wrap}}
 @media (min-width:1100px){
   #cpanel{width:min(920px,64vw);overflow:hidden;padding:10px 16px 0}
-  body.cpon main{margin-right:min(920px,64vw)}
+  body.cpon main,body.cpon .appbar{margin-right:min(920px,64vw)}
   .cpbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px}
   .cpl,.cpr{min-height:0;overflow:auto;scrollbar-color:var(--line) transparent;padding-bottom:12px}
   .cpbig{max-height:min(62vh,620px)}
