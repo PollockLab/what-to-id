@@ -16,7 +16,8 @@ function style(){if(document.getElementById('idpick-css'))return;var s=el('style
   '.idpick{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}'+
   '.idpick input:not([type=radio]){flex:1 1 12em;min-width:0;min-height:36px;padding:2px 12px;font:inherit;border:1px solid var(--line,#bbb);border-radius:8px;background:var(--panel,Canvas);color:inherit}'+
   '@media (pointer:coarse){.idpick input:not([type=radio]),.idgo{min-height:44px}.idno,.idx,.idv{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}}.iddq input{accent-color:var(--on,auto)}'+
-  '.idpick [hidden]{display:none}'+  // .idbar and .iddq set display, which would beat hidden
+  '.idpick [hidden]{display:none}'+
+  '.idh{flex:1 1 100%;font-size:.85em;font-weight:600;color:var(--muted,GrayText)}'+  // .idbar and .iddq set display, which would beat hidden
   '.idpick input:not([type=radio]):focus{outline:2px solid var(--accent,Highlight);outline-offset:1px}'+
   '.idpick ul{position:absolute;z-index:30;left:0;right:0;top:100%;margin:2px 0 0;padding:0;list-style:none;max-height:min(24em,60vh);overflow:auto;border:1px solid var(--line,#bbb);border-radius:8px;background:var(--panel,Canvas);box-shadow:0 8px 24px rgba(0,0,0,.2)}'+
   '.idpick li{display:flex;align-items:center;gap:10px;padding:6px 10px;cursor:pointer;line-height:1.25}'+
@@ -115,6 +116,7 @@ return function(cfg){
     var f=el('form','idpick'),i=el('input'),ul=el('ul'),m=el('span','idpm'),wd=el('span','idpm'),lid='idpk'+(++N),t=0,hits=[],sel=-1,cv=null,q0='';
     i.type='search';i.placeholder='Species or group';i.autocomplete='off';i.spellcheck=false;
     [['role','combobox'],['aria-autocomplete','list'],['aria-expanded','false'],['aria-controls',lid],['aria-label','Suggest an identification on iNaturalist']].forEach(function(a){i.setAttribute(a[0],a[1]);});
+    var hd=el('label','idh','Suggest an Identification');i.id=lid+'q';hd.htmlFor=i.id;  // iNaturalist's heading over its box
     ul.id=lid;ul.setAttribute('role','listbox');ul.hidden=true;m.setAttribute('aria-live','polite');wd.setAttribute('aria-live','polite');
     // one option: the photo, the common name over the Latin (its rank above species), why CV offers it, and View
     function row(h,k){
@@ -207,7 +209,7 @@ return function(cfg){
         if(j&&j.id)wd.append(w);
       },function(e){go.disabled=no.disabled=rm.disabled=false;go.focus();m.textContent=user()?'Not posted: '+e.message:'Signed out. Sign in again to post';});
     }
-    f.append(i,cp,ul,dq,rm,bar,wd,m);return f;
+    f.append(hd,i,cp,ul,dq,rm,bar,wd,m);return f;
   }
   return {on:on,start:start,finish:finish,account:account,user:user,identify:identify,withdraw:withdraw,picker:picker,out:function(){out();}};
 };
