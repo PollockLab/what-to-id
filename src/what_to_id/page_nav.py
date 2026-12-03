@@ -335,7 +335,8 @@ def nav(
         f'<a class="site-skip" href="#main-content" {_SKIP}>Skip to content</a>\n'
         f'<div class="site-shell"><a class="site-brand" href="{escape(base)}index.html">'
         'What to ID<span class="site-bc">\u00a0· BC</span></a>'
-        f'<nav class="site-nav" aria-label="Views"{flags}>{"".join(links)}</nav>{extra}{ACCOUNT if account else ""}'
+        f'<nav class="site-nav" aria-label="Views"{flags}>{"".join(links)}</nav>{extra}'
+        f"{ACCOUNT if account else ''}"
         "</div>\n"
         f"<script>{CARRY}\n{JS}</script>\n" + explain()
     )
