@@ -164,3 +164,5 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 .study #draw{display:none}
 /* touch: every control on a card is at least 44px tall, as in the shared header */
 @media (pointer:coarse){.mk button,.which button,.cards .post,.which button.lnk,.cards button.lnk{min-height:44px}}
+/* phone: the prey list sits in the card's flow at full width instead of hanging off its right edge */
+@media(max-width:480px){.cards .pk,.cards .cb{padding-left:0;padding-right:0}.cards .cbp{position:static;width:100%;box-shadow:none}}
