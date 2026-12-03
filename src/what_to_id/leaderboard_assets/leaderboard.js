@@ -96,8 +96,10 @@ function go(h,uid,who){
 }
 function made(){return 'observations made '+when();}
 // a top row's second row: the observers that person identified
+// a pinned footer row unpins when it opens, so bring it to where it now sits
 function more(r,tr,b){
-  var m=tr.nextSibling;
+  var m=tr.nextSibling,pin=tr.parentNode.tagName==='TFOOT';
+  if(pin)requestAnimationFrame(function(){if(b.getAttribute('aria-expanded')==='true')tr.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});});
   if(m&&m.className==='more'){var o=!m.hidden;m.hidden=o;b.setAttribute('aria-expanded',String(!o));return;}
   m=el('tr','more');m.id='mo'+r.id;var td=el('td');td.colSpan=5;
   td.append(sec('Helped','Observers whose '+made()+' they identified, any kind of ID, own left out.',

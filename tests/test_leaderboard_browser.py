@@ -515,3 +515,21 @@ def test_a_looked_up_person_on_the_board_past_the_top_ten_can_open(browser, site
     assert page.locator("#rows tr.hit button.dt").count() == 1
     assert page.locator("#rows button.dt").count() == 11
     page.close()
+
+
+def test_a_looked_up_row_below_the_board_stays_in_view_until_opened(browser, site):
+    page = open_page(browser, site, improving=FULL, deep=DEEP, query="?user=zed", width=390)
+    page.wait_for_function("/#52.*before/.test(document.querySelector('#found').textContent)")
+    page.evaluate("window.scrollTo(0, 0)")
+    hit = page.locator("#foot tr.hit")
+    box = hit.locator("td.u").bounding_box()
+    assert (
+        box["y"] + box["height"] <= page.viewport_size["height"] + 1
+    )  # pinned to the bottom of the viewport, not 50 rows down
+    hit.locator("button.dt").click()
+    page.wait_for_selector("tr.more .tl li")
+    assert hit.locator("td").first.evaluate("e => getComputedStyle(e).position") == "static"
+    page.wait_for_function(
+        "document.querySelector('#foot tr.hit').getBoundingClientRect().top < innerHeight"
+    )
+    page.close()

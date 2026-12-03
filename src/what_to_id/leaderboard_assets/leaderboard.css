@@ -70,3 +70,6 @@ tr.more td{text-align:left;padding:4px 8px 10px;background:var(--bg)}
 .tl img,.tl i{flex:none;width:32px;height:32px;border-radius:6px;background:var(--chip);object-fit:cover}
 tr.more td>div+div{margin-top:8px}
 .tl a.nid{flex:none;margin-left:auto;padding:0 4px;color:var(--bar);font-size:12px}
+/* a looked-up person below the board stays in view while the board scrolls, like a frozen spreadsheet row; open, it
+   scrolls with the page so its details can be read */
+tfoot:not(:has(tr.more:not([hidden]))) tr.hit td{position:sticky;bottom:0;z-index:1;background:var(--total);box-shadow:0 -6px 12px -8px rgba(0,0,0,.35)}
