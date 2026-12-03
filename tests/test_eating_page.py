@@ -377,6 +377,22 @@ def test_export_network_is_a_tidy_csv_that_matches_the_confirmed_network(browser
     assert page.errors == []
 
 
+def test_an_answer_keeps_the_marks_another_tab_saved_meanwhile(browser, base):
+    page = open_page(browser, base + "#q=eats&x=Strix varia")
+    draw_all(page)
+    page.evaluate(
+        "dispatchEvent(new StorageEvent('storage',{key:'wtid-loop',newValue:"
+        "JSON.stringify({ann:{'999':{v:'no'}},by:{'/other.html':'Aves'}})}))"
+    )
+    card = page.locator("#cards li", has_text="Description mentions “myodes”")
+    answer(card, "Eating")
+    card.locator(".which button", has_text="Confirm").click()
+    stored = json.loads(page.evaluate("localStorage.getItem('wtid-loop')"))
+    assert stored["ann"]["502"]["v"] == "yes" and stored["ann"]["999"] == {"v": "no"}
+    assert stored["by"]["/other.html"] == "Aves"
+    assert page.errors == []
+
+
 @pytest.mark.parametrize(
     "init",
     [

@@ -57,6 +57,9 @@ function overlap(id){return common(id)?'all':shared(id)?1:'';}
 function mine(id){if(!S.part||common(id))return true;var n=S.part[1],k=id%n,i=S.part[0]-1;return k===i||shared(id)&&(k+1+mix(id,11)%(n-1))%n===i;}
 // food web and pollination share the marks, but each page keeps its own class filter
 function save(){S.by=S.by||{};S.by[location.pathname]=S.cls;try{localStorage.setItem(KEY,JSON.stringify({ann:S.ann,src:S.src,part:S.part,by:S.by,who:S.who,name:S.name}));}catch(e){}}
+// a second tab (the other page, or this one twice) holds its own copy of the marks: take what it just wrote, so this tab's next save does not undo it; a mark this tab is still sending stays its own, or send() would not see it land
+addEventListener('storage',function(e){if(e.key!==KEY)return;try{var v=JSON.parse(e.newValue);if(!v||typeof v!=='object')return;
+  if(v.ann&&typeof v.ann==='object'&&!Array.isArray(v.ann))Object.keys(v.ann).forEach(function(k){if(!(S.ann[k]&&S.ann[k].out))S.ann[k]=v.ann[k];});if(v.by&&typeof v.by==='object')S.by=Object.assign({},S.by,v.by);}catch(x){}});
 // the shared queue (no part link): skip photos the Sheet says are done, except the common set; failures keep the last known state
 function queue(){
   return fetch(SHEET).then(function(r){return r.json();}).then(function(d){
