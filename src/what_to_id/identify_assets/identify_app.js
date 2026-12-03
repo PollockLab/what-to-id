@@ -251,7 +251,7 @@ function signin(){
     box.textContent='';if(!IN.on)return;
     var u=IN.user(),b=el('button','lnk',u?'Sign out':'Sign in with iNaturalist');b.type='button';
     b.onclick=function(){if(u){IN.out();signin();SK='';paint();document.dispatchEvent(new Event('wtid-person'));}else IN.start();};
-    box.append(u?'Signed in as '+u.login+'. ':'',b,u?'':' to agree from the cards');
+    box.append(u?'Signed in as '+u.login+'. ':'',b,u?'':' to add IDs from here');
     if(box.closest('#study'))box.append(el('span','muted',' IDs you add here are posted under your iNaturalist account. Check Your IDs to see if someone disagreed or commented.'),RT?' ':'',RT?el('b',null,RT):'');
   });
 }
