@@ -95,14 +95,13 @@ function go(h,uid,who){
   return d;
 }
 function made(){return 'observations made '+when();}
-// a top row's second row: the observers that person identified
-// a pinned footer row unpins when it opens, so bring it to where it now sits
+// a row's second row: the observers that person identified and their go-to taxa; a pinned footer row unpins when it opens, so bring it to where it now sits
 function more(r,tr,b){
   var m=tr.nextSibling,pin=tr.parentNode.tagName==='TFOOT';
   if(pin)requestAnimationFrame(function(){if(b.getAttribute('aria-expanded')==='true')tr.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});});
   if(m&&m.className==='more'){var o=!m.hidden;m.hidden=o;b.setAttribute('aria-expanded',String(!o));return;}
   m=el('tr','more');m.id='mo'+r.id;var td=el('td');td.colSpan=5;
-  td.append(sec('Helped','Observers whose '+made()+' they identified, any kind of ID, own left out.',
+  td.append(sec('Helped','People whose observations they identified, and how many. Counts any kind of ID on '+made()+', not their own.',
     load('observations/observers?ident_user_id='+r.id+'&'+oq()+'&per_page=10'),r.id),go('Go-to taxa',r.id,'their'));
   m.append(td);tr.after(m);b.setAttribute('aria-expanded','true');
 }
@@ -210,7 +209,7 @@ function net(){
   if(!u||!$('net').open)return;
   b.replaceChildren(
     sec('Who helped you','IDs by others on your '+made()+', any kind of ID.',load('observations/identifiers?user_id='+u.id+'&'+oq()+'&per_page=10'),u.id),
-    sec('Whom you helped','Observers whose '+made()+' you identified, any kind of ID.',load('observations/observers?ident_user_id='+u.id+'&'+oq()+'&per_page=10'),u.id),go('Your go-to taxa',u.id,'your'));
+    sec('Whom you helped','People whose observations you identified, and how many. Counts any kind of ID on '+made()+'.',load('observations/observers?ident_user_id='+u.id+'&'+oq()+'&per_page=10'),u.id),go('Your go-to taxa',u.id,'your'));
 }
 function fail(e,id){
   var s=$('status'),b=el('button',null,'Retry');
