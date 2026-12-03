@@ -184,7 +184,7 @@ return function(ctx){
     if(pk.dataset.obs!==me){pk.dataset.obs=me;pk.replaceChildren();if(me)pk.append(IN.picker(+li.dataset.id,function(t){if(ctx.posted)ctx.posted(+li.dataset.id,t.id);}));}
     b.hidden=!(IN&&IN.on&&(ab||!IN.user()));if(b.hidden)return;
     if(!ab){b.textContent='Sign in to agree';b.disabled=false;b.title='';b.onclick=IN.start;return;}
-    var sync=function(){b.textContent=ab.textContent+(ab.disabled?'':' (a)');b.disabled=ab.disabled;b.title=ab.getAttribute('aria-label');};
+    var sync=function(){b.textContent=ab.textContent+(ab.disabled||matchMedia('(pointer: coarse)').matches?'':' (a)');b.disabled=ab.disabled;b.title=ab.getAttribute('aria-label');};
     sync();b.onclick=function(){ab.click();};AO=new MutationObserver(sync);AO.observe(ab,{childList:true,attributes:true});
   }
   function obs(li){
