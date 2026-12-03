@@ -139,7 +139,6 @@ def test_a_needs_id_food_web_card_agrees_with_its_taxon(browser, site):
     assert page.errors == []
 
 
-
 def test_a_food_web_card_posts_any_taxon(browser, site):
     page = food_web(browser, site, init=SIGNED_IN)
     posts = []
@@ -153,5 +152,12 @@ def test_a_food_web_card_posts_any_taxon(browser, site):
     page.wait_for_selector(".idpick li[role=option]")
     box.press("Enter")
     page.wait_for_function("document.querySelector('.idpm').textContent==='Posted Strix'")
-    assert posts == [{"identification": {"observation_id": posts[0]["identification"]["observation_id"], "taxon_id": 19893}}]
+    assert posts == [
+        {
+            "identification": {
+                "observation_id": posts[0]["identification"]["observation_id"],
+                "taxon_id": 19893,
+            }
+        }
+    ]
     assert page.errors == []

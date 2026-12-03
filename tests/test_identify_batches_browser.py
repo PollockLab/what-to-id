@@ -261,7 +261,12 @@ def test_the_panel_posts_any_taxon_typed_in_add_id(browser, keyed_site):
     page = open_batches(browser, keyed_site, hash_="", signed_in=True, size=(1300, 900))
     cors = {"access-control-allow-origin": "*"}
     hits = [
-        {"id": 12727, "name": "Turdus migratorius", "rank": "species", "preferred_common_name": "American Robin"},
+        {
+            "id": 12727,
+            "name": "Turdus migratorius",
+            "rank": "species",
+            "preferred_common_name": "American Robin",
+        },
         {"id": 12716, "name": "Turdus", "rank": "genus"},
     ]
     page.route(
@@ -273,7 +278,11 @@ def test_the_panel_posts_any_taxon_typed_in_add_id(browser, keyed_site):
     cv = {
         "common_ancestor": {"taxon": {"id": 7823, "name": "Turdidae", "rank": "family"}},
         "results": [
-            {"vision_score": 90, "frequency_score": 1, "taxon": hits[0] | {"default_photo": {"square_url": "data:,"}}}
+            {
+                "vision_score": 90,
+                "frequency_score": 1,
+                "taxon": hits[0] | {"default_photo": {"square_url": "data:,"}},
+            }
         ],
     }
     page.route(
@@ -291,7 +300,9 @@ def test_the_panel_posts_any_taxon_typed_in_add_id(browser, keyed_site):
     assert page.get_attribute("#cpid input", "aria-expanded") == "true"
     page.keyboard.press("ArrowDown")
     page.keyboard.press("j")  # a letter goes to the box, not to the panel's next card
-    with page.expect_response("**/taxa/autocomplete*q=turdus"):  # the relist resets the choice, so wait for it
+    with page.expect_response(
+        "**/taxa/autocomplete*q=turdus"
+    ):  # the relist resets the choice, so wait for it
         page.keyboard.press("Backspace")
     page.wait_for_selector("#cpid li[aria-selected=true]")
     page.keyboard.press("ArrowDown")
