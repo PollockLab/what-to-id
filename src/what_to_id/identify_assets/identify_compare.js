@@ -10,7 +10,7 @@
 // ctx.range() is the IdentifyRanges once loaded, else null; ctx.explain(i,lv) the data of "Why this card?" (identify_why.js). Strings: identify_compare_text.js. Needs identify_zoom.js, identify_refs.js.
 var IdentifyCompare=(function(){
 'use strict';
-var AHEAD=3,MAX=30,ROWS=4,NOTAX=65535,PLACE=7085,TAXON='https://www.inaturalist.org/taxa/',TXT=IdentifyText;  // AHEAD: cards whose references load while the user is in iNat
+var AO=null,AHEAD=3,MAX=30,ROWS=4,NOTAX=65535,PLACE=7085,TAXON='https://www.inaturalist.org/taxa/',TXT=IdentifyText;  // AHEAD: cards whose references load while the user is in iNat
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function size(u,s){return String(u).replace(/\/(square|small|medium)\./,'/'+s+'.');}
 return function(ctx){
@@ -74,10 +74,10 @@ return function(ctx){
       '<p id="cplive" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>'+
       '<div class="cpbody"><div class="cpl"><div id="cpobs"></div><div id="cpdet"></div></div>'+
       '<div class="cpr"><p id="cpkeys" class="muted"></p><div id="cpwhy"></div><details id="cpexp"><summary>Why this card?</summary><ul></ul></details><div id="cprefs"></div></div></div>'+
-      '<div class="cpbar"><button type="button" id="cpk" class="arrow" aria-label="Previous card (k)" aria-keyshortcuts="k">‹</button>'+
+      '<div class="cpbar"><div id="cpid"></div><button type="button" id="cpk" class="arrow" aria-label="Previous card (k)" aria-keyshortcuts="k">‹</button>'+
       '<button type="button" id="cpj" class="arrow" aria-label="Next card (j)" aria-keyshortcuts="j">›</button>'+
       '<button type="button" id="cps" class="more" aria-keyshortcuts="s" title="Skip (s)">Skip</button>'+
-      '<span id="cpc"></span><span id="cpt" class="muted" role="status"></span><button type="button" id="cpo" class="btn" aria-keyshortcuts="Enter" title="Identify on iNaturalist (Enter)">Identify (Enter)</button></div>';
+      '<span id="cpc"></span><span id="cpt" class="muted" role="status"></span><button type="button" id="cpa" class="more" aria-keyshortcuts="a" hidden></button><button type="button" id="cpo" class="btn" aria-keyshortcuts="Enter" title="Identify on iNaturalist (Enter)">Identify (Enter)</button></div>';
     document.body.appendChild(box);
     WtidCarry.share(box.querySelector('#cpsh'),function(){return cur?['record='+cur.dataset.id]:[];});
     if(matchMedia('(pointer: coarse)').matches){box.querySelector('#cpo').textContent='Identify';box.querySelector('#cpkeys').hidden=true;}  // no Enter key on touch
@@ -107,7 +107,8 @@ return function(ctx){
       d={ArrowLeft:-1,ArrowRight:1}[k];
       if(d){e.preventDefault();if(e.shiftKey)ZM.step(d);else RF.step(rows[act],d);return;}
       if(k==='z'){e.preventDefault();ZM.toggle();return;}
-      var b={Escape:'#cpx',j:'#cpj',k:'#cpk',s:'#cps',c:'#cpc .copy',Enter:t.closest('button,a,summary')?null:'#cpo'}[k];
+      if(k==='/'){var q=box.querySelector('#cpid input');if(q){e.preventDefault();q.focus();}return;}
+      var b={Escape:'#cpx',j:'#cpj',k:'#cpk',s:'#cps',a:'#cpa:not([hidden]):not([disabled])',c:'#cpc .copy',Enter:t.closest('button,a,summary')?null:'#cpo'}[k];
       b=b&&box.querySelector(b);if(!b)return;
       e.preventDefault();e.stopPropagation();b.click();
     });
@@ -174,9 +175,21 @@ return function(ctx){
     now('observations?id='+id).then(function(j){own.set(id,(j.results||[])[0]||null);},function(){own.set(id,null);})
       .then(function(){if(cur===li)obs(li);});
   }
+  // Add ID: any taxon, under the bar when signed in (/ focuses it).
+  // Agree (a): the card's own Agree, mirrored while it posts; signed out, Sign in to agree. Hidden without the app or a taxon.
+  function agree(li){
+    var b=box.querySelector('#cpa'),IN=ctx.inat,ab=li.querySelector('.acts .act');if(AO)AO.disconnect();
+    var pk=box.querySelector('#cpid'),me=IN&&IN.on&&IN.user()?li.dataset.id:'';
+    // keep a picker for the same observation: obs() re-runs this on every card change, mid-typing too
+    if(pk.dataset.obs!==me){pk.dataset.obs=me;pk.replaceChildren();if(me)pk.append(IN.picker(+li.dataset.id,function(t){if(ctx.posted)ctx.posted(+li.dataset.id,t.id);}));}
+    b.hidden=!(IN&&IN.on&&(ab||!IN.user()));if(b.hidden)return;
+    if(!ab){b.textContent='Sign in to agree';b.disabled=false;b.title='';b.onclick=IN.start;return;}
+    var sync=function(){b.textContent=ab.textContent+(ab.disabled?'':' (a)');b.disabled=ab.disabled;b.title=ab.getAttribute('aria-label');};
+    sync();b.onclick=function(){ab.click();};AO=new MutationObserver(sync);AO.observe(ab,{childList:true,attributes:true});
+  }
   function obs(li){
     var id=+li.dataset.id,o=ctx.obs(id)||own.get(id),v=box.querySelector('#cpobs'),ps=o&&o.photos||[],w=el('a','cpwhen');
-    v.replaceChildren();
+    v.replaceChildren();if(cur===li)agree(li);
     if(!o&&own.get(id)===undefined)fetchObs(li);
     if(!ps.length){v.append(el('p','muted',o||own.get(id)===null?TXT.noObs:TXT.loadingObs));return;}
     w.href=li.querySelector('.when').href;w.textContent=(o.observed_on||TXT.dateUnknown)+' · '+(o.place_guess||TXT.placeUnknown);IdentifyFlow.link(w);
@@ -198,7 +211,7 @@ return function(ctx){
     c.replaceChildren();if(t)c.append(IdentifyNarrow.copy(t[0]));
     var y=why(li),wy=box.querySelector('#cpwhy');wy.replaceChildren();if(y)wy.append(IdentifyNarrow.why(y[0],y[1]));
     explain(li);
-    obs(li);refs(li);if(ctx.lend)ctx.lend(li,box.querySelector('#cpdet'));
+    agree(li);obs(li);refs(li);if(ctx.lend)ctx.lend(li,box.querySelector('#cpdet'));
     box.hidden=false;document.body.classList.add('cpon');li.scrollIntoView({block:'nearest'});mark(li.dataset.id);
     [].forEach.call(document.querySelectorAll('.card.cur'),function(x){x.classList.remove('cur');});li.classList.add('cur');
     if(!box.contains(document.activeElement)||document.activeElement===box)box.focus({preventScroll:true});box.scrollTop=0;  // a button in use keeps focus; #cplive names the card

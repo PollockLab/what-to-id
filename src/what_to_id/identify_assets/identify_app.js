@@ -245,11 +245,15 @@ function acts(li,t){
 }
 var RT='';  // the unseen replies line, from identify_suggest.js
 document.addEventListener('wtid-replies',function(e){RT=e.detail;if(CFG.study)signin();});
+// the Sign in line: under the tabs, and in the Batches tab with the note and the unseen replies
 function signin(){
-  var box=$('sin');box.textContent='';if(!IN.on)return;
-  var u=IN.user(),b=el('button','lnk',u?'Sign out':'Sign in with iNaturalist');b.type='button';
-  b.onclick=function(){if(u){IN.out();signin();SK='';paint();document.dispatchEvent(new Event('wtid-person'));}else IN.start();};
-  box.append(u?'Signed in as '+u.login+'. ':'',b,u?'':' to post IDs from here',el('span','muted',' IDs you add here are posted under your iNaturalist account. Check Your IDs to see if someone disagreed or commented.'),RT?' ':'',RT?el('b',null,RT):'');
+  [].forEach.call(document.querySelectorAll('.sin'),function(box){
+    box.textContent='';if(!IN.on)return;
+    var u=IN.user(),b=el('button','lnk',u?'Sign out':'Sign in with iNaturalist');b.type='button';
+    b.onclick=function(){if(u){IN.out();signin();SK='';paint();document.dispatchEvent(new Event('wtid-person'));}else IN.start();};
+    box.append(u?'Signed in as '+u.login+'. ':'',b,u?'':' to agree from the cards');
+    if(box.closest('#study'))box.append(el('span','muted',' IDs you add here are posted under your iNaturalist account. Check Your IDs to see if someone disagreed or commented.'),RT?' ':'',RT?el('b',null,RT):'');
+  });
 }
 // The Batches tab's cards: the batch newest first, each a pool card when the pool holds it; drawn again only when
 // the batch or what a card can show (the pool, the look-alikes, the ranges, the sign in) changed.
@@ -552,7 +556,7 @@ async function load(){
   // Not yet identified by me asks iNaturalist within the pool's extent: Identify has no map viewport of its own
   var b=META.bbox;UF=userFilter({S:S,meta:META,get:function(f){return get(new URL(f,MAP));},taxa:function(){return TAXA;},changed:user,
     bounds:function(){return {w:b[0],s:b[1],e:b[2],n:b[3]};}});
-  CMP=IdentifyCompare({taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain});
+  CMP=IdentifyCompare({inat:IN,posted:function(id,taxon){IdentifyStudy.posted(id,taxon,IN.user());track('post');},taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain});
   MF=MapFilter(META);Object.assign(S,MF.read(new URLSearchParams()));  // the defaults, until the address is read
   OX=IdentifyOnly({META:META,mf:MF,P:function(){return P;},taxa:function(){return TAXA;},range:function(){return R;},rewrite:rewrite,changed:refresh,embedded:parent!==window,get:function(f){return get(new URL(f,MAP));}});
   BAR=IdentifyBar({rewrite:rewrite,S:S,META:META,mf:MF,nf:nf,taxa:function(){return TAXA;},P:function(){return P;},tf:function(){return TF;},mask:atLevel,all:kept,tab:function(){var l=CFG.levels.filter(function(x){return x[0]===LV;})[0];return {name:l?l[1]:'',has:function(i){return LV===6||(LV?LEVEL[i]===LV:LEVEL[i]>0);}};},changed:put,blocked:function(){return !!(AREA||VIEW||KEEPIDS||SUBIDS||PIDS||UF.active());},
@@ -586,8 +590,8 @@ async function load(){
 var KD=/(?:^|&)kind=(\d)/.exec(location.hash.slice(1));KF=KD&&TAB[+KD[1]]?+KD[1]:0;
 function start(){
   tabs();inbox();IdentifyProgress($('prog'),$('today'));IdentifyFlow.keys({level:function(){return BT?0:LV;},more:function(){shown+=LIMIT;more();}});
+  signin();
   if(CFG.study){
-    signin();
     // Batches only when the link names them (#lvl=b), never as the default
     if(!/(?:^|&)record=/.test(location.hash.slice(1))&&/(?:^|&)lvl=b(?:&|$)/.test(location.hash.slice(1))){mode(true);paint();}
   }

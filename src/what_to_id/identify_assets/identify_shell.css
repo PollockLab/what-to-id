@@ -17,7 +17,7 @@
 .bpanel #usrbox>summary{display:none}  /* the Who segment names it */
 .rline{display:flex;align-items:center;gap:8px;margin:4px 0 2px}.rline>*{flex:none}.rline .sp1{flex:1}
 .rline b{min-width:0;flex-shrink:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rline .bad{margin-left:8px;font-size:13px;font-weight:400;color:var(--muted)}.rline b{font-size:15px}.today{font-size:13px;color:var(--muted)}.today.ok{color:var(--good);font-weight:650}
+.rline .bad{margin-left:8px;font-size:13px;font-weight:400;color:var(--muted)}.rline b{font-size:15px}.today,.rline .sin{font-size:13px;color:var(--muted)}.today.ok{color:var(--good);font-weight:650}
 .qicon{padding:0;width:34px;justify-content:center}.qicon svg{width:20px;height:20px}.qabout{gap:4px}.qabout svg{width:18px;height:18px}
 #help .sbody>p:first-child{margin-top:0}.rline .qchip{min-height:30px;padding:0 10px;border:0}
 .pop{margin:0;inset:auto;position:fixed;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);
@@ -52,7 +52,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.45)}
 .sfoot .lnk{font:inherit;color:var(--ink);background:none;border:0;text-decoration:underline;cursor:pointer;padding:8px 0}
 @media (max-width:600px){
   .l3 .rline{min-height:62px;align-content:flex-start}.l3 .batch{min-height:68px;align-content:flex-start}  /* level 3's Prioritize chip and Batch n of m arrive late (the survey layer, the pool) and wrap a second line: the rows hold it */
-  .rline{gap:2px;flex-wrap:wrap}.rline #showall{margin:0 4px}.rline .rel{display:none}.rline .qchip{padding:0 6px}.today{order:9;flex-basis:100%}
+  .rline{gap:2px;flex-wrap:wrap}.rline #showall{margin:0 4px}.rline .rel{display:none}.rline .qchip{padding:0 6px}.today{order:9;flex-basis:100%}.rline .sin{order:10;flex-basis:100%}.rline .sin:empty{display:none}
   #sortpop,#setpop{inset:auto 0 0 0;box-sizing:border-box;width:100vw;max-width:100vw;border-radius:20px 20px 0 0;padding:16px 20px 24px}
   dialog.sheet{width:100vw;max-width:100vw;max-height:90vh;margin:auto 0 0;border-radius:20px 20px 0 0}
   .tabs:empty{min-height:100px}.tabs{flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr}.tab{flex-wrap:wrap;align-items:center;column-gap:6px;border-radius:12px}.tab>span:first-child{flex-basis:100%;text-align:left}.tab b{min-height:1.2em}}  /* two by two, the count under the name: a count landing never moves a tab */
