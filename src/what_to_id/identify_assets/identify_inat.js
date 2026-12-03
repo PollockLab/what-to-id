@@ -35,10 +35,11 @@ function ok(r){
 function tell(obs,taxon,on){put(COUNT,Math.max(0,(get(COUNT)||0)+(on?1:-1)));document.dispatchEvent(new CustomEvent('wtid-posted',{detail:{obs:obs,taxon:taxon,on:on}}));}
 return function(cfg){
   var on=!!(cfg&&cfg.client&&window.crypto&&crypto.subtle);
-  // Explore holds this page in a frame: the sign in leaves and comes back to the whole page.
+  // Explore holds this page in a frame: the sign in leaves and comes back to the whole page. openbiodiversity.ca holds
+  // it too, on another origin whose address the frame cannot read: back to its Identify view, by the referrer.
   function start(){
-    var verifier=random(),state=random(),top;
-    try{top=window.top.location.href;}catch(e){top=location.href;}
+    var verifier=random(),state=random(),top,ref=document.referrer;
+    try{top=window.top.location.href;}catch(e){top=/^https:\/\/([\w-]+\.)*openbiodiversity\.ca\//.test(ref)?ref+'#identify':location.href;}
     put(FLOW,{verifier:verifier,state:state,back:top});
     return crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)).then(function(h){
       var q=new URLSearchParams({client_id:cfg.client,redirect_uri:cfg.redirect,response_type:'code',
