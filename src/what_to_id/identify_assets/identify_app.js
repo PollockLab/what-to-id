@@ -136,6 +136,7 @@ function card(i,lv,id,old){
   li.dataset.id=id;li.tabIndex=0;
   w.href=OBS+id;IdentifyFlow.link(w);
   a.href=one(id);a.setAttribute('aria-label','Identify this record on iNaturalist');
+  var ac=old&&old.querySelector('.acts');  // its Agree buttons too, so a redraw keeps them and their state
   li.replaceChildren(old?old.querySelector('.car'):CARD.car(el('div','ph','Loading photo')),i<0?el('div','title'):title(i,lv),w);
   if(i>=0){li.dataset.i=i;li.dataset.lv=lv;}
   if(i>=0&&!BT){
@@ -145,7 +146,7 @@ function card(i,lv,id,old){
   }
   a.addEventListener('click',function(){track(BT?'study-card':'card-'+(KIND?KIND[i]:lv));});
   if(i>=0&&lv===3&&!BT)IdentifyFlow.identify(a,li);else IdentifyFlow.link(a);
-  var row=R&&i>=0&&R.links(a,i,lv);li.append(a,det);if(row)det.prepend(row);  // the range words go with the detail
+  var row=R&&i>=0&&R.links(a,i,lv);li.append(a,det);if(row)det.prepend(row);if(ac)det.append(ac);  // the range words go with the detail
   li.onmouseenter=li.onfocus=function(){tell('wtid-focus',id);};
   // a click, Enter or Space opens the compare panel beside the list
   li.onclick=function(e){if(!e.target.closest('a,button')){if(CMP)CMP.open(li);else tell('wtid-record',id);}};
