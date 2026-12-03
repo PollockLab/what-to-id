@@ -6,7 +6,7 @@
 var LB=(function(){
 'use strict';
 var C=LEADERBOARD_CONFIG,API='https://api.inaturalist.org/v1/',KEY='wtid-lb:',TTL=300000,TOP=50,DEEP=500,MARK=10,HELP=10,WAIT=30,
-  PER=[['30','Last 30 days','in the last 30 days'],['year','This year','this year'],['all','All time','in all time']],
+  PER=[['30','Last 30 days','in the last 30 days'],['year','This year','this year'],['all','All time','to date']],
   S={p:'30',g:'',b:false,f:null},N=0,LAST=0,TYPE=0,Q=0,NF=new Intl.NumberFormat('en-CA'),
   IN=typeof IdentifyInat!=='undefined'&&C.oauth?IdentifyInat(C.oauth):null;
 function $(i){return document.getElementById(i);}

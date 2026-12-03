@@ -130,7 +130,7 @@ def test_period_and_group_change_the_query_and_a_repeat_is_cached(browser, site)
     )
     n = len(page.calls)
     page.click("#period button:text('All time')")
-    page.wait_for_function("document.querySelector('#cap').textContent.includes('all time')")
+    page.wait_for_function("document.querySelector('#cap').textContent.includes('to date')")
     page.wait_for_function("!/…/.test(rows.textContent)")
     assert "d1" not in page.calls[n][1]
     page.click("#period button:text('Last 30 days')")
