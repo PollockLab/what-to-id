@@ -151,7 +151,10 @@ def test_a_food_web_card_posts_any_taxon(browser, site):
     box.fill("strix")
     page.wait_for_selector(".idpick li[role=option]")
     box.press("Enter")
-    page.wait_for_function("document.querySelector('.idpm').textContent==='Posted Strix'")
+    page.wait_for_selector(".idpick .idgo")
+    assert posts == []
+    page.keyboard.press("Enter")  # Suggest ID has the focus
+    page.wait_for_function("document.querySelector('.idpm').textContent.startsWith('Posted Strix')")
     assert posts == [
         {
             "identification": {

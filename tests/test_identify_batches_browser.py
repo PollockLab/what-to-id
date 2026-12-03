@@ -75,10 +75,14 @@ def open_batches(browser, base, hash_="#lvl=b", signed_in=False, size=(600, 900)
         route.fulfill(json={"results": results}, headers={"access-control-allow-origin": "*"})
 
     def identifications(route):
-        cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "*"}
+        cors = {
+            "access-control-allow-origin": "*",
+            "access-control-allow-headers": "*",
+            "access-control-allow-methods": "*",
+        }
         if route.request.method == "POST":
             page.posts.append(json.loads(route.request.post_data))
-        route.fulfill(json={}, headers=cors)
+        route.fulfill(json={"id": 555}, headers=cors)
 
     page.route("https://api.inaturalist.org/v1/observations*", observations)
     page.route("https://api.inaturalist.org/v1/identifications", identifications)
@@ -306,6 +310,27 @@ def test_the_panel_posts_any_taxon_typed_in_add_id(browser, keyed_site):
         page.keyboard.press("Backspace")
     page.wait_for_selector("#cpid li[aria-selected=true]")
     page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")  # chooses, as on iNaturalist: nothing posts before Suggest ID
+    page.wait_for_selector("#cpid .idch li")
+    assert "Turdus" in page.inner_text("#cpid .idch") and not page.posts
+    page.keyboard.press("Escape")  # back to the search, still nothing posted
+    assert page.is_visible("#cpid input") and not page.posts
     page.keyboard.press("Enter")
-    page.wait_for_function("document.querySelector('#cpid .idpm').textContent==='Posted Turdus'")
-    assert page.posts[-1]["identification"]["taxon_id"] == 12716 and page.errors == []
+    page.fill("#cpid textarea", "Spotted breast")
+    page.click("#cpid .idgo")
+    page.wait_for_function(
+        "document.querySelector('#cpid .idpm').textContent.startsWith('Posted Turdus')"
+    )
+    ident = page.posts[-1]["identification"]
+    assert ident["taxon_id"] == 12716 and ident["body"] == "Spotted breast"
+    withdrawn = []
+    page.route(
+        "https://api.inaturalist.org/v1/identifications/555",
+        lambda r: (
+            withdrawn.append(json.loads(r.request.post_data)),
+            r.fulfill(json={}, headers=cors),
+        ),
+    )
+    page.click("#cpid .idpm button")
+    page.wait_for_function("document.querySelector('#cpid .idpm').textContent==='Withdrew Turdus'")
+    assert withdrawn == [{"identification": {"current": False}}] and page.errors == []

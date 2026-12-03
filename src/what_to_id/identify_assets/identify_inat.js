@@ -22,7 +22,7 @@ function style(){if(document.getElementById('idpick-css'))return;var s=el('style
   '.idpick .idhd{cursor:default;padding:6px 10px;font-size:.85em;color:var(--muted,GrayText);background:var(--bg,rgba(127,127,127,.08))}'+
   '.idph{flex:0 0 44px;height:44px;border-radius:4px;overflow:hidden;background:var(--line,#ddd)}.idph img{width:100%;height:100%;object-fit:cover;display:block}'+
   '.idtx{flex:1;min-width:0;display:flex;flex-direction:column}.idtx>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.idtx span{font-size:.9em;color:var(--muted,GrayText)}'+
-  '.idtx .idwhy{color:var(--good,#4a8a2a);font-size:.82em}.idv{font-size:.9em;padding:4px}.idpm{font-size:.9em;color:var(--muted,GrayText)}';document.head.append(s);}
+  '.idtx .idwhy{color:var(--good,#4a8a2a);font-size:.82em}.idv{font-size:.9em;padding:4px}.idch{flex:1 1 100%}.idch li{list-style:none;border:1px solid var(--line,#bbb);border-radius:8px;cursor:default}.idx{border:0;background:none;color:inherit;font-size:1.3em;line-height:1;padding:4px 8px;cursor:pointer}.idpick textarea{flex:1 1 100%;font:inherit;padding:6px 10px;border:1px solid var(--line,#bbb);border-radius:8px;background:var(--panel,Canvas);color:inherit;resize:vertical}.idbar{display:flex;gap:10px;align-items:center}.idgo{font:inherit;font-weight:650;min-height:36px;padding:0 16px;border:0;border-radius:999px;background:var(--on,var(--good,#2f5d2a));color:var(--onink,#fff);cursor:pointer}.idgo:disabled{opacity:.6}.idno{font:inherit;border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;padding:4px}.idpm{font-size:.9em;color:var(--muted,GrayText)}';document.head.append(s);}
 function ok(r){if(!r.ok)throw new Error('iNaturalist answered '+r.status);return r.json();}
 return function(cfg){
   var on=!!(cfg&&cfg.client&&window.crypto&&crypto.subtle);
@@ -52,15 +52,20 @@ return function(cfg){
   }
   function user(){var s=get(KEY);return s&&s.user||null;}
   // POST /v1/identifications as the viewer; an expired token signs them out.
-  function identify(obs,taxon){
+  function call(path,method,body){
     var s=get(KEY);if(!s)return Promise.reject(new Error('Not signed in'));
-    return fetch(API+'identifications',{method:'POST',headers:{Authorization:s.jwt,'Content-Type':'application/json'},
-      body:JSON.stringify({identification:{observation_id:obs,taxon_id:taxon}})}).then(function(r){
-        if(r.status===401)put(KEY,null);return ok(r);});
+    return fetch(API+path,{method:method,headers:{Authorization:s.jwt,'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(function(r){if(r.status===401)put(KEY,null);return ok(r);});
   }
+  function identify(obs,taxon,remark){
+    var b={observation_id:obs,taxon_id:taxon};if(remark)b.body=remark;return call('identifications','POST',{identification:b});
+  }
+  // iNaturalist's Withdraw: the ID stays on the observation, struck through, and can be restored there
+  function withdraw(id){return call('identifications/'+id,'PUT',{identification:{current:false}});}
   // Any taxon, as iNaturalist's Suggest an Identification box: empty, its computer vision suggestions for the observation
   // (the common ancestor it is pretty sure of, then the top taxa, marked visually similar or expected nearby); typed, a
-  // name from /v1/taxa/autocomplete. Arrows, Enter or a click post the pick as the viewer, done(taxon) after. Its keys stay
+  // name from /v1/taxa/autocomplete. Arrows and Enter or a click choose a taxon; as on iNaturalist, nothing posts until Suggest ID, with an optional remark, and a
+  // posted ID can be withdrawn from the box. done(taxon) after a post. Its keys stay
   // in the box, so a page's shortcuts (j, k, a, Enter) do not fire while typing.
   function picker(obs,done){
     style();
@@ -77,7 +82,7 @@ return function(cfg){
       tx.append(el('b',null,x.preferred_common_name||x.name));var l=el('span');l.append(rk,el('i',null,x.name));tx.append(l);
       if(h.vision_score!=null){var w=[];if(h.vision_score>0)w.push('Visually similar');if(h.frequency_score>0)w.push('Expected nearby');if(w.length)tx.append(el('span','idwhy',w.join(' / ')));}
       v.href=WWW+'/taxa/'+x.id;v.target='_blank';v.rel='noopener';v.tabIndex=-1;v.onmousedown=function(e){e.stopPropagation();};
-      li.append(im,tx,v);li.onmousedown=function(e){if(e.target!==v){e.preventDefault();post(x);}};return li;
+      li.append(im,tx,v);li.onmousedown=function(e){if(e.target!==v){e.preventDefault();choose(x);}};return li;
     }
     function show(){
       var out=[],k=0;
@@ -115,14 +120,31 @@ return function(cfg){
       else if(e.key==='Escape'){if(!ul.hidden){e.preventDefault();list([]);}else i.blur();}
     };
     i.onblur=function(){setTimeout(function(){if(document.activeElement!==i){hits=[];sel=-1;show();}},150);};
-    f.onsubmit=function(e){e.preventDefault();if(sel>=0)post(picks()[sel].taxon||picks()[sel]);};
-    function post(x){
-      list([]);i.disabled=true;var nm=x.preferred_common_name||x.name;m.textContent='Posting '+nm+'…';
-      identify(obs,x.id).then(function(){m.textContent='Posted '+nm;i.value='';i.disabled=false;if(done)done(x);},
-        function(e){m.textContent=user()?'Not posted: '+e.message:'Signed out. Sign in again to post';i.disabled=false;});
+    f.onsubmit=function(e){e.preventDefault();if(pick)post();else if(sel>=0)choose(picks()[sel].taxon||picks()[sel]);};
+    // the chosen taxon: a chip in place of the search, a remark, Suggest ID and Cancel
+    var back=null,pick=null,cp=el('div','idch'),rm=el('textarea'),go=el('button','idgo','Suggest ID'),no=el('button','idno','Cancel'),bar=el('div','idbar');
+    rm.rows=2;rm.placeholder='Tell us why (optional)';rm.setAttribute('aria-label','Remark');go.type='submit';no.type='button';
+    cp.hidden=rm.hidden=bar.hidden=true;bar.append(go,no);
+    // keys stay in the box; Esc puts the search back, and Cmd or Ctrl+Enter in the remark posts
+    f.onkeydown=function(e){e.stopPropagation();if(!pick)return;if(e.key==='Escape'){e.preventDefault();reset();}else if(e.key==='Enter'&&e.target===rm&&(e.metaKey||e.ctrlKey)){e.preventDefault();post();}};
+    no.onclick=function(){reset();};
+    function choose(x){
+      back=[hits,sel];pick=x;list([]);var c=row(x,-1);c.removeAttribute('role');c.removeAttribute('id');c.onmousedown=null;
+      var z=el('button','idx','×');z.type='button';z.setAttribute('aria-label','Choose another taxon');z.onclick=reset;c.append(z);
+      cp.replaceChildren(c);i.hidden=true;cp.hidden=rm.hidden=bar.hidden=false;m.textContent='';go.focus();
     }
-    f.append(i,ul,m);return f;
+    function reset(){pick=null;cp.hidden=rm.hidden=bar.hidden=true;i.hidden=false;i.disabled=false;go.disabled=false;rm.value='';i.focus();if(back){hits=back[0];sel=back[1];back=null;show();}}  // the list as it was
+    function post(){
+      var x=pick,nm=x.preferred_common_name||x.name;go.disabled=true;m.textContent='Posting '+nm+'…';
+      identify(obs,x.id,rm.value.trim()).then(function(j){
+        reset();i.value='';m.replaceChildren('Posted '+nm+'. ');
+        var w=el('button','idno','Withdraw');w.type='button';
+        w.onclick=function(){w.disabled=true;withdraw(j.id).then(function(){m.textContent='Withdrew '+nm;},function(e){w.disabled=false;m.append(' Not withdrawn: '+e.message);});};
+        if(j&&j.id)m.append(w);if(done)done(x);
+      },function(e){go.disabled=false;m.textContent=user()?'Not posted: '+e.message:'Signed out. Sign in again to post';});
+    }
+    f.append(i,cp,ul,rm,bar,m);return f;
   }
-  return {on:on,start:start,finish:finish,user:user,identify:identify,picker:picker,out:function(){put(KEY,null);}};
+  return {on:on,start:start,finish:finish,user:user,identify:identify,withdraw:withdraw,picker:picker,out:function(){put(KEY,null);}};
 };
 })();
