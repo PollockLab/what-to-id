@@ -40,10 +40,13 @@ function load(path,fresh){
     return r.json();
   },function(){throw new Error('Could not reach iNaturalist.');}).then(function(j){
     j={total:j.total_results||0,rows:(j.results||[]).map(function(r){var u=r.user||r;
-      return {id:u.id||r.user_id,login:u.login||String(r.user_id),icon:/^https:\/\//.test(u.icon||'')?u.icon:'',count:r.count!=null?r.count:r.observation_count,cat:r.category};})};
+      return {id:u.id||r.user_id,login:u.login||String(r.user_id),icon:/^https:\/\//.test(u.icon||'')?u.icon:'',count:r.count!=null?r.count:r.observation_count,cat:r.category,tx:tax(r.taxon)};})};
     sput(k,{t:Date.now(),j:j});return j;
   });
 }
+// a species_counts taxon, cut to what the page shows
+function tax(t){if(!t)return null;var p=t.default_photo&&t.default_photo.square_url;
+  return {id:t.id,name:t.name,common:t.preferred_common_name||'',photo:/^https:\/\//.test(p||'')?p:''};}
 function name(){var g=C.groups.filter(function(x){return String(x[1])===S.g;})[0];return g?g[0]:'';}
 function when(){return PER.filter(function(p){return p[0]===S.p;})[0][2];}
 // a joined column's cell: the count, 0 when the list is whole and lacks the user, else a dash; null list: still loading
@@ -62,6 +65,22 @@ function sec(h,note,req,me){
   req.then(function(j){d.lastChild.replaceWith(plist(j.rows,me));},function(){d.lastChild.textContent='–';});
   return d;
 }
+// the taxa a person's improving IDs on others' observations named most, period and filters as the board: what
+// they are the one to ask about (iNaturalist's Year in Review shows IDs by taxon; this keeps it to the board's terms)
+function tlist(rows){
+  var ul=el('ul','tl');
+  rows.filter(function(r){return r.tx;}).slice(0,8).forEach(function(r){
+    var li=el('li'),a=el('a'),t=r.tx,im;a.href='https://www.inaturalist.org/taxa/'+t.id;a.target='_blank';a.rel='noopener';
+    if(t.photo){im=el('img');im.src=t.photo;im.alt='';im.loading='lazy';a.append(im);}else a.append(el('i'));
+    a.append(el('span',null,t.common||t.name));a.title=t.name;li.append(a,' '+NF.format(r.count));ul.append(li);});
+  if(!ul.firstChild)ul.append(el('li',null,'No improving IDs to list in this period.'));
+  return ul;
+}
+function go(h,uid,who){
+  var d=el('div'),l=el('p','mh');l.append(el('b',null,h+' '),'Taxa '+who+' improving IDs named most, on others’ observations.');d.append(l,el('p',null,'Loading…'));
+  load('identifications/species_counts?user_id='+uid+'&'+qs('improving')+'&per_page=8').then(function(j){d.lastChild.replaceWith(tlist(j.rows));},function(){d.lastChild.textContent='–';});
+  return d;
+}
 function made(){return 'observations made '+when();}
 // a top row's second row: the observers that person identified
 function more(r,tr,b){
@@ -69,7 +88,7 @@ function more(r,tr,b){
   if(m&&m.className==='more'){var o=!m.hidden;m.hidden=o;b.setAttribute('aria-expanded',String(!o));return;}
   m=el('tr','more');m.id='mo'+r.id;var td=el('td');td.colSpan=4;
   td.append(sec('Helped','Observers whose '+made()+' they identified, any kind of ID, own left out.',
-    load('observations/observers?ident_user_id='+r.id+'&'+oq()+'&per_page=10'),r.id));
+    load('observations/observers?ident_user_id='+r.id+'&'+oq()+'&per_page=10'),r.id),go('Go-to taxa',r.id,'their'));
   m.append(td);tr.after(m);b.setAttribute('aria-expanded','true');
 }
 // one table row; a top row's rank is a button that opens whom that person helped
@@ -163,7 +182,7 @@ function net(){
   if(!u||!$('net').open)return;
   b.replaceChildren(
     sec('Who helped you','IDs by others on your '+made()+', any kind of ID.',load('observations/identifiers?user_id='+u.id+'&'+oq()+'&per_page=10'),u.id),
-    sec('Whom you helped','Observers whose '+made()+' you identified, any kind of ID.',load('observations/observers?ident_user_id='+u.id+'&'+oq()+'&per_page=10'),u.id));
+    sec('Whom you helped','Observers whose '+made()+' you identified, any kind of ID.',load('observations/observers?ident_user_id='+u.id+'&'+oq()+'&per_page=10'),u.id),go('Your go-to taxa',u.id,'your'));
 }
 function fail(e,id){
   var s=$('status'),b=el('button',null,'Retry');

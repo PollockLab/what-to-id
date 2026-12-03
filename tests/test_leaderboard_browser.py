@@ -35,6 +35,23 @@ OBSERVERS = tally(
 USERS = [(2, "bea"), (3, "cy"), (99, "zed"), (98, "zedd")]  # what the login lookup can find
 TOP50 = [(i, f"u{i}", 200 - i) for i in range(100, 150)]
 FULL = tally(TOP50, total=1282)  # a board cut at 50
+
+
+def species(n, tid, name, common=None, photo=None):
+    taxon = {"id": tid, "name": name, "preferred_common_name": common}
+    if photo:
+        taxon["default_photo"] = {"square_url": photo}
+    return {"count": n, "taxon": taxon}
+
+
+SPECIES = {
+    "total_results": 3,
+    "results": [
+        species(31, 53201, "Sanicula crassicaulis", "Pacific Sanicle", "https://x.test/1.jpg"),
+        species(6, 7, "Carex obnupta", photo="javascript:alert(1)"),
+        species(2, 8, "Omus audouini"),
+    ],
+}
 DEEP = tally([*TOP50, (60, "mid", 20), (99, "zed", 14)], total=1282)  # the longer list, cut too
 
 
@@ -57,6 +74,8 @@ def route(page, calls, improving=IMPROVING, mine=14, deep=None):
                 if login.startswith(q["q"].lower())
             ]
             return r.fulfill(json={"total_results": len(hits), "results": hits})
+        if u.path.endswith("/species_counts"):
+            return r.fulfill(json=SPECIES)
         if u.path.endswith("/observers") or u.path.endswith("/observations/identifiers"):
             return r.fulfill(json=OBSERVERS)
         if deep and q["category"] == "improving" and q["per_page"] == "500":
@@ -202,7 +221,7 @@ def test_no_horizontal_overflow_and_44px_targets_at_390(browser, site):
         "document.querySelectorAll('#rows tr').length==4 && !/…/.test(rows.textContent)"
     )
     page.locator("#rows td.rk button").first.click()
-    page.wait_for_selector("tr.more li")
+    page.wait_for_selector("tr.more .pl li")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     for sel in (
         "#period button", "#grp", ".ck", "#who", "#find button",
@@ -219,9 +238,9 @@ def test_a_top_row_opens_to_the_observers_it_helped_and_a_repeat_is_cached(brows
     btn = page.locator("#rows tr").first.locator("td.rk button")
     assert btn.get_attribute("aria-expanded") == "false"
     btn.click()
-    page.wait_for_selector("tr.more li")
+    page.wait_for_selector("tr.more .pl li")
     assert btn.get_attribute("aria-expanded") == "true"
-    assert page.locator("tr.more li").all_inner_texts() == [
+    assert page.locator("tr.more .pl li").all_inner_texts() == [
         "bea 25",
         "gus 12",
         "hal 5",
@@ -246,11 +265,11 @@ def test_a_signed_in_visitor_can_open_who_helped_whom(browser, site):
     page = open_page(browser, site, user={"id": 2, "login": "bea"})
     page.wait_for_selector("#rows tr")
     page.click("#net summary")
-    page.wait_for_function("document.querySelectorAll('#netb li').length==6")
+    page.wait_for_function("document.querySelectorAll('#netb .pl li').length==6")
     heads = page.locator("#netb .mh b").all_inner_texts()
-    assert [h.strip() for h in heads] == ["Who helped you", "Whom you helped"]
+    assert [h.strip() for h in heads] == ["Who helped you", "Whom you helped", "Your go-to taxa"]
     assert (
-        page.locator("#netb li").all_inner_texts() == ["ann 30", "gus 12", "hal 5"] * 2
+        page.locator("#netb .pl li").all_inner_texts() == ["ann 30", "gus 12", "hal 5"] * 2
     )  # own entry left out
     page.close()
 
@@ -377,4 +396,42 @@ def test_an_unknown_login_offers_near_misses(browser, site):
     page.press("#who", "Enter")
     page.wait_for_function("document.querySelector('#found').textContent.startsWith('No iNat')")
     assert page.inner_text("#found") == "No iNaturalist login “nobody”."
+    page.close()
+
+
+def test_a_top_row_shows_the_taxa_its_improving_ids_named_most(browser, site):
+    page = open_page(browser, site)
+    page.wait_for_selector("#rows tr")
+    page.select_option("#grp", index=1)
+    page.wait_for_function("!/Loading/.test(document.getElementById('status').textContent)")
+    page.locator("#rows tr").first.locator("td.rk button").click()
+    page.wait_for_selector("tr.more .tl li")
+    items = page.locator("tr.more .tl li")
+    assert [" ".join(t.split()) for t in items.all_inner_texts()] == [
+        "Pacific Sanicle 31",
+        "Carex obnupta 6",
+        "Omus audouini 2",
+    ]
+    first = items.first.locator("a")
+    assert first.get_attribute("href") == "https://www.inaturalist.org/taxa/53201"
+    assert first.get_attribute("title") == "Sanicula crassicaulis"
+    # only https photos are shown; others get the blank tile
+    assert items.nth(1).locator("img").count() == 0
+    call = [c for c in page.calls if c[0].endswith("/identifications/species_counts")][-1][1]
+    assert call["user_id"] == "1" and call["category"] == "improving"
+    assert call["own_observation"] == "false" and call["place_id"] == "7085"
+    assert call["taxon_id"] and "d1" in call
+    page.close()
+
+
+def test_no_improving_taxa_says_so(browser, site):
+    page = open_page(browser, site)
+    page.route(
+        "**/identifications/species_counts**",
+        lambda r: r.fulfill(json={"total_results": 0, "results": []}),
+    )
+    page.wait_for_selector("#rows tr")
+    page.locator("#rows tr").first.locator("td.rk button").click()
+    page.wait_for_selector("tr.more .tl li")
+    assert page.locator("tr.more .tl li").inner_text().startswith("No improving IDs")
     page.close()

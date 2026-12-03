@@ -54,3 +54,9 @@ tr.more td{text-align:left;padding:4px 8px 10px;background:var(--bg)}
 .ck{display:flex;align-items:center;gap:6px;min-height:44px}.ck input{width:20px;height:20px;accent-color:var(--on)}
 .net{margin:8px 0 0}.net summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 .net[hidden]{display:none}
+.tl{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:0 14px;margin:0;padding:0;list-style:none}
+.tl li{display:flex;align-items:center;gap:6px;min-width:0;font-variant-numeric:tabular-nums}
+.tl a{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;color:var(--ink)}
+.tl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl img,.tl i{flex:none;width:32px;height:32px;border-radius:6px;background:var(--chip);object-fit:cover}
+tr.more td>div+div{margin-top:8px}
