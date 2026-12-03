@@ -138,3 +138,20 @@ def test_a_needs_id_food_web_card_agrees_with_its_taxon(browser, site):
     assert len(posts) == 1 and posts[0]["identification"]["taxon_id"] == 1
     assert page.errors == []
 
+
+
+def test_a_food_web_card_posts_any_taxon(browser, site):
+    page = food_web(browser, site, init=SIGNED_IN)
+    posts = []
+    mock_inat(page, posts)
+    page.route(
+        "https://api.inaturalist.org/v1/taxa/autocomplete*",
+        lambda r: r.fulfill(json={"results": [{"id": 19893, "name": "Strix", "rank": "genus"}]}),
+    )
+    box = page.locator("#cards > li").first.locator(".idpick input")
+    box.fill("strix")
+    page.wait_for_selector(".idpick li[role=option]")
+    box.press("Enter")
+    page.wait_for_function("document.querySelector('.idpm').textContent==='Posted Strix'")
+    assert posts == [{"identification": {"observation_id": posts[0]["identification"]["observation_id"], "taxon_id": 19893}}]
+    assert page.errors == []

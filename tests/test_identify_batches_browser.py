@@ -198,7 +198,7 @@ def test_the_sign_in_line_points_to_your_ids_signed_in_or_out(browser, keyed_sit
     base = keyed_site
     for signed_in in (False, True):
         page = open_batches(browser, base, signed_in=signed_in)
-        line = page.inner_text("#sin")
+        line = page.inner_text("#study .sin")
         assert "IDs you add here are posted under your iNaturalist account." in line
         assert "Check Your IDs to see if someone disagreed or commented." in line
         assert line.startswith("Signed in as me.") == signed_in
@@ -227,9 +227,74 @@ def test_the_sign_in_line_counts_unseen_replies_and_drops_them_at_sign_out(brows
         ),
     )
     page.reload()
-    page.wait_for_selector("#sin b")
-    assert page.inner_text("#sin b") == "1 new reply to your IDs"
+    page.wait_for_selector("#study .sin b")
+    assert page.inner_text("#study .sin b") == "1 new reply to your IDs"
     assert page.locator("#rep").is_visible()
-    page.click("#sin button")
+    page.click("#study .sin button")
     page.wait_for_function("!document.querySelector('#sin b')")
-    assert "IDs you add here" in page.inner_text("#sin") and page.locator("#rep").is_hidden()
+    assert "IDs you add here" in page.inner_text("#study .sin") and page.locator("#rep").is_hidden()
+
+
+def test_the_main_view_offers_sign_in_and_the_panel_asks_to_sign_in(browser, keyed_site):
+    page = open_batches(browser, keyed_site, hash_="", size=(1300, 900))
+    line = page.inner_text("#rline .sin")
+    assert line == "Sign in with iNaturalist to agree from the cards"
+    page.wait_for_function("document.querySelectorAll('#grid .card img').length>0")
+    page.click("#grid .card .ph")
+    page.wait_for_selector("#cpa:not([hidden])")
+    assert page.inner_text("#cpa") == "Sign in to agree" and page.errors == []
+
+
+def test_a_signed_in_panel_agrees_with_a(browser, keyed_site):
+    page = open_batches(browser, keyed_site, hash_="", signed_in=True, size=(1300, 900))
+    assert page.inner_text("#rline .sin").startswith("Signed in as me.")
+    page.wait_for_function("document.querySelectorAll('#grid .card .acts').length>0")
+    page.click("#grid .card:has(.acts) .ph")
+    page.wait_for_function("(document.querySelector('#cpa')||{}).textContent==='Agree (a)'")
+    page.keyboard.press("a")
+    page.wait_for_function("document.querySelector('#cpa').textContent==='Posted'")
+    assert page.is_disabled("#cpa") and len(page.posts) == 1
+    assert page.posts[0]["identification"]["taxon_id"] == 3 and page.errors == []
+
+
+def test_the_panel_posts_any_taxon_typed_in_add_id(browser, keyed_site):
+    page = open_batches(browser, keyed_site, hash_="", signed_in=True, size=(1300, 900))
+    cors = {"access-control-allow-origin": "*"}
+    hits = [
+        {"id": 12727, "name": "Turdus migratorius", "rank": "species", "preferred_common_name": "American Robin"},
+        {"id": 12716, "name": "Turdus", "rank": "genus"},
+    ]
+    page.route(
+        "https://api.inaturalist.org/v1/taxa/autocomplete*",
+        lambda r: r.fulfill(json={"results": hits}, headers=cors),
+    )
+    page.wait_for_function("document.querySelectorAll('#grid .card .acts').length>0")
+    page.click("#grid .card:has(.acts) .ph")
+    cv = {
+        "common_ancestor": {"taxon": {"id": 7823, "name": "Turdidae", "rank": "family"}},
+        "results": [
+            {"vision_score": 90, "frequency_score": 1, "taxon": hits[0] | {"default_photo": {"square_url": "data:,"}}}
+        ],
+    }
+    page.route(
+        "https://api.inaturalist.org/v1/computervision/score_observation/*",
+        lambda r: r.fulfill(json=cv, headers=cors),
+    )
+    page.wait_for_selector("#cpid input")
+    page.keyboard.press("/")
+    assert page.evaluate("document.activeElement.matches('#cpid input')")
+    page.wait_for_selector("#cpid li.idhd")
+    assert page.inner_text("#cpid li.idhd") == "Pretty sure this is in the family:"
+    assert "Visually similar / Expected nearby" in page.inner_text("#cpid ul")
+    page.keyboard.type("turdus")
+    page.wait_for_selector("#cpid li[role=option]")
+    assert page.get_attribute("#cpid input", "aria-expanded") == "true"
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("j")  # a letter goes to the box, not to the panel's next card
+    with page.expect_response("**/taxa/autocomplete*q=turdus"):  # the relist resets the choice, so wait for it
+        page.keyboard.press("Backspace")
+    page.wait_for_selector("#cpid li[aria-selected=true]")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    page.wait_for_function("document.querySelector('#cpid .idpm').textContent==='Posted Turdus'")
+    assert page.posts[-1]["identification"]["taxon_id"] == 12716 and page.errors == []

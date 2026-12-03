@@ -58,7 +58,7 @@ var words={
 "Pick several groups, or leave some out, in What":"Choisissez plusieurs groupes, ou excluez-en, sous Quoi",
 "Open with these groups next time, in this browser":"Ouvrir avec ces groupes la prochaine fois, dans ce navigateur",
 "Remember these groups":"Mémoriser ces groupes","Add another project for Identify only":"Ajouter un autre projet pour Identifier seulement",
-"Project number or URL":"Numéro ou URL du projet","Add":"Ajouter","Sign out":"Se déconnecter","Clear":"Effacer","Sign in with iNaturalist":"Se connecter avec iNaturalist","Login or number":"Identifiant ou numéro",
+"Project number or URL":"Numéro ou URL du projet","Add":"Ajouter","Sign out":"Se déconnecter","Sign in to agree":"Se connecter pour approuver"," to agree from the cards":" pour approuver depuis les cartes","Clear":"Effacer","Sign in with iNaturalist":"Se connecter avec iNaturalist","Login or number":"Identifiant ou numéro",
 "iNat login":"Identifiant iNat","iNaturalist login or user number":"Identifiant iNaturalist ou numéro d'utilisateur","Your iNaturalist login":"Votre identifiant iNaturalist",
 "Projects":"Projets","User":"Utilisateur","Adjust":"Ajuster","Group":"Groupe","Level order":"Ordre des niveaux","Match":"Correspond","Only the user's genera":"Seulement les genres de l'utilisateur",
 "Hide records the user identified":"Masquer les observations identifiées par l'utilisateur","Only records the user observed":"Seulement les observations de l'utilisateur",

@@ -65,3 +65,5 @@
 }
 @media (max-width:600px){.cpbig{max-height:32vh}.cprow{grid-template-columns:minmax(0,1fr) 92px}}  /* after the base rules, so it wins */
 @media (prefers-reduced-motion:reduce){.cpbig{transition:none}}
+/* Add ID: the bar's first row; its list opens upward, the bar sits at the bottom */
+#cpid{flex:1 0 100%}#cpid:empty{display:none}#cpid .idpick{margin:0}#cpid .idpick ul{top:auto;bottom:100%;margin:0 0 2px}
