@@ -136,6 +136,7 @@ function card(i,lv,id,old){
   li.dataset.id=id;li.tabIndex=0;
   w.href=OBS+id;IdentifyFlow.link(w);
   a.href=one(id);a.setAttribute('aria-label','Identify this record on iNaturalist');
+  var ac=old&&old.querySelector('.acts');  // its Agree buttons too, so a redraw keeps them and their state
   li.replaceChildren(old?old.querySelector('.car'):CARD.car(el('div','ph','Loading photo')),i<0?el('div','title'):title(i,lv),w);
   if(i>=0){li.dataset.i=i;li.dataset.lv=lv;}
   if(i>=0&&!BT){
@@ -145,7 +146,7 @@ function card(i,lv,id,old){
   }
   a.addEventListener('click',function(){track(BT?'study-card':'card-'+(KIND?KIND[i]:lv));});
   if(i>=0&&lv===3&&!BT)IdentifyFlow.identify(a,li);else IdentifyFlow.link(a);
-  var row=R&&i>=0&&R.links(a,i,lv);li.append(a,det);if(row)det.prepend(row);  // the range words go with the detail
+  var row=R&&i>=0&&R.links(a,i,lv);li.append(a,det);if(row)det.prepend(row);if(ac)det.append(ac);  // the range words go with the detail
   li.onmouseenter=li.onfocus=function(){tell('wtid-focus',id);};
   // a click, Enter or Space opens the compare panel beside the list
   li.onclick=function(e){if(!e.target.closest('a,button')){if(CMP)CMP.open(li);else tell('wtid-record',id);}};
@@ -230,13 +231,17 @@ function drop(i){var r=view[LV],k=r&&Array.isArray(r)?r.indexOf(i):-1;if(k<0)ret
 function recount(){var r=view[LV],b=$('more');b.hidden=r.length<=drawn;b.textContent='Show more ('+nf.format(r.length-drawn)+' left)';var bi=BI;batch();BI=bi;step(0);
   if(FROM&&FROM>=r.length)turn();}  // the shown batch emptied: the last one left takes the grid
 // Signed in: Agree with the record's taxon, and on a card that names a look-alike, ID it as that. The Identify link stays.
+var POSTED=new Map();  // observation:taxon -> Posting…/Posted this visit, so a card redrawn mid-post keeps its state
 function acts(li,t){
   var id=+li.dataset.id,pr=li.dataset.i&&CMP&&CMP.pair(+li.dataset.i),row=el('div','acts');
   function act(text,taxon,label){
-    var b=el('button','act',text);b.type='button';b.setAttribute('aria-label',label);
-    b.onclick=function(){b.disabled=true;b.textContent='Posting…';
-      IN.identify(id,taxon).then(function(){b.textContent='Posted';IdentifyStudy.posted(id,taxon,IN.user());track('post');},
-        function(){b.disabled=false;b.textContent='Not posted. Use Identify';signin();});};
+    var b=el('button','act',text),k=id+':'+taxon;b.type='button';b.dataset.k=k;b.setAttribute('aria-label',label);
+    if(POSTED.has(k)){b.textContent=POSTED.get(k);b.disabled=true;}
+    function set(s,off){if(off)POSTED.set(k,s);else POSTED.delete(k);
+      document.querySelectorAll('.act[data-k="'+k+'"]').forEach(function(x){x.textContent=s;x.disabled=off;});}
+    b.onclick=function(){set('Posting…',true);
+      IN.identify(id,taxon).then(function(){set('Posted',true);IdentifyStudy.posted(id,taxon,IN.user());track('post');},
+        function(){set('Not posted. Use Identify',false);signin();});};
     row.appendChild(b);
   }
   act('Agree',t.id,'Agree with '+t.name+' on iNaturalist');
