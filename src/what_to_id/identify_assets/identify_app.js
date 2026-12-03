@@ -230,15 +230,17 @@ function drop(i){var r=view[LV],k=r&&Array.isArray(r)?r.indexOf(i):-1;if(k<0)ret
 function recount(){var r=view[LV],b=$('more');b.hidden=r.length<=drawn;b.textContent='Show more ('+nf.format(r.length-drawn)+' left)';var bi=BI;batch();BI=bi;step(0);
   if(FROM&&FROM>=r.length)turn();}  // the shown batch emptied: the last one left takes the grid
 // Signed in: Agree with the record's taxon, and on a card that names a look-alike, ID it as that. The Identify link stays.
-var POSTED=new Set();  // observation:taxon pairs posted this visit, so a redrawn card still says Posted
+var POSTED=new Map();  // observation:taxon -> Posting…/Posted this visit, so a card redrawn mid-post keeps its state
 function acts(li,t){
   var id=+li.dataset.id,pr=li.dataset.i&&CMP&&CMP.pair(+li.dataset.i),row=el('div','acts');
   function act(text,taxon,label){
-    var b=el('button','act',text),k=id+':'+taxon;b.type='button';b.setAttribute('aria-label',label);
-    if(POSTED.has(k)){b.textContent='Posted';b.disabled=true;}
-    b.onclick=function(){b.disabled=true;b.textContent='Posting…';
-      IN.identify(id,taxon).then(function(){POSTED.add(k);b.textContent='Posted';IdentifyStudy.posted(id,taxon,IN.user());track('post');},
-        function(){b.disabled=false;b.textContent='Not posted. Use Identify';signin();});};
+    var b=el('button','act',text),k=id+':'+taxon;b.type='button';b.dataset.k=k;b.setAttribute('aria-label',label);
+    if(POSTED.has(k)){b.textContent=POSTED.get(k);b.disabled=true;}
+    function set(s,off){if(off)POSTED.set(k,s);else POSTED.delete(k);
+      document.querySelectorAll('.act[data-k="'+k+'"]').forEach(function(x){x.textContent=s;x.disabled=off;});}
+    b.onclick=function(){set('Posting…',true);
+      IN.identify(id,taxon).then(function(){set('Posted',true);IdentifyStudy.posted(id,taxon,IN.user());track('post');},
+        function(){set('Not posted. Use Identify',false);signin();});};
     row.appendChild(b);
   }
   act('Agree',t.id,'Agree with '+t.name+' on iNaturalist');
