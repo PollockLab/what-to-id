@@ -6,15 +6,20 @@
 // as the same cards, pool or not, and a viewer signed in with iNaturalist (identify_inat.js) can post an ID from a card; the sign in line points to Your IDs (identify_suggest.js), the records others replied to, and says how many replies are unseen.
 (function(){
 'use strict';
-var CFG=IDENTIFY_CONFIG,L=EmbeddingsLayout,Meta=AtlasSearchMeta,PER_SPECIES=3,LIMIT=12,STEPS=16,NO_LOOK=65535,NOTAX=65535,LS='wtid-identify-tab',IO=null,T=0,TK=0,AB=null;
+var CFG=IDENTIFY_CONFIG,L=EmbeddingsLayout,Meta=AtlasSearchMeta,PER_SPECIES=3,LIMIT=12,STEPS=16,NO_LOOK=65535,NOTAX=65535,LS='wtid-identify-tab',IO=null,T=0,TK=0,AB=null,D=IdentifyDecode;
 var MAP=new URL(CFG.mapUrl,location.href).href,nf=I18N.nf,OBS='https://www.inaturalist.ca/observations/';
 // one record opens its own page at the ID form; iNat's Identify grid would need a click on the tile first
 function one(id){return OBS+id+'#comment-id-tabs';}
 var CARD=IdentifyCard({ref:function(n){return CMP?CMP.ref(n):Promise.resolve(null);}}),TAB=[],SUBK=[],NK=1,KIND=null,SUB=null,KF=0,KC=[],UF=null,UON=false,MINE=[],CMP=null,BT=false,ST=null,SK='',IN=IdentifyInat(CFG.oauth);
 // CFG.merge: the kinds (levels) a tab shows, in order; SUBK a kind's place in its tab
 Object.keys(CFG.merge).forEach(function(t){CFG.merge[t].forEach(function(k,j){TAB[k]=+t;SUBK[k]=j;});NK=Math.max(NK,CFG.merge[t].length);});
-var SP=null,META=null,SYNC=null,MORE=new Map(),TAXA=null,P=null,BYID=null,LEVEL=null,Q=null,LOOKS=null,LKS=false,WHY=null,WHYF=null,RK=null,PC=null,FT=null,N3=0,GP=null,R=null,MF=null,TF=null,PEND=null,OX=null,PIDS=null,REC=-1,S={},KEEPIDS=null,SUBIDS=null,AREA='',VIEW='',SEL=null,view=[],shown=0,drawn=0,LV=0,LINKS=[],BI=0,FROM=0,ONE='',CACHE=new Map(),KEPT=[],PT=0,GO=false,FIRST=null,SHOWN,STAY=false,X=null,WW=null,BAR=null;
+var SP=null,META=null,SYNC=null,MORE=new Map(),TAXA=null,P=null,BYID=null,LEVEL=null,Q=null,LOOKS=null,LKS=false,WHY=null,WHYF=null,RK=null,PC=null,FT=null,N3=0,GP=null,R=null,MF=null,TF=null,PEND=null,OX=null,PIDS=null,REC=-1,S={},KEEPIDS=null,SUBIDS=null,AREA='',VIEW='',SEL=null,view=[],shown=0,drawn=0,LV=0,FROM=0,CACHE=new Map(),KEPT=[],PT=0,GO=false,FIRST=null,SHOWN,STAY=false,X=null,WW=null,BAR=null;
 var RKF=function(){},LKF=RKF,PCF=RKF,RKW=true;  // fetch rank (level 3 only) / look-alikes (levels 2, 3, 5, Batches, Compare) once; level 3's count waits for the percentiles (the rank when the map lists none) under Best x%
+// a card's Agree row and the Batches account line (identify_agree.js), its observation (identify_photos.js), the batch links (identify_batch.js)
+var AG=IdentifyAgree({inat:IN,taxa:function(){return TAXA;},pair:function(i){return CMP&&CMP.pair(i);},track:track,study:CFG.study}),signin=AG.signin,
+  PH=IdentifyPhotos({cache:CACHE,card:CARD,inat:IN,acts:AG.acts,signal:function(){return AB&&AB.signal;},cmp:function(){return CMP;},looks:function(){return LOOKS;},bt:function(){return BT;},x:function(){return X;},swap:swap,drop:drop,recount:recount,status:status}),photos=PH.photos,fill=PH.fill,
+  NAV=IdentifyBatch({rows:function(){return view[LV]||[];},lv:function(){return LV;},id:function(i){return P.id[i];},per:PER_SPECIES,run:RUN,one:one,turn:turn,
+    line3:function(t){return IdentifyNarrow.line(t,S.total[3],[GP&&RK&&GP.cut(S.all3),GP&&GP.gaplabel(),R&&R.label(3)],RUN()?'all':'up to '+PER_SPECIES);}});
 function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function status(t,err){var s=$('status');s.textContent=t;s.classList.toggle('err',!!err);}  // an error shows on Batches too
@@ -45,12 +50,6 @@ function atLevel(st){var m=kept(st);for(var i=0;i<P.n;i++)if(m[i]&&LV!==6&&(LV?L
 // With the range file (R), a level's records also pass its outside-its-range chip.
 // Each level's slice is then ordered by GP.sort: the weighted prioritizers (confidence, blitz gap, at risk, invasive, outside range), then the finer
 // confidence order or the base order (newest first by default). The filters (GP.pass) drop level 3 records outside the Best x% and cells outside the survey days range.
-// Rows in ascending id: each shard's rows are id-sorted, so a merge of the shards.
-function byId(P){
-  var s=P.start,k=s.length-1,pos=s.slice(0,k),out=new Uint32Array(P.n),t,j,b;
-  for(t=0;t<P.n;t++){b=-1;for(j=0;j<k;j++)if(pos[j]<s[j+1]&&(b<0||P.id[pos[j]]<P.id[pos[b]]))b=j;out[t]=pos[b]++;}
-  return out;
-}
 // What the per-species cap counts: the record's label, but on level 3 the suggested species (the label is a coarse rank there).
 function ck(i,lv){var v=lv===3&&LOOKS?LOOKS.lo[i]|LOOKS.hi[i]<<8:NO_LOOK;return v===NO_LOOK?P.tax[i]:v;}
 function RUN(){return /(^|&)run=1(&|$)/.test(location.hash.slice(1));}
@@ -155,40 +154,6 @@ function card(i,lv,id,old){
   if(!CARD.gone(li,o))fill(li,o);  // fetched already: no wait, no flash
   return li;
 }
-// Fills the photos of the cards just drawn (a record gone is refilled by the next one); a card whose photo is already on its way (a kept card) waits for that one.
-// When iNaturalist does not answer, the cards that never got their observation say so and offer a retry. `next`: ids fetched in the same request, the next
-// records, so a card's refill is usually answered already.
-function photos(lis,next){
-  var sig=AB&&AB.signal;lis=lis.filter(function(li){return !(li.w&&!li.w.aborted);});lis.forEach(function(li){li.w=sig;});
-  function land(){var fresh=[],dirty=0;lis.forEach(function(li){
-    if(!li.isConnected)return;var id=+li.dataset.id,o=CACHE.get(id);if(!CACHE.has(id))return lost(li);
-    var g=CARD.gone(li,o);if(!g)return fill(li,o);
-    var nl=swap(li);if(nl===undefined){li.remove();if(g>1)drop(+li.dataset.i);return;}
-    dirty=1;if(nl)fresh.push(nl);else li.remove();});
-    if(dirty)recount();
-    if(fresh.length){var nc=fresh.filter(function(li){return !CACHE.has(+li.dataset.id);});
-      if(nc.length)photos(nc);
-      if(CMP&&LOOKS){CMP.fill(fresh);fresh.forEach(CARD.paint);}}
-    if(!BT)CARD.keep($('grid'),CACHE);}
-  Meta.fetchObservations(lis.map(function(li){return +li.dataset.id;}).concat(next||[]),function(u){return fetch(I18N.api(u),{signal:sig});},CACHE).then(land,
-    function(e){if(!(sig&&sig.aborted)){land();status('Could not load the photos: '+e.message,1);}}).then(function(){lis.forEach(function(li){li.w=null;});});
-}
-// Others identify the same records meanwhile: the drawn cards are asked again when the tab is shown again or its window gets the focus back (iNaturalist open in a second window never hides the tab), at most once a minute and in one
-// request, and a record that left Needs ID since is refilled as on its first answer. ttl=-1: iNaturalist otherwise answers from a 5 minute cache.
-// "None yet" reads its species again at most every 5 minutes (up to 10 requests). No timer: an idle tab asks nothing. A failed ask changes nothing.
-var RC=Date.now(),RS=RC;
-function recheck(){
-  if(document.hidden||Date.now()-RC<6e4)return;RC=Date.now();
-  var lis=[].slice.call(document.querySelectorAll('li.card[data-id]')),now=new Map();
-  if(X&&Date.now()-RS>=3e5){RS=Date.now();X.refresh();}
-  if(!lis.length)return;
-  Meta.fetchObservations(lis.map(function(li){return +li.dataset.id;}),function(u){return fetch(I18N.api(u+'&ttl=-1'));},now).then(function(){
-    now.forEach(function(o,id){CACHE.set(id,o);});
-    var out=lis.filter(function(li){return li.isConnected&&CARD.gone(li,now.get(+li.dataset.id));});
-    if(out.length)photos(out);
-  },function(){});
-}
-document.addEventListener('visibilitychange',recheck);addEventListener('focus',recheck);
 // Whether iNaturalist has answered for record i (drawn as level lv) and it is gone.
 function left(i,lv){var id=P.id[i];return CACHE.has(id)&&CARD.gone({dataset:{lv:String(lv)}},CACHE.get(id));}
 // A card of the grid whose record is gone is refilled in place with the next record not drawn yet (one of the same look-alike where the list is grouped),
@@ -209,57 +174,11 @@ function swap(li){
     rows.splice(k,0,rows.splice(drawn-1,1)[0]);li.replaceWith(end);if(on)end.focus({preventScroll:true});}
   return null;
 }
-// a card whose observation did not load: "Photo unavailable" and Retry, which asks again for this card alone
-function lost(li){
-  var ph=li.querySelector('.ph'),b=el('button','lnk','Retry');if(ph.querySelector('img'))return;b.type='button';
-  b.onclick=function(e){e.stopPropagation();ph.classList.remove('bad');ph.textContent='Loading photo';photos([li]);};
-  ph.classList.add('bad');ph.replaceChildren(el('span',null,'Photo unavailable'),b);
-}
-// A card's photo, date and place (and a batch record's name) from its observation; a photo already shown stays.
-function fill(li,o){
-  var ph=li.querySelector('.ph'),w=li.querySelector('.when'),t=o.taxon,u=CARD.med(o),img=ph.querySelector('img');
-  if(!li.dataset.i){var nm=el('div','name');nm.appendChild(el('i',null,t?t.name:'Unidentified'));
-    li.querySelector('.title').replaceChildren(nm);if(t&&t.preferred_common_name&&I18N.names!=='latin')nm.after(el('div','com',t.preferred_common_name));}
-  if(!img||img.getAttribute('src')!==u){ph.classList.remove('bad');ph.textContent='';img=u&&el('img');
-    if(img){CARD.hi(img,li.e);img.onerror=function(){img.removeAttribute('src');};img.src=u;ph.appendChild(img);}else ph.textContent='No photo on iNaturalist now';}if(img)img.alt='Photo of '+li.querySelector('i').textContent;
-  w.textContent=(o.observed_on||'Date unknown')+' · '+(o.place_guess||'Place unknown');w.title=w.textContent;CARD.face(li,o.place_guess||'');
-  if(IN.user()&&t&&t.id&&!o.s&&!li.querySelector('.acts'))acts(li,t,o);
-  if(CMP)CMP.landed(li);
-}
 // a removed card leaves the list, so the caption, Show more and the batches count only cards that can show
 function drop(i){var r=view[LV],k=r&&Array.isArray(r)?r.indexOf(i):-1;if(k<0)return;r.splice(k,1);if(r.n)r.n--;if(k<drawn)drawn--;if(k<FROM)FROM--;recount();}
-function recount(){var r=view[LV],b=$('more');b.hidden=r.length<=drawn;b.textContent='Show more ('+nf.format(r.length-drawn)+' left)';var bi=BI;batch();BI=bi;step(0);
+function recount(){var r=view[LV],b=$('more');b.hidden=r.length<=drawn;b.textContent='Show more ('+nf.format(r.length-drawn)+' left)';NAV.redo();
   if(FROM&&FROM>=r.length)turn();}  // the shown batch emptied: the last one left takes the grid
-// Signed in: Agree with the record's taxon, and on a card that names a look-alike, ID it as that. The Identify link stays.
-var POSTED=new Map();  // observation:taxon -> Posting…/Posted this visit, so a card redrawn mid-post keeps its state
-function mark(k,s,off){if(off)POSTED.set(k,s);else POSTED.delete(k);
-  document.querySelectorAll('.act[data-k="'+k+'"]').forEach(function(x){x.textContent=s||x.dataset.t;x.disabled=off;});}
-// any post or withdrawal on the page (a card, the panel, the Add ID box): its buttons and the study trace follow
-document.addEventListener('wtid-posted',function(e){var d=e.detail;mark(d.obs+':'+d.taxon,d.on?'Posted':'',d.on);
-  if(d.on){IdentifyStudy.posted(d.obs,d.taxon,IN.user());track('post');}else IdentifyStudy.withdrawn(d.obs,d.taxon);});
 document.addEventListener('wtid-account',function(){signin();SK='';paint();document.dispatchEvent(new Event('wtid-person'));});  // signed out, or a token that expired
-function acts(li,t,o){
-  var id=+li.dataset.id,pr=li.dataset.i&&CMP&&CMP.pair(+li.dataset.i),row=el('div','acts');
-  function act(text,taxon,label){
-    var b=el('button','act',text),k=id+':'+taxon;b.type='button';b.dataset.k=k;b.dataset.t=text;b.setAttribute('aria-label',label);
-    if(POSTED.has(k)){b.textContent=POSTED.get(k);b.disabled=true;}
-    else if((o.identifications||[]).some(function(x){return x.current&&x.user&&x.user.id===IN.user().id&&x.taxon&&x.taxon.id===taxon;})){b.textContent='Your ID';b.disabled=true;}  // posted before this visit
-    b.onclick=function(){mark(k,'Posting…',true);
-      IN.identify(id,taxon).catch(function(){mark(k,'Not posted. Use Identify',false);signin();});};
-    row.appendChild(b);
-  }
-  act('Agree',t.id,'Agree with '+t.name+' on iNaturalist');
-  if(pr)act('ID as '+TAXA[pr[1]][0],TAXA[pr[1]][2],'Identify as '+TAXA[pr[1]][0]+' on iNaturalist');
-  (li.querySelector('.det')||li).append(row);
-}
-var RT='';  // the unseen replies line, from identify_suggest.js
-document.addEventListener('wtid-replies',function(e){RT=e.detail;if(CFG.study)signin();});
-// the Batches tab's account line: who the IDs post as, and the unseen replies. Signing in and out is the header's (IN.account).
-function signin(){
-  var box=document.querySelector('#study .sin'),u=IN.user();if(!box)return;
-  box.textContent='';if(!IN.on)return;
-  box.append(el('span','muted',u?'IDs you add here are posted as '+u.login+' on iNaturalist. Check Your IDs to see if someone disagreed or commented.':'Sign in at the top right to add IDs from here.'),RT?' ':'',RT?el('b',null,RT):'');
-}
 IN.account(document.getElementById('acct'));
 // The Batches tab's cards: the batch newest first, each a pool card when the pool holds it; drawn again only when
 // the batch or what a card can show (the pool, the look-alikes, the ranges, the sign in) changed.
@@ -290,34 +209,11 @@ function more(){
   if(lis.length){photos(lis,rows.slice(to,to+Math.min(24,lis.length)).map(function(r){return P.id[r];}));if(CMP&&LOOKS){CMP.fill(lis);lis.forEach(CARD.paint);}}
   if(IO&&!b.hidden){IO.unobserve(b);IO.observe(b);}  // observe again: a tall pane may still show it
 }
-// "Identify these N on iNaturalist" opens the current batch; with more than one, "Batch 2 of 50" and the arrows
-// beside it pick which, and the grid shows that batch's cards from its first (FROM). Batches follow the card order.
-function batch(){
-  var all=view[LV]||[],t=all.n||all.length,rows=all.slice(0,IdentifyLinks.MAX_IDS),capped=rows.length<t;  // n: a first list's full length
-  LINKS=rows.length?IdentifyLinks.batches(rows.map(function(i){return P.id[i];}),true):[];BI=0;
-  $('batch').hidden=!rows.length;
-  ONE=capped?'Identify the first '+nf.format(rows.length)+' on iNaturalist':null;
-  $('cap').textContent=LV===3?IdentifyNarrow.line(t,S.total[3],[GP&&RK&&GP.cut(S.all3),GP&&GP.gaplabel(),R&&R.label(3)],RUN()?'all':'up to '+PER_SPECIES):
-    nf.format(t)+' cards'+(LV===6?'':' (up to '+PER_SPECIES+' per species)')+' · '+(capped?'first '+nf.format(rows.length):'all')+
-    ' in '+LINKS.length+' batches of '+IdentifyLinks.BATCH+', in the order shown';
-  $('go').title=LV===6?'':(LV===3&&RUN()?'All':'Up to '+PER_SPECIES)+(LV===3?' per suggested species':' per species');
-  step(0);
-}
-function at(){return LINKS.slice(0,BI).reduce(function(n,b){return n+b.n;},0);}  // the cards before the chosen batch
+// the grid from the chosen batch's first card
 function turn(){
-  FROM=at();
+  FROM=NAV.at();
   if(AB)AB.abort();AB=new AbortController();  // the photos still loading for cards that go
   $('grid').textContent='';drawn=FROM;shown=FROM+LIMIT;KEPT=[];more();
-}
-function step(d){
-  var was=BI;BI=Math.max(0,Math.min(LINKS.length-1,BI+d));
-  var b=LINKS[BI];
-  if(b){$('go').href=b.n===1?one(b.lo):b.url;$('go').textContent=ONE&&LINKS.length<2?ONE:b.n===1?'Identify this record on iNaturalist':'Identify these '+nf.format(b.n)+' on iNaturalist';}
-  $('bn').textContent=LINKS.length>1?'Batch '+(BI+1)+' of '+LINKS.length:'';
-  $('br').textContent=LINKS.length>1?'cards '+nf.format(at()+1)+'–'+nf.format(at()+b.n):'';  // what a batch is: these cards of the list
-  $('prev').hidden=$('next').hidden=LINKS.length<2;
-  $('prev').disabled=BI===0;$('next').disabled=BI>=LINKS.length-1;
-  if(d&&BI!==was){turn();if($(d>0?'next':'prev').disabled)$(d>0?'prev':'next').focus();}  // a disabled arrow drops the focus: the other one takes it
 }
 function study(){return SP=SP||fetch(CFG.study).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(d){
   return ST=IdentifyStudy.tab({data:d,draw:drawIds,count:function(){},active:function(){return BT;},track:function(n){track('study-'+n);}});});}
@@ -343,7 +239,7 @@ function paint(){
   if(LV===6)$('sortb').hidden=$('rg').hidden=true;  // its order is the base order, its filters the bar's
   IdentifyFlow.draw(LV);
   empty();
-  more();if(last)last.remove();batch();scrollTo(0,STAY?y:0);STAY=false;
+  more();if(last)last.remove();NAV.batch();scrollTo(0,STAY?y:0);STAY=false;
   if(LV===3&&WHYF)setTimeout(WHYF,0);
   if(LV!==1||WW&&WW.need())LKF();  // only levels 2, 3, 5 (and All needing ID) show a look-alike, and At risk / Invasive keep by it; level 3's order is by rank
   if(LV===3)RKF();
@@ -429,7 +325,7 @@ function tabs(){
   $('more').onclick=function(){shown+=LIMIT;more();};
   $('unpick').onclick=function(){pick([]);};
   $('go').addEventListener('click',function(){track('batch-'+LV+(KF?'-'+KF:''));});
-  $('prev').onclick=function(){step(-1);};$('next').onclick=function(){step(1);};
+  $('prev').onclick=function(){NAV.step(-1);};$('next').onclick=function(){NAV.step(1);};
 }
 function refresh(){
   select();LV=LV||saved();build();
@@ -515,13 +411,6 @@ function inbox(){
   SYNC=MapFilter.sync({key:key,apply:function(str){if(MF){clearTimeout(TK);TK=setTimeout(function(){take(str,false);},60);}else{PEND=str;again();}},hash:false});
   addEventListener('hashchange',function(){if(GP)GP.reread();if(WW)WW.sync();if(MF)take(location.hash.slice(1),true);else again();});  // a new address (Clear filters, back) sets every filter
 }
-// the look-alike file (planes of one entry per level 2, 3, 5 record, expanded to all n by KIND), or (why) the runner-up file (planes of n)
-function looks(buf,why){
-  var dv=new DataView(buf),size=dv.getUint32(0,true),n=P.n,m=n,j,k=0,h,lo,hi,o=4+size,w=function(j){return KIND[j]===2||KIND[j]===3||KIND[j]===5;};if(!why){m=0;for(j=0;j<n;j++)if(w(j))m++;}
-  if(buf.byteLength!==o+2*m)throw new Error('the '+(why?'runner-up':'look-alike')+' file holds '+buf.byteLength+' bytes, expected '+(o+2*m));
-  h=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,size)));lo=new Uint8Array(buf,o,m);hi=new Uint8Array(buf,o+m,m);if(!why){var l=new Uint8Array(n).fill(255),u=new Uint8Array(n).fill(255);for(j=0;j<n;j++)if(w(j)){l[j]=lo[k];u[j]=hi[k++];}lo=l;hi=u;}
-  return {names:h.names,runners:h.runners,lo:lo,hi:hi};
-}
 async function load(){
   status('Reading the map data…');
   MapGroups.watch();var mp=L.fetchMapMeta(MAP,fetch).then(MapGroups),drawn_=new Promise(function(ok){if(!CFG.first)return ok();setTimeout(ok,2000);  // the bulk files wait for the first cards' paint (2 s at most), then their first row's photos
@@ -537,19 +426,15 @@ async function load(){
   // the farthest-first order file, read with the records: the default order weighs variety on level 3 (optional: newest first and no variety without it)
   var VR=null,vrp=META.files.varied?file('varied').catch(function(){return null;}):null;
   var RR=null,rrp=META.files.rare?file('rare').catch(function(){return null;}):null;  // optional: the rarity weight needs it
-  function rare(b){b=b&&new Uint8Array(b);if(b&&b.length===P.n)RR=b;}
-  function varied(b){var n=P.n,j;b=b&&new Uint8Array(b);if(!b||b.length!==2*n)return;VR=new Uint16Array(n);for(j=0;j<n;j++)VR[j]=b[j]|b[n+j]<<8;}
-  function rank(b){var m=0,j,k=0,r;for(j=0;j<P.n;j++)if(KIND[j]===3)m++;if(!b||b.byteLength!==4*m)return false;b=new Uint8Array(b);r=new Uint32Array(P.n);for(j=0;j<P.n;j++)if(KIND[j]===3){r[j]=(b[k]|b[m+k]<<8|b[2*m+k]<<16|b[3*m+k]<<24)>>>0;k++;}RK=r;N3=m;return true;}  // byte planes of the level-3 records only
-  function pct(b){var m=0,j,k=0,c;for(j=0;j<P.n;j++)if(KIND[j]===3)m++;if(!b||b.byteLength!==m)return false;b=new Uint8Array(b);c=new Uint8Array(P.n);for(j=0;j<P.n;j++)if(KIND[j]===3)c[j]=b[k++];PC=c;return true;}  // one percentile (1 to 100) per level-3 record
-  function fit(b){var m=0,j,k=0,f;for(j=0;j<P.n;j++)if(KIND[j]===3)m++;if(!b||b.byteLength!==m+7>>3)return;b=new Uint8Array(b);f=new Uint8Array(P.n);for(j=0;j<P.n;j++)if(KIND[j]===3){f[j]=b[k>>3]>>(k&7)&1;k++;}FT=f;}  // one bit per level-3 record, 1 when the suggestion's range holds its cell
+  function rank(b){var r=D.rank(b,KIND);if(r){RK=r[0];N3=r[1];}return !!r;}
   if(!FIRST)status('Downloading the records…');
   var d=await Promise.all([shards,taxa,lev,saved()===3?rk():null,vrp,rrp]);  // level 3 opens on its rank
-  P=L.pool(d[0],META.bbox);BYID=byId(P);TAXA=d[1];LOOKS=null;LKS=false;
+  P=L.pool(d[0],META.bbox);BYID=D.byId(P);TAXA=d[1];LOOKS=null;LKS=false;
   var raw=new Uint8Array(d[2]);
   if(raw.length!==P.n)throw new Error('the levels file holds '+raw.length+' records, the map '+P.n);
   LEVEL=new Uint8Array(P.n);KIND=new Uint8Array(P.n);SUB=new Uint8Array(P.n);Q=new Uint8Array(P.n);
   for(var j=0;j<P.n;j++){var v=raw[j],g=v&15;LEVEL[j]=TAB[g]||g;KIND[j]=g;SUB[j]=SUBK[g]||0;Q[j]=v>>4;}
-  rank(d[3]);varied(d[4]);rare(d[5]);var ftd=ftp?ftp.then(fit):Promise.resolve();
+  rank(d[3]);VR=D.varied(d[4],P.n);RR=D.rare(d[5],P.n);var ftd=ftp?ftp.then(function(b){FT=D.fit(b,KIND);}):Promise.resolve();
   GP=IdentifyGaps({P:P,groups:META.groups,keep:function(i){return LEVEL[i]>0;},band:function(i){return IdentifyNarrow.band(RK[i],N3);},
     pct:function(i){return RK?(RK[i]+1)/N3:PC?PC[i]/100:null;},hasRank:function(){return !!RK;},
     conf:function(i,lv){return RK&&lv===3?3-IdentifyNarrow.band(RK[i],N3):Q[i]*3/(STEPS-1);},
@@ -569,8 +454,8 @@ async function load(){
     where:where,get:function(u){return get(new URL(u,MAP));},map:MAP,key:key,user:function(){var u=IN.user();return u?u.login:IdentifyProgress.login();},signin:IN.on?function(){IN.start();}:null,leave:function(){if(BT)choose(LV);},embedded:parent!==window,
     prio:{w:function(){return GP.weights();},gap:function(){return GP.tiers();},out:function(){return R&&R.outside();}}});
   RKF=function(){if(RK||rkp)return;LKF();Promise.all([rk(),lk()]).then(function(d){var ok=rank(d[0]);RKW=false;ok&&LV===3?redraw(true):(build(),counts());});};  // the count waits until the rank is read, not just fetched
-  PCF=function(){if(RK||rkp||PC||pcp)return;if(!META.files.pct)return RKF();if(!ftp)LKF();pcp=file('pct').catch(function(){return null;});Promise.all([pcp,ftd]).then(function(d){if(!pct(d[0]))return RKF();return FT?0:(LKF(),lk());}).then(function(){if(PC){RKW=false;build();counts();}});};  // the count needs the percentiles, not the rank, so the rank waits for level 3
-  var lkd=false;LKF=function(){if(lkd)return;lkd=true;lk().then(function(b){LKS=true;if(!b){if(LV===3&&WW){STAY=true;redraw();}return;}LOOKS=looks(b);retitle();
+  PCF=function(){if(RK||rkp||PC||pcp)return;if(!META.files.pct)return RKF();if(!ftp)LKF();pcp=file('pct').catch(function(){return null;});Promise.all([pcp,ftd]).then(function(d){if(!(PC=D.pct(d[0],KIND)))return RKF();return FT?0:(LKF(),lk());}).then(function(){if(PC){RKW=false;build();counts();}});};  // the count needs the percentiles, not the rank, so the rank waits for level 3
+  var lkd=false;LKF=function(){if(lkd)return;lkd=true;lk().then(function(b){LKS=true;if(!b){if(LV===3&&WW){STAY=true;redraw();}return;}LOOKS=D.looks(b,0,KIND);retitle();
     var cs=[].slice.call($('grid').querySelectorAll('.card'));CMP.fill(cs);cs.forEach(CARD.paint);CMP.again();if(BT)paint();
     if(LV===3){STAY=true;redraw();}else build();});};  // level 3's cap reads the suggestions; LKS: at-risk ranks only once they settle, so the order does not jump when they land, and falls back to each record's own taxon when there are none
   var co=CMP.open;CMP.open=function(){LKF();return co.apply(this,arguments);};if(WW.active())LKF();
@@ -578,7 +463,7 @@ async function load(){
   if(PEND!==null){take(PEND,false);PEND=null;}
   function retitle(){[].forEach.call($('grid').children,function(li){var t=li.querySelector('.title');if(t&&li.dataset.i){t.replaceWith(title(+li.dataset.i,+li.dataset.lv));CARD.face(li);}});}
   WHYF=function(){WHYF=null;  // the runner-up file is large and only level 3 shows it: fetched once its first cards are drawn
-    Promise.all([lk(),file('why').catch(function(){return null;})]).then(function(b){if(b[0]&&b[1]){WHY=looks(b[1],1);if(LV===3){retitle();if(GP.risk()){STAY=true;redraw();}}}});};
+    Promise.all([lk(),file('why').catch(function(){return null;})]).then(function(b){if(b[0]&&b[1]){WHY=D.looks(b[1],1,KIND);if(LV===3){retitle();if(GP.risk()){STAY=true;redraw();}}}});};
   if(LV===3&&!BT)setTimeout(WHYF,0);rg.then(PCF,PCF);  // the percentiles and look-alikes follow the records in the background: level 3's count reads both
   Promise.all([rg,ftd]).then(function(d){var b=d[0];if(!b)return;
     R=IdentifyRanges(b,{P:P,sdm:META.sdm,name:function(i){return P.tax[i]!==NOTAX&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null;},look:looksOf,code:lookCode,fit:function(i){return LOOKS||!FT?null:FT[i];},ver:function(){return LOOKS||FT;},redraw:redraw});

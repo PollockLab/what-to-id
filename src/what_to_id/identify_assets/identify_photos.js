@@ -1,0 +1,63 @@
+// The drawn cards' observations from iNaturalist: each card's photo, date and place (and a batch record's name) and, signed in, its Agree buttons.
+// IdentifyPhotos(ctx), ctx {cache the observations by id (a Map the page shares), card (IdentifyCard), inat (IdentifyInat), acts(li,t,o) (IdentifyAgree),
+// signal() the abort signal of the photos loading, cmp() the compare panel, looks() the look-alikes once read, bt() Batches shows, x() IdentifyUnconfirmed,
+// swap(li), drop(i), recount() (the page's refill of a gone card), status(t,err)}. Returns {photos(lis,next), fill(li,o)}.
+var IdentifyPhotos=(function(){
+'use strict';
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+return function(ctx){
+  var CACHE=ctx.cache,CARD=ctx.card;
+  // Fills the photos of the cards just drawn (a record gone is refilled by the next one); a card whose photo is already on its way (a kept card) waits for that one.
+  // When iNaturalist does not answer, the cards that never got their observation say so and offer a retry. `next`: ids fetched in the same request, the next
+  // records, so a card's refill is usually answered already.
+  function photos(lis,next){
+    var sig=ctx.signal();lis=lis.filter(function(li){return !(li.w&&!li.w.aborted);});lis.forEach(function(li){li.w=sig;});
+    function land(){var fresh=[],dirty=0;lis.forEach(function(li){
+      if(!li.isConnected)return;var id=+li.dataset.id,o=CACHE.get(id);if(!CACHE.has(id))return lost(li);
+      var g=CARD.gone(li,o);if(!g)return fill(li,o);
+      var nl=ctx.swap(li);if(nl===undefined){li.remove();if(g>1)ctx.drop(+li.dataset.i);return;}
+      dirty=1;if(nl)fresh.push(nl);else li.remove();});
+      if(dirty)ctx.recount();
+      if(fresh.length){var nc=fresh.filter(function(li){return !CACHE.has(+li.dataset.id);}),cmp=ctx.cmp();
+        if(nc.length)photos(nc);
+        if(cmp&&ctx.looks()){cmp.fill(fresh);fresh.forEach(CARD.paint);}}
+      if(!ctx.bt())CARD.keep(document.getElementById('grid'),CACHE);}
+    AtlasSearchMeta.fetchObservations(lis.map(function(li){return +li.dataset.id;}).concat(next||[]),function(u){return fetch(I18N.api(u),{signal:sig});},CACHE).then(land,
+      function(e){if(!(sig&&sig.aborted)){land();ctx.status('Could not load the photos: '+e.message,1);}}).then(function(){lis.forEach(function(li){li.w=null;});});
+  }
+  // Others identify the same records meanwhile: the drawn cards are asked again when the tab is shown again or its window gets the focus back (iNaturalist open in a second window never hides the tab), at most once a minute and in one
+  // request, and a record that left Needs ID since is refilled as on its first answer. ttl=-1: iNaturalist otherwise answers from a 5 minute cache.
+  // "None yet" reads its species again at most every 5 minutes (up to 10 requests). No timer: an idle tab asks nothing. A failed ask changes nothing.
+  var RC=Date.now(),RS=RC;
+  function recheck(){
+    if(document.hidden||Date.now()-RC<6e4)return;RC=Date.now();
+    var lis=[].slice.call(document.querySelectorAll('li.card[data-id]')),now=new Map(),X=ctx.x();
+    if(X&&Date.now()-RS>=3e5){RS=Date.now();X.refresh();}
+    if(!lis.length)return;
+    AtlasSearchMeta.fetchObservations(lis.map(function(li){return +li.dataset.id;}),function(u){return fetch(I18N.api(u+'&ttl=-1'));},now).then(function(){
+      now.forEach(function(o,id){CACHE.set(id,o);});
+      var out=lis.filter(function(li){return li.isConnected&&CARD.gone(li,now.get(+li.dataset.id));});
+      if(out.length)photos(out);
+    },function(){});
+  }
+  document.addEventListener('visibilitychange',recheck);addEventListener('focus',recheck);
+  // a card whose observation did not load: "Photo unavailable" and Retry, which asks again for this card alone
+  function lost(li){
+    var ph=li.querySelector('.ph'),b=el('button','lnk','Retry');if(ph.querySelector('img'))return;b.type='button';
+    b.onclick=function(e){e.stopPropagation();ph.classList.remove('bad');ph.textContent='Loading photo';photos([li]);};
+    ph.classList.add('bad');ph.replaceChildren(el('span',null,'Photo unavailable'),b);
+  }
+  // A card's photo, date and place (and a batch record's name) from its observation; a photo already shown stays.
+  function fill(li,o){
+    var ph=li.querySelector('.ph'),w=li.querySelector('.when'),t=o.taxon,u=CARD.med(o),img=ph.querySelector('img'),cmp=ctx.cmp();
+    if(!li.dataset.i){var nm=el('div','name');nm.appendChild(el('i',null,t?t.name:'Unidentified'));
+      li.querySelector('.title').replaceChildren(nm);if(t&&t.preferred_common_name&&I18N.names!=='latin')nm.after(el('div','com',t.preferred_common_name));}
+    if(!img||img.getAttribute('src')!==u){ph.classList.remove('bad');ph.textContent='';img=u&&el('img');
+      if(img){CARD.hi(img,li.e);img.onerror=function(){img.removeAttribute('src');};img.src=u;ph.appendChild(img);}else ph.textContent='No photo on iNaturalist now';}if(img)img.alt='Photo of '+li.querySelector('i').textContent;
+    w.textContent=(o.observed_on||'Date unknown')+' · '+(o.place_guess||'Place unknown');w.title=w.textContent;CARD.face(li,o.place_guess||'');
+    if(ctx.inat.user()&&t&&t.id&&!o.s&&!li.querySelector('.acts'))ctx.acts(li,t,o);
+    if(cmp)cmp.landed(li);
+  }
+  return {photos:photos,fill:fill};
+};
+})();
