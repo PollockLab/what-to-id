@@ -223,7 +223,7 @@ function fill(li,o){
   if(!img||img.getAttribute('src')!==u){ph.classList.remove('bad');ph.textContent='';img=u&&el('img');
     if(img){CARD.hi(img,li.e);img.onerror=function(){img.removeAttribute('src');};img.src=u;ph.appendChild(img);}else ph.textContent='No photo on iNaturalist now';}if(img)img.alt='Photo of '+li.querySelector('i').textContent;
   w.textContent=(o.observed_on||'Date unknown')+' · '+(o.place_guess||'Place unknown');w.title=w.textContent;CARD.face(li,o.place_guess||'');
-  if(IN.user()&&t&&t.id&&!o.s&&!li.querySelector('.acts'))acts(li,t);
+  if(IN.user()&&t&&t.id&&!o.s&&!li.querySelector('.acts'))acts(li,t,o);
   if(CMP)CMP.landed(li);
 }
 // a removed card leaves the list, so the caption, Show more and the batches count only cards that can show
@@ -238,11 +238,12 @@ function mark(k,s,off){if(off)POSTED.set(k,s);else POSTED.delete(k);
 document.addEventListener('wtid-posted',function(e){var d=e.detail;mark(d.obs+':'+d.taxon,d.on?'Posted':'',d.on);
   if(d.on){IdentifyStudy.posted(d.obs,d.taxon,IN.user());track('post');}else IdentifyStudy.withdrawn(d.obs,d.taxon);});
 document.addEventListener('wtid-account',function(){signin();SK='';paint();document.dispatchEvent(new Event('wtid-person'));});  // signed out, or a token that expired
-function acts(li,t){
+function acts(li,t,o){
   var id=+li.dataset.id,pr=li.dataset.i&&CMP&&CMP.pair(+li.dataset.i),row=el('div','acts');
   function act(text,taxon,label){
     var b=el('button','act',text),k=id+':'+taxon;b.type='button';b.dataset.k=k;b.dataset.t=text;b.setAttribute('aria-label',label);
     if(POSTED.has(k)){b.textContent=POSTED.get(k);b.disabled=true;}
+    else if((o.identifications||[]).some(function(x){return x.current&&x.user&&x.user.id===IN.user().id&&x.taxon&&x.taxon.id===taxon;})){b.textContent='Your ID';b.disabled=true;}  // posted before this visit
     b.onclick=function(){mark(k,'Posting…',true);
       IN.identify(id,taxon).catch(function(){mark(k,'Not posted. Use Identify',false);signin();});};
     row.appendChild(b);
