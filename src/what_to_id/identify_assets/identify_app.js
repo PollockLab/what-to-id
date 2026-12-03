@@ -461,7 +461,7 @@ async function load(){
   var co=CMP.open;CMP.open=function(){LKF();return co.apply(this,arguments);};if(WW.active())LKF();
   STAY=!!SHOWN;take(location.hash.slice(1),AREA==='');
   if(PEND!==null){take(PEND,false);PEND=null;}
-  var wl=WANT&&document.querySelector('.card[data-id="'+WANT+'"]');if(wl)CMP.open(wl);  // a first card opened before the records landed
+  var wl=WANT&&document.querySelector('.card[data-id="'+WANT+'"]');if(wl){CMP.open(wl);WANT=null;}  // a first card opened before the records landed, if the records kept it; else the range path below puts it first
   function retitle(){[].forEach.call($('grid').children,function(li){var t=li.querySelector('.title');if(t&&li.dataset.i){t.replaceWith(title(+li.dataset.i,+li.dataset.lv));CARD.face(li);}});}
   WHYF=function(){WHYF=null;  // the runner-up file is large and only level 3 shows it: fetched once its first cards are drawn
     Promise.all([lk(),file('why').catch(function(){return null;})]).then(function(b){if(b[0]&&b[1]){WHY=D.looks(b[1],1,KIND);if(LV===3){retitle();if(GP.risk()){STAY=true;redraw();}}}});};
@@ -469,7 +469,7 @@ async function load(){
   Promise.all([rg,ftd]).then(function(d){var b=d[0];if(!b)return;
     R=IdentifyRanges(b,{P:P,sdm:META.sdm,name:function(i){return P.tax[i]!==NOTAX&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null;},look:looksOf,code:lookCode,fit:function(i){return LOOKS||!FT?null:FT[i];},ver:function(){return LOOKS||FT;},redraw:redraw});
     // #record=<id> (a shared link, the map's token): its level, its card first, its panel open
-    var rec=/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1));
+    var rec=/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1))||(WANT&&[0,WANT]);WANT=null;  // or a preview card clicked before the records landed: the preview is replaced, so it comes first as a link's would
     for(var i=0;rec&&i<P.n;i++)if(P.id[i]===+rec[1]){REC=i;break;}
     if(REC>=0&&LEVEL[REC])LV=LEVEL[REC];
     R.level(LV,true);redraw(true);CMP.again();if(S.only.range)refresh();
