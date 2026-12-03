@@ -166,7 +166,11 @@ function mark(k,s,off){[].forEach.call(document.querySelectorAll('.post'),functi
 function post(text,obs,n,label){
   var b=E.el('button','post',text),k=obs+':'+n;b.type='button';b.dataset.k=k;b.dataset.t=text;b.setAttribute('aria-label',label);
   if(DONE.has(k)){b.disabled=true;b.textContent=DONE.get(k)===0?'Posting…':'Posted';}
-  b.onclick=function(){DONE.set(k,0);mark(k,'Posting…',true);
+  // two clicks, as Identify asks for a record opened and then Agree: the first arms, leaving the button disarms
+  b.onblur=function(){if(b.dataset.arm){delete b.dataset.arm;b.textContent=text;b.setAttribute('aria-label',label);}};
+  b.onclick=function(){
+    if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Confirm: post to iNaturalist';b.setAttribute('aria-label','Confirm: '+label);return;}
+    delete b.dataset.arm;b.setAttribute('aria-label',label);DONE.set(k,0);mark(k,'Posting…',true);
     taxonOf(n).then(function(t){return IN.identify(obs,t).then(function(j){DONE.set(k,t);mark(k,'Posted',true);if(!j||!j.id||!b.isConnected)return;
       // iNaturalist's Withdraw: the ID stays on the observation, struck through, as on Identify
       var w=E.el('button','lnk','Withdraw');w.type='button';

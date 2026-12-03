@@ -78,6 +78,11 @@ def test_a_narrow_card_posts_the_species_once(browser, site):
     assert card.get_by_role("button", name="Withdraw", exact=True).count() == 0
     b = card.locator(".lk li").first.locator(".post")
     assert b.inner_text() == "Post ID"
+    b.click()  # the first click only arms; leaving the button disarms it
+    assert b.inner_text() == "Confirm: post to iNaturalist" and posts == []
+    b.blur()
+    assert b.inner_text() == "Post ID" and posts == []
+    b.click()
     b.click()
     page.wait_for_function(
         "[...document.querySelectorAll('.post')].some(b => b.textContent === 'Posted')"
@@ -101,6 +106,7 @@ def test_a_name_two_taxa_share_posts_nothing(browser, site):
     card = page.locator("#cards > li", has_text="Likely visitors of White Clover")
     b = card.locator(".lk li").first.locator(".post")
     b.click()
+    b.click()
     page.wait_for_function(
         "document.querySelector('.lk .post').textContent.startsWith('Not posted')"
     )
@@ -115,6 +121,7 @@ def test_a_confirm_card_agrees_with_its_taxon(browser, site):
     card = page.locator("#cards > li").first
     assert card.locator("a.open").inner_text() == "Open on iNaturalist"
     card.locator(".post", has_text="Agree").click()
+    card.locator(".post", has_text="Confirm").click()
     page.wait_for_function("document.querySelector('.post').textContent === 'Posted'")
     assert posts == [{"identification": {"observation_id": 4, "taxon_id": 4}}]
 
@@ -171,6 +178,10 @@ def test_a_needs_id_food_web_card_agrees_with_its_taxon(browser, site):
     card = page.locator("#cards > li").first
     b = card.locator(".post")
     assert b.inner_text() == "Agree: Barred Owl"
+    page.set_viewport_size({"width": 390, "height": 800})
+    b.click()
+    assert b.inner_text() == "Confirm: post to iNaturalist" and posts == []
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     b.click()
     page.wait_for_function("document.querySelector('#cards .post').textContent === 'Posted'")
     assert len(posts) == 1 and posts[0]["identification"]["taxon_id"] == 1
