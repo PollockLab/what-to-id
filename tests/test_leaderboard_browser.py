@@ -11,7 +11,7 @@ from . import foodweb_page
 from . import test_embeddings_browser as eb
 
 browser = eb.browser
-API = "https://api.inaturalist.org/v1/identifications**"
+API = "https://api.inaturalist.org/v1/**"
 ICON = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 
 
@@ -29,7 +29,9 @@ IMPROVING = tally(
 SUPPORTING = tally(
     [(4, "x", 500), (1, "ann", 30), (2, "bea", 12)], total=900
 )  # cut off at 3 of 900
-MAVERICK = tally([(1, "ann", 2)])
+OBSERVERS = tally(
+    [(1, "ann", 30), (2, "bea", 25), (7, "gus", 12), (8, "hal", 5)]
+)  # each viewer's own is in it
 
 
 def route(page, calls, improving=IMPROVING, mine=14):
@@ -37,10 +39,12 @@ def route(page, calls, improving=IMPROVING, mine=14):
         u = urlparse(r.request.url)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         calls.append((u.path, q))
-        if "user_id" in q:
-            return r.fulfill(json={"total_results": mine, "results": []})
-        body = {"improving": improving, "supporting": SUPPORTING, "maverick": MAVERICK}
-        r.fulfill(json=body[q["category"]])
+        if u.path.endswith("/categories"):
+            cats = [{"category": "improving", "count": mine}, {"category": "maverick", "count": 2}]
+            return r.fulfill(json={"total_results": 2, "results": cats})
+        if u.path.endswith("/observers") or u.path.endswith("/observations/identifiers"):
+            return r.fulfill(json=OBSERVERS)
+        r.fulfill(json={"improving": improving, "supporting": SUPPORTING}[q["category"]])
 
     page.route(API, handle)
 
@@ -76,10 +80,11 @@ def test_rows_render_in_order_with_ties_and_joined_columns(browser, site):
         "document.querySelectorAll('#rows tr').length==4 && !/…/.test(rows.textContent)"
     )
     assert [cells(page, i)[0] for i in range(4)] == ["1", "2", "2", "4"]
-    assert cells(page, 0)[1:] == ["ann", "40", "30", "2"]
-    # in a list that is whole a missing person has 0; in a cut-off list, a dash
-    assert cells(page, 1)[2:] == ["9", "12", "0"]
-    assert cells(page, 2)[2:] == ["9", "–", "0"]
+    assert cells(page, 0)[1:] == ["ann", "40", "30"]
+    # in a cut-off list a person it does not reach gets a dash; no public maverick column
+    assert cells(page, 1)[2:] == ["9", "12"]
+    assert cells(page, 2)[2:] == ["9", "–"]
+    assert "Maverick" not in page.inner_text("table")
     assert page.locator("#rows tr").first.locator("a").get_attribute("href") == (
         "https://www.inaturalist.org/people/ann"
     )
@@ -89,10 +94,10 @@ def test_rows_render_in_order_with_ties_and_joined_columns(browser, site):
         .startswith("Top 50 identifiers in British Columbia")
     )
     assert page.locator("th[scope=col]").all_inner_texts() == [
-        "#", "Identifier", "Improving", "Agreeing", "Maverick",
+        "#", "Identifier", "Improving", "Agreeing",
     ]  # fmt: skip
     first = page.calls[0]
-    assert first[0].endswith("/identifiers") and first[1]["category"] == "improving"
+    assert first[0].endswith("/identifications/identifiers") and first[1]["category"] == "improving"
     assert (
         first[1]["place_id"] == "7085"
         and first[1]["own_observation"] == "false"
@@ -128,6 +133,9 @@ def test_the_signed_in_row_is_marked_and_the_mark_is_stated(browser, site):
     assert page.locator("#rows tr.me .you").inner_text() == "You"
     assert page.inner_text("#me").startswith("You: #2 with 9 improving IDs in the last 30 days.")
     assert "1 more for the 10 in 30 days mark" in page.inner_text("#me")
+    assert page.inner_text("#me").endswith(
+        "Maverick IDs: 2."
+    )  # shown on the visitor's own line only
     page.close()
 
 
@@ -138,6 +146,7 @@ def test_a_signed_in_user_off_the_board_gets_their_own_count(browser, site):
     )
     assert page.locator("#rows tr.me").count() == 0
     assert "You: 14 improving IDs" in page.inner_text("#me")
+    assert "Maverick IDs: 2." in page.inner_text("#me")
     assert "meets the 10 in 30 days mark" in page.inner_text("#me")
     page.close()
 
@@ -175,8 +184,71 @@ def test_no_horizontal_overflow_and_44px_targets_at_390(browser, site):
     page.wait_for_function(
         "document.querySelectorAll('#rows tr').length==4 && !/…/.test(rows.textContent)"
     )
+    page.locator("#rows td.rk button").first.click()
+    page.wait_for_selector("tr.more li")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    for sel in ("#period button", "#grp", "#rows tr a"):
+    for sel in ("#period button", "#grp", ".ck", "#rows tr a", "#rows td.rk button", "tr.more a"):
         for box in page.locator(sel).evaluate_all("e=>e.map(x=>x.getBoundingClientRect().height)"):
             assert box >= 44, sel
+    page.close()
+
+
+def test_a_top_row_opens_to_the_observers_it_helped_and_a_repeat_is_cached(browser, site):
+    page = open_page(browser, site)
+    page.wait_for_selector("#rows tr")
+    btn = page.locator("#rows tr").first.locator("td.rk button")
+    assert btn.get_attribute("aria-expanded") == "false"
+    btn.click()
+    page.wait_for_selector("tr.more li")
+    assert btn.get_attribute("aria-expanded") == "true"
+    assert page.locator("tr.more li").all_inner_texts() == [
+        "bea 25",
+        "gus 12",
+        "hal 5",
+    ]  # its own entry left out
+    call = [c for c in page.calls if c[0].endswith("/observations/observers")][0][1]
+    assert call["ident_user_id"] == "1" and call["place_id"] == "7085" and "created_d1" in call
+    btn.click()
+    assert page.locator("tr.more").is_hidden() and btn.get_attribute("aria-expanded") == "false"
+    assert len([c for c in page.calls if c[0].endswith("/observers")]) == 1
+    page.close()
+
+
+def test_rows_past_the_top_ten_have_no_toggle(browser, site):
+    many = tally([(i, f"u{i}", 100 - i) for i in range(1, 13)])
+    page = open_page(browser, site, improving=many)
+    page.wait_for_selector("#rows tr")
+    assert page.locator("#rows td.rk button").count() == 10
+    page.close()
+
+
+def test_a_signed_in_visitor_can_open_who_helped_whom(browser, site):
+    page = open_page(browser, site, user={"id": 2, "login": "bea"})
+    page.wait_for_selector("#rows tr")
+    page.click("#net summary")
+    page.wait_for_function("document.querySelectorAll('#netb li').length==6")
+    heads = page.locator("#netb .mh b").all_inner_texts()
+    assert [h.strip() for h in heads] == ["Who helped you", "Whom you helped"]
+    assert (
+        page.locator("#netb li").all_inner_texts() == ["ann 30", "gus 12", "hal 5"] * 2
+    )  # own entry left out
+    page.close()
+
+
+def test_the_who_helped_whom_box_is_hidden_signed_out(browser, site):
+    page = open_page(browser, site)
+    page.wait_for_selector("#rows tr")
+    assert page.locator("#net").is_hidden()
+    page.close()
+
+
+def test_backlog_adds_the_creation_cutoff_and_all_time_disables_it(browser, site):
+    page = open_page(browser, site)
+    page.wait_for_selector("#rows tr")
+    page.check("#bl")
+    page.wait_for_function("document.querySelector('#cap').textContent.includes('waited')")
+    call = [c for c in page.calls if "observation_created_d2" in c[1]][0][1]
+    assert call["d1"] > call["observation_created_d2"] and call["category"] == "improving"
+    page.click("#period button:text('All time')")
+    assert page.locator("#bl").is_disabled() and not page.locator("#bl").is_checked()
     page.close()

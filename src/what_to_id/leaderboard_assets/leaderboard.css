@@ -19,7 +19,10 @@ table{width:100%;table-layout:fixed;border-collapse:collapse}
 caption{padding:10px 8px 4px;text-align:left;font-weight:650}
 th,td{padding:0 6px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
 thead th{border-top:0;font-size:12px;color:var(--muted);font-weight:600}
-th.rk,td.rk{width:34px;text-align:center;padding:0}
+th.rk,td.rk{width:52px;text-align:center;padding:0}
+td.rk button{min-width:44px;min-height:44px;padding:0;font:inherit;font-variant-numeric:tabular-nums;color:var(--ink);background:none;border:0;cursor:pointer}
+td.rk button::after{content:' \25B8';font-size:.8em;color:var(--muted)}
+td.rk button[aria-expanded=true]::after{content:' \25BE'}
 th.n,td.n{width:68px}
 th.u,td.u{text-align:left}
 td.u{overflow:hidden}
@@ -35,4 +38,11 @@ tr.me td.rk{box-shadow:inset 4px 0 var(--on)}
 #me{margin:12px 0 0;min-height:1.4em}
 .how{margin:16px 0 0;color:var(--muted);max-width:70ch}
 .how summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
-@media (max-width:480px){th.n,td.n{width:58px}th,td{padding:0 3px}thead th{font-size:11px}}
+@media (max-width:480px){th.rk,td.rk{width:48px}th.n,td.n{width:62px}th,td{padding:0 3px}thead th{font-size:11px}}
+tr.more td{text-align:left;padding:4px 8px 10px;background:var(--bg)}
+.mh{margin:0 0 4px;color:var(--muted)}.mh b{color:var(--ink)}
+.pl{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0;padding:0;list-style:none}
+.pl li{white-space:nowrap}.pl a{display:inline-flex;align-items:center;min-height:44px}
+.ck{display:flex;align-items:center;gap:6px;min-height:44px}.ck input{width:20px;height:20px;accent-color:var(--on)}
+.net{margin:8px 0 0}.net summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.net[hidden]{display:none}
