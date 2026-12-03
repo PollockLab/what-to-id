@@ -15,6 +15,7 @@ function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null
 function style(){if(document.getElementById('idpick-css'))return;var s=el('style');s.id='idpick-css';s.textContent=
   '.idpick{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}'+
   '.idpick input:not([type=radio]){flex:1 1 12em;min-width:0;min-height:36px;padding:2px 12px;font:inherit;border:1px solid var(--line,#bbb);border-radius:8px;background:var(--panel,Canvas);color:inherit}'+
+  '@media (pointer:coarse){.idpick input:not([type=radio]),.idgo{min-height:44px}.idno,.idx,.idv{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}}.iddq input{accent-color:var(--on,auto)}'+
   '.idpick [hidden]{display:none}'+  // .idbar and .iddq set display, which would beat hidden
   '.idpick input:not([type=radio]):focus{outline:2px solid var(--accent,Highlight);outline-offset:1px}'+
   '.idpick ul{position:absolute;z-index:30;left:0;right:0;top:100%;margin:2px 0 0;padding:0;list-style:none;max-height:min(24em,60vh);overflow:auto;border:1px solid var(--line,#bbb);border-radius:8px;background:var(--panel,Canvas);box-shadow:0 8px 24px rgba(0,0,0,.2)}'+
@@ -112,7 +113,7 @@ return function(cfg){
   function picker(obs){
     style();
     var f=el('form','idpick'),i=el('input'),ul=el('ul'),m=el('span','idpm'),wd=el('span','idpm'),lid='idpk'+(++N),t=0,hits=[],sel=-1,cv=null,q0='';
-    i.type='search';i.placeholder='Species name';i.autocomplete='off';i.spellcheck=false;
+    i.type='search';i.placeholder='Species or group';i.autocomplete='off';i.spellcheck=false;
     [['role','combobox'],['aria-autocomplete','list'],['aria-expanded','false'],['aria-controls',lid],['aria-label','Suggest an identification on iNaturalist']].forEach(function(a){i.setAttribute(a[0],a[1]);});
     ul.id=lid;ul.setAttribute('role','listbox');ul.hidden=true;m.setAttribute('aria-live','polite');wd.setAttribute('aria-live','polite');
     // one option: the photo, the common name over the Latin (its rank above species), why CV offers it, and View
@@ -178,7 +179,7 @@ return function(cfg){
       cp.replaceChildren(c);i.hidden=true;cp.hidden=rm.hidden=bar.hidden=false;m.textContent='';go.focus();
       ask(x);
     }
-    function reset(){pick=null;dq.hidden=true;cp.hidden=rm.hidden=bar.hidden=true;i.hidden=false;i.disabled=false;go.disabled=false;rm.value='';i.focus();if(back){hits=back[0];sel=back[1];back=null;show();}}  // the list as it was
+    function reset(){pick=null;dq.hidden=true;cp.hidden=rm.hidden=bar.hidden=true;i.hidden=false;i.disabled=false;go.disabled=no.disabled=rm.disabled=false;rm.value='';i.focus();if(back){hits=back[0];sel=back[1];back=null;show();}}  // the list as it was
     // iNaturalist asks when the pick is coarser than the observation's taxon: unsure of the finer one, or sure it is wrong
     // a Suggest ID pressed before the answer is in waits for it, and posts only if there was nothing to ask
     function ask(x){
@@ -186,8 +187,8 @@ return function(cfg){
       (now||(now=fetch(API+'observations/'+obs+'?fields=taxon.id,taxon.name,taxon.preferred_common_name,taxon.ancestor_ids',{signal:AbortSignal.timeout(4000)}).then(ok)
         .then(function(j){return (j.results[0]||{}).taxon||null;},function(){now=null;return null;}))).then(function(t){
         if(pick!==x)return;busy=false;
-        if(!t||t.id===x.id||(t.ancestor_ids||[]).indexOf(x.id)<0){if(want){want=false;go.disabled=false;post();}return;}
-        if(want){want=false;go.disabled=false;m.textContent='';}
+        if(!t||t.id===x.id||(t.ancestor_ids||[]).indexOf(x.id)<0){if(want){want=false;go.disabled=no.disabled=rm.disabled=false;post();}return;}
+        if(want){want=false;go.disabled=no.disabled=rm.disabled=false;m.textContent='';}
         var n=t.preferred_common_name||t.name,me=x.preferred_common_name||x.name;
         dq.replaceChildren(el('legend',null,'Is the evidence enough to confirm this is '+n+'?'));
         [['',"I don't know but I am sure this is "+me],['1',"No, but it is a member of "+me]].forEach(function(o,k){
@@ -197,14 +198,14 @@ return function(cfg){
     }
     function post(){
       if(go.disabled)return;  // Cmd+Enter while one is on its way
-      var x=pick,nm=x.preferred_common_name||x.name;go.disabled=true;m.textContent='Posting '+nm+'…';
+      var x=pick,nm=x.preferred_common_name||x.name;go.disabled=no.disabled=rm.disabled=true;m.textContent='Posting '+nm+'…';
       if(busy){want=true;return;}
       identify(obs,x.id,rm.value.trim(),dq.hidden?null:!!(dq.querySelector('input:checked')||{}).value).then(function(j){
         back=null;reset();i.value='';m.textContent='';wd.replaceChildren('Posted '+nm+'. ');
         var w=el('button','idno','Withdraw');w.type='button';
         w.onclick=function(){w.disabled=true;withdraw(j.id).then(function(){wd.textContent='Withdrew '+nm;i.focus();},function(e){w.disabled=false;m.textContent='Not withdrawn. '+e.message;});};
         if(j&&j.id)wd.append(w);
-      },function(e){go.disabled=false;go.focus();m.textContent=user()?'Not posted: '+e.message:'Signed out. Sign in again to post';});
+      },function(e){go.disabled=no.disabled=rm.disabled=false;go.focus();m.textContent=user()?'Not posted: '+e.message:'Signed out. Sign in again to post';});
     }
     f.append(i,cp,ul,dq,rm,bar,wd,m);return f;
   }
