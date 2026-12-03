@@ -239,3 +239,21 @@ def test_the_bulk_files_wait_for_the_first_rows_photos(browser, site):
         r.fallback()
     page.wait_for_function("window.__identify")
     assert page.errors == []
+
+
+def test_a_first_card_opened_before_the_records_land_opens_once_they_do(browser, site):
+    base, _ = site
+    page = browser.new_page(viewport={"width": 1300, "height": 800})
+    eb.stub_inat(page, None)
+    held = []
+    page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
+    with page.expect_request(re.compile(r"/pool-\d+\.\w+\.bin")):
+        page.goto(f"{base}/identify.html#lvl=1")
+    card = page.locator("#grid .card").first
+    rec = card.get_attribute("data-id")
+    card.locator(".ph").click()
+    assert page.locator("#cpanel").count() == 0
+    for r in held:
+        r.continue_()
+    page.wait_for_selector("body.cpon #cpanel")
+    page.wait_for_selector(f'#cpanel a[href*="/observations/{rec}"]')
