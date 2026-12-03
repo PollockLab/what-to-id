@@ -58,7 +58,7 @@ var words={
 "Pick several groups, or leave some out, in What":"Choisissez plusieurs groupes, ou excluez-en, sous Quoi",
 "Open with these groups next time, in this browser":"Ouvrir avec ces groupes la prochaine fois, dans ce navigateur",
 "Remember these groups":"Mémoriser ces groupes","Add another project for Identify only":"Ajouter un autre projet pour Identifier seulement",
-"Project number or URL":"Numéro ou URL du projet","Add":"Ajouter","Sign out":"Se déconnecter","Sign in to agree":"Se connecter pour approuver"," to agree from the cards":" pour approuver depuis les cartes","Clear":"Effacer","Sign in with iNaturalist":"Se connecter avec iNaturalist","Login or number":"Identifiant ou numéro",
+"Project number or URL":"Numéro ou URL du projet","Add":"Ajouter","Sign out":"Se déconnecter","Sign in to agree":"Se connecter pour approuver","Species name":"Nom de l'espèce","Suggest an identification on iNaturalist":"Proposer une identification sur iNaturalist","Top suggestions:":"Meilleures suggestions :","Visually similar / Expected nearby":"Visuellement semblable / Attendu à proximité","Visually similar":"Visuellement semblable","Expected nearby":"Attendu à proximité","View":"Voir","Asking iNaturalist for suggestions…":"Demande de suggestions à iNaturalist…","iNaturalist did not answer":"iNaturalist n'a pas répondu","Signed out. Sign in again to post":"Déconnecté. Reconnectez-vous pour publier"," to agree from the cards":" pour approuver depuis les cartes","Clear":"Effacer","Sign in with iNaturalist":"Se connecter avec iNaturalist","Login or number":"Identifiant ou numéro",
 "iNat login":"Identifiant iNat","iNaturalist login or user number":"Identifiant iNaturalist ou numéro d'utilisateur","Your iNaturalist login":"Votre identifiant iNaturalist",
 "Projects":"Projets","User":"Utilisateur","Adjust":"Ajuster","Group":"Groupe","Level order":"Ordre des niveaux","Match":"Correspond","Only the user's genera":"Seulement les genres de l'utilisateur",
 "Hide records the user identified":"Masquer les observations identifiées par l'utilisateur","Only records the user observed":"Seulement les observations de l'utilisateur",
@@ -157,6 +157,8 @@ var rules=[
 // counts
 R('#\\+ of their IDs per genus','$1+ de leurs identifications par genre'),
 R('(\\d{4}-\\d\\d-\\d\\d) to (\\d{4}-\\d\\d-\\d\\d)','$1 au $2'),
+R('Pretty sure this is in the (\\w+):',function(m,k){return "Assez sûr que c'est dans "+({species:"l'espèce",genus:'le genre',family:'la famille',order:"l'ordre",class:'la classe',phylum:'le phylum',kingdom:'le règne',subfamily:'la sous-famille',tribe:'la tribu'}[k]||'le taxon')+' :';}),
+R('Posting (.+)…','Publication de $1…'),R('Posted (.+)','Publié : $1'),R('Not posted: (.+)','Non publié : $1'),R('No taxon named (.+)','Aucun taxon nommé $1'),
 R('# cards',function(m,n){return n+' '+pl(n,'carte','cartes');}),
 R('# records',function(m,n){return n+' '+pl(n,'observation','observations');}),
 R('# cards \\(up to # per species\\)',function(m,n,k){return n+' '+pl(n,'carte','cartes')+" (jusqu'à "+k+' par espèce)';}),
