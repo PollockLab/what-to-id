@@ -13,7 +13,7 @@ function one(id){return OBS+id+'#comment-id-tabs';}
 var CARD=IdentifyCard({ref:function(n){return CMP?CMP.ref(n):Promise.resolve(null);}}),TAB=[],SUBK=[],NK=1,KIND=null,SUB=null,KF=0,KC=[],UF=null,UON=false,MINE=[],CMP=null,BT=false,ST=null,SK='',IN=IdentifyInat(CFG.oauth);
 // CFG.merge: the kinds (levels) a tab shows, in order; SUBK a kind's place in its tab
 Object.keys(CFG.merge).forEach(function(t){CFG.merge[t].forEach(function(k,j){TAB[k]=+t;SUBK[k]=j;});NK=Math.max(NK,CFG.merge[t].length);});
-var SP=null,META=null,SYNC=null,MORE=new Map(),TAXA=null,P=null,BYID=null,LEVEL=null,Q=null,LOOKS=null,LKS=false,WHY=null,WHYF=null,RK=null,PC=null,FT=null,N3=0,GP=null,R=null,MF=null,TF=null,PEND=null,OX=null,PIDS=null,REC=-1,S={},KEEPIDS=null,SUBIDS=null,AREA='',VIEW='',SEL=null,view=[],shown=0,drawn=0,LV=0,FROM=0,CACHE=new Map(),KEPT=[],PT=0,GO=false,FIRST=null,SHOWN,STAY=false,X=null,WW=null,BAR=null;
+var SP=null,META=null,SYNC=null,MORE=new Map(),TAXA=null,P=null,BYID=null,LEVEL=null,Q=null,LOOKS=null,LKS=false,WHY=null,WHYF=null,RK=null,PC=null,FT=null,N3=0,GP=null,R=null,MF=null,TF=null,PEND=null,WANT=null,OX=null,PIDS=null,REC=-1,S={},KEEPIDS=null,SUBIDS=null,AREA='',VIEW='',SEL=null,view=[],shown=0,drawn=0,LV=0,FROM=0,CACHE=new Map(),KEPT=[],PT=0,GO=false,FIRST=null,SHOWN,STAY=false,X=null,WW=null,BAR=null;
 var RKF=function(){},LKF=RKF,PCF=RKF,RKW=true;  // fetch rank (level 3 only) / look-alikes (levels 2, 3, 5, Batches, Compare) once; level 3's count waits for the percentiles (the rank when the map lists none) under Best x%
 // a card's Agree row and the Batches account line (identify_agree.js), its observation (identify_photos.js), the batch links (identify_batch.js)
 var AG=IdentifyAgree({inat:IN,taxa:function(){return TAXA;},pair:function(i){return CMP&&CMP.pair(i);},track:track,study:CFG.study}),signin=AG.signin,
@@ -148,8 +148,8 @@ function card(i,lv,id,old){
   var row=R&&i>=0&&R.links(a,i,lv);li.append(a,det);if(row)det.prepend(row);if(ac)det.append(ac);  // the range words go with the detail
   li.onmouseenter=li.onfocus=function(){tell('wtid-focus',id);};
   // a click, Enter or Space opens the compare panel beside the list
-  li.onclick=function(e){if(!e.target.closest('a,button')){if(CMP)CMP.open(li);else tell('wtid-record',id);}};
-  li.onkeydown=function(e){if(e.target===li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(CMP)CMP.open(li);else tell('wtid-record',id);}};
+  li.onclick=function(e){if(!e.target.closest('a,button')){if(CMP)CMP.open(li);else{WANT=id;tell('wtid-record',id);}}};
+  li.onkeydown=function(e){if(e.target===li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(CMP)CMP.open(li);else{WANT=id;tell('wtid-record',id);}}};
   IdentifyFlow.seen(li);CARD.face(li);if(!old)CARD.keys(li);
   if(!CARD.gone(li,o))fill(li,o);  // fetched already: no wait, no flash
   return li;
@@ -461,6 +461,7 @@ async function load(){
   var co=CMP.open;CMP.open=function(){LKF();return co.apply(this,arguments);};if(WW.active())LKF();
   STAY=!!SHOWN;take(location.hash.slice(1),AREA==='');
   if(PEND!==null){take(PEND,false);PEND=null;}
+  var wl=WANT&&document.querySelector('.card[data-id="'+WANT+'"]');if(wl)CMP.open(wl);  // a first card opened before the records landed
   function retitle(){[].forEach.call($('grid').children,function(li){var t=li.querySelector('.title');if(t&&li.dataset.i){t.replaceWith(title(+li.dataset.i,+li.dataset.lv));CARD.face(li);}});}
   WHYF=function(){WHYF=null;  // the runner-up file is large and only level 3 shows it: fetched once its first cards are drawn
     Promise.all([lk(),file('why').catch(function(){return null;})]).then(function(b){if(b[0]&&b[1]){WHY=D.looks(b[1],1,KIND);if(LV===3){retitle();if(GP.risk()){STAY=true;redraw();}}}});};
