@@ -503,6 +503,7 @@ def test_a_looked_up_person_off_the_board_opens_like_a_top_row(browser, site):
     page.wait_for_function("/#52.*before/.test(document.querySelector('#found').textContent)")
     hit = page.locator("#foot tr.hit")
     assert hit.locator("td.rk").inner_text() == "52"
+    page.wait_for_function("!document.querySelector('#found').hasAttribute('aria-busy')")
     hit.locator("td.n.top").click()
     page.wait_for_selector("tr.more .tl li")
     assert hit.locator("button.dt").get_attribute("aria-expanded") == "true"

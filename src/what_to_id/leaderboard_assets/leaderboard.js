@@ -160,7 +160,7 @@ function seek(rows,id,fresh,x){
   if(!f)return;
   r=rows.filter(function(v){return v.id===f.id;})[0];
   if(r)r.tr.scrollIntoView({block:'center'});
-  o.textContent='Looking up '+f.login+'…';
+  o.textContent='Looking up '+f.login+'…';o.removeAttribute('aria-busy');
   load('identifications/categories?user_id='+f.id+'&own_observation=false&current=true&'+base(),fresh).then(function(j){
     var c={},p,far,prev=null;j.rows.forEach(function(v){c[v.cat]=v.count;});
     if(id!==N)return;
@@ -176,15 +176,17 @@ function seek(rows,id,fresh,x){
       else if(!r){p.tr.cells[0].textContent=p.rk||'–';p.tr.cells[2].textContent=NF.format(p.count);}
     }
     tell();
-    before(f.id,fresh).then(function(n){if(id===N&&n!=null){prev=n;tell();}});
+    // screen readers hear the line once, when the comparison and the deeper rank have both settled
+    o.setAttribute('aria-busy','true');
+    Promise.allSettled([before(f.id,fresh).then(function(n){if(id===N&&n!=null){prev=n;tell();}}),
     // the longer list can only rank someone with a count below the board's; no improving IDs means no place in it
-    if(!r&&cut&&p.count&&p.count<cut.count)load('identifications/identifiers?'+qs('improving')+'&per_page='+DEEP,fresh).then(function(d){
+      !r&&cut&&p.count&&p.count<cut.count&&load('identifications/identifiers?'+qs('improving')+'&per_page='+DEEP,fresh).then(function(d){
       var all,m,end;
       if(id!==N)return;
       all=rank(d.rows.slice().sort(function(a,b){return b.count-a.count;}));m=all.filter(function(v){return v.id===f.id;})[0];end=all[all.length-1];
       if(m){p.count=m.count;p.rk=m.rk;}else if(end&&p.count===end.count)p.rk=end.rk;else far=!!end&&p.count<end.count&&all.length<d.total;
       tell();
-    },function(){});
+    })]).then(function(){if(id===N)o.removeAttribute('aria-busy');});
   },function(){if(id===N)o.textContent=r?f.login+': '+cnt(r.count,r.rk)+'.':'The count for '+f.login+' is not available right now.';});
 }
 function auto(q){return 'users/autocomplete?q='+encodeURIComponent(q)+'&per_page=30';}
@@ -192,7 +194,7 @@ function auto(q){return 'users/autocomplete?q='+encodeURIComponent(q)+'&per_page
 // are offered as buttons and an empty box clears the lookup. The address keeps ?user= so a lookup can be shared.
 function find(q){
   var o=$('found'),id=++Q;
-  clearTimeout(TYPE);q=q.trim().replace(/^@/,'');$('who').value=q;S.f=null;o.textContent=q?'Looking up '+q+'…':'';
+  clearTimeout(TYPE);q=q.trim().replace(/^@/,'');$('who').value=q;S.f=null;o.removeAttribute('aria-busy');o.textContent=q?'Looking up '+q+'…':'';
   history.replaceState(null,'',q?'?user='+encodeURIComponent(q):location.pathname);
   if(!q)return show();
   load(auto(q)).then(function(j){
