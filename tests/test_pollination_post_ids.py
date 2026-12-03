@@ -69,7 +69,7 @@ def test_a_narrow_card_posts_the_species_once(browser, site):
     mock_inat(page, posts)
     page.wait_for_function("document.querySelectorAll('#cards > li').length > 0")
     card = page.locator("#cards > li", has_text="Likely visitors of White Clover")
-    assert card.locator("button.lnk").count() == 0
+    assert card.get_by_role("button", name="Withdraw", exact=True).count() == 0
     b = card.locator(".lk li").first.locator(".post")
     assert b.inner_text() == "Post ID"
     b.click()
@@ -136,6 +136,15 @@ def test_a_needs_id_food_web_card_agrees_with_its_taxon(browser, site):
     b.click()
     page.wait_for_function("document.querySelector('#cards .post').textContent === 'Posted'")
     assert len(posts) == 1 and posts[0]["identification"]["taxon_id"] == 1
+    puts = []
+    page.route(
+        "https://api.inaturalist.org/v1/identifications/1",
+        lambda r: (puts.append(json.loads(r.request.post_data)), r.fulfill(json={})),
+    )
+    card.locator("button.lnk", has_text="Withdraw").click()
+    page.wait_for_function("document.querySelector('#cards .post').textContent === 'Withdrawn'")
+    assert puts == [{"identification": {"current": False}}]
+    assert card.get_by_role("button", name="Withdraw", exact=True).count() == 0
     assert page.errors == []
 
 
