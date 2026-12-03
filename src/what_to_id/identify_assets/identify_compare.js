@@ -184,8 +184,10 @@ return function(ctx){
     if(pk.dataset.obs!==me){pk.dataset.obs=me;pk.replaceChildren();if(me)pk.append(IN.picker(+li.dataset.id,function(t){if(ctx.posted)ctx.posted(+li.dataset.id,t.id);}));}
     b.hidden=!(IN&&IN.on&&(ab||!IN.user()));if(b.hidden)return;
     if(!ab){b.textContent='Sign in to agree';b.disabled=false;b.title='';b.onclick=IN.start;return;}
-    var sync=function(){b.textContent=ab.textContent+(ab.disabled||matchMedia('(pointer: coarse)').matches?'':' (a)');b.disabled=ab.disabled;b.title=ab.getAttribute('aria-label');};
-    sync();b.onclick=function(){ab.click();};AO=new MutationObserver(sync);AO.observe(ab,{childList:true,attributes:true});
+    // the card may redraw its buttons, so read its current Agree each time
+    var now=function(){return li.querySelector('.acts .act')||ab;},sync=function(){var x=now();
+      b.textContent=x.textContent+(x.disabled||matchMedia('(pointer: coarse)').matches?'':' (a)');b.disabled=x.disabled;b.title=x.getAttribute('aria-label');};
+    sync();b.onclick=function(){now().click();};AO=new MutationObserver(sync);AO.observe(li,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled']});
   }
   function obs(li){
     var id=+li.dataset.id,o=ctx.obs(id)||own.get(id),v=box.querySelector('#cpobs'),ps=o&&o.photos||[],w=el('a','cpwhen');

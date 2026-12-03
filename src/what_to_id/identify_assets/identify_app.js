@@ -230,12 +230,14 @@ function drop(i){var r=view[LV],k=r&&Array.isArray(r)?r.indexOf(i):-1;if(k<0)ret
 function recount(){var r=view[LV],b=$('more');b.hidden=r.length<=drawn;b.textContent='Show more ('+nf.format(r.length-drawn)+' left)';var bi=BI;batch();BI=bi;step(0);
   if(FROM&&FROM>=r.length)turn();}  // the shown batch emptied: the last one left takes the grid
 // Signed in: Agree with the record's taxon, and on a card that names a look-alike, ID it as that. The Identify link stays.
+var POSTED=new Set();  // observation:taxon pairs posted this visit, so a redrawn card still says Posted
 function acts(li,t){
   var id=+li.dataset.id,pr=li.dataset.i&&CMP&&CMP.pair(+li.dataset.i),row=el('div','acts');
   function act(text,taxon,label){
-    var b=el('button','act',text);b.type='button';b.setAttribute('aria-label',label);
+    var b=el('button','act',text),k=id+':'+taxon;b.type='button';b.setAttribute('aria-label',label);
+    if(POSTED.has(k)){b.textContent='Posted';b.disabled=true;}
     b.onclick=function(){b.disabled=true;b.textContent='Posting…';
-      IN.identify(id,taxon).then(function(){b.textContent='Posted';IdentifyStudy.posted(id,taxon,IN.user());track('post');},
+      IN.identify(id,taxon).then(function(){POSTED.add(k);b.textContent='Posted';IdentifyStudy.posted(id,taxon,IN.user());track('post');},
         function(){b.disabled=false;b.textContent='Not posted. Use Identify';signin();});};
     row.appendChild(b);
   }
