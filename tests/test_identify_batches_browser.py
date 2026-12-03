@@ -369,3 +369,28 @@ def test_a_cancelled_sign_in_returns_and_says_so_once(browser, keyed_site):
     page.reload()
     page.wait_for_selector("#acct button")
     assert page.locator("#acct .acctn").count() == 0 and page.errors == []
+
+
+def test_a_card_the_viewer_already_identified_says_so_instead_of_agree(browser, keyed_site):
+    page = open_batches(browser, keyed_site, hash_="", signed_in=True, size=(1300, 900))
+
+    def observations(route):
+        ids = route.request.url.split("id=")[1].split("&")[0].split(",")
+        mine = {"current": True, "user": {"id": 7}, "taxon": {"id": 3}}
+        results = [
+            {
+                "id": int(i),
+                "quality_grade": "needs_id",
+                "photos": [{"url": f"https://static.inaturalist.org/photos/{i}/square.jpg"}],
+                "taxon": {"id": 3, "name": "Aves"},
+                "identifications": [mine],
+            }
+            for i in ids
+        ]
+        route.fulfill(json={"results": results}, headers={"access-control-allow-origin": "*"})
+
+    page.route("https://api.inaturalist.org/v1/observations*", observations)
+    page.reload()
+    page.wait_for_function("document.querySelectorAll('#grid .card .acts .act').length>0")
+    assert page.text_content("#grid .card .acts .act") == "Your ID"
+    assert page.is_disabled("#grid .card .acts .act") and not page.posts
