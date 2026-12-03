@@ -160,17 +160,23 @@ var IN=typeof IdentifyInat!=='undefined'&&EATING_CONFIG.oauth?IdentifyInat(EATIN
 // a name two active taxa share (a plant and an insect genus) posts nothing rather than guess
 function taxonOf(n){if(typeof n==='number')return Promise.resolve(n);var i=E.taxonId(n);return i?Promise.resolve(+i):fetch(API+'taxa?is_active=true&q='+encodeURIComponent(n)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
   .then(function(j){var t=(j.results||[]).filter(function(x){return x.name===n;});if(t.length!==1)throw new Error(t.length?'Shared name':'No taxon');return t[0].id;});}
-function signIn(){var si=E.el('button','lnk','Sign in with iNaturalist'),sp=E.el('p','evl');si.type='button';si.onclick=IN.start;sp.append(si,' to post IDs from here');return sp;}
+if(IN)IN.account(document.getElementById('acct'));  // the header's sign in; cards carry only what posts
+var DONE=new Map();  // observation:name -> Posting… or the taxon id posted this visit, so a redrawn card does not post twice
+function mark(k,s,off){[].forEach.call(document.querySelectorAll('.post'),function(x){if(x.dataset.k===k){x.textContent=s||x.dataset.t;x.disabled=off;}});}
 function post(text,obs,n,label){
-  var b=E.el('button','post',text);b.type='button';b.setAttribute('aria-label',label);
-  b.onclick=function(){b.disabled=true;b.textContent='Posting…';
-    taxonOf(n).then(function(t){return IN.identify(obs,t);}).then(function(j){b.textContent='Posted';if(!j||!j.id)return;
+  var b=E.el('button','post',text),k=obs+':'+n;b.type='button';b.dataset.k=k;b.dataset.t=text;b.setAttribute('aria-label',label);
+  if(DONE.has(k)){b.disabled=true;b.textContent=DONE.get(k)===0?'Posting…':'Posted';}
+  b.onclick=function(){DONE.set(k,0);mark(k,'Posting…',true);
+    taxonOf(n).then(function(t){return IN.identify(obs,t).then(function(j){DONE.set(k,t);mark(k,'Posted',true);if(!j||!j.id||!b.isConnected)return;
       // iNaturalist's Withdraw: the ID stays on the observation, struck through, as on Identify
       var w=E.el('button','lnk','Withdraw');w.type='button';
-      w.onclick=function(){w.disabled=true;IN.withdraw(j.id).then(function(){w.remove();b.textContent='Withdrawn';},function(){w.disabled=false;w.textContent='Not withdrawn. Retry';});};
-      b.after(w);},function(){b.disabled=false;b.textContent='Not posted. Use iNaturalist';});};
+      w.onclick=function(){w.disabled=true;IN.withdraw(j.id).then(function(){w.remove();DONE.delete(k);mark(k,'Withdrawn',true);},function(){w.disabled=false;w.textContent='Not withdrawn. Retry';});};
+      b.after(w);});})
+      .catch(function(){DONE.delete(k);mark(k,IN.user()?'Not posted. Use iNaturalist':'Signed out. Reload to sign in again',false);});};
   return b;
 }
+// an ID withdrawn in the Add ID box frees its button
+if(IN)document.addEventListener('wtid-posted',function(e){var d=e.detail;if(!d.on)DONE.forEach(function(t,k){if(t===d.taxon&&k.indexOf(d.obs+':')===0){DONE.delete(k);mark(k,'',false);}});});
 // the insect card's body: the likely visitors, each linking to its iNaturalist taxon page
 function insect(c,li,f,d){
   var o=c.r.o,e=c.e,me=IN&&IN.on&&IN.user(),l=e.kind==='narrow'?likely(e.pred,e.prey):[],coarse=e.pred.indexOf(' ')<0,ol=E.el('ol','lk'),g=E.preds(e.prey).filter(function(q){return q[0]===e.pred;})[0];
@@ -185,7 +191,6 @@ function insect(c,li,f,d){
   li.classList.toggle('done',e.kind==='seen');
   if(me&&e.kind==='confirm')d.append(post('Agree',o.id,e.pred,'Agree with '+E.label(e.pred)+' on iNaturalist'));
   if(me&&e.kind!=='seen')d.append(IN.picker(o.id));
-  else if(IN&&IN.on&&!me&&e.kind!=='seen')d.append(signIn());
   var go=E.el('a','open',e.kind==='confirm'&&!me?'Agree on iNaturalist':'Open on iNaturalist'),sh=E.el('button');go.href=OBS+o.id;go.target='_blank';go.rel='noopener';WtidCarry.share(sh,function(){return ['record='+o.id];});
   d.append(go,sh);li.append(f,d);li.onclick=function(){if(cur!==deck.indexOf(c))focus(deck.indexOf(c));};
   return li;
@@ -377,7 +382,7 @@ function card(c){
   var go=E.el('a','open','Open on iNaturalist');go.href=OBS+o.id;go.target='_blank';go.rel='noopener';
   var sh=E.el('button');WtidCarry.share(sh,function(){return ['record='+o.id];});
   // a needs-ID observation's own taxon, to agree with; a study card is blind, so none there
-  var me=IN&&IN.on&&IN.user(),ag=!sd&&o.q==='needs_id'&&o.t&&o.t[1]?(me?post('Agree: '+E.label(o.t[0]),o.id,+o.t[1],'Agree with '+E.label(o.t[0])+' on iNaturalist'):IN&&IN.on?signIn():null):null;
+  var me=IN&&IN.on&&IN.user(),ag=!sd&&o.q==='needs_id'&&o.t&&o.t[1]?(me?post('Agree: '+E.label(o.t[0]),o.id,+o.t[1],'Agree with '+E.label(o.t[0])+' on iNaturalist'):null):null;
   d.append(E.el('p','ask'),b,w,E.el('p','res'),E.el('p','sum evl'),hd);if(ag)d.append(ag);if(me&&!sd)d.append(IN.picker(o.id));d.append(go,sh);li.append(f,d);
   li.onclick=function(){if(cur!==deck.indexOf(c))focus(deck.indexOf(c));};
   status(c);return li;

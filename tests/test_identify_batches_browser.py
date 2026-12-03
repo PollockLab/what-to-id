@@ -198,14 +198,16 @@ def test_batches_show_no_clear_filters(browser, site):
     assert page.locator("#fclear").count() == 1 and page.locator("#fclear").is_hidden()
 
 
-def test_the_sign_in_line_points_to_your_ids_signed_in_or_out(browser, keyed_site):
-    base = keyed_site
-    for signed_in in (False, True):
-        page = open_batches(browser, base, signed_in=signed_in)
-        line = page.inner_text("#study .sin")
-        assert "IDs you add here are posted under your iNaturalist account." in line
-        assert "Check Your IDs to see if someone disagreed or commented." in line
-        assert line.startswith("Signed in as me.") == signed_in
+def test_the_batches_line_says_who_ids_post_as_and_the_header_signs_in(browser, keyed_site):
+    page = open_batches(browser, keyed_site)
+    assert page.inner_text("#study .sin") == "Sign in at the top right to add IDs from here."
+    assert page.text_content(".appbar #acct button") == "Sign in with iNaturalist"
+    assert page.locator("button", has_text="Sign in").count() == 1
+    page = open_batches(browser, keyed_site, signed_in=True)
+    line = page.inner_text("#study .sin")
+    assert line.startswith("IDs you add here are posted as me on iNaturalist.")
+    assert "Check Your IDs to see if someone disagreed or commented." in line
+    assert page.inner_text("#acct summary") == "me"
 
 
 def test_the_sign_in_line_counts_unseen_replies_and_drops_them_at_sign_out(browser, keyed_site):
@@ -234,15 +236,16 @@ def test_the_sign_in_line_counts_unseen_replies_and_drops_them_at_sign_out(brows
     page.wait_for_selector("#study .sin b")
     assert page.inner_text("#study .sin b") == "1 new reply to your IDs"
     assert page.locator("#rep").is_visible()
-    page.click("#study .sin button")
-    page.wait_for_function("!document.querySelector('#sin b')")
-    assert "IDs you add here" in page.inner_text("#study .sin") and page.locator("#rep").is_hidden()
+    page.click("#acct summary")
+    page.click("#acct .acctp button")
+    page.wait_for_function("!document.querySelector('#study .sin b')")
+    assert "Sign in at the top right" in page.inner_text("#study .sin")
+    assert page.locator("#rep").is_hidden()
 
 
 def test_the_main_view_offers_sign_in_and_the_panel_asks_to_sign_in(browser, keyed_site):
     page = open_batches(browser, keyed_site, hash_="", size=(1300, 900))
-    line = page.inner_text("#rline .sin")
-    assert line == "Sign in with iNaturalist to add IDs from here"
+    assert page.text_content("#acct button") == "Sign in with iNaturalist"
     page.wait_for_function("document.querySelectorAll('#grid .card img').length>0")
     page.click("#grid .card .ph")
     page.wait_for_selector("#cpa:not([hidden])")
@@ -251,7 +254,7 @@ def test_the_main_view_offers_sign_in_and_the_panel_asks_to_sign_in(browser, key
 
 def test_a_signed_in_panel_agrees_with_a(browser, keyed_site):
     page = open_batches(browser, keyed_site, hash_="", signed_in=True, size=(1300, 900))
-    assert page.inner_text("#rline .sin").startswith("Signed in as me.")
+    assert page.inner_text("#acct summary") == "me"
     page.wait_for_function("document.querySelectorAll('#grid .card .acts').length>0")
     page.click("#grid .card:has(.acts) .ph")
     page.wait_for_function("(document.querySelector('#cpa')||{}).textContent==='Agree (a)'")
@@ -353,3 +356,16 @@ def test_the_panel_posts_any_taxon_typed_in_add_id(browser, keyed_site):
     page.click("#cpid .idpm button")
     page.wait_for_function("document.querySelector('#cpid .idpm').textContent==='Withdrew Turdus'")
     assert withdrawn == [{"identification": {"current": False}}] and page.errors == []
+
+
+def test_a_cancelled_sign_in_returns_and_says_so_once(browser, keyed_site):
+    page = open_batches(browser, keyed_site, hash_="")
+    back = f"{keyed_site}/identify.html#tab=all"
+    flow = json.dumps({"verifier": "v", "state": "s", "back": back})
+    page.evaluate(f"sessionStorage.setItem('wtid-inat-flow', {json.dumps(flow)})")
+    page.goto(f"{keyed_site}/identify.html?error=access_denied&state=s")
+    page.wait_for_selector("#acct .acctn")
+    assert page.url == back and page.inner_text("#acct .acctn") == "Sign in cancelled."
+    page.reload()
+    page.wait_for_selector("#acct button")
+    assert page.locator("#acct .acctn").count() == 0 and page.errors == []

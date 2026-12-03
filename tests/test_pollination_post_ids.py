@@ -48,18 +48,24 @@ def mock_inat(page, posts):
         route.fulfill(json={"id": 1})
 
     page.route("https://api.inaturalist.org/v1/identifications", ids)
+    # the Add ID box asks for these; unmocked, the test token would get iNaturalist's real 401
+    for path in ("computervision/**", "observations/*"):
+        page.route(
+            f"https://api.inaturalist.org/v1/{path}", lambda r: r.fulfill(json={"results": []})
+        )
     page.route(
         "https://api.inaturalist.org/v1/taxa?*",
         lambda r: r.fulfill(json={"results": [{"id": 52775, "name": "Bombus vosnesenskii"}]}),
     )
 
 
-def test_signed_out_cards_offer_sign_in_and_keep_the_links(browser, site):
+def test_signed_out_the_header_offers_sign_in_and_cards_keep_the_links(browser, site):
     page = open_page(browser, site + "#q=does&x=Bombus%20mixtus&y=Rosa")
     page.wait_for_function("document.querySelectorAll('#cards > li').length > 0")
     card = page.locator("#cards > li").first
     assert card.locator("a.open").inner_text() == "Agree on iNaturalist"
-    assert card.locator("button.lnk").inner_text() == "Sign in with iNaturalist"
+    assert page.text_content("#acct button") == "Sign in with iNaturalist"
+    assert card.locator("button.lnk", has_text="Sign in").count() == 0
     assert card.locator(".post").count() == 0 and page.errors == []
 
 
@@ -119,11 +125,43 @@ def food_web(browser, site, init=None):
     return page
 
 
-def test_a_signed_out_food_web_card_offers_sign_in(browser, site):
+def test_food_web_signs_in_once_in_the_header_not_on_each_card(browser, site):
     page = food_web(browser, site)
     card = page.locator("#cards > li").first
-    assert card.locator("button.lnk", has_text="Sign in with iNaturalist").count() == 1
+    assert page.locator("button", has_text="Sign in").count() == 1
+    assert page.text_content(".site-shell #acct button") == "Sign in with iNaturalist"
+    assert not card.locator(".idpick").is_visible()
     assert card.locator(".post").count() == 0 and page.errors == []
+
+
+def test_the_header_counts_ids_posted_in_this_tab_and_signs_out(browser, site):
+    page = food_web(browser, site, init=SIGNED_IN)
+    posts = []
+    mock_inat(page, posts)
+    assert page.inner_text("#acct summary") == "tester"
+    page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
+    page.wait_for_selector("#acct .acctk")
+    assert page.inner_text("#acct .acctk") == "1" and len(posts) == 1
+    page.click("#acct summary")
+    assert page.inner_text("#acct .acctp span") == "1 ID posted in this tab"
+    assert page.get_attribute("#acct .acctp a", "href").endswith("/identifications?user_id=tester")
+    page.click("#acct .acctp button")
+    assert page.text_content("#acct button") == "Sign in with iNaturalist"
+    assert page.evaluate("sessionStorage.getItem('wtid-inat')") is None
+    assert not page.locator("#cards > li").first.locator(".idpick").is_visible()
+    assert page.errors == []
+
+
+def test_a_token_iNaturalist_rejects_signs_out_and_says_so(browser, site):
+    page = food_web(browser, site, init=SIGNED_IN)
+    page.route(
+        "https://api.inaturalist.org/v1/identifications",
+        lambda r: r.fulfill(status=401, json={"error": "Unauthorized"}),
+    )
+    page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3).catch(function(){})")
+    page.wait_for_selector("#acct .acctn")
+    assert page.inner_text("#acct .acctn") == "iNaturalist signed you out. Sign in again."
+    assert page.text_content("#acct button") == "Sign in with iNaturalist" and page.errors == []
 
 
 def test_a_needs_id_food_web_card_agrees_with_its_taxon(browser, site):

@@ -232,16 +232,19 @@ function recount(){var r=view[LV],b=$('more');b.hidden=r.length<=drawn;b.textCon
   if(FROM&&FROM>=r.length)turn();}  // the shown batch emptied: the last one left takes the grid
 // Signed in: Agree with the record's taxon, and on a card that names a look-alike, ID it as that. The Identify link stays.
 var POSTED=new Map();  // observation:taxon -> Posting…/Posted this visit, so a card redrawn mid-post keeps its state
+function mark(k,s,off){if(off)POSTED.set(k,s);else POSTED.delete(k);
+  document.querySelectorAll('.act[data-k="'+k+'"]').forEach(function(x){x.textContent=s||x.dataset.t;x.disabled=off;});}
+// any post or withdrawal on the page (a card, the panel, the Add ID box): its buttons and the study trace follow
+document.addEventListener('wtid-posted',function(e){var d=e.detail;mark(d.obs+':'+d.taxon,d.on?'Posted':'',d.on);
+  if(d.on){IdentifyStudy.posted(d.obs,d.taxon,IN.user());track('post');}else IdentifyStudy.withdrawn(d.obs,d.taxon);});
+document.addEventListener('wtid-account',function(){signin();SK='';paint();document.dispatchEvent(new Event('wtid-person'));});  // signed out, or a token that expired
 function acts(li,t){
   var id=+li.dataset.id,pr=li.dataset.i&&CMP&&CMP.pair(+li.dataset.i),row=el('div','acts');
   function act(text,taxon,label){
-    var b=el('button','act',text),k=id+':'+taxon;b.type='button';b.dataset.k=k;b.setAttribute('aria-label',label);
+    var b=el('button','act',text),k=id+':'+taxon;b.type='button';b.dataset.k=k;b.dataset.t=text;b.setAttribute('aria-label',label);
     if(POSTED.has(k)){b.textContent=POSTED.get(k);b.disabled=true;}
-    function set(s,off){if(off)POSTED.set(k,s);else POSTED.delete(k);
-      document.querySelectorAll('.act[data-k="'+k+'"]').forEach(function(x){x.textContent=s;x.disabled=off;});}
-    b.onclick=function(){set('Posting…',true);
-      IN.identify(id,taxon).then(function(){set('Posted',true);IdentifyStudy.posted(id,taxon,IN.user());track('post');},
-        function(){set('Not posted. Use Identify',false);signin();});};
+    b.onclick=function(){mark(k,'Posting…',true);
+      IN.identify(id,taxon).catch(function(){mark(k,'Not posted. Use Identify',false);signin();});};
     row.appendChild(b);
   }
   act('Agree',t.id,'Agree with '+t.name+' on iNaturalist');
@@ -250,16 +253,13 @@ function acts(li,t){
 }
 var RT='';  // the unseen replies line, from identify_suggest.js
 document.addEventListener('wtid-replies',function(e){RT=e.detail;if(CFG.study)signin();});
-// the Sign in line: under the tabs, and in the Batches tab with the note and the unseen replies
+// the Batches tab's account line: who the IDs post as, and the unseen replies. Signing in and out is the header's (IN.account).
 function signin(){
-  [].forEach.call(document.querySelectorAll('.sin'),function(box){
-    box.textContent='';if(!IN.on)return;
-    var u=IN.user(),b=el('button','lnk',u?'Sign out':'Sign in with iNaturalist');b.type='button';
-    b.onclick=function(){if(u){IN.out();signin();SK='';paint();document.dispatchEvent(new Event('wtid-person'));}else IN.start();};
-    box.append(u?'Signed in as '+u.login+'. ':'',b,u?'':' to add IDs from here');
-    if(box.closest('#study'))box.append(el('span','muted',' IDs you add here are posted under your iNaturalist account. Check Your IDs to see if someone disagreed or commented.'),RT?' ':'',RT?el('b',null,RT):'');
-  });
+  var box=document.querySelector('#study .sin'),u=IN.user();if(!box)return;
+  box.textContent='';if(!IN.on)return;
+  box.append(el('span','muted',u?'IDs you add here are posted as '+u.login+' on iNaturalist. Check Your IDs to see if someone disagreed or commented.':'Sign in at the top right to add IDs from here.'),RT?' ':'',RT?el('b',null,RT):'');
 }
+IN.account(document.getElementById('acct'));
 // The Batches tab's cards: the batch newest first, each a pool card when the pool holds it; drawn again only when
 // the batch or what a card can show (the pool, the look-alikes, the ranges, the sign in) changed.
 function find(id){var lo=0,hi=P.n-1,m,v;while(lo<=hi){m=(lo+hi)>>1;v=P.id[BYID[m]];if(v===id)return BYID[m];if(v<id)lo=m+1;else hi=m-1;}return -1;}
@@ -561,7 +561,7 @@ async function load(){
   // Not yet identified by me asks iNaturalist within the pool's extent: Identify has no map viewport of its own
   var b=META.bbox;UF=userFilter({S:S,meta:META,get:function(f){return get(new URL(f,MAP));},taxa:function(){return TAXA;},changed:user,
     bounds:function(){return {w:b[0],s:b[1],e:b[2],n:b[3]};}});
-  CMP=IdentifyCompare({inat:IN,posted:function(id,taxon){IdentifyStudy.posted(id,taxon,IN.user());track('post');},taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain});
+  CMP=IdentifyCompare({inat:IN,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain});
   MF=MapFilter(META);Object.assign(S,MF.read(new URLSearchParams()));  // the defaults, until the address is read
   OX=IdentifyOnly({META:META,mf:MF,P:function(){return P;},taxa:function(){return TAXA;},range:function(){return R;},rewrite:rewrite,changed:refresh,embedded:parent!==window,get:function(f){return get(new URL(f,MAP));}});
   BAR=IdentifyBar({rewrite:rewrite,S:S,META:META,mf:MF,nf:nf,taxa:function(){return TAXA;},P:function(){return P;},tf:function(){return TF;},mask:atLevel,all:kept,tab:function(){var l=CFG.levels.filter(function(x){return x[0]===LV;})[0];return {name:l?l[1]:'',has:function(i){return LV===6||(LV?LEVEL[i]===LV:LEVEL[i]>0);}};},changed:put,blocked:function(){return !!(AREA||VIEW||KEEPIDS||SUBIDS||PIDS||UF.active());},
@@ -602,5 +602,5 @@ function start(){
   }
   load().catch(function(e){status('Could not load the records: '+e.message,1);});
 }
-if(IN.on&&/[?&]code=/.test(location.search))IN.finish().then(function(left){if(!left)start();});else start();
+if(IN.on&&/[?&](code|error)=/.test(location.search))IN.finish().then(function(left){if(!left)start();});else start();
 })();
