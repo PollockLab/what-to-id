@@ -68,3 +68,10 @@
 @media (prefers-reduced-motion:reduce){.cpbig{transition:none}}
 /* Add ID: the bar's first row; its list opens upward, the bar sits at the bottom */
 #cpid{flex:1 0 100%}#cpid:empty{display:none}#cpid .idpick{margin:0}#cpid .idpick ul{top:auto;bottom:100%;margin:0 0 2px}
+/* Name it first: the photo is judged before the name it carries. Hidden, not removed, so nothing moves when it shows. */
+#cprev{display:none;margin:8px 0}
+.blindl{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px}.blindl input{accent-color:var(--on)}.blindn{margin:0;font-size:12px;max-width:34ch}
+[data-blind] .card:not(.rev) .title,[data-blind] .card:not(.rev)>.det{visibility:hidden}
+[data-blind] #cpanel:not(.rev) #cphead{visibility:hidden}
+[data-blind] #cpanel:not(.rev) :is(#cpdet,.cpr,#cpa,#cpc){display:none}
+[data-blind] #cpanel:not(.rev) #cprev{display:inline-flex;align-items:center}
