@@ -143,7 +143,7 @@ CSS = """
   transition-duration:.01ms!important;animation-duration:.01ms!important;
   scroll-behavior:auto!important}}
 .site-skip{position:absolute;left:8px;top:8px;z-index:100;transform:translateY(-200%);
-padding:10px 14px;
+padding:12px 14px;
   background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px}
 .site-skip:focus{transform:none}
 .site-shell{grid-area:nav;min-width:0;display:flex;align-items:center;gap:0 16px;padding:0 16px;
@@ -173,7 +173,7 @@ white-space:nowrap}
 .acct{position:relative;flex:none;display:flex;align-items:center;margin-left:auto}
 .site-nav~.acct{margin-left:0}
 .acct:empty{display:none}
-.acctb{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;font:inherit;
+.acctb{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;font:inherit;
 font-weight:600;color:var(--ink);background:var(--panel);border:1px solid var(--line);
 border-radius:999px;cursor:pointer;white-space:nowrap;list-style:none}
 .acctb::-webkit-details-marker{display:none}
@@ -191,7 +191,6 @@ cursor:pointer;white-space:nowrap}
 .acctp>span{color:var(--muted);font-size:13px;cursor:default}
 .acctp>a:hover,.acctp>button:hover{background:var(--chip)}
 @media (max-width:640px){.acctw{display:none}.acctb{padding:0 10px}}
-@media (pointer:coarse){.acctb{min-height:44px}}
 [data-acct=out] .idpick,[data-acct=out] .acts,[data-acct=out] .post{display:none}
 .embed .site-shell,.embed .site-skip,.embed .site-held{display:none}
 .site-held{max-width:1100px;margin:4px auto;padding:0 12px;font-size:13px;color:var(--muted)}
