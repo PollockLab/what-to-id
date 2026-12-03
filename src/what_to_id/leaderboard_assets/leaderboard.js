@@ -99,21 +99,23 @@ function made(){return 'observations made '+when();}
 function more(r,tr,b){
   var m=tr.nextSibling;
   if(m&&m.className==='more'){var o=!m.hidden;m.hidden=o;b.setAttribute('aria-expanded',String(!o));return;}
-  m=el('tr','more');m.id='mo'+r.id;var td=el('td');td.colSpan=4;
+  m=el('tr','more');m.id='mo'+r.id;var td=el('td');td.colSpan=5;
   td.append(sec('Helped','Observers whose '+made()+' they identified, any kind of ID, own left out.',
     load('observations/observers?ident_user_id='+r.id+'&'+oq()+'&per_page=10'),r.id),go('Go-to taxa',r.id,'their'));
   m.append(td);tr.after(m);b.setAttribute('aria-expanded','true');
 }
-// one table row; a top row's rank is a button that opens whom that person helped
+// one table row; a top row ends in a button that opens who that person helped and their go-to taxa, and a click
+// anywhere on the row but its profile link does the same
 function row(r,cls,help){
-  var tr=el('tr',cls),a=el('a'),u=el('td','u'),k=el('td','rk');
-  if(help){var b=el('button',null,r.rk);b.type='button';b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','mo'+r.id);
-    b.setAttribute('aria-label','Rank '+r.rk+', who '+r.login+' helped');b.onclick=function(){more(r,tr,b);};k.append(b);}else k.textContent=r.rk||'–';
+  var tr=el('tr',cls),a=el('a'),u=el('td','u'),k=el('td','rk',r.rk||'–'),x=el('td','x');
+  if(help){var b=el('button','dt');b.type='button';b.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','mo'+r.id);
+    b.setAttribute('aria-label','Details for '+r.login);b.onclick=function(e){e.stopPropagation();more(r,tr,b);};x.append(b);
+    tr.classList.add('op');tr.onclick=function(e){if(!e.target.closest('a'))more(r,tr,b);};}
   a.href=prof(r.login);a.target='_blank';a.rel='noopener';
   if(r.icon){var im=el('img');im.src=r.icon;im.alt='';im.loading='lazy';a.append(im);}else a.append(el('i'));
   a.append(el('span',null,r.login));if(cls==='me'){a.append(el('b','you','You'));}
   u.append(a);r.sc=el('td','n');
-  tr.append(k,u,el('td','n top',NF.format(r.count)),r.sc);r.tr=tr;
+  tr.append(k,u,el('td','n top',NF.format(r.count)),r.sc,x);r.tr=tr;
   return tr;
 }
 // tied counts share a rank
@@ -221,6 +223,7 @@ function show(fresh){
     if(id!==N)return;
     s.textContent=rows.length?'':'No improving IDs in this period.';
     $('cap').textContent='Top '+TOP+(j.total>rows.length?' of '+NF.format(j.total):'')+' identifiers in British Columbia, '+when()+(S.g?', '+name():'')+(S.b?', on records that waited '+WAIT+' days or more':'')+', by improving IDs';
+    if(rows.length)$('cap').append(el('span','hint','Open a top '+HELP+' row for who they helped and the taxa they know best.'));
     $('tw').hidden=!rows.length;build(rows);fill(rows,x);net();seek(rows,id,fresh,x);
     return mine(rows,id,fresh).then(function(){
       if(id!==N)return;

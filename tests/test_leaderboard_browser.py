@@ -107,8 +107,8 @@ def open_page(browser, site, user=None, width=1300, fail=False, query="", **kw):
     return page
 
 
-def cells(page, row):
-    return page.locator("#rows tr").nth(row).locator("td").all_inner_texts()
+def cells(page, row):  # the details column holds only a button
+    return page.locator("#rows tr").nth(row).locator("td:not(.x)").all_inner_texts()
 
 
 def test_rows_render_in_order_with_ties_and_joined_columns(browser, site):
@@ -131,7 +131,7 @@ def test_rows_render_in_order_with_ties_and_joined_columns(browser, site):
         .startswith("Top 50 identifiers in British Columbia")
     )
     assert page.locator("th[scope=col]").all_inner_texts() == [
-        "#", "Identifier", "Improving", "Agreeing",
+        "#", "Identifier", "Improving", "Agreeing", "Details",
     ]  # fmt: skip
     first = page.calls[0]
     assert first[0].endswith("/identifications/identifiers") and first[1]["category"] == "improving"
@@ -222,12 +222,12 @@ def test_no_horizontal_overflow_and_44px_targets_at_390(browser, site):
     page.wait_for_function(
         "document.querySelectorAll('#rows tr').length==4 && !/…/.test(rows.textContent)"
     )
-    page.locator("#rows td.rk button").first.click()
+    page.locator("#rows td.x button.dt").first.click()
     page.wait_for_selector("tr.more .pl li")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     for sel in (
         "#period button", "#grp", ".ck", "#who", "#find button",
-        "#rows tr a", "#rows td.rk button", "tr.more a",
+        "#rows tr a", "#rows td.x button.dt", "tr.more a",
     ):  # fmt: skip
         for box in page.locator(sel).evaluate_all("e=>e.map(x=>x.getBoundingClientRect().height)"):
             assert box >= 44, sel
@@ -237,7 +237,7 @@ def test_no_horizontal_overflow_and_44px_targets_at_390(browser, site):
 def test_a_top_row_opens_to_the_observers_it_helped_and_a_repeat_is_cached(browser, site):
     page = open_page(browser, site)
     page.wait_for_selector("#rows tr")
-    btn = page.locator("#rows tr").first.locator("td.rk button")
+    btn = page.locator("#rows tr").first.locator("td.x button.dt")
     assert btn.get_attribute("aria-expanded") == "false"
     btn.click()
     page.wait_for_selector("tr.more .pl li")
@@ -259,7 +259,7 @@ def test_rows_past_the_top_ten_have_no_toggle(browser, site):
     many = tally([(i, f"u{i}", 100 - i) for i in range(1, 13)])
     page = open_page(browser, site, improving=many)
     page.wait_for_selector("#rows tr")
-    assert page.locator("#rows td.rk button").count() == 10
+    assert page.locator("#rows td.x button.dt").count() == 10
     page.close()
 
 
@@ -322,7 +322,7 @@ def test_a_shared_lookup_off_a_full_board_gets_a_ranked_row_of_its_own(browser, 
         "zed: #52 with 14 improving IDs in the last 30 days, 564 agreeing. The top 50 starts at 51."
         " 9 improving IDs in the 30 days before."
     )
-    assert page.locator("#foot tr.hit td").all_inner_texts() == ["52", "zed", "14", "564"]
+    assert page.locator("#foot tr.hit td").all_inner_texts() == ["52", "zed", "14", "564", ""]
     assert page.locator("table caption").inner_text().startswith("Top 50 of 1,282 identifiers")
     call = [c for c in page.calls if c[0].endswith("/categories")][0][1]
     assert call["user_id"] == "99" and call["place_id"] == "7085" and "d1" in call
@@ -332,7 +332,7 @@ def test_a_shared_lookup_off_a_full_board_gets_a_ranked_row_of_its_own(browser, 
     page.fill("#who", "zedd")
     page.press("#who", "Enter")
     page.wait_for_function("document.querySelector('#found').textContent.startsWith('zedd: #52')")
-    assert page.locator("#foot tr.hit td").all_inner_texts() == ["52", "zedd", "14", "564"]
+    assert page.locator("#foot tr.hit td").all_inner_texts() == ["52", "zedd", "14", "564", ""]
     page.fill("#who", "")
     page.press("#who", "Enter")
     page.wait_for_function("!document.querySelector('#foot tr')")
@@ -358,7 +358,7 @@ def test_an_off_board_lookup_states_only_what_the_lists_show(
     page.wait_for_function(
         f"document.querySelector('#found').textContent.endsWith({says + BEFORE!r})"
     )
-    assert page.locator("#foot tr.hit td").all_inner_texts()[::2] == [rank, str(mine)]
+    assert page.locator("#foot tr.hit td").all_inner_texts()[:3:2] == [rank, str(mine)]
     assert page.inner_text("#found").startswith(f"zed: {'#50 with ' if mine == 51 else ''}{mine} ")
     assert len([c for c in page.calls if c[1].get("per_page") == "500"
                 and c[1].get("category") == "improving"]) == deep_calls  # fmt: skip
@@ -412,7 +412,7 @@ def test_a_top_row_shows_the_taxa_its_improving_ids_named_most(browser, site):
     page.wait_for_selector("#rows tr")
     page.select_option("#grp", index=1)
     page.wait_for_function("!/Loading/.test(document.getElementById('status').textContent)")
-    page.locator("#rows tr").first.locator("td.rk button").click()
+    page.locator("#rows tr").first.locator("td.x button.dt").click()
     page.wait_for_selector("tr.more .tl li")
     items = page.locator("tr.more .tl li")
     assert [" ".join(t.split()) for t in items.all_inner_texts()] == [
@@ -444,7 +444,7 @@ def test_no_improving_taxa_says_so(browser, site):
         lambda r: r.fulfill(json={"total_results": 0, "results": []}),
     )
     page.wait_for_selector("#rows tr")
-    page.locator("#rows tr").first.locator("td.rk button").click()
+    page.locator("#rows tr").first.locator("td.x button.dt").click()
     page.wait_for_selector("tr.more .tl li")
     assert page.locator("tr.more .tl li").inner_text().startswith("No improving IDs")
     page.close()
@@ -468,4 +468,23 @@ def test_own_and_looked_up_lines_give_the_period_before(browser, site):
     page.wait_for_function("/You:/.test(document.getElementById('me').textContent)")
     page.wait_for_timeout(200)
     assert "before" not in page.inner_text("#me") and "last year" not in page.inner_text("#me")
+    page.close()
+
+
+def test_a_click_anywhere_on_a_top_row_but_its_link_opens_it(browser, site):
+    page = open_page(browser, site)
+    page.wait_for_selector("#rows tr")
+    assert "Open a top 10 row" in page.inner_text("table caption")
+    tr = page.locator("#rows tr").first
+    btn = tr.locator("td.x button.dt")
+    assert btn.get_attribute("aria-label") == "Details for ann"
+    tr.locator("td.n.top").click()
+    page.wait_for_selector("tr.more .pl li")
+    assert btn.get_attribute("aria-expanded") == "true"
+    tr.locator("td.rk").click()
+    assert page.locator("tr.more").is_hidden() and btn.get_attribute("aria-expanded") == "false"
+    # the profile link still goes to iNaturalist and does not toggle the row
+    tr.locator("td.u a").evaluate("a => a.addEventListener('click', e => e.preventDefault())")
+    tr.locator("td.u a").click()
+    assert btn.get_attribute("aria-expanded") == "false"
     page.close()
