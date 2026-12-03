@@ -484,9 +484,11 @@ def test_a_click_anywhere_on_a_top_row_but_its_link_opens_it(browser, site):
     tr = page.locator("#rows tr").first
     btn = tr.locator("td.x button.dt")
     assert btn.get_attribute("aria-label") == "Details for ann"
+    assert btn.get_attribute("aria-controls") is None  # set once the row exists
     tr.locator("td.n.top").click()
     page.wait_for_selector("tr.more .pl li")
     assert btn.get_attribute("aria-expanded") == "true"
+    assert page.locator("#" + btn.get_attribute("aria-controls")).count() == 1
     tr.locator("td.rk").click()
     assert page.locator("tr.more").is_hidden() and btn.get_attribute("aria-expanded") == "false"
     # the profile link still goes to iNaturalist and does not toggle the row

@@ -27,12 +27,14 @@ th,td{padding:0 6px;border-top:1px solid var(--line);text-align:right;font-varia
 thead th{border-top:0;font-size:12px;color:var(--muted);font-weight:600}
 th.rk,td.rk{width:52px;text-align:center;padding:0}
 th.x,td.x{width:44px;padding:0}
-td.x .dt{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--ink);background:none;border:0;cursor:pointer}
+td.x .dt{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--ink);background:none;border:0;border-radius:50%;cursor:pointer}
+td.x .dt:focus-visible{outline-offset:-2px}
+html:has(#foot tr.hit):not(:has(#foot tr.more:not([hidden]))){scroll-padding-bottom:56px}
 td.x .dt::before{content:'';position:absolute;inset:5px;border-radius:50%;background:var(--chip);border:1px solid var(--line);transition:background-color .15s,border-color .15s}
 td.x .dt svg{position:relative;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
 td.x .dt[aria-expanded=true]{color:var(--onink)}td.x .dt[aria-expanded=true]::before{background:var(--on);border-color:var(--on)}
 td.x .dt[aria-expanded=true] svg{transform:rotate(180deg)}
-tr.op{cursor:pointer}tr.op:hover td{background:var(--total)}tr.op:hover .dt::before{border-color:var(--muted)}
+tr.op{cursor:pointer}tr.op:hover td{background:var(--chip)}tr.op:hover .dt::before{border-color:var(--muted)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hint{display:block;font-weight:400;font-size:12px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){td.x .dt svg,td.x .dt::before{transition:none}}
@@ -46,7 +48,7 @@ td.u img,td.u i{flex:none;width:28px;height:28px;border-radius:50%;background:va
 td.n.top{font-weight:700}
 td.n:not(.top){color:var(--muted)}
 tr.me,tr.hit{background:var(--total)}
-tr.me td.rk,tr.hit td.rk{box-shadow:inset 4px 0 var(--on)}
+tr.me td.rk,tr.hit td.rk{font-weight:700}
 tfoot td{border-top:2px solid var(--line)}
 .find input{caret-color:var(--bar)}
 .you{margin-left:4px;padding:0 6px;border-radius:999px;background:var(--on);color:var(--onink);font-size:11px;font-weight:600}

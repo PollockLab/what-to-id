@@ -100,7 +100,7 @@ function more(r,tr,b){
   var m=tr.nextSibling,pin=tr.parentNode.tagName==='TFOOT';
   if(pin)requestAnimationFrame(function(){if(b.getAttribute('aria-expanded')==='true')tr.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});});
   if(m&&m.className==='more'){var o=!m.hidden;m.hidden=o;b.setAttribute('aria-expanded',String(!o));return;}
-  m=el('tr','more');m.id='mo'+r.id;var td=el('td');td.colSpan=5;
+  m=el('tr','more');m.id='mo'+r.id;b.setAttribute('aria-controls',m.id);var td=el('td');td.colSpan=5;
   td.append(sec('Helped','People whose observations they identified, and how many. Counts any kind of ID on '+made()+', not their own.',
     load('observations/observers?ident_user_id='+r.id+'&'+oq()+'&per_page=10'),r.id),go('Go-to taxa',r.id,'their'));
   m.append(td);tr.after(m);b.setAttribute('aria-expanded','true');
@@ -109,7 +109,7 @@ function more(r,tr,b){
 // anywhere on the row but its profile link does the same
 function row(r,cls,help){
   var tr=el('tr',cls),a=el('a'),u=el('td','u'),k=el('td','rk',r.rk||'–'),x=el('td','x');
-  if(help){var b=el('button','dt');b.type='button';b.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','mo'+r.id);
+  if(help){var b=el('button','dt');b.type='button';b.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';b.setAttribute('aria-expanded','false');
     b.setAttribute('aria-label','Details for '+r.login);b.onclick=function(e){e.stopPropagation();more(r,tr,b);};x.append(b);
     tr.classList.add('op');tr.onclick=function(e){if(!e.target.closest('a'))more(r,tr,b);};}
   a.href=prof(r.login);a.target='_blank';a.rel='noopener';
