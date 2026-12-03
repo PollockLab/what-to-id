@@ -299,6 +299,7 @@ function status(c){
   li.querySelector('.sum').textContent=got.map(function(x,i){return STEPS[i]+': '+SAY[x];}).join(' · ')+(!a||busy?'':a.out?' · Not sent yet, retried on your next visit':a.sent?' · Sent':'');
   s.textContent=!a||busy?'':a.v==='yes'?'Shows it'+(a.pred&&a.prey?': '+pairText({pred:a.pred,prey:a.prey,tier:4}).replace(' eats ',' eating '):''):a.lab==='eggs'?'Eggs':a.lab==='carrion'?'Carrion':a.v==='no'?'Not visible':'Can’t tell';
   li.classList.toggle('done',!!a);
+  [].forEach.call(li.querySelectorAll('.mk button'),function(k,i){k.setAttribute('aria-pressed',(!!a||busy)&&i===c.pick);});  // the answer just given stays marked; shortcut: not restored after a reload, the .res line carries it then
   var h=li.querySelector('.hand'),y=!!a&&!busy&&a.v==='yes'&&!!a.pred&&!!a.prey;h.hidden=!y;li.querySelector('a.open').hidden=y;  // one link to the observation: the hand-off, else the plain one
   if(y){var by=c.r.o.k==='by',n=E.label(by?a.pred:a.prey),f=by?'Eaten by':'Eating';h.dataset.name=n;
     h.querySelector('a').textContent='Add '+f+' = '+n+' on iNaturalist';h.querySelector('.hint').textContent='On the observation, open Observation fields, pick '+f+', enter '+(by?'the predator':'the prey')+'.';h.querySelector('.cp').textContent='Copy';}
@@ -347,7 +348,7 @@ function which(c){
   fill(uniq((eat?E.preys(known):E.preds(known)).map(function(q){return q[eat?1:0];})));
   box.querySelector('.all').onclick=function(){fill(uniq(M.pairs.map(function(q){return q[eat?1:0];})));};
   box.querySelector('.ok').onclick=function(){if(pick){box.hidden=true;put(c,c.ans,eat?known:pick,eat?pick:known);}};
-  box.querySelector('.ok').focus();
+  (pick?box.querySelector('.ok'):box.querySelector('.pk input')).focus();  // nothing chosen yet: Enter on Confirm would do nothing
 }
 // any taxon, for an animal the metaweb lacks: iNaturalist's taxon search, the Latin name picked as the metaweb's are
 function more(q){
@@ -356,7 +357,7 @@ function more(q){
 }
 // option i (0-3, a study card 0-5) of the card's question finishes the mark; Eating on a card whose field does not name the pair (a study card always) asks which animal
 function answer(c,i){
-  var sd=study(c),t=sd?STUDY[i][2]:OPTS[i][1],y=verdict(t)==='yes';c.ans=t;c.lab=sd?STUDY[i][3]:null;c.li.querySelector('.which').hidden=true;
+  var sd=study(c),t=sd?STUDY[i][2]:OPTS[i][1],y=verdict(t)==='yes';c.ans=t;c.pick=i;c.lab=sd?STUDY[i][3]:null;c.li.querySelector('.which').hidden=true;
   if(y&&(sd||c.e.tier!==4))return which(c),status(c);
   put(c,t,y?c.e.pred:undefined,c.e.prey);
 }

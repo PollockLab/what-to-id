@@ -102,9 +102,25 @@ def test_a_study_card_is_blind_and_shows_the_six_options(browser, tmp_path, monk
     assert card.locator(".vlm, .pbox, .pair").count() == 0 and page.errors == []
 
 
+def test_eating_on_a_study_card_puts_focus_in_the_empty_prey_box(browser, tmp_path, monkeypatch):
+    page = _study_page(browser, tmp_path, monkeypatch)
+    page.keyboard.press("4")
+    assert page.evaluate("document.activeElement.matches('#cards li .which .pk input')")
+    assert page.errors == []
+
+
 def test_key_6_saves_carrion_with_its_label_in_the_csv(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
     page.keyboard.press("6")
+    pressed = "[...document.querySelectorAll('#cards li:first-child .mk button')]"
+    assert page.evaluate(pressed + ".map(b => b.getAttribute('aria-pressed') === 'true')") == [
+        False,
+        False,
+        False,
+        False,
+        False,
+        True,
+    ]  # the answer given stays marked on its button
     rows = page.evaluate("FoodLoop.csv()").strip().split("\n")
     assert rows[0].endswith(",is_eating,label,model_p,shared")
     assert rows[1].startswith('"1",')
