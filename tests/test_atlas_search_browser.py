@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from what_to_id import atlas_taxa
+from what_to_id import atlas_taxa, page_nav
 from what_to_id.atlas_search_page import build
 
 from .atlas_index_fixture import write_fixture
@@ -93,7 +93,7 @@ def site(tmp_path_factory):
     ref = write_fixture(root / "atlas")
     write_taxa(root / "atlas", ref)
     build(root, data_url="atlas/")
-    for page in ("explore.html", "confusion.html"):  # the header menu probes these
+    for page in ("explore.html", *page_nav.OPTIONAL):  # the header menu probes these
         (root / page).write_text("")
     handler = functools.partial(RangeHandler, directory=str(root))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
