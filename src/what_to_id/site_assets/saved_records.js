@@ -11,6 +11,7 @@ function read(){
   return mem;
 }
 function write(a){mem=a;try{localStorage.setItem(KEY,JSON.stringify(a));}catch(e){}fns.slice().forEach(function(f){f();});}
+function STAR(on){return '<svg viewBox="0 0 24 24" width="14" height="14" fill="'+(on?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><path d="M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8z"/></svg>';}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 var S={
   has:function(id){return read().indexOf(id)>=0;},
@@ -23,7 +24,7 @@ var S={
     b.type=x.type='button';a.target='_blank';a.rel='noopener';
     function sync(){
       var on=S.has(id),n=S.ids();
-      b.textContent=on?'★ Saved':'☆ Save';b.setAttribute('aria-pressed',String(on));
+      b.innerHTML=STAR(on)+(on?' Saved':' Save');b.setAttribute('aria-pressed',String(on));
       a.hidden=x.hidden=!n.length;a.textContent='Saved ('+n.length+')';
       // IdentifyLinks.batches opens the first 200 (newest first); a longer list needs the next batches by hand
       if(n.length)a.href=IdentifyLinks.batches(n)[0].url;

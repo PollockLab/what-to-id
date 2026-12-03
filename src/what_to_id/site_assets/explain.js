@@ -31,7 +31,7 @@ function prep(){
 }
 pop=el('div','xpop');pop.id='explain-pop';pop.setAttribute('role','dialog');pop.popover='manual';pop.hidden=true;  // the top layer, so it also shows over an open popover
 pop.tabIndex=-1;
-var X=el('button','xx','×');X.type='button';X.setAttribute('aria-label','Close');
+var X=el('button','xx');X.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';X.type='button';X.setAttribute('aria-label','Close');
 X.onclick=function(){close(true);};
 var more=el('a','xmore','More →');more.target='_blank';more.rel='noopener';
 pop.append(X,el('p','xdef'),el('p','xuse'),more);
