@@ -175,9 +175,9 @@ function seek(rows,id,fresh,x){
       if(!r&&!p.tr){ft.replaceChildren(row(p,'hit',true));p.sc.textContent=NF.format(x.f.n);}
       else if(!r){p.tr.cells[0].textContent=p.rk||'–';p.tr.cells[2].textContent=NF.format(p.count);}
     }
-    tell();
     // screen readers hear the line once, when the comparison and the deeper rank have both settled
     o.setAttribute('aria-busy','true');
+    tell();
     Promise.allSettled([before(f.id,fresh).then(function(n){if(id===N&&n!=null){prev=n;tell();}}),
     // the longer list can only rank someone with a count below the board's; no improving IDs means no place in it
       !r&&cut&&p.count&&p.count<cut.count&&load('identifications/identifiers?'+qs('improving')+'&per_page='+DEEP,fresh).then(function(d){
@@ -216,7 +216,7 @@ function net(){
 function fail(e,id){
   var s=$('status'),b=el('button',null,'Retry');
   if(id!==N)return;
-  if(S.f)$('found').textContent='';
+  if(S.f){$('found').textContent='';$('found').removeAttribute('aria-busy');}
   b.type='button';b.onclick=function(){show(true);};
   s.className='err';s.setAttribute('role','alert');s.textContent=e.message+' ';s.append(b);$('tw').hidden=true;
 }
