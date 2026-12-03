@@ -72,7 +72,7 @@ return function(ctx){
     box.innerHTML='<div class="cptop"><h2 id="cphead"></h2><span id="cpat" class="muted"></span>'+
       '<button id="cpsh"></button><button type="button" id="cpx" class="arrow" aria-label="Close (Esc)">×</button></div>'+
       '<p id="cplive" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>'+
-      '<div class="cpbody"><div class="cpl"><div id="cpobs"></div><div id="cpdet"></div></div>'+
+      '<div class="cpbody"><div class="cpl"><div id="cpobs"></div><button type="button" id="cprev" class="more" aria-keyshortcuts="r" title="Show the current ID (r)">Show the current ID</button><div id="cpdet"></div></div>'+
       '<div class="cpr"><p id="cpkeys" class="muted"></p><div id="cpwhy"></div><details id="cpexp"><summary>Why this card?</summary><ul></ul></details><div id="cprefs"></div></div></div>'+
       '<div class="cpbar"><div id="cpid"></div><button type="button" id="cpk" class="arrow" aria-label="Previous card (k)" aria-keyshortcuts="k">‹</button>'+
       '<button type="button" id="cpj" class="arrow" aria-label="Next card (j)" aria-keyshortcuts="j">›</button>'+
@@ -86,7 +86,7 @@ return function(ctx){
     var redraw=function(){if(box&&!box.hidden)RF.repaint();};  // the maps read the theme's colours when drawn
     matchMedia('(prefers-color-scheme:dark)').addEventListener('change',redraw);
     new MutationObserver(redraw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-    box.querySelector('#cpx').onclick=close;
+    box.querySelector('#cpx').onclick=close;box.querySelector('#cprev').onclick=function(){reveal(cur);};
     box.querySelector('#cpk').onclick=function(){go(-1);};box.querySelector('#cpj').onclick=function(){go(1);};
     box.querySelector('#cps').onclick=function(){IdentifyFlow.mark(cur,'Skipped');go(1);var l=box.querySelector('#cplive');if(!box.hidden)l.textContent='Skipped. '+l.textContent;};
     box.querySelector('#cpo').onclick=function(){
@@ -109,7 +109,8 @@ return function(ctx){
       if(k==='z'){e.preventDefault();ZM.toggle();return;}
       if(k==='/'){var q=box.querySelector('#cpid input');if(q){e.preventDefault();q.focus();}return;}
       var b={Escape:'#cpx',j:'#cpj',k:'#cpk',s:'#cps',a:'#cpa:not([hidden]):not([disabled])',c:'#cpc .copy',Enter:t.closest('button,a,summary')?null:'#cpo'}[k];
-      b=b&&box.querySelector(b);if(!b)return;
+      if(k==='r')b='#cprev';
+      b=b&&box.querySelector(b);if(!b||!b.getClientRects().length)return;  // hidden while the name is: no Agree by key either
       e.preventDefault();e.stopPropagation();b.click();
     });
   }
@@ -203,6 +204,9 @@ return function(ctx){
     ex.hidden=!(d&&IdentifyWhy.fill(ex.lastChild,d));
   }
   // quiet: the pick came from another pane, so it is not told back
+  // Name it first (html[data-blind]): a record's name shows once asked for, or once the person posted their own ID on it
+  function reveal(li){if(!li)return;li.classList.add('rev');if(li===cur&&box)box.classList.add('rev');}
+  document.addEventListener('wtid-posted',function(e){if(e.detail.on)reveal(document.querySelector('li.card[data-id="'+e.detail.obs+'"]'));});
   function open(li,quiet){
     if(!box)build();
     cur=li;var all=cards(),t=named(li),c=box.querySelector('#cpc'),nm=li.querySelector('.title i');
@@ -213,6 +217,7 @@ return function(ctx){
     c.replaceChildren();if(t)c.append(IdentifyNarrow.copy(t[0]));
     var y=why(li),wy=box.querySelector('#cpwhy');wy.replaceChildren();if(y)wy.append(IdentifyNarrow.why(y[0],y[1]));
     explain(li);
+    box.classList.toggle('rev',li.classList.contains('rev'));if(document.documentElement.hasAttribute('data-blind')&&!li.classList.contains('rev'))box.querySelector('#cplive').textContent=(all.indexOf(li)+1)+' of '+all.length;
     agree(li);obs(li);refs(li);if(ctx.lend)ctx.lend(li,box.querySelector('#cpdet'));
     box.hidden=false;document.body.classList.add('cpon');li.scrollIntoView({block:'nearest'});mark(li.dataset.id);
     [].forEach.call(document.querySelectorAll('.card.cur'),function(x){x.classList.remove('cur');});li.classList.add('cur');

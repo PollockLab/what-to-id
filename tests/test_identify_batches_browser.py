@@ -404,3 +404,25 @@ def test_the_account_stays_in_view_beside_the_open_panel(browser, keyed_site):
     page.evaluate("scrollTo(0, 0)")
     acct, panel = (page.locator(s).bounding_box() for s in ("#acct", "#cpanel"))
     assert acct["x"] + acct["width"] <= panel["x"]
+
+
+def test_names_stay_hidden_until_asked_for_and_agree_waits_too(browser, keyed_site):
+    page = open_batches(browser, keyed_site, hash_="", signed_in=True, size=(1300, 900))
+    page.wait_for_selector("#grid .card:has(.acts)")
+    page.click("#setb")
+    page.check("#blind")
+    page.keyboard.press("Escape")
+    assert not page.is_visible("#grid .card .title")
+    page.click("#grid .card:has(.acts) .ph")
+    page.wait_for_selector("#cprev", state="visible")
+    assert not page.is_visible("#cphead") and not page.is_visible("#cpa")
+    page.keyboard.press("a")  # the Agree key posts nothing while the name is hidden
+    page.wait_for_timeout(300)
+    assert not page.posts
+    page.keyboard.press("r")
+    page.wait_for_selector("#cpa", state="visible")
+    assert page.is_visible("#cphead") and page.is_visible("#grid .card.cur .title")
+    assert not page.is_visible("#cprev")
+    page.reload()
+    page.wait_for_selector("#grid .card")
+    assert page.is_checked("#blind") and not page.is_visible("#grid .card .title")
