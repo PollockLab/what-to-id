@@ -148,6 +148,7 @@ def test_a_food_web_card_posts_any_taxon(browser, site):
         lambda r: r.fulfill(json={"results": [{"id": 19893, "name": "Strix", "rank": "genus"}]}),
     )
     box = page.locator("#cards > li").first.locator(".idpick input")
+    assert not page.locator("#cards > li").first.locator(".idpick .idgo").is_visible()
     box.fill("strix")
     page.wait_for_selector(".idpick li[role=option]")
     box.press("Enter")
