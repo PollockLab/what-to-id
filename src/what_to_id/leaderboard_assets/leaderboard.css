@@ -40,6 +40,8 @@ td.n.top{font-weight:700}
 td.n:not(.top){color:var(--muted)}
 tr.me,tr.hit{background:var(--total)}
 tr.me td.rk,tr.hit td.rk{box-shadow:inset 4px 0 var(--on)}
+tfoot td{border-top:2px solid var(--line)}
+.find input{caret-color:var(--bar)}
 .you{margin-left:4px;padding:0 6px;border-radius:999px;background:var(--on);color:var(--onink);font-size:11px;font-weight:600}
 #me{margin:12px 0 0;min-height:1.4em}
 .how{margin:16px 0 0;color:var(--muted);max-width:70ch}

@@ -32,11 +32,13 @@ SUPPORTING = tally(
 OBSERVERS = tally(
     [(1, "ann", 30), (2, "bea", 25), (7, "gus", 12), (8, "hal", 5)]
 )  # each viewer's own is in it
-USERS = [(2, "bea"), (99, "zed"), (98, "zedd")]  # what the login lookup can find
-FULL = tally([(i, f"u{i}", 150 - i) for i in range(100, 150)], total=1282)  # a board cut at 50
+USERS = [(2, "bea"), (3, "cy"), (99, "zed"), (98, "zedd")]  # what the login lookup can find
+TOP50 = [(i, f"u{i}", 200 - i) for i in range(100, 150)]
+FULL = tally(TOP50, total=1282)  # a board cut at 50
+DEEP = tally([*TOP50, (60, "mid", 20), (99, "zed", 14)], total=1282)  # the longer list, cut too
 
 
-def route(page, calls, improving=IMPROVING, mine=14):
+def route(page, calls, improving=IMPROVING, mine=14, deep=None):
     def handle(r):
         u = urlparse(r.request.url)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -57,6 +59,8 @@ def route(page, calls, improving=IMPROVING, mine=14):
             return r.fulfill(json={"total_results": len(hits), "results": hits})
         if u.path.endswith("/observers") or u.path.endswith("/observations/identifiers"):
             return r.fulfill(json=OBSERVERS)
+        if deep and q["category"] == "improving" and q["per_page"] == "500":
+            return r.fulfill(json=deep)
         r.fulfill(json={"improving": improving, "supporting": SUPPORTING}[q["category"]])
 
     page.route(API, handle)
@@ -289,17 +293,69 @@ def test_a_lookup_marks_a_person_on_the_board_and_keeps_the_login_in_the_address
     page.close()
 
 
-def test_a_shared_lookup_off_a_full_board_gives_the_count_and_where_the_board_starts(browser, site):
-    page = open_page(browser, site, improving=FULL, query="?user=zed")
-    page.wait_for_function("document.querySelector('#found').textContent.includes('agreeing')")
+def test_a_shared_lookup_off_a_full_board_gets_a_ranked_row_of_its_own(browser, site):
+    page = open_page(browser, site, improving=FULL, deep=DEEP, query="?user=zed")
+    page.wait_for_function("document.querySelector('#found').textContent.includes('#52')")
     assert page.input_value("#who") == "zed" and page.locator("#rows tr.hit").count() == 0
     assert page.inner_text("#found") == (
-        "zed: 14 improving IDs in the last 30 days, 564 agreeing. The top 50 starts at 1."
+        "zed: #52 with 14 improving IDs in the last 30 days, 564 agreeing. The top 50 starts at 51."
     )
+    assert page.locator("#foot tr.hit td").all_inner_texts() == ["52", "zed", "14", "564"]
     assert page.locator("table caption").inner_text().startswith("Top 50 of 1,282 identifiers")
     call = [c for c in page.calls if c[0].endswith("/categories")][0][1]
     assert call["user_id"] == "99" and call["place_id"] == "7085" and "d1" in call
-    assert len([c for c in page.calls if c[1].get("category") == "improving"]) == 1
+    pages = [c[1]["per_page"] for c in page.calls if c[1].get("category") == "improving"]
+    assert pages == ["50", "500"]  # the longer list is asked for once, and only for a lookup
+    # the longer list is cut too: a person level with its last row shares that rank
+    page.fill("#who", "zedd")
+    page.press("#who", "Enter")
+    page.wait_for_function("document.querySelector('#found').textContent.startsWith('zedd: #52')")
+    assert page.locator("#foot tr.hit td").all_inner_texts() == ["52", "zedd", "14", "564"]
+    page.fill("#who", "")
+    page.press("#who", "Enter")
+    page.wait_for_function("!document.querySelector('#foot tr')")
+    page.close()
+
+
+@pytest.mark.parametrize(
+    "mine, says, rank, deep_calls",
+    [
+        (14, " Outside the top 500. The top 50 starts at 51.", "–", 1),  # below the longer list
+        (51, " Tied with the last place shown.", "50", 0),  # level with row 50, cut by the API
+        (0, " The top 50 starts at 51.", "–", 0),  # no improving IDs: no list holds them
+    ],
+)
+def test_an_off_board_lookup_states_only_what_the_lists_show(
+    browser, site, mine, says, rank, deep_calls
+):
+    short = tally([*TOP50, (60, "mid", 20)], total=1282)
+    page = open_page(browser, site, improving=FULL, deep=short, mine=mine, query="?user=zed")
+    page.wait_for_function(f"document.querySelector('#found').textContent.endsWith({says!r})")
+    assert page.locator("#foot tr.hit td").all_inner_texts()[::2] == [rank, str(mine)]
+    assert page.inner_text("#found").startswith(f"zed: {'#50 with ' if mine == 51 else ''}{mine} ")
+    assert len([c for c in page.calls if c[1].get("per_page") == "500"
+                and c[1].get("category") == "improving"]) == deep_calls  # fmt: skip
+    page.close()
+
+
+def test_a_looked_up_person_on_the_board_gets_their_own_agreeing_count_for_a_dash(browser, site):
+    page = open_page(browser, site, query="?user=cy")
+    page.wait_for_function("document.querySelector('#found').textContent.includes('agreeing')")
+    page.wait_for_function("!/…/.test(rows.textContent)")
+    assert cells(page, 2)[1:] == ["cy", "9", "564"] and cells(page, 1)[3] == "12"
+    assert page.locator("#foot tr").count() == 0
+    page.close()
+
+
+def test_typing_suggests_logins_and_the_lookup_reuses_the_answer(browser, site):
+    page = open_page(browser, site)
+    page.wait_for_selector("#rows tr")
+    page.type("#who", "zed")
+    page.wait_for_function("document.querySelectorAll('#logins option').length==2")
+    assert page.locator("#logins option").evaluate_all("e=>e.map(x=>x.value)") == ["zed", "zedd"]
+    page.press("#who", "Enter")
+    page.wait_for_function("document.querySelector('#found').textContent.startsWith('zed: 14')")
+    assert len([c for c in page.calls if c[0].endswith("/users/autocomplete")]) == 1
     page.close()
 
 
@@ -309,9 +365,12 @@ def test_an_unknown_login_offers_near_misses(browser, site):
     page.fill("#who", "ze")
     page.press("#who", "Enter")
     page.wait_for_selector("#found button")
-    assert page.inner_text("#found").startswith("No iNaturalist login “ze”. Did you mean")
+    assert page.inner_text("#found").startswith(
+        "No iNaturalist login “ze”. Did you mean one of these?"
+    )
     assert page.locator("#found button").all_inner_texts() == ["zed", "zedd"]
     page.click("#found button:text-is('zedd')")
+    assert page.evaluate("document.activeElement.id") == "who"  # focus survives the button going
     page.wait_for_function("document.querySelector('#found').textContent.startsWith('zedd: 14')")
     assert "The top 50" not in page.inner_text("#found")  # a short board has no cutoff to state
     page.fill("#who", "nobody")
