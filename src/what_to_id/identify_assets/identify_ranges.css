@@ -22,3 +22,4 @@
 .sw.dot{border-radius:50%;background:#111;box-shadow:0 0 0 2px #fff;width:6px;height:6px;margin:2px}
 @media (max-width:599px) and (hover:none){.rpop{left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;max-height:85vh;
   overflow:auto;border-radius:20px 20px 0 0;padding-bottom:20px}}
+@media (pointer:coarse){.rx::after{content:"";position:absolute;inset:-6px}}

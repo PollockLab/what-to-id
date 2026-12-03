@@ -12,3 +12,4 @@
   line-height:1;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:999px}
 @media (max-width:599px) and (hover:none){.xpop,.xpop[popover]{left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;max-height:85vh;
   overflow:auto;border-radius:20px 20px 0 0;padding-bottom:20px}}
+@media (pointer:coarse){.xx::after{content:"";position:absolute;inset:-6px}}

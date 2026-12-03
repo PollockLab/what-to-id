@@ -328,7 +328,9 @@ def nav(
     links.append(
         f'<a class="ext" href="{SITE[0]}" target="_blank" rel="noopener">'
         f'<img class="site-mark" src="{SITE_MARK}" alt="">{SITE[1]}\u00a0'
-        '<span aria-hidden="true">\u2197</span>'
+        '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" '
+        'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M7 17L17 7M9 7h8v8"/></svg>'
         '<span class="site-vh"> (opens in a new tab)</span></a>'
     )
     flags = " data-probe" if available is None else ""

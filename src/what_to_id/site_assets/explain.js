@@ -33,7 +33,7 @@ pop=el('div','xpop');pop.id='explain-pop';pop.setAttribute('role','dialog');pop.
 pop.tabIndex=-1;
 var X=el('button','xx');X.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';X.type='button';X.setAttribute('aria-label','Close');
 X.onclick=function(){close(true);};
-var more=el('a','xmore','More →');more.target='_blank';more.rel='noopener';
+var more=el('a','xmore','More');more.insertAdjacentHTML('beforeend',' <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');more.target='_blank';more.rel='noopener';
 pop.append(X,el('p','xdef'),el('p','xuse'),more);
 vh=el('div','site-vh');(document.body||document.documentElement).append(pop,vh);
 function open(x,p,kb){
