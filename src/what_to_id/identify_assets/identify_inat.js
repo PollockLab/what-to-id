@@ -169,7 +169,7 @@ return function(cfg){
     f.onsubmit=function(e){e.preventDefault();if(pick)post();else if(sel>=0)choose(picks()[sel].taxon||picks()[sel]);};
     // the chosen taxon: a chip in place of the search, a remark, Suggest ID and Cancel
     var back=null,pick=null,cp=el('div','idch'),rm=el('textarea'),go=el('button','idgo','Suggest ID'),no=el('button','idno','Cancel'),bar=el('div','idbar');
-    var dq=el('fieldset','iddq'),now=null,busy=false,want=false;dq.hidden=true;
+    var dq=el('fieldset','iddq'),now=null,busy=false,want=false,sending=false;dq.hidden=true;
     rm.rows=2;rm.placeholder='Tell us why (optional)';rm.setAttribute('aria-label','Remark');go.type='submit';no.type='button';
     cp.hidden=rm.hidden=bar.hidden=true;bar.append(go,no);
     // keys stay in the box; Esc puts the search back, and Cmd or Ctrl+Enter in the remark posts
@@ -181,7 +181,7 @@ return function(cfg){
       cp.replaceChildren(c);i.hidden=true;cp.hidden=rm.hidden=bar.hidden=false;m.textContent='';go.focus();
       ask(x);
     }
-    function reset(){pick=null;dq.hidden=true;cp.hidden=rm.hidden=bar.hidden=true;i.hidden=false;i.disabled=false;go.disabled=no.disabled=rm.disabled=false;rm.value='';i.focus();if(back){hits=back[0];sel=back[1];back=null;show();}}  // the list as it was
+    function reset(){if(sending)return;pick=null;dq.hidden=true;cp.hidden=rm.hidden=bar.hidden=true;i.hidden=false;i.disabled=false;go.disabled=no.disabled=rm.disabled=false;rm.value='';i.focus();if(back){hits=back[0];sel=back[1];back=null;show();}}  // the list as it was
     // iNaturalist asks when the pick is coarser than the observation's taxon: unsure of the finer one, or sure it is wrong
     // a Suggest ID pressed before the answer is in waits for it, and posts only if there was nothing to ask
     function ask(x){
@@ -192,7 +192,8 @@ return function(cfg){
         if(!t||t.id===x.id||(t.ancestor_ids||[]).indexOf(x.id)<0){if(want){want=false;go.disabled=no.disabled=rm.disabled=false;post();}return;}
         if(want){want=false;go.disabled=no.disabled=rm.disabled=false;m.textContent='';}
         var n=t.preferred_common_name||t.name,me=x.preferred_common_name||x.name;
-        dq.replaceChildren(el('legend',null,'Is the evidence enough to confirm this is '+n+'?'));
+        var hid=document.documentElement.hasAttribute('data-blind')&&!document.querySelector('.card.rev[data-id="'+obs+'"]');  // names hidden: the question does not say the current one
+        dq.replaceChildren(el('legend',null,'Is the evidence enough to confirm '+(hid?'the current ID':'this is '+n)+'?'));
         [['',"I don't know but I am sure this is "+me],['1',"No, but it is a member of "+me]].forEach(function(o,k){
           var l=el('label'),r=el('input');r.type='radio';r.name='dq'+lid;r.value=o[0];r.checked=!k;l.append(r,el('span',null,o[1]));dq.append(l);});
         dq.hidden=false;
@@ -202,12 +203,12 @@ return function(cfg){
       if(go.disabled)return;  // Cmd+Enter while one is on its way
       var x=pick,nm=x.preferred_common_name||x.name;go.disabled=no.disabled=rm.disabled=true;m.textContent='Posting '+nm+'…';
       if(busy){want=true;return;}
-      identify(obs,x.id,rm.value.trim(),dq.hidden?null:!!(dq.querySelector('input:checked')||{}).value).then(function(j){
-        back=null;reset();i.value='';m.textContent='';wd.replaceChildren('Posted '+nm+'. ');
+      sending=true;identify(obs,x.id,rm.value.trim(),dq.hidden?null:!!(dq.querySelector('input:checked')||{}).value).then(function(j){
+        sending=false;back=null;reset();i.value='';m.textContent='';wd.replaceChildren('Posted '+nm+'. ');
         var w=el('button','idno','Withdraw');w.type='button';
         w.onclick=function(){w.disabled=true;withdraw(j.id).then(function(){wd.textContent='Withdrew '+nm;i.focus();},function(e){w.disabled=false;m.textContent='Not withdrawn. '+e.message;});};
         if(j&&j.id)wd.append(w);
-      },function(e){go.disabled=no.disabled=rm.disabled=false;go.focus();m.textContent=user()?'Not posted: '+e.message:'Signed out. Sign in again to post';});
+      },function(e){sending=false;go.disabled=no.disabled=rm.disabled=false;go.focus();m.textContent=user()?'Not posted: '+e.message:'Signed out. Sign in again to post';});
     }
     f.append(hd,i,cp,ul,dq,rm,bar,wd,m);return f;
   }

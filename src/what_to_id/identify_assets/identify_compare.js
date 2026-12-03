@@ -91,7 +91,7 @@ return function(ctx){
     box.querySelector('#cps').onclick=function(){IdentifyFlow.mark(cur,'Skipped');go(1);var l=box.querySelector('#cplive');if(!box.hidden)l.textContent='Skipped. '+l.textContent;};
     box.querySelector('#cpo').onclick=function(){
       var a=cur.querySelector('a.btn'),t=named(cur),m=box.querySelector('#cpt'),c=navigator.clipboard;if(!a)return;
-      if(t&&c&&c.writeText)c.writeText(t[0]).then(function(){m.textContent='Copied '+t[0]+', paste in iNat';clearTimeout(m.t);
+      if(t&&c&&c.writeText&&!(document.documentElement.hasAttribute('data-blind')&&!cur.classList.contains('rev')))c.writeText(t[0]).then(function(){m.textContent='Copied '+t[0]+', paste in iNat';clearTimeout(m.t);
         m.t=setTimeout(function(){m.textContent='';},4000);},function(){});
       a.click();IdentifyFlow.mark(cur,'Opened');go(1);};
     box.addEventListener('keydown',function(e){

@@ -72,6 +72,7 @@
 #cprev{display:none;margin:8px 0}
 .blindl{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px}.blindl input{accent-color:var(--on)}.blindn{margin:0;font-size:12px;max-width:34ch}
 [data-blind] .card:not(.rev) .title,[data-blind] .card:not(.rev)>.det{visibility:hidden}
+[data-blind] .card:not(.rev) .car :is(.cmp,.run,.cap,.dots,.tag,.flip:not(.shr)){display:none}[data-blind] .card:not(.rev) .car .ph{display:flex}
 [data-blind] #cpanel:not(.rev) #cphead{visibility:hidden}
 [data-blind] #cpanel:not(.rev) :is(#cpdet,.cpr,#cpa,#cpc){display:none}
 [data-blind] #cpanel:not(.rev) #cprev{display:inline-flex;align-items:center}
