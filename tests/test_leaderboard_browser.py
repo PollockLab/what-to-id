@@ -32,7 +32,13 @@ SUPPORTING = tally(
 OBSERVERS = tally(
     [(1, "ann", 30), (2, "bea", 25), (7, "gus", 12), (8, "hal", 5)]
 )  # each viewer's own is in it
-USERS = [(2, "bea"), (3, "cy"), (99, "zed"), (98, "zedd")]  # what the login lookup can find
+USERS = [
+    (2, "bea"),
+    (3, "cy"),
+    (99, "zed"),
+    (98, "zedd"),
+    (120, "u120"),
+]  # what the login lookup can find
 TOP50 = [(i, f"u{i}", 200 - i) for i in range(100, 150)]
 FULL = tally(TOP50, total=1282)  # a board cut at 50
 
@@ -474,7 +480,7 @@ def test_own_and_looked_up_lines_give_the_period_before(browser, site):
 def test_a_click_anywhere_on_a_top_row_but_its_link_opens_it(browser, site):
     page = open_page(browser, site)
     page.wait_for_selector("#rows tr")
-    assert "Open a top 10 row" in page.inner_text("table caption")
+    assert "Open a top 10 row, or look anyone up" in page.inner_text("table caption")
     tr = page.locator("#rows tr").first
     btn = tr.locator("td.x button.dt")
     assert btn.get_attribute("aria-label") == "Details for ann"
@@ -487,4 +493,25 @@ def test_a_click_anywhere_on_a_top_row_but_its_link_opens_it(browser, site):
     tr.locator("td.u a").evaluate("a => a.addEventListener('click', e => e.preventDefault())")
     tr.locator("td.u a").click()
     assert btn.get_attribute("aria-expanded") == "false"
+    page.close()
+
+
+def test_a_looked_up_person_off_the_board_opens_like_a_top_row(browser, site):
+    page = open_page(browser, site, improving=FULL, deep=DEEP, query="?user=zed")
+    page.wait_for_function("/#52.*before/.test(document.querySelector('#found').textContent)")
+    hit = page.locator("#foot tr.hit")
+    assert hit.locator("td.rk").inner_text() == "52"
+    hit.locator("td.n.top").click()
+    page.wait_for_selector("tr.more .tl li")
+    assert hit.locator("button.dt").get_attribute("aria-expanded") == "true"
+    calls = [q for p, q in page.calls if p.endswith("/species_counts")]
+    assert calls[-1]["user_id"] == "99"
+    page.close()
+
+
+def test_a_looked_up_person_on_the_board_past_the_top_ten_can_open(browser, site):
+    page = open_page(browser, site, improving=FULL, query="?user=u120")
+    page.wait_for_selector("#rows tr.hit")
+    assert page.locator("#rows tr.hit button.dt").count() == 1
+    assert page.locator("#rows button.dt").count() == 11
     page.close()

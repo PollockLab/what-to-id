@@ -122,7 +122,7 @@ function row(r,cls,help){
 function rank(rows){var rk=0,prev=-1;rows.forEach(function(r,i){if(r.count!==prev)rk=i+1;prev=r.count;r.rk=rk;});return rows;}
 function build(rows){
   var me=IN&&IN.user(),f=S.f,tb=$('rows');
-  tb.replaceChildren.apply(tb,rank(rows).map(function(r,i){return row(r,me&&me.id===r.id?'me':f&&f.id===r.id?'hit':'',i<HELP);}));
+  tb.replaceChildren.apply(tb,rank(rows).map(function(r,i){return row(r,me&&me.id===r.id?'me':f&&f.id===r.id?'hit':'',i<HELP||!!f&&f.id===r.id);}));
 }
 // the agreeing column; a looked-up person the cut-off list does not reach shows their own tally in place of the dash
 function fill(rows,x){rows.forEach(function(r){var t=cell(x.supporting,r.id);r.sc.textContent=t==='–'&&x.f&&x.f.id===r.id?NF.format(x.f.n):t;});}
@@ -170,7 +170,9 @@ function seek(rows,id,fresh,x){
     function tell(){
       o.textContent=f.login+': '+cnt(p.count,p.rk)+', '+NF.format(x.f.n)+' agreeing.'+(far?' Outside the top '+DEEP+'.':'')+
         (r||!cut||p.count>cut.count?'':p.count===cut.count?' Tied with the last place shown.':' The top '+TOP+' starts at '+NF.format(cut.count)+'.')+was(prev);
-      if(!r){ft.replaceChildren(row(p,'hit'));p.sc.textContent=NF.format(x.f.n);}
+      // their own row opens like a top one; it is drawn once and updated, so an open row stays open as the rank lands
+      if(!r&&!p.tr){ft.replaceChildren(row(p,'hit',true));p.sc.textContent=NF.format(x.f.n);}
+      else if(!r){p.tr.cells[0].textContent=p.rk||'–';p.tr.cells[2].textContent=NF.format(p.count);}
     }
     tell();
     before(f.id,fresh).then(function(n){if(id===N&&n!=null){prev=n;tell();}});
@@ -223,7 +225,7 @@ function show(fresh){
     if(id!==N)return;
     s.textContent=rows.length?'':'No improving IDs in this period.';
     $('cap').textContent='Top '+TOP+(j.total>rows.length?' of '+NF.format(j.total):'')+' identifiers in British Columbia, '+when()+(S.g?', '+name():'')+(S.b?', on records that waited '+WAIT+' days or more':'')+', by improving IDs';
-    if(rows.length)$('cap').append(el('span','hint','Open a top '+HELP+' row for who they helped and the taxa they know best.'));
+    if(rows.length)$('cap').append(el('span','hint','Open a top '+HELP+' row, or look anyone up, for who they helped and the taxa they know best.'));
     $('tw').hidden=!rows.length;build(rows);fill(rows,x);net();seek(rows,id,fresh,x);
     return mine(rows,id,fresh).then(function(){
       if(id!==N)return;
