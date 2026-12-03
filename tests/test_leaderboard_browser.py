@@ -32,6 +32,8 @@ SUPPORTING = tally(
 OBSERVERS = tally(
     [(1, "ann", 30), (2, "bea", 25), (7, "gus", 12), (8, "hal", 5)]
 )  # each viewer's own is in it
+USERS = [(2, "bea"), (99, "zed"), (98, "zedd")]  # what the login lookup can find
+FULL = tally([(i, f"u{i}", 150 - i) for i in range(100, 150)], total=1282)  # a board cut at 50
 
 
 def route(page, calls, improving=IMPROVING, mine=14):
@@ -40,8 +42,19 @@ def route(page, calls, improving=IMPROVING, mine=14):
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         calls.append((u.path, q))
         if u.path.endswith("/categories"):
-            cats = [{"category": "improving", "count": mine}, {"category": "maverick", "count": 2}]
-            return r.fulfill(json={"total_results": 2, "results": cats})
+            cats = [
+                {"category": "improving", "count": mine},
+                {"category": "maverick", "count": 2},
+                {"category": "supporting", "count": 564},
+            ]
+            return r.fulfill(json={"total_results": 3, "results": cats})
+        if u.path.endswith("/users/autocomplete"):
+            hits = [
+                {"id": i, "login": login, "icon": ICON}
+                for i, login in USERS
+                if login.startswith(q["q"].lower())
+            ]
+            return r.fulfill(json={"total_results": len(hits), "results": hits})
         if u.path.endswith("/observers") or u.path.endswith("/observations/identifiers"):
             return r.fulfill(json=OBSERVERS)
         r.fulfill(json={"improving": improving, "supporting": SUPPORTING}[q["category"]])
@@ -56,7 +69,7 @@ def site(tmp_path_factory):
     yield from foodweb_page.serve(root, page_leaderboard.PAGE_NAME)
 
 
-def open_page(browser, site, user=None, width=1300, fail=False, **kw):
+def open_page(browser, site, user=None, width=1300, fail=False, query="", **kw):
     page = browser.new_page(viewport={"width": width, "height": 900})
     page.calls = []
     if user:
@@ -66,7 +79,7 @@ def open_page(browser, site, user=None, width=1300, fail=False, **kw):
         page.route(API, lambda r: r.fulfill(status=429, json={}))
     else:
         route(page, page.calls, **kw)
-    page.goto(site)
+    page.goto(site + query)
     return page
 
 
@@ -187,7 +200,10 @@ def test_no_horizontal_overflow_and_44px_targets_at_390(browser, site):
     page.locator("#rows td.rk button").first.click()
     page.wait_for_selector("tr.more li")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    for sel in ("#period button", "#grp", ".ck", "#rows tr a", "#rows td.rk button", "tr.more a"):
+    for sel in (
+        "#period button", "#grp", ".ck", "#who", "#find button",
+        "#rows tr a", "#rows td.rk button", "tr.more a",
+    ):  # fmt: skip
         for box in page.locator(sel).evaluate_all("e=>e.map(x=>x.getBoundingClientRect().height)"):
             assert box >= 44, sel
     page.close()
@@ -251,4 +267,55 @@ def test_backlog_adds_the_creation_cutoff_and_all_time_disables_it(browser, site
     assert call["d1"] > call["observation_created_d2"] and call["category"] == "improving"
     page.click("#period button:text('All time')")
     assert page.locator("#bl").is_disabled() and not page.locator("#bl").is_checked()
+    page.close()
+
+
+def test_a_lookup_marks_a_person_on_the_board_and_keeps_the_login_in_the_address(browser, site):
+    page = open_page(browser, site)
+    page.wait_for_selector("#rows tr")
+    page.fill("#who", "@BEA")
+    page.click("#find button")
+    page.wait_for_function("document.querySelector('#found').textContent.includes('agreeing')")
+    assert page.locator("#rows tr.hit").count() == 1 and "bea" in cells(page, 1)[1]
+    assert page.locator("#rows .you").count() == 0  # the mark is not the visitor's own
+    assert page.inner_text("#found") == (
+        "bea: #2 with 9 improving IDs in the last 30 days, 564 agreeing."
+    )
+    assert page.url.endswith("?user=BEA")
+    page.fill("#who", "")
+    page.press("#who", "Enter")
+    page.wait_for_function("!document.querySelector('#rows tr.hit')")
+    assert page.inner_text("#found") == "" and "?" not in page.url
+    page.close()
+
+
+def test_a_shared_lookup_off_a_full_board_gives_the_count_and_where_the_board_starts(browser, site):
+    page = open_page(browser, site, improving=FULL, query="?user=zed")
+    page.wait_for_function("document.querySelector('#found').textContent.includes('agreeing')")
+    assert page.input_value("#who") == "zed" and page.locator("#rows tr.hit").count() == 0
+    assert page.inner_text("#found") == (
+        "zed: 14 improving IDs in the last 30 days, 564 agreeing. The top 50 starts at 1."
+    )
+    assert page.locator("table caption").inner_text().startswith("Top 50 of 1,282 identifiers")
+    call = [c for c in page.calls if c[0].endswith("/categories")][0][1]
+    assert call["user_id"] == "99" and call["place_id"] == "7085" and "d1" in call
+    assert len([c for c in page.calls if c[1].get("category") == "improving"]) == 1
+    page.close()
+
+
+def test_an_unknown_login_offers_near_misses(browser, site):
+    page = open_page(browser, site)
+    page.wait_for_selector("#rows tr")
+    page.fill("#who", "ze")
+    page.press("#who", "Enter")
+    page.wait_for_selector("#found button")
+    assert page.inner_text("#found").startswith("No iNaturalist login “ze”. Did you mean")
+    assert page.locator("#found button").all_inner_texts() == ["zed", "zedd"]
+    page.click("#found button:text-is('zedd')")
+    page.wait_for_function("document.querySelector('#found').textContent.startsWith('zedd: 14')")
+    assert "The top 50" not in page.inner_text("#found")  # a short board has no cutoff to state
+    page.fill("#who", "nobody")
+    page.press("#who", "Enter")
+    page.wait_for_function("document.querySelector('#found').textContent.startsWith('No iNat')")
+    assert page.inner_text("#found") == "No iNaturalist login “nobody”."
     page.close()

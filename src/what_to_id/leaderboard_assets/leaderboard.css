@@ -11,6 +11,12 @@ a{color:var(--bar)}
 .seg button:hover{border-color:var(--muted)}
 .seg button[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
 select{min-height:44px;max-width:100%;padding:0 10px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.find{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.find input{box-sizing:border-box;min-height:44px;width:20ch;max-width:100%;padding:0 10px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.find input::placeholder{color:var(--muted)}
+.find button{min-height:44px;padding:0 16px;font:inherit;font-weight:600;color:var(--onink);background:var(--on);border:0;border-radius:999px;cursor:pointer}
+#found{margin:0 0 8px}#found:empty{margin:0}
+#found button{min-height:44px;margin-left:6px;padding:0 12px;font:inherit;color:var(--ink);background:var(--chip);border:1px solid var(--line);border-radius:999px;cursor:pointer}
 #status{margin:0 0 8px;min-height:1.4em;color:var(--muted)}
 #status.err{color:var(--warn);background:var(--warnbg);padding:8px 12px;border-radius:6px}
 #status button{min-height:44px;margin-left:8px;padding:0 16px;font:inherit;font-weight:600;color:var(--onink);background:var(--on);border:0;border-radius:999px;cursor:pointer}
@@ -32,8 +38,8 @@ td.u span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 td.u img,td.u i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--chip);object-fit:cover}
 td.n.top{font-weight:700}
 td.n:not(.top){color:var(--muted)}
-tr.me{background:var(--total)}
-tr.me td.rk{box-shadow:inset 4px 0 var(--on)}
+tr.me,tr.hit{background:var(--total)}
+tr.me td.rk,tr.hit td.rk{box-shadow:inset 4px 0 var(--on)}
 .you{margin-left:4px;padding:0 6px;border-radius:999px;background:var(--on);color:var(--onink);font-size:11px;font-weight:600}
 #me{margin:12px 0 0;min-height:1.4em}
 .how{margin:16px 0 0;color:var(--muted);max-width:70ch}

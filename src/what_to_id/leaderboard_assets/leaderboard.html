@@ -13,7 +13,9 @@ __SITE_NAV__
 <div class="seg" id="period" role="group" aria-label="Period"></div>
 <label>Group <select id="grp"></select></label>
 <label class="ck"><input type="checkbox" id="bl"> Backlog only</label>
+<form id="find" class="find" role="search"><label for="who">Find an identifier</label><input id="who" type="search" placeholder="iNaturalist login" autocomplete="off" autocapitalize="none" spellcheck="false"><button>Find</button></form>
 </div>
+<p id="found" aria-live="polite"></p>
 <p id="status" role="status" aria-live="polite"></p>
 <div class="tw" id="tw" hidden><table>
 <caption id="cap"></caption>
@@ -22,7 +24,7 @@ __SITE_NAV__
 <p id="me" aria-live="polite"></p>
 <details id="net" class="net" hidden><summary>Who helped whom</summary><div id="netb"></div></details>
 <details class="how"><summary>How this is made</summary>
-<p>Counts are iNaturalist’s identifier tallies for British Columbia, on observations by other people, from the date the period starts. Improving: the ID was the first to suggest a taxon the community later agreed with. Agreeing (supporting on iNaturalist): an ID that agrees with one already there. Backlog only counts IDs on observations made 30 or more days before the period began, so it ranks work on records that had waited. Open a rank in the top 10 to see the observers that person identified; signed in, open Who helped whom for your own. Those lists count observations made in the period that the person identified (any kind of ID, not improving only, and not when the ID was made), with their own observations left out. Your own line also shows your maverick IDs, which disagree with the community: out of step, not wrong. A dash means iNaturalist’s list for that column is cut off before this person. The default, 30 days, mirrors iNaturalist’s own mark of 10 improving identifications on other users’ observations within the last 30 days.</p></details>
+<p>Counts are iNaturalist’s identifier tallies for British Columbia, on observations by other people, from the date the period starts. Improving: the ID was the first to suggest a taxon the community later agreed with. Agreeing (supporting on iNaturalist): an ID that agrees with one already there. Backlog only counts IDs on observations made 30 or more days before the period began, so it ranks work on records that had waited. Open a rank in the top 10 to see the observers that person identified; signed in, open Who helped whom for your own. Those lists count observations made in the period that the person identified (any kind of ID, not improving only, and not when the ID was made), with their own observations left out. Your own line also shows your maverick IDs, which disagree with the community: out of step, not wrong. Find an identifier looks up any iNaturalist login: their rank when they are on the board, else their own counts and the count the board starts at. A dash means iNaturalist’s list for that column is cut off before this person. The default, 30 days, mirrors iNaturalist’s own mark of 10 improving identifications on other users’ observations within the last 30 days.</p></details>
 </main>
 <script>var LEADERBOARD_CONFIG=__CONFIG__;</script>
 <script>__INAT_JS__</script>
