@@ -54,11 +54,12 @@ def test_the_pages_inside_explore_mark_identify(current):
     assert "Photo space<" not in html and ">Map<" not in html and ">Taxonomy<" not in html
 
 
-def test_the_tabs_are_identify_look_alikes_food_web_methods_and_the_site_link():
+def test_the_tabs_are_identify_look_alikes_food_web_leaderboard_methods_and_the_site_link():
     assert [label for _, label in PAGES] == [
         "Identify",
         "Confused pairs",
         "Food web",
+        "Leaderboard",
         "How it works",
     ]
     assert "study.html" not in nav("identify.html")

@@ -290,6 +290,9 @@ jobs:
           # with the atlas index the page gets a "Search photos" control (the model downloads only on a click)
           data=(); if [ -n "$ATLAS_HF_REPO" ]; then data=("https://huggingface.co/datasets/${ATLAS_HF_REPO}/resolve/main/"); fi
           python -m what_to_id.page_eating _site "${data[@]}"
+      # leaderboard.html: BC's identifiers by improving IDs. The page asks the iNaturalist API itself, so nothing is fetched here.
+      - name: Add the Leaderboard page
+        run: python -m what_to_id.page_leaderboard _site
       # terms.html: the glossary and each view's explanation, read from their templates. After the Identify
       # step, whose scoring dates it prints, and with the index manifest for its Methods numbers. No tab: the
       # toggletips' More links are the way in.
