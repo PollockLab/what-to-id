@@ -14,16 +14,25 @@ function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null
 function sget(k){try{return JSON.parse(sessionStorage.getItem(k));}catch(e){return null;}}
 function sput(k,v){try{sessionStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 // the period's first day (the API's d1), none for all time
+function day(d){return d.toISOString().slice(0,10);}
 function since(){
   var d=new Date();if(S.p==='all')return '';
   if(S.p==='year')return d.getUTCFullYear()+'-01-01';
-  d.setUTCDate(d.getUTCDate()-30);return d.toISOString().slice(0,10);
+  d.setUTCDate(d.getUTCDate()-30);return day(d);
+}
+// [d1, d2] of the period, or with `back` of the one before it: the 30 days before, or this year so far a year ago
+function span(back){
+  var d=since(),a,b;if(!d||!back)return [d,''];
+  a=new Date(d);b=new Date();
+  if(S.p==='year'){a.setUTCFullYear(a.getUTCFullYear()-1);b.setUTCFullYear(b.getUTCFullYear()-1);}
+  else{b=new Date(d);b.setUTCDate(b.getUTCDate()-1);a.setUTCDate(a.getUTCDate()-30);}
+  return [day(a),day(b)];
 }
 // the filters every tally shares; a backlog board counts only IDs on observations made WAIT days or more before the period
-function base(){
-  var d=since(),w;
-  if(d&&S.b){w=new Date(d);w.setUTCDate(w.getUTCDate()-WAIT);w=w.toISOString().slice(0,10);}
-  return 'place_id='+C.place+(d?'&d1='+d:'')+(S.g?'&taxon_id='+S.g:'')+(w?'&observation_created_d2='+w:'');
+function base(back){
+  var t=span(back),d=t[0],w;
+  if(d&&S.b){w=new Date(d);w.setUTCDate(w.getUTCDate()-WAIT);w=day(w);}
+  return 'place_id='+C.place+(d?'&d1='+d:'')+(t[1]?'&d2='+t[1]:'')+(S.g?'&taxon_id='+S.g:'')+(w?'&observation_created_d2='+w:'');
 }
 function qs(cat){return base()+'&own_observation=false&category='+cat;}
 // observation side: observations made in the period (the observers and identifiers lists filter observations, not IDs)
@@ -116,6 +125,13 @@ function build(rows){
 function fill(rows,x){rows.forEach(function(r){var t=cell(x.supporting,r.id);r.sc.textContent=t==='–'&&x.f&&x.f.id===r.id?NF.format(x.f.n):t;});}
 // the signed-in visitor's own line: their rank when they are on the board, else their own tally; maverick shows here only
 function cnt(n,rk){return (rk?'#'+rk+' with ':'')+NF.format(n)+' improving ID'+(n===1?'':'s')+' '+when();}
+// the person's improving IDs in the period before, as the Year in Review compares years: none for all time or on failure
+function before(uid,fresh){
+  if(S.p==='all')return Promise.resolve(null);
+  return load('identifications/categories?user_id='+uid+'&own_observation=false&current=true&'+base(true),fresh).then(function(j){
+    var n=0;j.rows.forEach(function(x){if(x.cat==='improving')n=x.count;});return n;},function(){return null;});
+}
+function was(n){return n==null?'':' '+(S.p==='year'?'This time last year':'The 30 days before')+': '+NF.format(n)+'.';}
 function say(n,rk,mav){
   var s='You: '+cnt(n,rk)+(rk?'':' (outside the top '+TOP+')')+'.';
   if(S.p==='30'&&!S.g&&!S.b)s+=n>=MARK?' That meets the '+MARK+' in 30 days mark.':' '+(MARK-n)+' more for the '+MARK+' in 30 days mark.';
@@ -128,7 +144,8 @@ function mine(rows,id,fresh){
   r=rows.filter(function(x){return x.id===u.id;})[0];
   return load('identifications/categories?user_id='+u.id+'&own_observation=false&current=true&'+base(),fresh).then(function(j){
     var c={};j.rows.forEach(function(x){c[x.cat]=x.count;});
-    if(id===N)say(r?r.count:c.improving||0,r?r.rk:0,c.maverick||0);
+    if(id!==N)return;say(r?r.count:c.improving||0,r?r.rk:0,c.maverick||0);
+    return before(u.id,fresh).then(function(n){if(id===N)$('me').textContent+=was(n);});
   },function(){if(id!==N)return;if(r)say(r.count,r.rk);else $('me').textContent='Your own count is not available right now.';});
 }
 // the looked-up person: on the board their row is marked, off it they get a row of their own under the table, ranked
@@ -141,7 +158,7 @@ function seek(rows,id,fresh,x){
   if(r)r.tr.scrollIntoView({block:'center'});
   o.textContent='Looking up '+f.login+'…';
   load('identifications/categories?user_id='+f.id+'&own_observation=false&current=true&'+base(),fresh).then(function(j){
-    var c={},p,far;j.rows.forEach(function(v){c[v.cat]=v.count;});
+    var c={},p,far,prev=null;j.rows.forEach(function(v){c[v.cat]=v.count;});
     if(id!==N)return;
     x.f={id:f.id,n:c.supporting||0};fill(rows,x);
     p=r||{id:f.id,login:f.login,icon:f.icon,count:c.improving||0,rk:0};
@@ -149,10 +166,11 @@ function seek(rows,id,fresh,x){
     if(!r&&cut&&p.count===cut.count)p.rk=cut.rk;
     function tell(){
       o.textContent=f.login+': '+cnt(p.count,p.rk)+', '+NF.format(x.f.n)+' agreeing.'+(far?' Outside the top '+DEEP+'.':'')+
-        (r||!cut||p.count>cut.count?'':p.count===cut.count?' Tied with the last place shown.':' The top '+TOP+' starts at '+NF.format(cut.count)+'.');
+        (r||!cut||p.count>cut.count?'':p.count===cut.count?' Tied with the last place shown.':' The top '+TOP+' starts at '+NF.format(cut.count)+'.')+was(prev);
       if(!r){ft.replaceChildren(row(p,'hit'));p.sc.textContent=NF.format(x.f.n);}
     }
     tell();
+    before(f.id,fresh).then(function(n){if(id===N&&n!=null){prev=n;tell();}});
     // the longer list can only rank someone with a count below the board's; no improving IDs means no place in it
     if(!r&&cut&&p.count&&p.count<cut.count)load('identifications/identifiers?'+qs('improving')+'&per_page='+DEEP,fresh).then(function(d){
       var all,m,end;

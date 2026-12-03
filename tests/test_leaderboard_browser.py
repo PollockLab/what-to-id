@@ -62,7 +62,7 @@ def route(page, calls, improving=IMPROVING, mine=14, deep=None):
         calls.append((u.path, q))
         if u.path.endswith("/categories"):
             cats = [
-                {"category": "improving", "count": mine},
+                {"category": "improving", "count": 9 if "d2" in q else mine},
                 {"category": "maverick", "count": 2},
                 {"category": "supporting", "count": 564},
             ]
@@ -169,9 +169,10 @@ def test_the_signed_in_row_is_marked_and_the_mark_is_stated(browser, site):
     assert page.locator("#rows tr.me .you").inner_text() == "You"
     assert page.inner_text("#me").startswith("You: #2 with 9 improving IDs in the last 30 days.")
     assert "1 more for the 10 in 30 days mark" in page.inner_text("#me")
+    page.wait_for_function("/before/.test(document.getElementById('me').textContent)")
     assert page.inner_text("#me").endswith(
-        "Maverick IDs: 2."
-    )  # shown on the visitor's own line only
+        "Maverick IDs: 2. The 30 days before: 9."
+    )  # maverick is shown on the visitor's own line only
     page.close()
 
 
@@ -298,11 +299,11 @@ def test_a_lookup_marks_a_person_on_the_board_and_keeps_the_login_in_the_address
     page.wait_for_selector("#rows tr")
     page.fill("#who", "@BEA")
     page.click("#find button")
-    page.wait_for_function("document.querySelector('#found').textContent.includes('agreeing')")
+    page.wait_for_function("document.querySelector('#found').textContent.includes('before')")
     assert page.locator("#rows tr.hit").count() == 1 and "bea" in cells(page, 1)[1]
     assert page.locator("#rows .you").count() == 0  # the mark is not the visitor's own
     assert page.inner_text("#found") == (
-        "bea: #2 with 9 improving IDs in the last 30 days, 564 agreeing."
+        "bea: #2 with 9 improving IDs in the last 30 days, 564 agreeing. The 30 days before: 9."
     )
     assert page.url.endswith("?user=BEA")
     page.fill("#who", "")
@@ -314,10 +315,11 @@ def test_a_lookup_marks_a_person_on_the_board_and_keeps_the_login_in_the_address
 
 def test_a_shared_lookup_off_a_full_board_gets_a_ranked_row_of_its_own(browser, site):
     page = open_page(browser, site, improving=FULL, deep=DEEP, query="?user=zed")
-    page.wait_for_function("document.querySelector('#found').textContent.includes('#52')")
+    page.wait_for_function("/#52.*before/.test(document.querySelector('#found').textContent)")
     assert page.input_value("#who") == "zed" and page.locator("#rows tr.hit").count() == 0
     assert page.inner_text("#found") == (
         "zed: #52 with 14 improving IDs in the last 30 days, 564 agreeing. The top 50 starts at 51."
+        " The 30 days before: 9."
     )
     assert page.locator("#foot tr.hit td").all_inner_texts() == ["52", "zed", "14", "564"]
     assert page.locator("table caption").inner_text().startswith("Top 50 of 1,282 identifiers")
@@ -336,6 +338,9 @@ def test_a_shared_lookup_off_a_full_board_gets_a_ranked_row_of_its_own(browser, 
     page.close()
 
 
+BEFORE = " The 30 days before: 9."  # the stub's count for the window before
+
+
 @pytest.mark.parametrize(
     "mine, says, rank, deep_calls",
     [
@@ -349,7 +354,9 @@ def test_an_off_board_lookup_states_only_what_the_lists_show(
 ):
     short = tally([*TOP50, (60, "mid", 20)], total=1282)
     page = open_page(browser, site, improving=FULL, deep=short, mine=mine, query="?user=zed")
-    page.wait_for_function(f"document.querySelector('#found').textContent.endsWith({says!r})")
+    page.wait_for_function(
+        f"document.querySelector('#found').textContent.endsWith({says + BEFORE!r})"
+    )
     assert page.locator("#foot tr.hit td").all_inner_texts()[::2] == [rank, str(mine)]
     assert page.inner_text("#found").startswith(f"zed: {'#50 with ' if mine == 51 else ''}{mine} ")
     assert len([c for c in page.calls if c[1].get("per_page") == "500"
@@ -436,4 +443,27 @@ def test_no_improving_taxa_says_so(browser, site):
     page.locator("#rows tr").first.locator("td.rk button").click()
     page.wait_for_selector("tr.more .tl li")
     assert page.locator("tr.more .tl li").inner_text().startswith("No improving IDs")
+    page.close()
+
+
+def test_own_and_looked_up_lines_give_the_period_before(browser, site):
+    page = open_page(browser, site, user={"id": 2, "login": "bea"}, query="?user=cy")
+    page.wait_for_function(
+        "/The 30 days before: 9\\./.test(document.getElementById('me').textContent)"
+    )
+    page.wait_for_function(
+        "/The 30 days before: 9\\./.test(document.getElementById('found').textContent)"
+    )
+    prev = [q for p, q in page.calls if p.endswith("/categories") and "d2" in q]
+    assert prev and all(q["d1"] < q["d2"] for q in prev)
+    now = [q for p, q in page.calls if p.endswith("/categories") and "d2" not in q][0]
+    assert prev[0]["d2"] < now["d1"]  # the window before ends the day before this one starts
+    page.click("#period button:nth-child(2)")
+    page.wait_for_function(
+        "/This time last year: 9\\./.test(document.getElementById('me').textContent)"
+    )
+    page.click("#period button:nth-child(3)")
+    page.wait_for_function("/You:/.test(document.getElementById('me').textContent)")
+    page.wait_for_timeout(200)
+    assert "before" not in page.inner_text("#me") and "last year" not in page.inner_text("#me")
     page.close()
