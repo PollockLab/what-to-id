@@ -55,7 +55,7 @@ function load(path,fresh){
 }
 // a species_counts taxon, cut to what the page shows
 function tax(t){if(!t)return null;var p=t.default_photo&&t.default_photo.square_url;
-  return {id:t.id,name:t.name,common:t.preferred_common_name||'',photo:/^https:\/\//.test(p||'')?p:''};}
+  return {id:t.id,name:t.name,rl:t.rank_level,common:t.preferred_common_name||'',photo:/^https:\/\//.test(p||'')?p:''};}
 function name(){var g=C.groups.filter(function(x){return String(x[1])===S.g;})[0];return g?g[0]:'';}
 function when(){return PER.filter(function(p){return p[0]===S.p;})[0][2];}
 // a joined column's cell: the count, 0 when the list is whole and lacks the user, else a dash; null list: still loading
@@ -81,7 +81,8 @@ function tlist(rows){
   rows.filter(function(r){return r.tx;}).slice(0,8).forEach(function(r){
     var li=el('li'),a=el('a'),t=r.tx,im;a.href='https://www.inaturalist.org/taxa/'+t.id;a.target='_blank';a.rel='noopener';
     if(t.photo){im=el('img');im.src=t.photo;im.alt='';im.loading='lazy';a.append(im);}else a.append(el('i'));
-    a.append(el('span',null,t.common||t.name));a.title=t.name;
+    // a scientific name at genus or below is italic, as iNaturalist sets it
+    a.append(el('span',!t.common&&t.rl<=20?'sci':null,t.common||t.name));a.title=t.name;
     // the same taxon's records still needing ID, on this site's own Identify page
     var n=el('a','nid','Needs ID');n.href='identify.html#taxa='+t.id;n.setAttribute('aria-label',(t.common||t.name)+' records that need ID');
     li.append(a,' '+NF.format(r.count),n);ul.append(li);});
@@ -131,7 +132,7 @@ function before(uid,fresh){
   return load('identifications/categories?user_id='+uid+'&own_observation=false&current=true&'+base(true),fresh).then(function(j){
     var n=0;j.rows.forEach(function(x){if(x.cat==='improving')n=x.count;});return n;},function(){return null;});
 }
-function was(n){return n==null?'':' '+(S.p==='year'?'This time last year':'The 30 days before')+': '+NF.format(n)+'.';}
+function was(n){return n==null?'':' '+NF.format(n)+' improving ID'+(n===1?'':'s')+(S.p==='year'?' by this date last year.':' in the 30 days before.');}
 function say(n,rk,mav){
   var s='You: '+cnt(n,rk)+(rk?'':' (outside the top '+TOP+')')+'.';
   if(S.p==='30'&&!S.g&&!S.b)s+=n>=MARK?' That meets the '+MARK+' in 30 days mark.':' '+(MARK-n)+' more for the '+MARK+' in 30 days mark.';

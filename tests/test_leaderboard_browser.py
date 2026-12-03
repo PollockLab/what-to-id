@@ -37,19 +37,20 @@ TOP50 = [(i, f"u{i}", 200 - i) for i in range(100, 150)]
 FULL = tally(TOP50, total=1282)  # a board cut at 50
 
 
-def species(n, tid, name, common=None, photo=None):
-    taxon = {"id": tid, "name": name, "preferred_common_name": common}
+def species(n, tid, name, common=None, photo=None, rank_level=10):
+    taxon = {"id": tid, "name": name, "preferred_common_name": common, "rank_level": rank_level}
     if photo:
         taxon["default_photo"] = {"square_url": photo}
     return {"count": n, "taxon": taxon}
 
 
 SPECIES = {
-    "total_results": 3,
+    "total_results": 4,
     "results": [
         species(31, 53201, "Sanicula crassicaulis", "Pacific Sanicle", "https://x.test/1.jpg"),
         species(6, 7, "Carex obnupta", photo="javascript:alert(1)"),
         species(2, 8, "Omus audouini"),
+        species(1, 9, "Megasporaceae", rank_level=30),
     ],
 }
 DEEP = tally([*TOP50, (60, "mid", 20), (99, "zed", 14)], total=1282)  # the longer list, cut too
@@ -171,7 +172,7 @@ def test_the_signed_in_row_is_marked_and_the_mark_is_stated(browser, site):
     assert "1 more for the 10 in 30 days mark" in page.inner_text("#me")
     page.wait_for_function("/before/.test(document.getElementById('me').textContent)")
     assert page.inner_text("#me").endswith(
-        "Maverick IDs: 2. The 30 days before: 9."
+        "Maverick IDs: 2. 9 improving IDs in the 30 days before."
     )  # maverick is shown on the visitor's own line only
     page.close()
 
@@ -303,7 +304,7 @@ def test_a_lookup_marks_a_person_on_the_board_and_keeps_the_login_in_the_address
     assert page.locator("#rows tr.hit").count() == 1 and "bea" in cells(page, 1)[1]
     assert page.locator("#rows .you").count() == 0  # the mark is not the visitor's own
     assert page.inner_text("#found") == (
-        "bea: #2 with 9 improving IDs in the last 30 days, 564 agreeing. The 30 days before: 9."
+        "bea: #2 with 9 improving IDs in the last 30 days, 564 agreeing." + BEFORE
     )
     assert page.url.endswith("?user=BEA")
     page.fill("#who", "")
@@ -319,7 +320,7 @@ def test_a_shared_lookup_off_a_full_board_gets_a_ranked_row_of_its_own(browser, 
     assert page.input_value("#who") == "zed" and page.locator("#rows tr.hit").count() == 0
     assert page.inner_text("#found") == (
         "zed: #52 with 14 improving IDs in the last 30 days, 564 agreeing. The top 50 starts at 51."
-        " The 30 days before: 9."
+        " 9 improving IDs in the 30 days before."
     )
     assert page.locator("#foot tr.hit td").all_inner_texts() == ["52", "zed", "14", "564"]
     assert page.locator("table caption").inner_text().startswith("Top 50 of 1,282 identifiers")
@@ -338,7 +339,7 @@ def test_a_shared_lookup_off_a_full_board_gets_a_ranked_row_of_its_own(browser, 
     page.close()
 
 
-BEFORE = " The 30 days before: 9."  # the stub's count for the window before
+BEFORE = " 9 improving IDs in the 30 days before."  # the stub's count for the window before
 
 
 @pytest.mark.parametrize(
@@ -418,7 +419,10 @@ def test_a_top_row_shows_the_taxa_its_improving_ids_named_most(browser, site):
         "Pacific Sanicle 31 Needs ID",
         "Carex obnupta 6 Needs ID",
         "Omus audouini 2 Needs ID",
+        "Megasporaceae 1 Needs ID",
     ]
+    # scientific names at genus or below are italic; common names and families are not
+    assert items.locator("span.sci").all_inner_texts() == ["Carex obnupta", "Omus audouini"]
     # each taxon hands off to its records still needing ID on the Identify page
     assert items.first.locator("a.nid").get_attribute("href") == "identify.html#taxa=53201"
     first = items.first.locator("a").first
@@ -449,19 +453,17 @@ def test_no_improving_taxa_says_so(browser, site):
 def test_own_and_looked_up_lines_give_the_period_before(browser, site):
     page = open_page(browser, site, user={"id": 2, "login": "bea"}, query="?user=cy")
     page.wait_for_function(
-        "/The 30 days before: 9\\./.test(document.getElementById('me').textContent)"
+        "/9 improving IDs in the 30 days before\\./.test(document.getElementById('me').textContent)"
     )
     page.wait_for_function(
-        "/The 30 days before: 9\\./.test(document.getElementById('found').textContent)"
+        "/in the 30 days before\\./.test(document.getElementById('found').textContent)"
     )
     prev = [q for p, q in page.calls if p.endswith("/categories") and "d2" in q]
     assert prev and all(q["d1"] < q["d2"] for q in prev)
     now = [q for p, q in page.calls if p.endswith("/categories") and "d2" not in q][0]
     assert prev[0]["d2"] < now["d1"]  # the window before ends the day before this one starts
     page.click("#period button:nth-child(2)")
-    page.wait_for_function(
-        "/This time last year: 9\\./.test(document.getElementById('me').textContent)"
-    )
+    page.wait_for_function("/9 improving IDs by this date last year/.test(me.textContent)")
     page.click("#period button:nth-child(3)")
     page.wait_for_function("/You:/.test(document.getElementById('me').textContent)")
     page.wait_for_timeout(200)

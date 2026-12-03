@@ -15,7 +15,7 @@ select{min-height:44px;max-width:100%;padding:0 10px;font:inherit;color:var(--in
 .find input{box-sizing:border-box;min-height:44px;width:20ch;max-width:100%;padding:0 10px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px}
 .find input::placeholder{color:var(--muted)}
 .find button{min-height:44px;padding:0 16px;font:inherit;font-weight:600;color:var(--onink);background:var(--on);border:0;border-radius:999px;cursor:pointer}
-#found{margin:0 0 8px}#found:empty{margin:0}
+#found{margin:0 0 8px;text-wrap:pretty}#found:empty{margin:0}
 #found button{min-height:44px;margin-left:6px;padding:0 12px;font:inherit;color:var(--ink);background:var(--chip);border:1px solid var(--line);border-radius:999px;cursor:pointer}
 #status{margin:0 0 8px;min-height:1.4em;color:var(--muted)}
 #status.err{color:var(--warn);background:var(--warnbg);padding:8px 12px;border-radius:6px}
@@ -43,7 +43,7 @@ tr.me td.rk,tr.hit td.rk{box-shadow:inset 4px 0 var(--on)}
 tfoot td{border-top:2px solid var(--line)}
 .find input{caret-color:var(--bar)}
 .you{margin-left:4px;padding:0 6px;border-radius:999px;background:var(--on);color:var(--onink);font-size:11px;font-weight:600}
-#me{margin:12px 0 0;min-height:1.4em}
+#me{margin:12px 0 0;min-height:1.4em;text-wrap:pretty}
 .how{margin:16px 0 0;color:var(--muted);max-width:70ch}
 .how summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 @media (max-width:480px){th.rk,td.rk{width:48px}th.n,td.n{width:62px}th,td{padding:0 3px}thead th{font-size:11px}}
@@ -54,9 +54,11 @@ tr.more td{text-align:left;padding:4px 8px 10px;background:var(--bg)}
 .ck{display:flex;align-items:center;gap:6px;min-height:44px}.ck input{width:20px;height:20px;accent-color:var(--on)}
 .net{margin:8px 0 0}.net summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 .net[hidden]{display:none}
-.tl{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:0 14px;margin:0;padding:0;list-style:none}
+.tl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0 14px;margin:0;padding:0;list-style:none}
 .tl li{display:flex;align-items:center;gap:6px;min-width:0;font-variant-numeric:tabular-nums}
 .tl a{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;color:var(--ink)}
+.tl a:not(.nid){text-decoration:none}.tl a:not(.nid):hover span{text-decoration:underline}
+.tl span.sci{font-style:italic}
 .tl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tl img,.tl i{flex:none;width:32px;height:32px;border-radius:6px;background:var(--chip);object-fit:cover}
 tr.more td>div+div{margin-top:8px}
