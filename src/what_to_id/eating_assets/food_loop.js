@@ -164,7 +164,11 @@ function signIn(){var si=E.el('button','lnk','Sign in with iNaturalist'),sp=E.el
 function post(text,obs,n,label){
   var b=E.el('button','post',text);b.type='button';b.setAttribute('aria-label',label);
   b.onclick=function(){b.disabled=true;b.textContent='Posting…';
-    taxonOf(n).then(function(t){return IN.identify(obs,t);}).then(function(){b.textContent='Posted';},function(){b.disabled=false;b.textContent='Not posted. Use iNaturalist';});};
+    taxonOf(n).then(function(t){return IN.identify(obs,t);}).then(function(j){b.textContent='Posted';if(!j||!j.id)return;
+      // iNaturalist's Withdraw: the ID stays on the observation, struck through, as on Identify
+      var w=E.el('button','lnk','Withdraw');w.type='button';
+      w.onclick=function(){w.disabled=true;IN.withdraw(j.id).then(function(){w.remove();b.textContent='Withdrawn';},function(){w.disabled=false;w.textContent='Not withdrawn. Retry';});};
+      b.after(w);},function(){b.disabled=false;b.textContent='Not posted. Use iNaturalist';});};
   return b;
 }
 // the insect card's body: the likely visitors, each linking to its iNaturalist taxon page
