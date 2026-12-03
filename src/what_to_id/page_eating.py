@@ -124,7 +124,7 @@ def render(data_url: str = "", kind: str = "predation", toggle: bool = False) ->
     config = json.dumps(cfg).replace("<", "\\u003c")
     for key, value in {
         "__SITE_CSS__": page_nav.CSS,
-        "__SITE_NAV__": page_nav.nav(PAGE_NAME),
+        "__SITE_NAV__": page_nav.nav(PAGE_NAME, account=True),
         "__EATING_CSS__": (ASSETS / "eating.css").read_text().rstrip(),
         "__CONFIG__": config,
         "__MAP_GROUPS__": (ASSETS.parent / "map_assets" / "map_groups.js").read_text(),

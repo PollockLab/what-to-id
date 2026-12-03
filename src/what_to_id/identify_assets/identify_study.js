@@ -73,6 +73,11 @@ function posted(id,taxon,user){
   for(var k=l.length-1;k>=0;k--)if(l[k].ids&&l[k].ids.indexOf(id)>=0){
     (l[k].posts=l[k].posts||[]).push({id:id,taxon:taxon,user:user&&user.id,at:new Date().toISOString()});save(LOG,l);return;}
 }
+function withdrawn(id,taxon){
+  var l=served();
+  for(var k=l.length-1;k>=0;k--)for(var p=l[k].posts||[],n=p.length-1;n>=0;n--)if(p[n].id===id&&p[n].taxon===taxon&&!p[n].withdrawn){
+    p[n].withdrawn=new Date().toISOString();save(LOG,l);return;}
+}
 // ctx {data: study.json less its methods, draw(ids), count(text), active(), track(name)}
 function tab(ctx){
   var D=ctx.data,L=D.lists,groups=[];
@@ -125,6 +130,6 @@ function tab(ctx){
   return {show:show,state:function(){return st;}};
 }
 return {nextBatch:nextBatch,leftInGroup:leftInGroup,groupProgress:groupProgress,startOver:startOver,fresh:fresh,
-  served:served,posted:posted,tab:tab};
+  served:served,posted:posted,withdrawn:withdrawn,tab:tab};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=IdentifyStudy;

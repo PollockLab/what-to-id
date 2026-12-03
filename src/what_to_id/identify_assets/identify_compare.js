@@ -181,7 +181,7 @@ return function(ctx){
     var b=box.querySelector('#cpa'),IN=ctx.inat,dt=box.querySelector('#cpdet'),ab=li.querySelector('.acts .act')||dt.querySelector('.acts .act');if(AO)AO.disconnect();
     var pk=box.querySelector('#cpid'),me=IN&&IN.on&&IN.user()?li.dataset.id:'';
     // keep a picker for the same observation: obs() re-runs this on every card change, mid-typing too
-    if(pk.dataset.obs!==me){pk.dataset.obs=me;pk.replaceChildren();if(me)pk.append(IN.picker(+li.dataset.id,function(t){if(ctx.posted)ctx.posted(+li.dataset.id,t.id);}));}
+    if(pk.dataset.obs!==me){pk.dataset.obs=me;pk.replaceChildren();if(me)pk.append(IN.picker(+li.dataset.id));}
     b.hidden=!(IN&&IN.on&&(ab||!IN.user()));if(b.hidden)return;
     if(!ab){b.textContent='Sign in to agree';b.disabled=false;b.title='';b.onclick=IN.start;return;}
     // the card may redraw its buttons, and lends its detail (Agree row too) to #cpdet, so read its current Agree each time

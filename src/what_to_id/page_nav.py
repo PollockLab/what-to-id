@@ -168,6 +168,29 @@ stroke-linecap:round}
 @media (max-width:480px){.site-nav .ext{display:none}}
 .site-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);
 white-space:nowrap}
+.acct{position:relative;flex:none;display:flex;align-items:center;margin-left:auto}
+.site-nav~.acct{margin-left:0}
+.acct:empty{display:none}
+.acctb{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;font:inherit;
+font-weight:600;color:var(--ink);background:var(--panel);border:1px solid var(--line);
+border-radius:999px;cursor:pointer;white-space:nowrap;list-style:none}
+.acctb::-webkit-details-marker{display:none}
+.acctb:hover,.acctm[open]>.acctb{border-color:var(--ink)}
+.acctk{min-width:20px;padding:0 6px;border-radius:999px;background:var(--on);color:var(--onink);
+font-size:12px;text-align:center}
+.acctn{position:absolute;right:0;top:100%;z-index:60;margin-top:4px;padding:6px 10px;
+border-radius:6px;background:var(--warnbg);color:var(--warn);font-size:13px;white-space:nowrap}
+.acctp{position:absolute;right:0;top:100%;z-index:60;margin-top:4px;padding:4px;min-width:14em;
+display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);
+border-radius:12px;box-shadow:var(--shadow)}
+.acctp>*{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:6px;
+font:inherit;color:var(--ink);text-decoration:none;background:none;border:0;text-align:left;
+cursor:pointer;white-space:nowrap}
+.acctp>span{color:var(--muted);font-size:13px;cursor:default}
+.acctp>a:hover,.acctp>button:hover{background:var(--chip)}
+@media (max-width:640px){.acctw{display:none}.acctb{padding:0 10px}}
+@media (pointer:coarse){.acctb{min-height:44px}}
+[data-acct=out] .idpick,[data-acct=out] .acts,[data-acct=out] .post{display:none}
 .embed .site-shell,.embed .site-skip,.embed .site-held{display:none}
 .site-held{max-width:1100px;margin:4px auto;padding:0 12px;font-size:13px;color:var(--muted)}
 @media (max-width:640px){.site-shell{padding:0 8px;gap:0 8px}.site-nav a{padding:0 9px}
@@ -265,6 +288,7 @@ def nav(
     base: str = "",
     extra: str = "",
     menu: bool = False,
+    account: bool = False,
 ) -> str:
     """Skip link, brand and switcher with `current` marked. `available` lists the built pages.
 
@@ -272,7 +296,7 @@ def nav(
     the ones that answer 404. `base` prefixes the links of a page served from another folder.
     `extra` is html placed at the end of the header row (the split page's view switch and counts).
     `menu` swaps the switcher for Identify's page links (without `current`), so every header reads
-    as Identify's.
+    as Identify's. `account` adds the slot for the iNaturalist account control (identify_inat.js).
     """
     if menu:
         skip = {current} | (OPTIONAL - (available or OPTIONAL))
@@ -311,7 +335,8 @@ def nav(
         f'<a class="site-skip" href="#main-content" {_SKIP}>Skip to content</a>\n'
         f'<div class="site-shell"><a class="site-brand" href="{escape(base)}index.html">'
         'What to ID<span class="site-bc">\u00a0· BC</span></a>'
-        f'<nav class="site-nav" aria-label="Views"{flags}>{"".join(links)}</nav>{extra}</div>\n'
+        f'<nav class="site-nav" aria-label="Views"{flags}>{"".join(links)}</nav>{extra}{ACCOUNT if account else ""}'
+        "</div>\n"
         f"<script>{CARRY}\n{JS}</script>\n" + explain()
     )
 
@@ -331,6 +356,7 @@ HELP_CSS = """
   justify-content:space-between;gap:8px;min-height:44px;
   font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 .appbar .site-brand{color:var(--ink)}
+.appbar .acct~.hm{margin-left:0}
 .bl{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:12px;min-width:0}
 .lng{font-size:12px;color:var(--muted)}
 .lng a{color:var(--muted);text-decoration:underline;display:inline-block;padding:11px 2px}
@@ -368,6 +394,9 @@ if(r.ok)a.parentNode.hidden=false;else if(a.hasAttribute('data-drop'))a.parentNo
 """.strip()
 
 
+ACCOUNT = '<span id="acct" class="acct"></span>'  # filled by IdentifyInat.account, top right
+
+
 def _help_menu(base: str = "", skip: frozenset[str] | set[str] = frozenset()) -> str:
     """The Menu button and its list of the other pages, without the pages in `skip`."""
     items = "".join(
@@ -393,6 +422,6 @@ def help_bar(base: str = "") -> str:
         'What to ID<span class="site-bc">\u00a0· BC</span></a>'
         '<span class="lng"><a lang="fr" href="#fr">Français</a><span aria-hidden="true"> | </span>'
         '<a lang="en" href="#en">English</a></span></div>'
-        f"{_help_menu(base)}</div>\n"
+        f"{ACCOUNT}{_help_menu(base)}</div>\n"
         f"<script>{CARRY}\n{HELP_JS}</script>\n" + explain()
     )
