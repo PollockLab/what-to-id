@@ -413,6 +413,9 @@ def test_names_stay_hidden_until_asked_for_and_agree_waits_too(browser, keyed_si
     page.check("#blind")
     page.keyboard.press("Escape")
     assert not page.is_visible("#grid .card .title")
+    alt = "#grid .card:has(.acts) .ph img"
+    page.wait_for_selector(alt)
+    assert page.get_attribute(alt, "alt") == "Photo of this record"  # nor in the alt text
     page.click("#grid .card:has(.acts) .ph")
     page.wait_for_selector("#cprev", state="visible")
     assert not page.is_visible("#cphead") and not page.is_visible("#cpa")
@@ -423,6 +426,8 @@ def test_names_stay_hidden_until_asked_for_and_agree_waits_too(browser, keyed_si
     page.wait_for_selector("#cpa", state="visible")
     assert page.is_visible("#cphead") and page.is_visible("#grid .card.cur .title")
     assert not page.is_visible("#cprev")
+    assert page.get_attribute("#grid .card.cur .ph img", "alt") != "Photo of this record"
     page.reload()
-    page.wait_for_selector("#grid .card")
+    page.wait_for_selector("#grid .card .ph img")
+    assert page.get_attribute("#grid .card .ph img", "alt") == "Photo of this record"
     assert page.is_checked("#blind") and not page.is_visible("#grid .card .title")
