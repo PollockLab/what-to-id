@@ -45,6 +45,7 @@ py what_to_id.page_lookalike --out "$dir" --data-url "$data" || echo "local_site
 py what_to_id.pool_levels --out "$dir" --data-url "$data"
 py what_to_id.page_identify --out "$dir" --study "$state/study.json"  # no --goatcounter: no analytics from localhost
 py what_to_id.page_confusion --out "$dir" --data-url "$data" || echo "local_site: no confused pairs page"
+py what_to_id.page_leaderboard "$dir"
 py what_to_id.terms_page --out "$dir" --data-url "$data" --study "$state/study.json"
 # atlas_page.sh runs python3 directly, so give it a wrapper that carries the deps
 wrap="$state/python"

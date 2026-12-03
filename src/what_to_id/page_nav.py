@@ -16,20 +16,22 @@ from pathlib import Path
 
 from what_to_id.glossary import GLOSSARY
 
-# (file, label), one tab per job: Identify, Confused pairs (confusion.html), Food web, then Methods.
+# (file, label), one tab per job: Identify, Confused pairs (confusion.html), Food web, Leaderboard,
+# then Methods.
 # Identify holds the map, the photo space and the taxonomy behind its What and Where panels, as
 # the full-screen explore.html; that page and map.html, embeddings.html, tree.html and
 # search.html keep their URLs and mark Identify as current. Without identify.html the Identify
 # tab falls back to the map. Confused pairs exists only when the atlas manifest lists its table,
-# and Food web only when its page was built. The brand links to index.html, a copy of the landing
-# page.
+# and Food web and Leaderboard only when their pages were built. The brand links to index.html, a
+# copy of the landing page.
 PAGES = (
     ("identify.html", "Identify"),
     ("confusion.html", "Confused pairs"),
     ("food-web.html", "Food web"),
+    ("leaderboard.html", "Leaderboard"),
     ("terms.html", "How it works"),
 )
-OPTIONAL = {"confusion.html", "food-web.html"}
+OPTIONAL = {"confusion.html", "food-web.html", "leaderboard.html"}
 EXPLORE = "identify.html"
 BLITZ = "https://pollocklab.github.io/where-to-blitz/"
 SITE = ("https://openbiodiversity.ca/", "openbiodiversity.ca")  # the top-right link
@@ -350,6 +352,7 @@ HELP_LINKS = (
     ("explore.html", "Explore", " data-show hidden"),
     ("confusion.html", "Confused pairs", " data-drop"),
     ("food-web.html", "Food web", " data-drop"),
+    ("leaderboard.html", "Leaderboard", " data-drop"),
     ("terms.html", "How it works", ""),
 )
 HELP_CSS = """
