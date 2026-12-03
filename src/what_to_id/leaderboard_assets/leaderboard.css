@@ -60,3 +60,4 @@ tr.more td{text-align:left;padding:4px 8px 10px;background:var(--bg)}
 .tl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tl img,.tl i{flex:none;width:32px;height:32px;border-radius:6px;background:var(--chip);object-fit:cover}
 tr.more td>div+div{margin-top:8px}
+.tl a.nid{flex:none;margin-left:auto;padding:0 4px;color:var(--bar);font-size:12px}

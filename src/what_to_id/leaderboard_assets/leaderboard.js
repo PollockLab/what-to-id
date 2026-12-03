@@ -72,7 +72,10 @@ function tlist(rows){
   rows.filter(function(r){return r.tx;}).slice(0,8).forEach(function(r){
     var li=el('li'),a=el('a'),t=r.tx,im;a.href='https://www.inaturalist.org/taxa/'+t.id;a.target='_blank';a.rel='noopener';
     if(t.photo){im=el('img');im.src=t.photo;im.alt='';im.loading='lazy';a.append(im);}else a.append(el('i'));
-    a.append(el('span',null,t.common||t.name));a.title=t.name;li.append(a,' '+NF.format(r.count));ul.append(li);});
+    a.append(el('span',null,t.common||t.name));a.title=t.name;
+    // the same taxon's records still needing ID, on this site's own Identify page
+    var n=el('a','nid','Needs ID');n.href='identify.html#taxa='+t.id;n.setAttribute('aria-label',(t.common||t.name)+' records that need ID');
+    li.append(a,' '+NF.format(r.count),n);ul.append(li);});
   if(!ul.firstChild)ul.append(el('li',null,'No improving IDs to list in this period.'));
   return ul;
 }

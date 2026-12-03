@@ -408,11 +408,13 @@ def test_a_top_row_shows_the_taxa_its_improving_ids_named_most(browser, site):
     page.wait_for_selector("tr.more .tl li")
     items = page.locator("tr.more .tl li")
     assert [" ".join(t.split()) for t in items.all_inner_texts()] == [
-        "Pacific Sanicle 31",
-        "Carex obnupta 6",
-        "Omus audouini 2",
+        "Pacific Sanicle 31 Needs ID",
+        "Carex obnupta 6 Needs ID",
+        "Omus audouini 2 Needs ID",
     ]
-    first = items.first.locator("a")
+    # each taxon hands off to its records still needing ID on the Identify page
+    assert items.first.locator("a.nid").get_attribute("href") == "identify.html#taxa=53201"
+    first = items.first.locator("a").first
     assert first.get_attribute("href") == "https://www.inaturalist.org/taxa/53201"
     assert first.get_attribute("title") == "Sanicula crassicaulis"
     # only https photos are shown; others get the blank tile
