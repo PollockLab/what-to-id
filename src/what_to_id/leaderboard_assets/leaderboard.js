@@ -14,16 +14,25 @@ function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null
 function sget(k){try{return JSON.parse(sessionStorage.getItem(k));}catch(e){return null;}}
 function sput(k,v){try{sessionStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 // the period's first day (the API's d1), none for all time
+function day(d){return d.toISOString().slice(0,10);}
 function since(){
   var d=new Date();if(S.p==='all')return '';
   if(S.p==='year')return d.getUTCFullYear()+'-01-01';
-  d.setUTCDate(d.getUTCDate()-30);return d.toISOString().slice(0,10);
+  d.setUTCDate(d.getUTCDate()-30);return day(d);
+}
+// [d1, d2] of the period, or with `back` of the one before it: the 30 days before, or this year so far a year ago
+function span(back){
+  var d=since(),a,b;if(!d||!back)return [d,''];
+  a=new Date(d);b=new Date();
+  if(S.p==='year'){a.setUTCFullYear(a.getUTCFullYear()-1);b.setUTCFullYear(b.getUTCFullYear()-1);}
+  else{b=new Date(d);b.setUTCDate(b.getUTCDate()-1);a.setUTCDate(a.getUTCDate()-30);}
+  return [day(a),day(b)];
 }
 // the filters every tally shares; a backlog board counts only IDs on observations made WAIT days or more before the period
-function base(){
-  var d=since(),w;
-  if(d&&S.b){w=new Date(d);w.setUTCDate(w.getUTCDate()-WAIT);w=w.toISOString().slice(0,10);}
-  return 'place_id='+C.place+(d?'&d1='+d:'')+(S.g?'&taxon_id='+S.g:'')+(w?'&observation_created_d2='+w:'');
+function base(back){
+  var t=span(back),d=t[0],w;
+  if(d&&S.b){w=new Date(d);w.setUTCDate(w.getUTCDate()-WAIT);w=day(w);}
+  return 'place_id='+C.place+(d?'&d1='+d:'')+(t[1]?'&d2='+t[1]:'')+(S.g?'&taxon_id='+S.g:'')+(w?'&observation_created_d2='+w:'');
 }
 function qs(cat){return base()+'&own_observation=false&category='+cat;}
 // observation side: observations made in the period (the observers and identifiers lists filter observations, not IDs)
@@ -40,10 +49,13 @@ function load(path,fresh){
     return r.json();
   },function(){throw new Error('Could not reach iNaturalist.');}).then(function(j){
     j={total:j.total_results||0,rows:(j.results||[]).map(function(r){var u=r.user||r;
-      return {id:u.id||r.user_id,login:u.login||String(r.user_id),icon:/^https:\/\//.test(u.icon||'')?u.icon:'',count:r.count!=null?r.count:r.observation_count,cat:r.category};})};
+      return {id:u.id||r.user_id,login:u.login||String(r.user_id),icon:/^https:\/\//.test(u.icon||'')?u.icon:'',count:r.count!=null?r.count:r.observation_count,cat:r.category,tx:tax(r.taxon)};})};
     sput(k,{t:Date.now(),j:j});return j;
   });
 }
+// a species_counts taxon, cut to what the page shows
+function tax(t){if(!t)return null;var p=t.default_photo&&t.default_photo.square_url;
+  return {id:t.id,name:t.name,rl:t.rank_level,common:t.preferred_common_name||'',photo:/^https:\/\//.test(p||'')?p:''};}
 function name(){var g=C.groups.filter(function(x){return String(x[1])===S.g;})[0];return g?g[0]:'';}
 function when(){return PER.filter(function(p){return p[0]===S.p;})[0][2];}
 // a joined column's cell: the count, 0 when the list is whole and lacks the user, else a dash; null list: still loading
@@ -62,38 +74,68 @@ function sec(h,note,req,me){
   req.then(function(j){d.lastChild.replaceWith(plist(j.rows,me));},function(){d.lastChild.textContent='–';});
   return d;
 }
+// the taxa a person's improving IDs on others' observations named most, period and filters as the board: what
+// they are the one to ask about (iNaturalist's Year in Review shows IDs by taxon; this keeps it to the board's terms)
+function tlist(rows){
+  var ul=el('ul','tl');
+  rows.filter(function(r){return r.tx;}).slice(0,8).forEach(function(r){
+    var li=el('li'),a=el('a'),t=r.tx,im;a.href='https://www.inaturalist.org/taxa/'+t.id;a.target='_blank';a.rel='noopener';
+    if(t.photo){im=el('img');im.src=t.photo;im.alt='';im.loading='lazy';a.append(im);}else a.append(el('i'));
+    // a scientific name at genus or below is italic, as iNaturalist sets it
+    a.append(el('span',!t.common&&t.rl<=20?'sci':null,t.common||t.name));a.title=t.name;
+    // the same taxon's records still needing ID, on this site's own Identify page
+    var n=el('a','nid','Needs ID');n.href='identify.html#taxa='+t.id;n.setAttribute('aria-label',(t.common||t.name)+' records that need ID');
+    li.append(a,' '+NF.format(r.count),n);ul.append(li);});
+  if(!ul.firstChild)ul.append(el('li',null,'No improving IDs to list in this period.'));
+  return ul;
+}
+function go(h,uid,who){
+  var d=el('div'),l=el('p','mh');l.append(el('b',null,h+' '),'Taxa '+who+' improving IDs named most, on others’ observations.');d.append(l,el('p',null,'Loading…'));
+  load('identifications/species_counts?user_id='+uid+'&'+qs('improving')+'&per_page=8').then(function(j){d.lastChild.replaceWith(tlist(j.rows));},function(){d.lastChild.textContent='–';});
+  return d;
+}
 function made(){return 'observations made '+when();}
-// a top row's second row: the observers that person identified
+// a row's second row: the observers that person identified and their go-to taxa; a pinned footer row unpins when it opens, so bring it to where it now sits
 function more(r,tr,b){
-  var m=tr.nextSibling;
+  var m=tr.nextSibling,pin=tr.parentNode.tagName==='TFOOT';
+  if(pin)requestAnimationFrame(function(){if(b.getAttribute('aria-expanded')==='true')tr.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});});
   if(m&&m.className==='more'){var o=!m.hidden;m.hidden=o;b.setAttribute('aria-expanded',String(!o));return;}
-  m=el('tr','more');m.id='mo'+r.id;var td=el('td');td.colSpan=4;
-  td.append(sec('Helped','Observers whose '+made()+' they identified, any kind of ID, own left out.',
-    load('observations/observers?ident_user_id='+r.id+'&'+oq()+'&per_page=10'),r.id));
+  m=el('tr','more');m.id='mo'+r.id;b.setAttribute('aria-controls',m.id);var td=el('td');td.colSpan=5;
+  td.append(sec('Helped','People whose observations they identified, and how many. Counts any kind of ID on '+made()+', not their own.',
+    load('observations/observers?ident_user_id='+r.id+'&'+oq()+'&per_page=10'),r.id),go('Go-to taxa',r.id,'their'));
   m.append(td);tr.after(m);b.setAttribute('aria-expanded','true');
 }
-// one table row; a top row's rank is a button that opens whom that person helped
+// one table row; a top row ends in a button that opens who that person helped and their go-to taxa, and a click
+// anywhere on the row but its profile link does the same
 function row(r,cls,help){
-  var tr=el('tr',cls),a=el('a'),u=el('td','u'),k=el('td','rk');
-  if(help){var b=el('button',null,r.rk);b.type='button';b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','mo'+r.id);
-    b.setAttribute('aria-label','Rank '+r.rk+', who '+r.login+' helped');b.onclick=function(){more(r,tr,b);};k.append(b);}else k.textContent=r.rk||'–';
+  var tr=el('tr',cls),a=el('a'),u=el('td','u'),k=el('td','rk',r.rk||'–'),x=el('td','x');
+  if(help){var b=el('button','dt');b.type='button';b.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';b.setAttribute('aria-expanded','false');
+    b.setAttribute('aria-label','Details for '+r.login);b.onclick=function(e){e.stopPropagation();more(r,tr,b);};x.append(b);
+    tr.classList.add('op');tr.onclick=function(e){if(!e.target.closest('a'))more(r,tr,b);};}
   a.href=prof(r.login);a.target='_blank';a.rel='noopener';
   if(r.icon){var im=el('img');im.src=r.icon;im.alt='';im.loading='lazy';a.append(im);}else a.append(el('i'));
   a.append(el('span',null,r.login));if(cls==='me'){a.append(el('b','you','You'));}
   u.append(a);r.sc=el('td','n');
-  tr.append(k,u,el('td','n top',NF.format(r.count)),r.sc);r.tr=tr;
+  tr.append(k,u,el('td','n top',NF.format(r.count)),r.sc,x);r.tr=tr;
   return tr;
 }
 // tied counts share a rank
 function rank(rows){var rk=0,prev=-1;rows.forEach(function(r,i){if(r.count!==prev)rk=i+1;prev=r.count;r.rk=rk;});return rows;}
 function build(rows){
   var me=IN&&IN.user(),f=S.f,tb=$('rows');
-  tb.replaceChildren.apply(tb,rank(rows).map(function(r,i){return row(r,me&&me.id===r.id?'me':f&&f.id===r.id?'hit':'',i<HELP);}));
+  tb.replaceChildren.apply(tb,rank(rows).map(function(r,i){return row(r,me&&me.id===r.id?'me':f&&f.id===r.id?'hit':'',i<HELP||!!f&&f.id===r.id);}));
 }
 // the agreeing column; a looked-up person the cut-off list does not reach shows their own tally in place of the dash
 function fill(rows,x){rows.forEach(function(r){var t=cell(x.supporting,r.id);r.sc.textContent=t==='–'&&x.f&&x.f.id===r.id?NF.format(x.f.n):t;});}
 // the signed-in visitor's own line: their rank when they are on the board, else their own tally; maverick shows here only
 function cnt(n,rk){return (rk?'#'+rk+' with ':'')+NF.format(n)+' improving ID'+(n===1?'':'s')+' '+when();}
+// the person's improving IDs in the period before, as the Year in Review compares years: none for all time or on failure
+function before(uid,fresh){
+  if(S.p==='all')return Promise.resolve(null);
+  return load('identifications/categories?user_id='+uid+'&own_observation=false&current=true&'+base(true),fresh).then(function(j){
+    var n=0;j.rows.forEach(function(x){if(x.cat==='improving')n=x.count;});return n;},function(){return null;});
+}
+function was(n){return n==null?'':' '+NF.format(n)+' improving ID'+(n===1?'':'s')+(S.p==='year'?' by this date last year.':' in the 30 days before.');}
 function say(n,rk,mav){
   var s='You: '+cnt(n,rk)+(rk?'':' (outside the top '+TOP+')')+'.';
   if(S.p==='30'&&!S.g&&!S.b)s+=n>=MARK?' That meets the '+MARK+' in 30 days mark.':' '+(MARK-n)+' more for the '+MARK+' in 30 days mark.';
@@ -106,7 +148,8 @@ function mine(rows,id,fresh){
   r=rows.filter(function(x){return x.id===u.id;})[0];
   return load('identifications/categories?user_id='+u.id+'&own_observation=false&current=true&'+base(),fresh).then(function(j){
     var c={};j.rows.forEach(function(x){c[x.cat]=x.count;});
-    if(id===N)say(r?r.count:c.improving||0,r?r.rk:0,c.maverick||0);
+    if(id!==N)return;say(r?r.count:c.improving||0,r?r.rk:0,c.maverick||0);
+    return before(u.id,fresh).then(function(n){if(id===N)$('me').textContent+=was(n);});
   },function(){if(id!==N)return;if(r)say(r.count,r.rk);else $('me').textContent='Your own count is not available right now.';});
 }
 // the looked-up person: on the board their row is marked, off it they get a row of their own under the table, ranked
@@ -117,9 +160,9 @@ function seek(rows,id,fresh,x){
   if(!f)return;
   r=rows.filter(function(v){return v.id===f.id;})[0];
   if(r)r.tr.scrollIntoView({block:'center'});
-  o.textContent='Looking up '+f.login+'…';
+  o.textContent='Looking up '+f.login+'…';o.removeAttribute('aria-busy');
   load('identifications/categories?user_id='+f.id+'&own_observation=false&current=true&'+base(),fresh).then(function(j){
-    var c={},p,far;j.rows.forEach(function(v){c[v.cat]=v.count;});
+    var c={},p,far,prev=null;j.rows.forEach(function(v){c[v.cat]=v.count;});
     if(id!==N)return;
     x.f={id:f.id,n:c.supporting||0};fill(rows,x);
     p=r||{id:f.id,login:f.login,icon:f.icon,count:c.improving||0,rk:0};
@@ -127,18 +170,23 @@ function seek(rows,id,fresh,x){
     if(!r&&cut&&p.count===cut.count)p.rk=cut.rk;
     function tell(){
       o.textContent=f.login+': '+cnt(p.count,p.rk)+', '+NF.format(x.f.n)+' agreeing.'+(far?' Outside the top '+DEEP+'.':'')+
-        (r||!cut||p.count>cut.count?'':p.count===cut.count?' Tied with the last place shown.':' The top '+TOP+' starts at '+NF.format(cut.count)+'.');
-      if(!r){ft.replaceChildren(row(p,'hit'));p.sc.textContent=NF.format(x.f.n);}
+        (r||!cut||p.count>cut.count?'':p.count===cut.count?' Tied with the last place shown.':' The top '+TOP+' starts at '+NF.format(cut.count)+'.')+was(prev);
+      // their own row opens like a top one; it is drawn once and updated, so an open row stays open as the rank lands
+      if(!r&&!p.tr){ft.replaceChildren(row(p,'hit',true));p.sc.textContent=NF.format(x.f.n);}
+      else if(!r){p.tr.cells[0].textContent=p.rk||'–';p.tr.cells[2].textContent=NF.format(p.count);}
     }
+    // screen readers hear the line once, when the comparison and the deeper rank have both settled
+    o.setAttribute('aria-busy','true');
     tell();
+    Promise.allSettled([before(f.id,fresh).then(function(n){if(id===N&&n!=null){prev=n;tell();}}),
     // the longer list can only rank someone with a count below the board's; no improving IDs means no place in it
-    if(!r&&cut&&p.count&&p.count<cut.count)load('identifications/identifiers?'+qs('improving')+'&per_page='+DEEP,fresh).then(function(d){
+      !r&&cut&&p.count&&p.count<cut.count&&load('identifications/identifiers?'+qs('improving')+'&per_page='+DEEP,fresh).then(function(d){
       var all,m,end;
       if(id!==N)return;
       all=rank(d.rows.slice().sort(function(a,b){return b.count-a.count;}));m=all.filter(function(v){return v.id===f.id;})[0];end=all[all.length-1];
       if(m){p.count=m.count;p.rk=m.rk;}else if(end&&p.count===end.count)p.rk=end.rk;else far=!!end&&p.count<end.count&&all.length<d.total;
       tell();
-    },function(){});
+    })]).then(function(){if(id===N)o.removeAttribute('aria-busy');});
   },function(){if(id===N)o.textContent=r?f.login+': '+cnt(r.count,r.rk)+'.':'The count for '+f.login+' is not available right now.';});
 }
 function auto(q){return 'users/autocomplete?q='+encodeURIComponent(q)+'&per_page=30';}
@@ -146,7 +194,7 @@ function auto(q){return 'users/autocomplete?q='+encodeURIComponent(q)+'&per_page
 // are offered as buttons and an empty box clears the lookup. The address keeps ?user= so a lookup can be shared.
 function find(q){
   var o=$('found'),id=++Q;
-  clearTimeout(TYPE);q=q.trim().replace(/^@/,'');$('who').value=q;S.f=null;o.textContent=q?'Looking up '+q+'…':'';
+  clearTimeout(TYPE);q=q.trim().replace(/^@/,'');$('who').value=q;S.f=null;o.removeAttribute('aria-busy');o.textContent=q?'Looking up '+q+'…':'';
   history.replaceState(null,'',q?'?user='+encodeURIComponent(q):location.pathname);
   if(!q)return show();
   load(auto(q)).then(function(j){
@@ -163,12 +211,12 @@ function net(){
   if(!u||!$('net').open)return;
   b.replaceChildren(
     sec('Who helped you','IDs by others on your '+made()+', any kind of ID.',load('observations/identifiers?user_id='+u.id+'&'+oq()+'&per_page=10'),u.id),
-    sec('Whom you helped','Observers whose '+made()+' you identified, any kind of ID.',load('observations/observers?ident_user_id='+u.id+'&'+oq()+'&per_page=10'),u.id));
+    sec('Whom you helped','People whose observations you identified, and how many. Counts any kind of ID on '+made()+'.',load('observations/observers?ident_user_id='+u.id+'&'+oq()+'&per_page=10'),u.id),go('Your go-to taxa',u.id,'your'));
 }
 function fail(e,id){
   var s=$('status'),b=el('button',null,'Retry');
   if(id!==N)return;
-  if(S.f)$('found').textContent='';
+  if(S.f){$('found').textContent='';$('found').removeAttribute('aria-busy');}
   b.type='button';b.onclick=function(){show(true);};
   s.className='err';s.setAttribute('role','alert');s.textContent=e.message+' ';s.append(b);$('tw').hidden=true;
 }
@@ -180,6 +228,7 @@ function show(fresh){
     if(id!==N)return;
     s.textContent=rows.length?'':'No improving IDs in this period.';
     $('cap').textContent='Top '+TOP+(j.total>rows.length?' of '+NF.format(j.total):'')+' identifiers in British Columbia, '+when()+(S.g?', '+name():'')+(S.b?', on records that waited '+WAIT+' days or more':'')+', by improving IDs';
+    if(rows.length)$('cap').append(el('span','hint','Open a top '+HELP+' row, or look anyone up, for who they helped and the taxa they know best.'));
     $('tw').hidden=!rows.length;build(rows);fill(rows,x);net();seek(rows,id,fresh,x);
     return mine(rows,id,fresh).then(function(){
       if(id!==N)return;

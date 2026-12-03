@@ -155,7 +155,7 @@ return function(buf,ctx){
     if(pop)return pop;
     pop=el('div','rpop');pop.id='rpop';pop.setAttribute('role','dialog');pop.hidden=true;
     pop.setAttribute('aria-label','Range map');pop.tabIndex=-1;
-    var x=el('button','rx','×');x.type='button';x.setAttribute('aria-label','Close range map');
+    var x=el('button','rx');x.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';x.type='button';x.setAttribute('aria-label','Close range map');
     x.onclick=function(){closePop(true);};
     pop.append(x,el('canvas'),el('ul','rleg'),el('p','rcap'),el('p','rsdm'));
     pop.onmouseenter=function(){clearTimeout(Q.t);};

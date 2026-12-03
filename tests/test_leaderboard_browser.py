@@ -32,9 +32,33 @@ SUPPORTING = tally(
 OBSERVERS = tally(
     [(1, "ann", 30), (2, "bea", 25), (7, "gus", 12), (8, "hal", 5)]
 )  # each viewer's own is in it
-USERS = [(2, "bea"), (3, "cy"), (99, "zed"), (98, "zedd")]  # what the login lookup can find
+USERS = [
+    (2, "bea"),
+    (3, "cy"),
+    (99, "zed"),
+    (98, "zedd"),
+    (120, "u120"),
+]  # what the login lookup can find
 TOP50 = [(i, f"u{i}", 200 - i) for i in range(100, 150)]
 FULL = tally(TOP50, total=1282)  # a board cut at 50
+
+
+def species(n, tid, name, common=None, photo=None, rank_level=10):
+    taxon = {"id": tid, "name": name, "preferred_common_name": common, "rank_level": rank_level}
+    if photo:
+        taxon["default_photo"] = {"square_url": photo}
+    return {"count": n, "taxon": taxon}
+
+
+SPECIES = {
+    "total_results": 4,
+    "results": [
+        species(31, 53201, "Sanicula crassicaulis", "Pacific Sanicle", "https://x.test/1.jpg"),
+        species(6, 7, "Carex obnupta", photo="javascript:alert(1)"),
+        species(2, 8, "Omus audouini"),
+        species(1, 9, "Megasporaceae", rank_level=30),
+    ],
+}
 DEEP = tally([*TOP50, (60, "mid", 20), (99, "zed", 14)], total=1282)  # the longer list, cut too
 
 
@@ -45,7 +69,7 @@ def route(page, calls, improving=IMPROVING, mine=14, deep=None):
         calls.append((u.path, q))
         if u.path.endswith("/categories"):
             cats = [
-                {"category": "improving", "count": mine},
+                {"category": "improving", "count": 9 if "d2" in q else mine},
                 {"category": "maverick", "count": 2},
                 {"category": "supporting", "count": 564},
             ]
@@ -57,6 +81,8 @@ def route(page, calls, improving=IMPROVING, mine=14, deep=None):
                 if login.startswith(q["q"].lower())
             ]
             return r.fulfill(json={"total_results": len(hits), "results": hits})
+        if u.path.endswith("/species_counts"):
+            return r.fulfill(json=SPECIES)
         if u.path.endswith("/observers") or u.path.endswith("/observations/identifiers"):
             return r.fulfill(json=OBSERVERS)
         if deep and q["category"] == "improving" and q["per_page"] == "500":
@@ -87,8 +113,8 @@ def open_page(browser, site, user=None, width=1300, fail=False, query="", **kw):
     return page
 
 
-def cells(page, row):
-    return page.locator("#rows tr").nth(row).locator("td").all_inner_texts()
+def cells(page, row):  # the details column holds only a button
+    return page.locator("#rows tr").nth(row).locator("td:not(.x)").all_inner_texts()
 
 
 def test_rows_render_in_order_with_ties_and_joined_columns(browser, site):
@@ -111,7 +137,7 @@ def test_rows_render_in_order_with_ties_and_joined_columns(browser, site):
         .startswith("Top 50 identifiers in British Columbia")
     )
     assert page.locator("th[scope=col]").all_inner_texts() == [
-        "#", "Identifier", "Improving", "Agreeing",
+        "#", "Identifier", "Improving", "Agreeing", "Details",
     ]  # fmt: skip
     first = page.calls[0]
     assert first[0].endswith("/identifications/identifiers") and first[1]["category"] == "improving"
@@ -150,9 +176,10 @@ def test_the_signed_in_row_is_marked_and_the_mark_is_stated(browser, site):
     assert page.locator("#rows tr.me .you").inner_text() == "You"
     assert page.inner_text("#me").startswith("You: #2 with 9 improving IDs in the last 30 days.")
     assert "1 more for the 10 in 30 days mark" in page.inner_text("#me")
+    page.wait_for_function("/before/.test(document.getElementById('me').textContent)")
     assert page.inner_text("#me").endswith(
-        "Maverick IDs: 2."
-    )  # shown on the visitor's own line only
+        "Maverick IDs: 2. 9 improving IDs in the 30 days before."
+    )  # maverick is shown on the visitor's own line only
     page.close()
 
 
@@ -201,12 +228,12 @@ def test_no_horizontal_overflow_and_44px_targets_at_390(browser, site):
     page.wait_for_function(
         "document.querySelectorAll('#rows tr').length==4 && !/…/.test(rows.textContent)"
     )
-    page.locator("#rows td.rk button").first.click()
-    page.wait_for_selector("tr.more li")
+    page.locator("#rows td.x button.dt").first.click()
+    page.wait_for_selector("tr.more .pl li")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     for sel in (
         "#period button", "#grp", ".ck", "#who", "#find button",
-        "#rows tr a", "#rows td.rk button", "tr.more a",
+        "#rows tr a", "#rows td.x button.dt", "tr.more a",
     ):  # fmt: skip
         for box in page.locator(sel).evaluate_all("e=>e.map(x=>x.getBoundingClientRect().height)"):
             assert box >= 44, sel
@@ -216,12 +243,12 @@ def test_no_horizontal_overflow_and_44px_targets_at_390(browser, site):
 def test_a_top_row_opens_to_the_observers_it_helped_and_a_repeat_is_cached(browser, site):
     page = open_page(browser, site)
     page.wait_for_selector("#rows tr")
-    btn = page.locator("#rows tr").first.locator("td.rk button")
+    btn = page.locator("#rows tr").first.locator("td.x button.dt")
     assert btn.get_attribute("aria-expanded") == "false"
     btn.click()
-    page.wait_for_selector("tr.more li")
+    page.wait_for_selector("tr.more .pl li")
     assert btn.get_attribute("aria-expanded") == "true"
-    assert page.locator("tr.more li").all_inner_texts() == [
+    assert page.locator("tr.more .pl li").all_inner_texts() == [
         "bea 25",
         "gus 12",
         "hal 5",
@@ -238,7 +265,7 @@ def test_rows_past_the_top_ten_have_no_toggle(browser, site):
     many = tally([(i, f"u{i}", 100 - i) for i in range(1, 13)])
     page = open_page(browser, site, improving=many)
     page.wait_for_selector("#rows tr")
-    assert page.locator("#rows td.rk button").count() == 10
+    assert page.locator("#rows td.x button.dt").count() == 10
     page.close()
 
 
@@ -246,11 +273,11 @@ def test_a_signed_in_visitor_can_open_who_helped_whom(browser, site):
     page = open_page(browser, site, user={"id": 2, "login": "bea"})
     page.wait_for_selector("#rows tr")
     page.click("#net summary")
-    page.wait_for_function("document.querySelectorAll('#netb li').length==6")
+    page.wait_for_function("document.querySelectorAll('#netb .pl li').length==6")
     heads = page.locator("#netb .mh b").all_inner_texts()
-    assert [h.strip() for h in heads] == ["Who helped you", "Whom you helped"]
+    assert [h.strip() for h in heads] == ["Who helped you", "Whom you helped", "Your go-to taxa"]
     assert (
-        page.locator("#netb li").all_inner_texts() == ["ann 30", "gus 12", "hal 5"] * 2
+        page.locator("#netb .pl li").all_inner_texts() == ["ann 30", "gus 12", "hal 5"] * 2
     )  # own entry left out
     page.close()
 
@@ -279,11 +306,11 @@ def test_a_lookup_marks_a_person_on_the_board_and_keeps_the_login_in_the_address
     page.wait_for_selector("#rows tr")
     page.fill("#who", "@BEA")
     page.click("#find button")
-    page.wait_for_function("document.querySelector('#found').textContent.includes('agreeing')")
+    page.wait_for_function("document.querySelector('#found').textContent.includes('before')")
     assert page.locator("#rows tr.hit").count() == 1 and "bea" in cells(page, 1)[1]
     assert page.locator("#rows .you").count() == 0  # the mark is not the visitor's own
     assert page.inner_text("#found") == (
-        "bea: #2 with 9 improving IDs in the last 30 days, 564 agreeing."
+        "bea: #2 with 9 improving IDs in the last 30 days, 564 agreeing." + BEFORE
     )
     assert page.url.endswith("?user=BEA")
     page.fill("#who", "")
@@ -295,12 +322,13 @@ def test_a_lookup_marks_a_person_on_the_board_and_keeps_the_login_in_the_address
 
 def test_a_shared_lookup_off_a_full_board_gets_a_ranked_row_of_its_own(browser, site):
     page = open_page(browser, site, improving=FULL, deep=DEEP, query="?user=zed")
-    page.wait_for_function("document.querySelector('#found').textContent.includes('#52')")
+    page.wait_for_function("/#52.*before/.test(document.querySelector('#found').textContent)")
     assert page.input_value("#who") == "zed" and page.locator("#rows tr.hit").count() == 0
     assert page.inner_text("#found") == (
         "zed: #52 with 14 improving IDs in the last 30 days, 564 agreeing. The top 50 starts at 51."
+        " 9 improving IDs in the 30 days before."
     )
-    assert page.locator("#foot tr.hit td").all_inner_texts() == ["52", "zed", "14", "564"]
+    assert page.locator("#foot tr.hit td").all_inner_texts() == ["52", "zed", "14", "564", ""]
     assert page.locator("table caption").inner_text().startswith("Top 50 of 1,282 identifiers")
     call = [c for c in page.calls if c[0].endswith("/categories")][0][1]
     assert call["user_id"] == "99" and call["place_id"] == "7085" and "d1" in call
@@ -310,11 +338,14 @@ def test_a_shared_lookup_off_a_full_board_gets_a_ranked_row_of_its_own(browser, 
     page.fill("#who", "zedd")
     page.press("#who", "Enter")
     page.wait_for_function("document.querySelector('#found').textContent.startsWith('zedd: #52')")
-    assert page.locator("#foot tr.hit td").all_inner_texts() == ["52", "zedd", "14", "564"]
+    assert page.locator("#foot tr.hit td").all_inner_texts() == ["52", "zedd", "14", "564", ""]
     page.fill("#who", "")
     page.press("#who", "Enter")
     page.wait_for_function("!document.querySelector('#foot tr')")
     page.close()
+
+
+BEFORE = " 9 improving IDs in the 30 days before."  # the stub's count for the window before
 
 
 @pytest.mark.parametrize(
@@ -330,8 +361,10 @@ def test_an_off_board_lookup_states_only_what_the_lists_show(
 ):
     short = tally([*TOP50, (60, "mid", 20)], total=1282)
     page = open_page(browser, site, improving=FULL, deep=short, mine=mine, query="?user=zed")
-    page.wait_for_function(f"document.querySelector('#found').textContent.endsWith({says!r})")
-    assert page.locator("#foot tr.hit td").all_inner_texts()[::2] == [rank, str(mine)]
+    page.wait_for_function(
+        f"document.querySelector('#found').textContent.endsWith({says + BEFORE!r})"
+    )
+    assert page.locator("#foot tr.hit td").all_inner_texts()[:3:2] == [rank, str(mine)]
     assert page.inner_text("#found").startswith(f"zed: {'#50 with ' if mine == 51 else ''}{mine} ")
     assert len([c for c in page.calls if c[1].get("per_page") == "500"
                 and c[1].get("category") == "improving"]) == deep_calls  # fmt: skip
@@ -377,4 +410,129 @@ def test_an_unknown_login_offers_near_misses(browser, site):
     page.press("#who", "Enter")
     page.wait_for_function("document.querySelector('#found').textContent.startsWith('No iNat')")
     assert page.inner_text("#found") == "No iNaturalist login “nobody”."
+    page.close()
+
+
+def test_a_top_row_shows_the_taxa_its_improving_ids_named_most(browser, site):
+    page = open_page(browser, site)
+    page.wait_for_selector("#rows tr")
+    page.select_option("#grp", index=1)
+    page.wait_for_function("!/Loading/.test(document.getElementById('status').textContent)")
+    page.locator("#rows tr").first.locator("td.x button.dt").click()
+    page.wait_for_selector("tr.more .tl li")
+    items = page.locator("tr.more .tl li")
+    assert [" ".join(t.split()) for t in items.all_inner_texts()] == [
+        "Pacific Sanicle 31 Needs ID",
+        "Carex obnupta 6 Needs ID",
+        "Omus audouini 2 Needs ID",
+        "Megasporaceae 1 Needs ID",
+    ]
+    # scientific names at genus or below are italic; common names and families are not
+    assert items.locator("span.sci").all_inner_texts() == ["Carex obnupta", "Omus audouini"]
+    # each taxon hands off to its records still needing ID on the Identify page
+    assert items.first.locator("a.nid").get_attribute("href") == "identify.html#taxa=53201"
+    first = items.first.locator("a").first
+    assert first.get_attribute("href") == "https://www.inaturalist.org/taxa/53201"
+    assert first.get_attribute("title") == "Sanicula crassicaulis"
+    # only https photos are shown; others get the blank tile
+    assert items.nth(1).locator("img").count() == 0
+    call = [c for c in page.calls if c[0].endswith("/identifications/species_counts")][-1][1]
+    assert call["user_id"] == "1" and call["category"] == "improving"
+    assert call["own_observation"] == "false" and call["place_id"] == "7085"
+    assert call["taxon_id"] and "d1" in call
+    page.close()
+
+
+def test_no_improving_taxa_says_so(browser, site):
+    page = open_page(browser, site)
+    page.route(
+        "**/identifications/species_counts**",
+        lambda r: r.fulfill(json={"total_results": 0, "results": []}),
+    )
+    page.wait_for_selector("#rows tr")
+    page.locator("#rows tr").first.locator("td.x button.dt").click()
+    page.wait_for_selector("tr.more .tl li")
+    assert page.locator("tr.more .tl li").inner_text().startswith("No improving IDs")
+    page.close()
+
+
+def test_own_and_looked_up_lines_give_the_period_before(browser, site):
+    page = open_page(browser, site, user={"id": 2, "login": "bea"}, query="?user=cy")
+    page.wait_for_function(
+        "/9 improving IDs in the 30 days before\\./.test(document.getElementById('me').textContent)"
+    )
+    page.wait_for_function(
+        "/in the 30 days before\\./.test(document.getElementById('found').textContent)"
+    )
+    prev = [q for p, q in page.calls if p.endswith("/categories") and "d2" in q]
+    assert prev and all(q["d1"] < q["d2"] for q in prev)
+    now = [q for p, q in page.calls if p.endswith("/categories") and "d2" not in q][0]
+    assert prev[0]["d2"] < now["d1"]  # the window before ends the day before this one starts
+    page.click("#period button:nth-child(2)")
+    page.wait_for_function("/9 improving IDs by this date last year/.test(me.textContent)")
+    page.click("#period button:nth-child(3)")
+    page.wait_for_function("/You:/.test(document.getElementById('me').textContent)")
+    page.wait_for_timeout(200)
+    assert "before" not in page.inner_text("#me") and "last year" not in page.inner_text("#me")
+    page.close()
+
+
+def test_a_click_anywhere_on_a_top_row_but_its_link_opens_it(browser, site):
+    page = open_page(browser, site)
+    page.wait_for_selector("#rows tr")
+    assert "Open a top 10 row, or look anyone up" in page.inner_text("table caption")
+    tr = page.locator("#rows tr").first
+    btn = tr.locator("td.x button.dt")
+    assert btn.get_attribute("aria-label") == "Details for ann"
+    assert btn.get_attribute("aria-controls") is None  # set once the row exists
+    tr.locator("td.n.top").click()
+    page.wait_for_selector("tr.more .pl li")
+    assert btn.get_attribute("aria-expanded") == "true"
+    assert page.locator("#" + btn.get_attribute("aria-controls")).count() == 1
+    tr.locator("td.rk").click()
+    assert page.locator("tr.more").is_hidden() and btn.get_attribute("aria-expanded") == "false"
+    # the profile link still goes to iNaturalist and does not toggle the row
+    tr.locator("td.u a").evaluate("a => a.addEventListener('click', e => e.preventDefault())")
+    tr.locator("td.u a").click()
+    assert btn.get_attribute("aria-expanded") == "false"
+    page.close()
+
+
+def test_a_looked_up_person_off_the_board_opens_like_a_top_row(browser, site):
+    page = open_page(browser, site, improving=FULL, deep=DEEP, query="?user=zed")
+    page.wait_for_function("/#52.*before/.test(document.querySelector('#found').textContent)")
+    hit = page.locator("#foot tr.hit")
+    assert hit.locator("td.rk").inner_text() == "52"
+    page.wait_for_function("!document.querySelector('#found').hasAttribute('aria-busy')")
+    hit.locator("td.n.top").click()
+    page.wait_for_selector("tr.more .tl li")
+    assert hit.locator("button.dt").get_attribute("aria-expanded") == "true"
+    calls = [q for p, q in page.calls if p.endswith("/species_counts")]
+    assert calls[-1]["user_id"] == "99"
+    page.close()
+
+
+def test_a_looked_up_person_on_the_board_past_the_top_ten_can_open(browser, site):
+    page = open_page(browser, site, improving=FULL, query="?user=u120")
+    page.wait_for_selector("#rows tr.hit")
+    assert page.locator("#rows tr.hit button.dt").count() == 1
+    assert page.locator("#rows button.dt").count() == 11
+    page.close()
+
+
+def test_a_looked_up_row_below_the_board_stays_in_view_until_opened(browser, site):
+    page = open_page(browser, site, improving=FULL, deep=DEEP, query="?user=zed", width=390)
+    page.wait_for_function("/#52.*before/.test(document.querySelector('#found').textContent)")
+    page.evaluate("window.scrollTo(0, 0)")
+    hit = page.locator("#foot tr.hit")
+    box = hit.locator("td.u").bounding_box()
+    assert (
+        box["y"] + box["height"] <= page.viewport_size["height"] + 1
+    )  # pinned to the bottom of the viewport, not 50 rows down
+    hit.locator("button.dt").click()
+    page.wait_for_selector("tr.more .tl li")
+    assert hit.locator("td").first.evaluate("e => getComputedStyle(e).position") == "static"
+    page.wait_for_function(
+        "document.querySelector('#foot tr.hit').getBoundingClientRect().top < innerHeight"
+    )
     page.close()

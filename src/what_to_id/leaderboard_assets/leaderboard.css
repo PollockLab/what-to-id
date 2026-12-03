@@ -15,7 +15,7 @@ select{min-height:44px;max-width:100%;padding:0 10px;font:inherit;color:var(--in
 .find input{box-sizing:border-box;min-height:44px;width:20ch;max-width:100%;padding:0 10px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px}
 .find input::placeholder{color:var(--muted)}
 .find button{min-height:44px;padding:0 16px;font:inherit;font-weight:600;color:var(--onink);background:var(--on);border:0;border-radius:999px;cursor:pointer}
-#found{margin:0 0 8px}#found:empty{margin:0}
+#found{margin:0 0 8px;text-wrap:pretty}#found:empty{margin:0}
 #found button{min-height:44px;margin-left:6px;padding:0 12px;font:inherit;color:var(--ink);background:var(--chip);border:1px solid var(--line);border-radius:999px;cursor:pointer}
 #status{margin:0 0 8px;min-height:1.4em;color:var(--muted)}
 #status.err{color:var(--warn);background:var(--warnbg);padding:8px 12px;border-radius:6px}
@@ -26,9 +26,18 @@ caption{padding:10px 8px 4px;text-align:left;font-weight:650}
 th,td{padding:0 6px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
 thead th{border-top:0;font-size:12px;color:var(--muted);font-weight:600}
 th.rk,td.rk{width:52px;text-align:center;padding:0}
-td.rk button{min-width:44px;min-height:44px;padding:0;font:inherit;font-variant-numeric:tabular-nums;color:var(--ink);background:none;border:0;cursor:pointer}
-td.rk button::after{content:' \25B8';font-size:.8em;color:var(--muted)}
-td.rk button[aria-expanded=true]::after{content:' \25BE'}
+th.x,td.x{width:44px;padding:0}
+td.x .dt{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--ink);background:none;border:0;border-radius:50%;cursor:pointer}
+td.x .dt:focus-visible{outline-offset:-2px}
+html:has(#foot tr.hit):not(:has(#foot tr.more:not([hidden]))){scroll-padding-bottom:56px}
+td.x .dt::before{content:'';position:absolute;inset:5px;border-radius:50%;background:var(--chip);border:1px solid var(--line);transition:background-color .15s,border-color .15s}
+td.x .dt svg{position:relative;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+td.x .dt[aria-expanded=true]{color:var(--onink)}td.x .dt[aria-expanded=true]::before{background:var(--on);border-color:var(--on)}
+td.x .dt[aria-expanded=true] svg{transform:rotate(180deg)}
+tr.op{cursor:pointer}tr.op:hover td{background:var(--chip)}tr.op:hover .dt::before{border-color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hint{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){td.x .dt svg,td.x .dt::before{transition:none}}
 th.n,td.n{width:68px}
 th.u,td.u{text-align:left}
 td.u{overflow:hidden}
@@ -39,14 +48,14 @@ td.u img,td.u i{flex:none;width:28px;height:28px;border-radius:50%;background:va
 td.n.top{font-weight:700}
 td.n:not(.top){color:var(--muted)}
 tr.me,tr.hit{background:var(--total)}
-tr.me td.rk,tr.hit td.rk{box-shadow:inset 4px 0 var(--on)}
+tr.me td.rk,tr.hit td.rk{font-weight:700}
 tfoot td{border-top:2px solid var(--line)}
 .find input{caret-color:var(--bar)}
 .you{margin-left:4px;padding:0 6px;border-radius:999px;background:var(--on);color:var(--onink);font-size:11px;font-weight:600}
-#me{margin:12px 0 0;min-height:1.4em}
+#me{margin:12px 0 0;min-height:1.4em;text-wrap:pretty}
 .how{margin:16px 0 0;color:var(--muted);max-width:70ch}
 .how summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
-@media (max-width:480px){th.rk,td.rk{width:48px}th.n,td.n{width:62px}th,td{padding:0 3px}thead th{font-size:11px}}
+@media (max-width:480px){th.rk,td.rk{width:36px}th.x,td.x{width:44px}th.n,td.n{width:62px}th,td{padding:0 3px}thead th{font-size:11px}}
 tr.more td{text-align:left;padding:4px 8px 10px;background:var(--bg)}
 .mh{margin:0 0 4px;color:var(--muted)}.mh b{color:var(--ink)}
 .pl{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0;padding:0;list-style:none}
@@ -54,3 +63,17 @@ tr.more td{text-align:left;padding:4px 8px 10px;background:var(--bg)}
 .ck{display:flex;align-items:center;gap:6px;min-height:44px}.ck input{width:20px;height:20px;accent-color:var(--on)}
 .net{margin:8px 0 0}.net summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 .net[hidden]{display:none}
+.tl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0 14px;margin:0;padding:0;list-style:none}
+.tl li{display:flex;align-items:center;gap:6px;min-width:0;font-variant-numeric:tabular-nums}
+.tl a{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;color:var(--ink)}
+.tl a:not(.nid){text-decoration:none}.tl a:not(.nid):hover span{text-decoration:underline}
+.tl span.sci{font-style:italic}
+.tl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl img,.tl i{flex:none;width:32px;height:32px;border-radius:6px;background:var(--chip);object-fit:cover}
+tr.more td>div+div{margin-top:8px}
+.tl a.nid{flex:none;margin-left:auto;padding:0 4px;color:var(--bar);font-size:12px}
+/* a looked-up person below the board stays in view while the board scrolls, like a frozen spreadsheet row; open, it
+   scrolls with the page so its details can be read */
+tfoot:not(:has(tr.more:not([hidden]))) tr.hit td{position:sticky;bottom:0;z-index:1;background:var(--total);box-shadow:inset 0 2px var(--muted)}
+tfoot:not(:has(tr.more:not([hidden]))) tr.hit.op:hover td{background:var(--chip)}
+td.u a:focus-visible{outline-offset:-3px}

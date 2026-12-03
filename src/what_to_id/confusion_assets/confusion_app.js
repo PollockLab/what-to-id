@@ -199,9 +199,10 @@ function drawRecords(){
     (S.l>=0?' (the page keeps the '+KEEP+' worst per pair)':'')+'.';
   drawAct();drawCards();
 }
+var DIRI=['<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>','<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>'];
 function drawSort(){
   $('sort').value=S.s;$('lo').value=S.lo;$('hi').value=S.hi;
-  var b=$('dir');b.textContent=S.d>0?'Ascending ↑':'Descending ↓';
+  var b=$('dir');b.innerHTML=(S.d>0?'Ascending ':'Descending ')+DIRI[S.d>0?1:0];
   b.setAttribute('aria-label','Sort direction: '+(S.d>0?'ascending':'descending'));
 }
 function update(scroll){drawSort();drawTabs();drawPairs(scroll);drawRecords();writeHash();}

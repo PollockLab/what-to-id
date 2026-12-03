@@ -178,7 +178,7 @@ return function(cfg){
     no.onclick=function(){reset();};
     function choose(x){
       back=[hits,sel];pick=x;list([]);var c=row(x,-1);c.removeAttribute('role');c.removeAttribute('id');c.onmousedown=c.onclick=null;
-      var z=el('button','idx','×');z.type='button';z.setAttribute('aria-label','Choose another taxon');z.onclick=reset;c.append(z);
+      var z=el('button','idx');z.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';z.type='button';z.setAttribute('aria-label','Choose another taxon');z.onclick=reset;c.append(z);
       cp.replaceChildren(c);i.hidden=true;cp.hidden=rm.hidden=bar.hidden=false;m.textContent='';go.focus();
       ask(x);
     }

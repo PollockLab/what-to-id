@@ -143,7 +143,7 @@ CSS = """
   transition-duration:.01ms!important;animation-duration:.01ms!important;
   scroll-behavior:auto!important}}
 .site-skip{position:absolute;left:8px;top:8px;z-index:100;transform:translateY(-200%);
-padding:10px 14px;
+padding:12px 14px;
   background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px}
 .site-skip:focus{transform:none}
 .site-shell{grid-area:nav;min-width:0;display:flex;align-items:center;gap:0 16px;padding:0 16px;
@@ -173,7 +173,7 @@ white-space:nowrap}
 .acct{position:relative;flex:none;display:flex;align-items:center;margin-left:auto}
 .site-nav~.acct{margin-left:0}
 .acct:empty{display:none}
-.acctb{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;font:inherit;
+.acctb{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;font:inherit;
 font-weight:600;color:var(--ink);background:var(--panel);border:1px solid var(--line);
 border-radius:999px;cursor:pointer;white-space:nowrap;list-style:none}
 .acctb::-webkit-details-marker{display:none}
@@ -191,7 +191,6 @@ cursor:pointer;white-space:nowrap}
 .acctp>span{color:var(--muted);font-size:13px;cursor:default}
 .acctp>a:hover,.acctp>button:hover{background:var(--chip)}
 @media (max-width:640px){.acctw{display:none}.acctb{padding:0 10px}}
-@media (pointer:coarse){.acctb{min-height:44px}}
 [data-acct=out] .idpick,[data-acct=out] .acts,[data-acct=out] .post{display:none}
 .embed .site-shell,.embed .site-skip,.embed .site-held{display:none}
 .site-held{max-width:1100px;margin:4px auto;padding:0 12px;font-size:13px;color:var(--muted)}
@@ -329,7 +328,9 @@ def nav(
     links.append(
         f'<a class="ext" href="{SITE[0]}" target="_blank" rel="noopener">'
         f'<img class="site-mark" src="{SITE_MARK}" alt="">{SITE[1]}\u00a0'
-        '<span aria-hidden="true">\u2197</span>'
+        '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" '
+        'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M7 17L17 7M9 7h8v8"/></svg>'
         '<span class="site-vh"> (opens in a new tab)</span></a>'
     )
     flags = " data-probe" if available is None else ""

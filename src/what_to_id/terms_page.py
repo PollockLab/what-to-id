@@ -238,7 +238,7 @@ def render(
         "<title>How it works</title>\n"
         f"<style>\n{page_nav.CSS}\n{page_nav.HELP_CSS}\n{CSS}\n</style></head>"
         "<body data-anchors>\n"
-        f'{page_nav.nav(PAGE_NAME, menu=True)}<div class="doc">\n'
+        f'{page_nav.nav(PAGE_NAME)}<div class="doc">\n'
         f'<details id="toc"><summary>On this page</summary><nav aria-label="On this page">{toc}'
         f'</nav></details>\n<main id="main-content">\n{body}</main></div>\n'
         f"{page_nav.footer()}<script>{TOC_JS}</script></body></html>\n"

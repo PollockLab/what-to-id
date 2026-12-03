@@ -12,6 +12,7 @@ var IdentifyCompare=(function(){
 'use strict';
 var AO=null,AHEAD=3,MAX=30,ROWS=4,NOTAX=65535,PLACE=7085,TAXON='https://www.inaturalist.org/taxa/',TXT=IdentifyText;  // AHEAD: cards whose references load while the user is in iNat
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+function ic(d){return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';}
 function size(u,s){return String(u).replace(/\/(square|small|medium)\./,'/'+s+'.');}
 return function(ctx){
   var T=ctx.taxa,row=new Map(),photo=new Map(),full=new Map(),api=inatGate({gap:1000}),now=inatGate({gap:1000}),box=null,cur=null;
@@ -70,12 +71,12 @@ return function(ctx){
   function build(){
     box=el('aside');box.id='cpanel';box.setAttribute('role','dialog');box.setAttribute('aria-labelledby','cphead');box.tabIndex=-1;box.hidden=true;
     box.innerHTML='<div class="cptop"><h2 id="cphead"></h2><span id="cpat" class="muted"></span>'+
-      '<button id="cpsh"></button><button type="button" id="cpx" class="arrow" aria-label="Close (Esc)">×</button></div>'+
+      '<button id="cpsh"></button><button type="button" id="cpx" class="arrow" aria-label="Close (Esc)">'+ic('M6 6l12 12M18 6L6 18')+'</button></div>'+
       '<p id="cplive" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>'+
       '<div class="cpbody"><div class="cpl"><div id="cpobs"></div><button type="button" id="cprev" class="more" aria-keyshortcuts="r" title="Show the current ID (r)">Show the current ID</button><div id="cpdet"></div></div>'+
       '<div class="cpr"><p id="cpkeys" class="muted"></p><div id="cpwhy"></div><details id="cpexp"><summary>Why this card?</summary><ul></ul></details><div id="cprefs"></div></div></div>'+
-      '<div class="cpbar"><div id="cpid"></div><button type="button" id="cpk" class="arrow" aria-label="Previous card (k)" aria-keyshortcuts="k">‹</button>'+
-      '<button type="button" id="cpj" class="arrow" aria-label="Next card (j)" aria-keyshortcuts="j">›</button>'+
+      '<div class="cpbar"><div id="cpid"></div><button type="button" id="cpk" class="arrow" aria-label="Previous card (k)" aria-keyshortcuts="k">'+ic('M15 6l-6 6 6 6')+'</button>'+
+      '<button type="button" id="cpj" class="arrow" aria-label="Next card (j)" aria-keyshortcuts="j">'+ic('M9 6l6 6-6 6')+'</button>'+
       '<button type="button" id="cps" class="more" aria-keyshortcuts="s" title="Skip (s)">Skip</button>'+
       '<span id="cpc"></span><span id="cpt" class="muted" role="status"></span><button type="button" id="cpa" class="more" aria-keyshortcuts="a" hidden></button><button type="button" id="cpo" class="btn" aria-keyshortcuts="Enter" title="Identify on iNaturalist (Enter)">Identify (Enter)</button></div>';
     document.body.appendChild(box);

@@ -330,12 +330,12 @@ var F=function(ctx){
     badge:function(i){
       var t=tier?tier[i]:0;
       if(!t)return null;
-      var w=el('span','gapw'),b=el('button','gap',days[i]+'/'+names[i][1]+' days'),a=el('a','gapx','↗'),
+      var w=el('span','gapw'),b=el('button','gap',days[i]+'/'+names[i][1]+' days'),a=el('a','gapx'),
         full='Survey days: '+days[i]+' of '+names[i][1]+' observer-days in this 25 km cell';
       b.type='button';b.dataset.explain='survey-days';b.title=full+'. Click to keep cells with '+days[i]+' or fewer';b.setAttribute('aria-label',full+'. Keep cells with '+days[i]+' or fewer');
       b.onclick=function(){st.gap=days[i]>=LIT?null:[0,days[i]];change();};
       a.href=BASE+'?at='+P.lonlat[2*i+1].toFixed(3)+','+P.lonlat[2*i].toFixed(3)+'&res='+RES+'&g='+encodeURIComponent(names[i][0])+'&goal=cl';
-      a.target='_blank';a.rel='noopener';a.title=names[i][1]+' make a checklist (where-to-blitz)';a.setAttribute('aria-label','Open this cell in where-to-blitz');
+      a.innerHTML='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>';a.target='_blank';a.rel='noopener';a.title=names[i][1]+' make a checklist (where-to-blitz)';a.setAttribute('aria-label','Open this cell in where-to-blitz');
       w.append(b,a);return w;
     },
     // a level 3 record's "Best 1%" badge: a click keeps that band
