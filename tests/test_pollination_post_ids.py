@@ -63,7 +63,7 @@ def test_signed_out_the_header_offers_sign_in_and_cards_keep_the_links(browser, 
     page = open_page(browser, site + "#q=does&x=Bombus%20mixtus&y=Rosa")
     page.wait_for_function("document.querySelectorAll('#cards > li').length > 0")
     card = page.locator("#cards > li").first
-    assert card.locator("a.open").inner_text() == "Agree on iNaturalist"
+    assert card.locator("a.open").inner_text() == "Open on iNaturalist"
     assert page.text_content("#acct button") == "Sign in with iNaturalist"
     assert card.locator("button.lnk", has_text="Sign in").count() == 0
     assert card.locator(".post").count() == 0 and page.errors == []
@@ -223,3 +223,19 @@ def test_a_food_web_card_posts_any_taxon(browser, site):
         }
     ]
     assert page.errors == []
+
+
+def test_an_id_posted_in_the_add_id_box_settles_the_cards_agree(browser, site):
+    page = food_web(browser, site, init=SIGNED_IN)
+    posts = []
+    mock_inat(page, posts)
+    card = page.locator("#cards > li").first
+    b = card.locator(".post")
+    assert b.inner_text() == "Agree: Barred Owl"
+    obs = card.locator("a.open").get_attribute("href").rsplit("/", 1)[1]
+    page.evaluate(
+        "o => document.dispatchEvent(new CustomEvent('wtid-posted',"
+        "{detail: {obs: +o, taxon: 1, on: true}}))",
+        obs,
+    )
+    assert b.inner_text() == "Posted" and b.is_disabled() and posts == []

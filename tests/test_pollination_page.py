@@ -137,7 +137,7 @@ def test_a_needs_id_species_is_a_confirm_card_with_what_globi_has(browser, sites
     page.wait_for_function("window.__text && document.querySelectorAll('#cards > li').length > 0")
     card = page.locator("#cards > li").first
     assert "GloBI has one record of this species on Rosa, pollinates." in card.inner_text()
-    assert card.locator("a.open").inner_text() == "Agree on iNaturalist"
+    assert card.locator("a.open").inner_text() == "Open on iNaturalist"
     assert page.inner_text("#cand") == "The one card for this question is shown."
     assert not page.is_visible("#draw") and page.errors == []
 

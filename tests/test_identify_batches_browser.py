@@ -416,6 +416,8 @@ def test_names_stay_hidden_until_asked_for_and_agree_waits_too(browser, keyed_si
     alt = "#grid .card:has(.acts) .ph img"
     page.wait_for_selector(alt)
     assert page.get_attribute(alt, "alt") == "Photo of this record"  # nor in the alt text
+    shown = "[...document.querySelectorAll('#grid .card .car :is(.cmp figure, .run, .cap, .tag)')]"
+    assert page.evaluate(shown + ".filter(e => e.getClientRects().length).length") == 0
     page.click("#grid .card:has(.acts) .ph")
     page.wait_for_selector("#cprev", state="visible")
     assert not page.is_visible("#cphead") and not page.is_visible("#cpa")

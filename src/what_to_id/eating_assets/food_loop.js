@@ -164,23 +164,24 @@ if(IN)IN.account(document.getElementById('acct'));  // the header's sign in; car
 var DONE=new Map();  // observation:name -> Posting… or the taxon id posted this visit, so a redrawn card does not post twice
 function mark(k,s,off){[].forEach.call(document.querySelectorAll('.post'),function(x){if(x.dataset.k===k){x.textContent=s||x.dataset.t;x.disabled=off;}});}
 function post(text,obs,n,label){
-  var b=E.el('button','post',text),k=obs+':'+n;b.type='button';b.dataset.k=k;b.dataset.t=text;b.setAttribute('aria-label',label);
+  var b=E.el('button','post',text),k=obs+':'+(typeof n==='number'?n:+E.taxonId(n)||n);  // by taxon id where known: an ID posted in the Add ID box settles it
+  b.type='button';b.dataset.k=k;b.dataset.t=text;b.setAttribute('aria-label',label);
   if(DONE.has(k)){b.disabled=true;b.textContent=DONE.get(k)===0?'Posting…':'Posted';}
   // two clicks, as Identify asks for a record opened and then Agree: the first arms, leaving the button disarms
   b.onblur=function(){if(b.dataset.arm){delete b.dataset.arm;b.textContent=text;b.setAttribute('aria-label',label);}};
   b.onclick=function(){
-    if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Confirm: post to iNaturalist';b.setAttribute('aria-label','Confirm: '+label);return;}
+    if(!b.dataset.arm){b.dataset.arm=1;setTimeout(b.onblur,6000);b.textContent='Confirm: post to iNaturalist';b.setAttribute('aria-label','Confirm: '+label);return;}
     delete b.dataset.arm;b.setAttribute('aria-label',label);DONE.set(k,0);mark(k,'Posting…',true);
     taxonOf(n).then(function(t){return IN.identify(obs,t).then(function(j){DONE.set(k,t);mark(k,'Posted',true);if(!j||!j.id||!b.isConnected)return;
       // iNaturalist's Withdraw: the ID stays on the observation, struck through, as on Identify
       var w=E.el('button','lnk','Withdraw');w.type='button';
       w.onclick=function(){w.disabled=true;IN.withdraw(j.id).then(function(){w.remove();DONE.delete(k);mark(k,'Withdrawn',true);},function(){w.disabled=false;w.textContent='Not withdrawn. Retry';});};
       b.after(w);});})
-      .catch(function(){DONE.delete(k);mark(k,IN.user()?'Not posted. Use iNaturalist':'Signed out. Reload to sign in again',false);});};
+      .catch(function(){DONE.delete(k);mark(k,IN.user()?'Not posted. Use iNaturalist':'Signed out. Sign in at the top right',false);});};
   return b;
 }
-// an ID withdrawn in the Add ID box frees its button
-if(IN)document.addEventListener('wtid-posted',function(e){var d=e.detail;if(!d.on)DONE.forEach(function(t,k){if(t===d.taxon&&k.indexOf(d.obs+':')===0){DONE.delete(k);mark(k,'',false);}});});
+// an ID posted in the Add ID box settles the card's button for the same taxon; one withdrawn there frees it
+if(IN)document.addEventListener('wtid-posted',function(e){var d=e.detail,dk=d.obs+':'+d.taxon;if(d.on){DONE.set(dk,d.taxon);mark(dk,'Posted',true);}else DONE.forEach(function(t,k){if(t===d.taxon&&k.indexOf(d.obs+':')===0){DONE.delete(k);mark(k,'',false);}});});
 // the insect card's body: the likely visitors, each linking to its iNaturalist taxon page
 function insect(c,li,f,d){
   var o=c.r.o,e=c.e,me=IN&&IN.on&&IN.user(),l=e.kind==='narrow'?likely(e.pred,e.prey):[],coarse=e.pred.indexOf(' ')<0,ol=E.el('ol','lk'),g=E.preds(e.prey).filter(function(q){return q[0]===e.pred;})[0];
@@ -195,7 +196,7 @@ function insect(c,li,f,d){
   li.classList.toggle('done',e.kind==='seen');
   if(me&&e.kind==='confirm')d.append(post('Agree',o.id,e.pred,'Agree with '+E.label(e.pred)+' on iNaturalist'));
   if(me&&e.kind!=='seen')d.append(IN.picker(o.id));
-  var go=E.el('a','open',e.kind==='confirm'&&!me?'Agree on iNaturalist':'Open on iNaturalist'),sh=E.el('button');go.href=OBS+o.id;go.target='_blank';go.rel='noopener';WtidCarry.share(sh,function(){return ['record='+o.id];});
+  var go=E.el('a','open','Open on iNaturalist'),sh=E.el('button');go.href=OBS+o.id;go.target='_blank';go.rel='noopener';WtidCarry.share(sh,function(){return ['record='+o.id];});
   d.append(go,sh);li.append(f,d);li.onclick=function(){if(cur!==deck.indexOf(c))focus(deck.indexOf(c));};
   return li;
 }
