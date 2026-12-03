@@ -54,9 +54,9 @@ button{font:inherit;color:var(--ink)}
 .keys{font-size:12px;margin:var(--s2) 0}
 #cand.err{color:var(--warn);background:var(--warnbg);padding:var(--s2) var(--s3);border-radius:6px}
 .cards{list-style:none;margin:var(--s3) 0 0;padding:0;display:grid;gap:var(--s3);grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
-.cards li{border:1px solid var(--line);border-radius:12px;overflow:clip;font-size:13px;background:var(--bg);display:flex;flex-direction:column}
-.cards li.cur{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
-.cards li.done{background:var(--chip)}
+.cards>li{border:1px solid var(--line);border-radius:12px;overflow:clip;font-size:13px;background:var(--bg);display:flex;flex-direction:column}
+.cards>li.cur{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.cards>li.done{background:var(--chip)}
 .cards img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--chip)}
 .cards div{padding:var(--s2) var(--s3)}
 .cards p{margin:var(--s1) 0}
@@ -143,10 +143,10 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 .study .flow{grid-template-columns:minmax(0,1fr);grid-template-areas:"q" "e" "m" "n";grid-template-rows:none}
 .study .st4{position:static}
 .study .cards{grid-template-columns:minmax(0,1fr)}
-.study .cards li{flex-direction:row}.study .cards li>figure{flex:1 1 55%;min-width:0}.study .cards li>div{flex:1 1 45%;min-width:0}
+.study .cards>li{flex-direction:row}.study .cards>li>figure{flex:1 1 55%;min-width:0}.study .cards>li>div{flex:1 1 45%;min-width:0}
 .study .cards img{aspect-ratio:auto;max-height:75vh;object-fit:contain}
 .study .mk{flex-direction:column;align-items:stretch}.study .mk button{text-align:left}.study .mk kbd{margin-right:var(--s1)}
-@media(max-width:699px){.study .cards li{flex-direction:column}.study .mk{flex-direction:row}}
+@media(max-width:699px){.study .cards>li{flex-direction:column}.study .mk{flex-direction:row}}
 .study .keys{display:none}
 /* the nav already names the page: the title stays for screen readers only */
 .study main>h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

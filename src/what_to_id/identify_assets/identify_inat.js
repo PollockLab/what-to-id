@@ -15,6 +15,7 @@ function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null
 function style(){if(document.getElementById('idpick-css'))return;var s=el('style');s.id='idpick-css';s.textContent=
   '.idpick{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}'+
   '.idpick input{flex:1 1 12em;min-width:0;min-height:36px;padding:2px 12px;font:inherit;border:1px solid var(--line,#bbb);border-radius:8px;background:var(--panel,Canvas);color:inherit}'+
+  '.idpick [hidden]{display:none}'+  // .idbar and .iddq set display, which would beat hidden
   '.idpick input:focus{outline:2px solid var(--accent,Highlight);outline-offset:1px}'+
   '.idpick ul{position:absolute;z-index:30;left:0;right:0;top:100%;margin:2px 0 0;padding:0;list-style:none;max-height:min(24em,60vh);overflow:auto;border:1px solid var(--line,#bbb);border-radius:8px;background:var(--panel,Canvas);box-shadow:0 8px 24px rgba(0,0,0,.2)}'+
   '.idpick li{display:flex;align-items:center;gap:10px;padding:6px 10px;cursor:pointer;line-height:1.25}'+

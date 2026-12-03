@@ -301,6 +301,7 @@ def test_the_panel_posts_any_taxon_typed_in_add_id(browser, keyed_site):
         ),
     )
     page.wait_for_selector("#cpid input")
+    assert not page.is_visible("#cpid .idgo") and not page.is_visible("#cpid .iddq")  # until a pick
     page.keyboard.press("/")
     assert page.evaluate("document.activeElement.matches('#cpid input')")
     page.wait_for_selector("#cpid li.idhd")
