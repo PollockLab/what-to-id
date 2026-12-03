@@ -386,7 +386,9 @@ clip-path:inset(50%)}}
   .hm ul,.hm ul[hidden]{display:flex!important;position:static;gap:2px;min-width:0;padding:0;
     background:none;border:0;box-shadow:none}
   .hm li a{padding:0 10px}}
-.embed .appbar{display:none}
+/* in a frame the host page has the header; the account stays, it is the only way to sign in */
+.embed .appbar>:not(.acct),.embed .appbar:not(:has(.acct:not(:empty))){display:none}
+.embed .appbar{justify-content:flex-end}
 """.strip()
 HELP_JS = """
 (function(){var b=document.getElementById('hmbtn'),m=document.getElementById('hmenu');if(!b)return;
