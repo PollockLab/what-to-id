@@ -1,7 +1,7 @@
 // The evidence search of the Food web page: shows the most promising BC observations for the question ten at a time, each with the
 // pair it may show and why it was drawn, and the reader answers one question with four options (keys 1-4: not this predator, not eating,
 // can't tell, eating), saved as the three checks (predator, prey, eating) the export has. Annotations,
-// the annotations live in localStorage (one key, read defensively); model-study answers also go to the study's Sheet, nothing goes to iNaturalist.
+// the annotations live in localStorage (one key, read defensively); model-study answers also go to the study's Sheet; a signed-in reader can agree with a needs-ID observation's taxon on iNaturalist.
 // The next ten come when the last card is answered, or on More photos.
 // Rank = the pair's p in the metaweb x the evidence: 4 the field names the pair, 3 it names a coarse ancestor of one animal, 2 the
 // description, tags or field text mention a candidate (common or Latin name), 1 they only talk about food (a text hit then names no prey) or the field is empty.
@@ -154,12 +154,13 @@ function likely(pred,plant){
 }
 function taxon(n){var i=E.taxonId(n);return 'https://www.inaturalist.org/taxa/'+(i?i+'':'search?q='+encodeURIComponent(n));}
 var QUALITY={needs_id:'Needs ID',research:'Research grade',casual:'Casual'};
-// a signed-in viewer posts an ID from an insect card, as Identify's Agree does (identify_inat.js); no oauth config (Food web) or no client: links only
+// a signed-in viewer posts an ID from a card, as Identify's Agree does (identify_inat.js); no oauth config or no client: links only
 var IN=typeof IdentifyInat!=='undefined'&&EATING_CONFIG.oauth?IdentifyInat(EATING_CONFIG.oauth):null;
 // the taxon's iNaturalist id: from the data, else its exact name in /v1/taxa (the metaweb carries no ids);
 // a name two active taxa share (a plant and an insect genus) posts nothing rather than guess
-function taxonOf(n){var i=E.taxonId(n);return i?Promise.resolve(+i):fetch(API+'taxa?is_active=true&q='+encodeURIComponent(n)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
+function taxonOf(n){if(typeof n==='number')return Promise.resolve(n);var i=E.taxonId(n);return i?Promise.resolve(+i):fetch(API+'taxa?is_active=true&q='+encodeURIComponent(n)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
   .then(function(j){var t=(j.results||[]).filter(function(x){return x.name===n;});if(t.length!==1)throw new Error(t.length?'Shared name':'No taxon');return t[0].id;});}
+function signIn(){var si=E.el('button','lnk','Sign in with iNaturalist'),sp=E.el('p','evl');si.type='button';si.onclick=IN.start;sp.append(si,' to post IDs from here');return sp;}
 function post(text,obs,n,label){
   var b=E.el('button','post',text);b.type='button';b.setAttribute('aria-label',label);
   b.onclick=function(){b.disabled=true;b.textContent='Posting…';
@@ -179,7 +180,7 @@ function insect(c,li,f,d){
   if(l.length>SHOW)d.append(E.el('p','evl','and '+(l.length-SHOW)+' more'));
   li.classList.toggle('done',e.kind==='seen');
   if(me&&e.kind==='confirm')d.append(post('Agree',o.id,e.pred,'Agree with '+E.label(e.pred)+' on iNaturalist'));
-  else if(IN&&IN.on&&!me&&e.kind!=='seen'){var si=E.el('button','lnk','Sign in with iNaturalist'),sp=E.el('p','evl');si.type='button';si.onclick=IN.start;sp.append(si,' to post IDs from here');d.append(sp);}
+  else if(IN&&IN.on&&!me&&e.kind!=='seen')d.append(signIn());
   var go=E.el('a','open',e.kind==='confirm'&&!me?'Agree on iNaturalist':'Open on iNaturalist'),sh=E.el('button');go.href=OBS+o.id;go.target='_blank';go.rel='noopener';WtidCarry.share(sh,function(){return ['record='+o.id];});
   d.append(go,sh);li.append(f,d);li.onclick=function(){if(cur!==deck.indexOf(c))focus(deck.indexOf(c));};
   return li;
@@ -370,7 +371,9 @@ function card(c){
   hd.append(ha,cp,cs,E.el('p','hint evl'));
   var go=E.el('a','open','Open on iNaturalist');go.href=OBS+o.id;go.target='_blank';go.rel='noopener';
   var sh=E.el('button');WtidCarry.share(sh,function(){return ['record='+o.id];});
-  d.append(E.el('p','ask'),b,w,E.el('p','res'),E.el('p','sum evl'),hd,go,sh);li.append(f,d);
+  // a needs-ID observation's own taxon, to agree with; a study card is blind, so none there
+  var me=IN&&IN.on&&IN.user(),ag=!sd&&o.q==='needs_id'&&o.t&&o.t[1]?(me?post('Agree: '+E.label(o.t[0]),o.id,+o.t[1],'Agree with '+E.label(o.t[0])+' on iNaturalist'):IN&&IN.on?signIn():null):null;
+  d.append(E.el('p','ask'),b,w,E.el('p','res'),E.el('p','sum evl'),hd);if(ag)d.append(ag);d.append(go,sh);li.append(f,d);
   li.onclick=function(){if(cur!==deck.indexOf(c))focus(deck.indexOf(c));};
   status(c);return li;
 }

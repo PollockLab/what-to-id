@@ -19,15 +19,11 @@ def config(html):
     return json.loads(html.split("var EATING_CONFIG=", 1)[1].split(";</script>", 1)[0])
 
 
-def test_the_oauth_config_and_script_are_on_the_pollination_page_only():
-    pollen = page_eating.render(kind="pollination")
-    assert config(pollen)["oauth"] == {
-        "client": page_identify.INAT_CLIENT_ID,
-        "redirect": page_identify.INAT_REDIRECT,
-    }
-    assert "var IdentifyInat=" in pollen
-    food = page_eating.render()
-    assert "oauth" not in config(food) and "IdentifyInat=" not in food.split("var FoodLoop=")[0]
+def test_both_pages_carry_the_oauth_config_and_script():
+    want = {"client": page_identify.INAT_CLIENT_ID, "redirect": page_identify.INAT_REDIRECT}
+    for html in (page_eating.render(kind="pollination"), page_eating.render()):
+        assert config(html)["oauth"] == want
+        assert "var IdentifyInat=" in html
 
 
 @pytest.fixture(scope="module")
@@ -117,8 +113,28 @@ def test_a_confirm_card_agrees_with_its_taxon(browser, site):
     assert posts == [{"identification": {"observation_id": 4, "taxon_id": 4}}]
 
 
-def test_the_food_web_page_has_no_post_or_sign_in(browser, site):
-    page = open_page(browser, site.replace("pollination.html", "food-web.html"), init=SIGNED_IN)
-    assert page.evaluate("typeof IdentifyInat") == "undefined"
-    assert page.locator(".post").count() == 0
-    assert "Sign in with iNaturalist" not in page.inner_text("body")
+def food_web(browser, site, init=None):
+    page = open_page(browser, site.replace("pollination.html", "food-web.html"), init=init)
+    page.wait_for_function("document.querySelectorAll('#cards > li').length > 0")
+    return page
+
+
+def test_a_signed_out_food_web_card_offers_sign_in(browser, site):
+    page = food_web(browser, site)
+    card = page.locator("#cards > li").first
+    assert card.locator("button.lnk", has_text="Sign in with iNaturalist").count() == 1
+    assert card.locator(".post").count() == 0 and page.errors == []
+
+
+def test_a_needs_id_food_web_card_agrees_with_its_taxon(browser, site):
+    page = food_web(browser, site, init=SIGNED_IN)
+    posts = []
+    mock_inat(page, posts)
+    card = page.locator("#cards > li").first
+    b = card.locator(".post")
+    assert b.inner_text() == "Agree: Barred Owl"
+    b.click()
+    page.wait_for_function("document.querySelector('#cards .post').textContent === 'Posted'")
+    assert len(posts) == 1 and posts[0]["identification"]["taxon_id"] == 1
+    assert page.errors == []
+

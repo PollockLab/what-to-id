@@ -104,17 +104,10 @@ def render(data_url: str = "", kind: str = "predation", toggle: bool = False) ->
     kind "pollination" is the other page; `toggle` adds the link between the two."""
     html = (ASSETS / "food_web.html").read_text()
     cfg = {"obs": OBS_FILE, "metaweb": METAWEB_FILE, "text": TEXT_FILE, "vlm": VLM_FILE}
-    search = inat = ""
+    search = ""
     if kind == "pollination":
         cfg = {"obs": POLLINATION_OBS, "metaweb": POLLINATION_METAWEB, "words": WORDS}
         cfg["csv"] = "pollination-network.csv"
-        # Identify's iNaturalist app: its redirect page (identify.html) finishes the sign in and
-        # returns to the page that started it, so the insect cards can post IDs
-        cfg["oauth"] = {
-            "client": page_identify.INAT_CLIENT_ID,
-            "redirect": page_identify.INAT_REDIRECT,
-        }
-        inat = (page_identify.ASSETS / "identify_inat.js").read_text()
         for old, new in SWAPS:
             assert old in html, old
             html = html.replace(old, new)
@@ -122,6 +115,10 @@ def render(data_url: str = "", kind: str = "predation", toggle: bool = False) ->
     elif data_url:
         cfg["search"] = {"dataUrl": data_url}
         search = "\n".join(p.read_text() for p in [*SEARCH_SCRIPTS, ASSETS / "food_search.js"])
+    # Identify's iNaturalist app: its redirect page (identify.html) finishes the sign in and
+    # returns to the page that started it, so the cards can post IDs
+    cfg["oauth"] = {"client": page_identify.INAT_CLIENT_ID, "redirect": page_identify.INAT_REDIRECT}
+    inat = (page_identify.ASSETS / "identify_inat.js").read_text()
     if toggle:
         cfg["page"] = POLLINATION_NAME if kind == "pollination" else PAGE_NAME
     config = json.dumps(cfg).replace("<", "\\u003c")

@@ -64,9 +64,9 @@ KINDS = ((5, "Might be mislabelled"), (4, "Odd shots"), (2, "Close calls"))
 GOATCOUNTER_JS = "https://gc.zgo.at/count.v4.js"
 GOATCOUNTER_SRI = "sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+"
 # The iNaturalist OAuth app (PKCE, no secret) that posts identifications as the viewer.
-# Placeholder: set INAT_CLIENT_ID to the approved app's client id. Empty hides Sign in, and the
-# cards keep their Identify links. The app's redirect URI must be INAT_REDIRECT exactly.
-INAT_CLIENT_ID = ""
+# iNaturalist app 1180 (public, not a secret). Empty hides Sign in, and the cards keep their
+# Identify links. The app's redirect URI must be INAT_REDIRECT exactly.
+INAT_CLIENT_ID = "12y4atxyYsJTjY6ZN3K6Q0zDC81Wc5V4Si37A6NHX7w"
 INAT_REDIRECT = "https://id.openbiodiversity.ca/identify.html"
 SCRIPTS = {
     "__IDENTIFY_FR__": ASSETS / "identify_fr.js",
