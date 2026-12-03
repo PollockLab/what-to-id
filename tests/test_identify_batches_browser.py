@@ -242,7 +242,7 @@ def test_the_sign_in_line_counts_unseen_replies_and_drops_them_at_sign_out(brows
 def test_the_main_view_offers_sign_in_and_the_panel_asks_to_sign_in(browser, keyed_site):
     page = open_batches(browser, keyed_site, hash_="", size=(1300, 900))
     line = page.inner_text("#rline .sin")
-    assert line == "Sign in with iNaturalist to agree from the cards"
+    assert line == "Sign in with iNaturalist to add IDs from here"
     page.wait_for_function("document.querySelectorAll('#grid .card img').length>0")
     page.click("#grid .card .ph")
     page.wait_for_selector("#cpa:not([hidden])")
@@ -293,6 +293,13 @@ def test_the_panel_posts_any_taxon_typed_in_add_id(browser, keyed_site):
         "https://api.inaturalist.org/v1/computervision/score_observation/*",
         lambda r: r.fulfill(json=cv, headers=cors),
     )
+    robin = {"id": 12727, "name": "Turdus migratorius", "preferred_common_name": "American Robin"}
+    page.route(
+        "https://api.inaturalist.org/v1/observations/*?fields=*",
+        lambda r: r.fulfill(
+            json={"results": [{"taxon": robin | {"ancestor_ids": [1, 12716, 12727]}}]}, headers=cors
+        ),
+    )
     page.wait_for_selector("#cpid input")
     page.keyboard.press("/")
     assert page.evaluate("document.activeElement.matches('#cpid input')")
@@ -316,13 +323,24 @@ def test_the_panel_posts_any_taxon_typed_in_add_id(browser, keyed_site):
     page.keyboard.press("Escape")  # back to the search, still nothing posted
     assert page.is_visible("#cpid input") and not page.posts
     page.keyboard.press("Enter")
+    # Turdus is coarser than the observation's American Robin, so iNaturalist's question shows
+    page.wait_for_selector("#cpid .iddq:not([hidden])")
+    assert (
+        page.inner_text("#cpid .iddq legend")
+        == "Is the evidence enough to confirm this is American Robin?"
+    )
+    page.click("#cpid .iddq label:nth-of-type(2)")
     page.fill("#cpid textarea", "Spotted breast")
     page.click("#cpid .idgo")
     page.wait_for_function(
         "document.querySelector('#cpid .idpm').textContent.startsWith('Posted Turdus')"
     )
     ident = page.posts[-1]["identification"]
-    assert ident["taxon_id"] == 12716 and ident["body"] == "Spotted breast"
+    assert (
+        ident["taxon_id"] == 12716
+        and ident["body"] == "Spotted breast"
+        and ident["disagreement"] is True
+    )
     withdrawn = []
     page.route(
         "https://api.inaturalist.org/v1/identifications/555",

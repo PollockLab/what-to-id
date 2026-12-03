@@ -22,7 +22,7 @@ function style(){if(document.getElementById('idpick-css'))return;var s=el('style
   '.idpick .idhd{cursor:default;padding:6px 10px;font-size:.85em;color:var(--muted,GrayText);background:var(--bg,rgba(127,127,127,.08))}'+
   '.idph{flex:0 0 44px;height:44px;border-radius:4px;overflow:hidden;background:var(--line,#ddd)}.idph img{width:100%;height:100%;object-fit:cover;display:block}'+
   '.idtx{flex:1;min-width:0;display:flex;flex-direction:column}.idtx>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.idtx span{font-size:.9em;color:var(--muted,GrayText)}'+
-  '.idtx .idwhy{color:var(--good,#4a8a2a);font-size:.82em}.idv{font-size:.9em;padding:4px}.idch{flex:1 1 100%}.idch li{list-style:none;border:1px solid var(--line,#bbb);border-radius:8px;cursor:default}.idx{border:0;background:none;color:inherit;font-size:1.3em;line-height:1;padding:4px 8px;cursor:pointer}.idpick textarea{flex:1 1 100%;font:inherit;padding:6px 10px;border:1px solid var(--line,#bbb);border-radius:8px;background:var(--panel,Canvas);color:inherit;resize:vertical}.idbar{display:flex;gap:10px;align-items:center}.idgo{font:inherit;font-weight:650;min-height:36px;padding:0 16px;border:0;border-radius:999px;background:var(--on,var(--good,#2f5d2a));color:var(--onink,#fff);cursor:pointer}.idgo:disabled{opacity:.6}.idno{font:inherit;border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;padding:4px}.idpm{font-size:.9em;color:var(--muted,GrayText)}';document.head.append(s);}
+  '.idtx .idwhy{color:var(--good,#4a8a2a);font-size:.82em}.idv{font-size:.9em;padding:4px}.idch{flex:1 1 100%}.idch li{list-style:none;border:1px solid var(--line,#bbb);border-radius:8px;cursor:default}.idx{border:0;background:none;color:inherit;font-size:1.3em;line-height:1;padding:4px 8px;cursor:pointer}.idpick textarea{flex:1 1 100%;font:inherit;padding:6px 10px;border:1px solid var(--line,#bbb);border-radius:8px;background:var(--panel,Canvas);color:inherit;resize:vertical}.idbar{display:flex;gap:10px;align-items:center}.idgo{font:inherit;font-weight:650;min-height:36px;padding:0 16px;border:0;border-radius:999px;background:var(--on,var(--good,#2f5d2a));color:var(--onink,#fff);cursor:pointer}.idgo:disabled{opacity:.6}.iddq{flex:1 1 100%;margin:0;padding:6px 10px;border:1px solid var(--line,#bbb);border-radius:8px;display:flex;flex-direction:column;gap:4px}.iddq label{display:flex;gap:8px;align-items:baseline}.iddq legend{padding:0 4px;font-weight:600}.idno{font:inherit;border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;padding:4px}.idpm{font-size:.9em;color:var(--muted,GrayText)}';document.head.append(s);}
 function ok(r){if(!r.ok)throw new Error('iNaturalist answered '+r.status);return r.json();}
 return function(cfg){
   var on=!!(cfg&&cfg.client&&window.crypto&&crypto.subtle);
@@ -57,8 +57,8 @@ return function(cfg){
     return fetch(API+path,{method:method,headers:{Authorization:s.jwt,'Content-Type':'application/json'},body:JSON.stringify(body)})
       .then(function(r){if(r.status===401)put(KEY,null);return ok(r);});
   }
-  function identify(obs,taxon,remark){
-    var b={observation_id:obs,taxon_id:taxon};if(remark)b.body=remark;return call('identifications','POST',{identification:b});
+  function identify(obs,taxon,remark,disagree){
+    var b={observation_id:obs,taxon_id:taxon};if(remark)b.body=remark;if(disagree!=null)b.disagreement=disagree;return call('identifications','POST',{identification:b});
   }
   // iNaturalist's Withdraw: the ID stays on the observation, struck through, and can be restored there
   function withdraw(id){return call('identifications/'+id,'PUT',{identification:{current:false}});}
@@ -123,6 +123,7 @@ return function(cfg){
     f.onsubmit=function(e){e.preventDefault();if(pick)post();else if(sel>=0)choose(picks()[sel].taxon||picks()[sel]);};
     // the chosen taxon: a chip in place of the search, a remark, Suggest ID and Cancel
     var back=null,pick=null,cp=el('div','idch'),rm=el('textarea'),go=el('button','idgo','Suggest ID'),no=el('button','idno','Cancel'),bar=el('div','idbar');
+    var dq=el('fieldset','iddq'),now=null;dq.hidden=true;
     rm.rows=2;rm.placeholder='Tell us why (optional)';rm.setAttribute('aria-label','Remark');go.type='submit';no.type='button';
     cp.hidden=rm.hidden=bar.hidden=true;bar.append(go,no);
     // keys stay in the box; Esc puts the search back, and Cmd or Ctrl+Enter in the remark posts
@@ -132,18 +133,32 @@ return function(cfg){
       back=[hits,sel];pick=x;list([]);var c=row(x,-1);c.removeAttribute('role');c.removeAttribute('id');c.onmousedown=null;
       var z=el('button','idx','×');z.type='button';z.setAttribute('aria-label','Choose another taxon');z.onclick=reset;c.append(z);
       cp.replaceChildren(c);i.hidden=true;cp.hidden=rm.hidden=bar.hidden=false;m.textContent='';go.focus();
+      ask(x);
     }
-    function reset(){pick=null;cp.hidden=rm.hidden=bar.hidden=true;i.hidden=false;i.disabled=false;go.disabled=false;rm.value='';i.focus();if(back){hits=back[0];sel=back[1];back=null;show();}}  // the list as it was
+    function reset(){pick=null;dq.hidden=true;cp.hidden=rm.hidden=bar.hidden=true;i.hidden=false;i.disabled=false;go.disabled=false;rm.value='';i.focus();if(back){hits=back[0];sel=back[1];back=null;show();}}  // the list as it was
+    // iNaturalist asks when the pick is coarser than the observation's taxon: unsure of the finer one, or sure it is wrong
+    function ask(x){
+      dq.hidden=true;
+      (now||(now=fetch(API+'observations/'+obs+'?fields=taxon.id,taxon.name,taxon.preferred_common_name,taxon.ancestor_ids').then(ok)
+        .then(function(j){return (j.results[0]||{}).taxon||null;},function(){now=null;return null;}))).then(function(t){
+        if(pick!==x||!t||t.id===x.id||(t.ancestor_ids||[]).indexOf(x.id)<0)return;
+        var n=t.preferred_common_name||t.name,me=x.preferred_common_name||x.name;
+        dq.replaceChildren(el('legend',null,'Is the evidence enough to confirm this is '+n+'?'));
+        [['',"I don't know but I am sure this is "+me],['1',"No, but it is a member of "+me]].forEach(function(o,k){
+          var l=el('label'),r=el('input');r.type='radio';r.name='dq'+lid;r.value=o[0];r.checked=!k;l.append(r,el('span',null,o[1]));dq.append(l);});
+        dq.hidden=false;
+      });
+    }
     function post(){
       var x=pick,nm=x.preferred_common_name||x.name;go.disabled=true;m.textContent='Posting '+nm+'…';
-      identify(obs,x.id,rm.value.trim()).then(function(j){
+      identify(obs,x.id,rm.value.trim(),dq.hidden?null:!!(dq.querySelector('input:checked')||{}).value).then(function(j){
         reset();i.value='';m.replaceChildren('Posted '+nm+'. ');
         var w=el('button','idno','Withdraw');w.type='button';
         w.onclick=function(){w.disabled=true;withdraw(j.id).then(function(){m.textContent='Withdrew '+nm;},function(e){w.disabled=false;m.append(' Not withdrawn: '+e.message);});};
         if(j&&j.id)m.append(w);if(done)done(x);
       },function(e){go.disabled=false;m.textContent=user()?'Not posted: '+e.message:'Signed out. Sign in again to post';});
     }
-    f.append(i,cp,ul,rm,bar,m);return f;
+    f.append(i,cp,ul,dq,rm,bar,m);return f;
   }
   return {on:on,start:start,finish:finish,user:user,identify:identify,withdraw:withdraw,picker:picker,out:function(){put(KEY,null);}};
 };
