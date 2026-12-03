@@ -358,6 +358,10 @@ HELP_CSS = """
   font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 .appbar .site-brand{color:var(--ink)}
 .appbar .acct~.hm{margin-left:0}
+/* room for the account on a phone: Menu keeps its icon and its name */
+@media (max-width:480px){.appbar{gap:4px}
+.appbar .acct:not(:empty)~.hm>button>span{position:absolute;width:1px;height:1px;overflow:hidden;
+clip-path:inset(50%)}}
 .bl{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:12px;min-width:0}
 .lng{font-size:12px;color:var(--muted)}
 .lng a{color:var(--muted);text-decoration:underline;display:inline-block;padding:11px 2px}
@@ -409,7 +413,7 @@ def _help_menu(base: str = "", skip: frozenset[str] | set[str] = frozenset()) ->
     icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
     return (
         f'<nav class="hm" aria-label="Pages"><button type="button" id="hmbtn" '
-        f'aria-expanded="false" aria-controls="hmenu">{icon}Menu</button>'
+        f'aria-expanded="false" aria-controls="hmenu">{icon}<span>Menu</span></button>'
         f'<ul id="hmenu" hidden>{items}</ul></nav>'
     )
 
