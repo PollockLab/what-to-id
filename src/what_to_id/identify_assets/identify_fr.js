@@ -192,7 +192,7 @@ R('(Easy confirms|Might be wrong|Narrow it down|All needing ID|Might be mislabel
 R('In (Easy confirms|Might be wrong|Narrow it down|All needing ID)(?:, before its own filters; the tab shows #)?',function(m,a,n){return 'Dans '+G(a)+(n?", avant ses propres filtres; l'onglet en montre "+n:'');}),
 R('\\+# more (.+)','+$1 autres $2'),
 R('Show # more records of (.+)',function(m,n,x){return 'Afficher '+n+' '+pl(n,'autre observation','autres observations')+' de '+x;}),
-R('Copy (.+)','Copier $1'),R('Photo of (.+)','Photo de $1'),R('Label (.+), reference photo','Étiquette $1, photo de référence'),
+R('Copy (.+)','Copier $1'),R('Photo of this record','Photo de cette observation'),R('Photo of (.+)','Photo de $1'),R('Label (.+), reference photo','Étiquette $1, photo de référence'),
 R('Look-alike (.+), reference photo','Espèce semblable $1, photo de référence'),R('Suggested (.+), reference photo','Suggérée $1, photo de référence'),
 R('Runner-up (.+), reference photo','Deuxième choix $1, photo de référence'),
 R('Taxon page of (.+) on iNaturalist','Page du taxon $1 sur iNaturalist'),R('Identify as (.+) on iNaturalist','Identifier comme $1 sur iNaturalist'),

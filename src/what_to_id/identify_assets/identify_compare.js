@@ -205,7 +205,7 @@ return function(ctx){
   }
   // quiet: the pick came from another pane, so it is not told back
   // Name it first (html[data-blind]): a record's name shows once asked for, or once the person posted their own ID on it
-  function reveal(li){if(!li)return;li.classList.add('rev');if(li===cur&&box)box.classList.add('rev');}
+  function reveal(li){if(!li)return;li.classList.add('rev');IdentifyAlt(li);if(li===cur&&box)box.classList.add('rev');}
   document.addEventListener('wtid-posted',function(e){if(e.detail.on)reveal(document.querySelector('li.card[data-id="'+e.detail.obs+'"]'));});
   function open(li,quiet){
     if(!box)build();
