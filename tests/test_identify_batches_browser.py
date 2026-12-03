@@ -394,3 +394,13 @@ def test_a_card_the_viewer_already_identified_says_so_instead_of_agree(browser, 
     page.wait_for_function("document.querySelectorAll('#grid .card .acts .act').length>0")
     assert page.text_content("#grid .card .acts .act") == "Your ID"
     assert page.is_disabled("#grid .card .acts .act") and not page.posts
+
+
+def test_the_account_stays_in_view_beside_the_open_panel(browser, keyed_site):
+    page = open_batches(browser, keyed_site, hash_="", signed_in=True, size=(1300, 900))
+    page.wait_for_selector("#grid .card")
+    page.click("#grid .card .ph")
+    page.wait_for_selector("body.cpon")
+    page.evaluate("scrollTo(0, 0)")
+    acct, panel = (page.locator(s).bounding_box() for s in ("#acct", "#cpanel"))
+    assert acct["x"] + acct["width"] <= panel["x"]
