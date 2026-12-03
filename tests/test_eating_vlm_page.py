@@ -106,6 +106,10 @@ def test_eating_on_a_study_card_puts_focus_in_the_empty_prey_box(browser, tmp_pa
     page = _study_page(browser, tmp_path, monkeypatch)
     page.keyboard.press("4")
     assert page.evaluate("document.activeElement.matches('#cards li .which .pk input')")
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.keyboard.press("ArrowDown")
+    box = page.locator("#cards li .cbp").first.bounding_box()
+    assert box and box["x"] >= 0 and box["x"] + box["width"] <= 390  # the list fits a phone
     assert page.errors == []
 
 
