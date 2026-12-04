@@ -34,7 +34,7 @@ jobs:
         run: |
           pip install -q -e .
           mkdir -p out/preview
-          for f in foodweb-obs.json metaweb.json foodweb-text.json foodweb-vlm.json; do
+          for f in foodweb-obs.json metaweb.json foodweb-text.json foodweb-vlm.json pollination-obs.json pollination-metaweb.json; do
             curl -fsSL --retry 3 "https://id.openbiodiversity.ca/$f" -o "out/preview/$f"
           done
           PYTHONPATH=src python -c "from what_to_id import page_eating; print(page_eating.build('out/preview'))"

@@ -18,7 +18,8 @@ from pathlib import Path
 from what_to_id import page_eating
 
 LIVE = "https://id.openbiodiversity.ca/"
-FILES = [page_eating.OBS_FILE, page_eating.METAWEB_FILE, page_eating.TEXT_FILE, page_eating.VLM_FILE]
+FILES = [page_eating.OBS_FILE, page_eating.METAWEB_FILE, page_eating.TEXT_FILE, page_eating.VLM_FILE,
+         page_eating.POLLINATION_OBS, page_eating.POLLINATION_METAWEB]
 
 
 def fetch(out: Path, refresh: bool) -> None:
