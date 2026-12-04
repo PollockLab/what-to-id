@@ -198,7 +198,7 @@ function paint(){
   sentence(h);matrix(h);network(h);fold();L.ask({x:h.q==='eats'||h.q==='does'?h.x:null,y:h.q==='eaten'||h.q==='does'?h.y:null});
   if(window.FoodSearch)FoodSearch.ask(h);
 }
-function said(){var on=[$('modes'),$('classes')].map(function(b){var t=b.querySelector('[aria-checked=true]');return t&&t!==b.firstElementChild?t.textContent:'';}).filter(Boolean);
+function said(){var on=[$('modes'),$('classes')].map(function(b){var t=b.querySelector('[aria-checked=true]');return t&&t!==b.firstElementChild?t.dataset.l||t.textContent:'';}).filter(Boolean);
   $('qf').querySelector('summary').textContent='Food web question'+(on.length?': '+on.join(', '):'');}
 // the one line a collapsed section shows on a phone
 function fold(){var c=$('mx').querySelectorAll('td button').length,e=$('mx').querySelectorAll('td.ev').length;

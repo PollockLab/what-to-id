@@ -13,6 +13,7 @@ __SITE_NAV__
 <p class="lead slead">For each photo: is the predator eating, and if so, what?</p>
 <p class="lead">Which predator-prey pairs are documented, and which photos could show a new one. Pick a question, mark what you can see in the most promising photos, and watch the network fill in. Marks stay in this browser for now.</p>
 </div>
+<p class="who"><label for="who">Your name</label> <input id="who" autocomplete="name" maxlength="80"></p>
 <details class="about"><summary>What these photos are for</summary>
 <p>A predicted food web for Canada lists thousands of pairs that may eat each other. Most have never been documented here. A vision model went through about 300,000 BC photos of predators and kept about 3,200 that may show one eating. Your answers check those photos and become a test set for a search that looks for new interactions on iNaturalist.</p>
 <p><strong>Name the prey as precisely as the photo allows.</strong> A species is best. A genus or family is fine when the species cannot be told, then move on to the next photo: one pass over every photo matters more than any single answer.</p>
@@ -32,7 +33,6 @@ __SITE_NAV__
 <div class="mx" id="mx" tabindex="0" role="region" aria-label="Predicted food web, scrolls sideways"></div>
 <div class="key" id="mxkey"><span><i class="sw a"></i><i class="sw b"></i><i class="sw c"></i>one, two, three or more records</span><span><i class="sw ev"></i>photographed</span><span><i class="sw"></i>no pair</span></div></details></section>
 <section class="st3" aria-labelledby="s3"><h2 id="s3"><span>3</span><b class="nost">Evidence search</b><b class="lab">Photos to label</b></h2>
-<p class="who"><label for="who">Your name</label> <input id="who" autocomplete="name" maxlength="80"></p>
 <p id="cand" aria-live="polite">Loading.</p>
 <p class="keys muted"><kbd>1</kbd> not this predator <kbd>2</kbd> not eating <kbd>3</kbd> can’t tell <kbd>4</kbd> eating (model study cards add <kbd>5</kbd> eggs <kbd>6</kbd> carrion), <kbd>j</kbd> <kbd>k</kbd> move. Saved in this browser.</p>
 <ul class="cards" id="cards"></ul>

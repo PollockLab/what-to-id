@@ -281,7 +281,21 @@ function best(x,side){var q=Q,c={},r;side=side||(x?'prey':'pred');Q={x:x};r=rank
 // the model study photos of this reader's share already answered
 function done(){return Object.keys(S.ann).filter(function(i){return H.obs[i]&&mine(+i);}).length;}
 function pairText(e){return E.label(e.pred)+(e.tier===4?' eats ':' may be eating ')+(e.prey?E.label(e.prey):'something');}
+// photos per predator class for the chosen source and question (answered ones too), one per observation
+function counts(){
+  var m={},seen={};CLASSES.forEach(function(k){m[k[0]]=0;});
+  ITEMS.forEach(function(it){var id=it.r.o.id;if(seen[id]||!mine(id)||H&&S.src&&source(it.r)!==S.src)return;
+    var es=it.es.filter(function(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y));});if(!es.length)return;seen[id]=1;m['']++;
+    CLASSES.forEach(function(k){if(k[0]&&es.some(function(e){return E.inClass(e.pred,k[0]);}))m[k[0]]++;});});
+  return m;
+}
+function tally(){
+  var box=$('classes');if(!box||!ITEMS.length)return;var m=counts();
+  [].forEach.call(box.children,function(b){var k=CLASSES.filter(function(c){return c[0]===b.dataset.q;})[0];if(!k)return;
+    b.dataset.l=k[1];b.textContent=k[1]+' ('+m[k[0]].toLocaleString('en-US')+')';b.hidden=!!k[0]&&!m[k[0]]&&S.cls!==k[0];});
+}
 function meter(){
+  tally();
   var r=ranked(),n=r.length,k=function(x){return r.filter(function(c){return c.e.kind===x;}).length;},m=n-k('confirm')-k('seen'),
     // the pollination page counts its insect cards apart: to narrow, to confirm, already identified
     got=[m||!k('confirm')&&!k('seen')?E.pl(m,CAND)+(k('narrow')?' to narrow':''):'',k('confirm')?k('confirm')+' to confirm':'',k('seen')?k('seen')+' already identified':''].filter(Boolean).join(', ');
@@ -375,10 +389,12 @@ function card(c){
   if(o.k==='visit')return insect(c,li,f,d);
   var sd=study(c),P=E.label(c.e.pred);  // a study card is blind: no hint, pair or why
   if(!sd)hint(o,a,d,c.e.tier>1);
-  d.append.apply(d,(sd?[]:[E.el('p','pair',pairText(c.e)),E.el('p','evl','Why: '+c.e.why+'.')]).concat(E.el('p','evl',E.pl(o.np||1,'photo')+(o.c?' · '+E.pl(o.c,'comment'):'')+' · '+(o.on||'Date unknown')+' · '+(o.at||'Place unknown'))));
+  var meta=E.el('p','evl',E.pl(o.np||1,'photo')+(o.c?' · '+E.pl(o.c,'comment'):'')+' · '+(o.on||'Date unknown')+' · '+(o.at||'Place unknown'));
+  if(sd){var hd0=E.el('p','who0');hd0.append(E.el('b',null,P),E.el('i',null,c.e.pred),E.el('span',null,o.on||'Date unknown'));meta.textContent=E.pl(o.np||1,'photo')+(o.c?' · '+E.pl(o.c,'comment'):'')+' · '+(o.at||'Place unknown');d.append(hd0,meta);}
+  else d.append(E.el('p','pair',pairText(c.e)),E.el('p','evl','Why: '+c.e.why+'.'),meta);
   (sd?STUDY:OPTS).forEach(function(x,i){
     var k=E.el('button',null,sd?'':x[0]+' ');k.type='button';
-    if(sd){var df=x[0].replace(/\[P\]/g,P)+': '+x[1].replace(/\[P\]/g,P);k.title=df;k.setAttribute('aria-description',df);k.append(E.el('kbd',null,i+1),' ',E.el('b',null,x[4].replace(/\[P\]/g,P)));}else k.append(E.el('kbd',null,i+1));k.onclick=function(){focus(deck.indexOf(c));answer(c,i);};b.append(k);});
+    if(sd){k.append(E.el('kbd',null,i+1),E.el('span','opt',x[0].replace(/\[P\]/g,P)),E.el('span','def',x[1].replace(/\[P\]/g,P)));}else k.append(E.el('kbd',null,i+1));k.onclick=function(){focus(deck.indexOf(c));answer(c,i);};b.append(k);});
   var w=E.el('div','which'),pk=E.el('div','pk'),all=E.el('button','lnk all','Not in this list'),ok=E.el('button','ok','Confirm');
   w.hidden=true;all.type=ok.type='button';
   w.append(E.el('span','lab','Which '+(o.k==='by'?'predator':'prey')+'?'),pk,E.el('span','ev'),E.el('button','cp','Copy'),E.el('span','cs'),ok,all);

@@ -170,5 +170,11 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 @media(max-width:480px){.cards .pk,.cards .cb{padding-left:0;padding-right:0}.cards .cbp{position:static;width:100%;box-shadow:none}}
 
 /* the top row: the kind of web and the photo question on the left, What these photos are for on the right */
-.top{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--s2) var(--s5)}.topl{flex:1 1 30em;min-width:0}
-.study .top .about{flex:0 1 34em;margin:0}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:var(--s2) var(--s5)}.top>.who{margin:var(--s1) 0;white-space:nowrap}.top .about{justify-self:end}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.top .about{justify-self:start}}
+.study .top .about{max-width:34em;margin:0}.top .about:not([open]){width:max-content}
+.seg.cls button[hidden]{display:none}
+/* a study card's head (predator, Latin name, date) and its six options with their wording in full */
+.cards .who0{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--s2);margin:0;font-size:15px}.cards .who0 i{color:var(--muted)}.cards .who0 span{color:var(--muted);font-size:12px}
+.mk button .opt{font-weight:600}.mk button .def{display:block;color:var(--muted);font-size:12px;line-height:1.35;margin-top:2px}
+.study .mk button{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--s2);align-items:baseline;padding:6px var(--s3);border-radius:12px}.study .mk button kbd{grid-row:span 2}.study .mk button .def{grid-column:2}
