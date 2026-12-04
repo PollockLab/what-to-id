@@ -99,6 +99,10 @@ SWAPS = [
     ),
     ("Predicted food web, scrolls sideways", "Predicted pollination web, scrolls sideways"),
     ('<span><i class="g"></i>first photograph, confirmed here</span>', ""),
+    (
+        '<p class="lead slead">For each photo: is the predator eating, and if so, what?</p>',
+        '<p class="lead">For each photo: which pollinator is visiting the flower?</p>',
+    ),
 ]
 
 
