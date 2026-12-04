@@ -218,8 +218,8 @@ function ranked(){
   // insect cards: narrow, then confirm, then the already identified
   var late=function(c){return H?(c.e.tier===4)*2-(source(c.r)==='study'):0;};
   // the model study alone is drawn in a fixed scrambled order: best first would show the model's confidence through the order
-  // the common set first, then in the shared queue the photos wanting another answer; the queue's order differs per annotator so people starting together do not overlap
-  if(H&&S.src==='study')out.forEach(function(c){var id=c.r.o.id;c.s=(S.part?mix(id,3):(mix(id,3)^parseInt(S.who,16))>>>0)+(common(id)?2*4294967296:!S.part&&QD.more.has(id)?4294967296:0);});
+  // the common set first, then one full pass over the unanswered photos, then in the shared queue the photos wanting another answer; the queue's order differs per annotator so people starting together do not overlap
+  if(H&&S.src==='study')out.forEach(function(c){var id=c.r.o.id;c.s=(S.part?mix(id,3):(mix(id,3)^parseInt(S.who,16))>>>0)+(common(id)?2*4294967296:!S.part&&QD.more.has(id)?0:4294967296);});
   return out.sort(function(a,b){return late(a)-late(b)||KINDS.indexOf(a.e.kind)-KINDS.indexOf(b.e.kind)||b.s-a.s||(a.r.o.on===b.r.o.on?a.r.o.id-b.r.o.id:b.r.o.on>a.r.o.on?1:-1);}).filter(function(c){return !one.has(c.r.o.id)&&one.add(c.r.o.id);});
 }
 function state(pred,prey){
@@ -288,7 +288,7 @@ function meter(){
   // no view waits for a click: the first photos come on their own, the rest after each answer or on More photos
   if(ready&&n&&!deck.length)setTimeout(function(){if(!deck.length)draw(true);},0);
   $('draw').hidden=!n||!ready;  // the first photos come on their own, so the button only ever offers more
-  $('cand').textContent=(S.part&&S.part[1]>1?'Your share: part '+S.part[0]+' of '+S.part[1]+'. ':'')+(H&&S.src==='study'&&ready?(n?(S.cls||Q.x||Q.y?E.pl(n,'photo')+' left to answer.':done()+' of '+(done()+n+deck.filter(function(c){return !c.ans;}).length)+' photos answered.'):S.cls||Q.x||Q.y?'No photos left for this question. Open Food web question to widen it.':'All photos answered. Thank you.'):!ready?E.pl(n,CAND)+' so far. Searching descriptions and tags.':n?got+(Q.x||Q.y?' for this question.':' across the whole web.'):deck.length?(deck.length>1?'All '+E.pl(deck.length,'card')+' for this question are shown.':'The one card for this question is shown.'):Q.x&&Q.y&&!S.cls?W.nophoto||'No photo of this pair yet. Ask X eats or eats Y to see what there is.':W.noquestion||'No photo for this question yet. Try another class or source.');
+  $('cand').textContent=(S.part&&S.part[1]>1?'Your share: part '+S.part[0]+' of '+S.part[1]+'. ':'')+(H&&S.src==='study'&&ready?(n?(S.cls||Q.x||Q.y?E.pl(n,'photo')+' left to answer.':done()+' of '+(done()+n+deck.filter(function(c){return !c.ans;}).length)+' photos answered.'):S.cls||Q.x||Q.y?(S.cls?'No photos left in this class. Pick All classes to widen it.':'No photos left for this question.'):'All photos answered. Thank you.'):!ready?E.pl(n,CAND)+' so far. Searching descriptions and tags.':n?got+(Q.x||Q.y?' for this question.':' across the whole web.'):deck.length?(deck.length>1?'All '+E.pl(deck.length,'card')+' for this question are shown.':'The one card for this question is shown.'):Q.x&&Q.y&&!S.cls?W.nophoto||'No photo of this pair yet. Ask X eats or eats Y to see what there is.':W.noquestion||'No photo for this question yet. Try another class or source.');
 }
 // the three answers of a mark: a saved single mark (yes, no, unsure) is the same answer to all three
 function steps(a){var t=a&&a.st;return Array.isArray(t)&&t.length===3&&t.every(function(x){return ANS.indexOf(x)>=0;})?t:a&&ANS.indexOf(a.v)>=0?[a.v,a.v,a.v]:[];}

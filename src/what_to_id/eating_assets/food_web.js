@@ -221,9 +221,9 @@ Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
   // sections 2 and 4 start collapsed under 700px and cannot be closed above it
   var wide=matchMedia('(min-width:700px)');
   [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;f.addEventListener('toggle',function(){if(wide.matches&&!f.open&&!document.body.classList.contains('study'))f.open=true;});});
-  // the model study is a focused labeling tool: the question and sections 2 and 4 are tucked into closed folds, the source row and the annotations export stay in view
+  // the model study is a focused labeling tool: the question, sections 2 and 4 are hidden, the class and source rows and the annotations export stay in view
   function study(){var on=!!d[2]&&L.src()==='study';document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
-    document.body.classList.toggle('study',on);$('qf').open=!on;
+    document.body.classList.toggle('study',on);$('qf').open=true;
     if(on){$('qf').before($('sources'));$('draw').parentNode.append($('export'));}else{$('classes').after($('sources'));$('exportnet').before($('export'));}
     [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=!on&&wide.matches;});}
   study();

@@ -171,20 +171,18 @@ def test_key_4_on_a_study_card_opens_the_picker_with_no_guess(browser, tmp_path,
     assert page.errors == []
 
 
-def test_study_mode_tucks_the_question_and_sections_2_and_4_away(browser, tmp_path, monkeypatch):
+def test_study_mode_hides_the_question_and_sections_2_and_4_but_keeps_the_filters(
+    browser, tmp_path, monkeypatch
+):
     page = _study_page(browser, tmp_path, monkeypatch)
     page.set_viewport_size({"width": 1400, "height": 900})
     assert "study" in page.evaluate("document.body.className")
     qf = page.locator("#qf")
-    assert qf.evaluate("e => e.open") is False and page.locator("#modes").is_hidden()
-    assert page.locator("#sources").is_visible() and page.locator("#export").is_visible()
-    for sel in (".st2 details", ".st4 details"):
-        assert page.locator(sel).evaluate("e => e.open") is False
-    page.locator(".st2 summary").click()
-    qf.locator("summary").click()
-    assert page.locator("#mx").is_visible() and page.locator("#modes").is_visible()
-    page.locator(".st2 summary").click()  # a study fold closes again, even on a wide screen
-    assert page.locator(".st2 details").evaluate("e => e.open") is False
+    for sel in ("#modes", "#s1", ".st2", ".st4"):
+        assert page.locator(sel).is_hidden()
+    assert qf.locator("summary").is_hidden()
+    for sel in ("#sources", "#classes", "#export"):
+        assert page.locator(sel).is_visible()
     assert page.errors == []
 
 
@@ -222,10 +220,9 @@ def test_a_study_card_shows_the_photo_beside_the_answers_and_stacks_on_a_phone(
 
 def test_a_class_with_no_study_photos_names_the_filter_not_a_finish(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
-    page.locator("#qf summary").click()
     page.locator("#classes button", has_text="Insects").click()
-    assert page.locator("#qf summary").inner_text().endswith("Insects")
-    assert page.inner_text("#cand").startswith("No photos left for this question.")
+    assert page.locator("#qf summary").text_content().endswith("Insects")
+    assert page.inner_text("#cand").startswith("No photos left in this class. Pick All classes")
     assert page.errors == []
 
 
@@ -291,7 +288,7 @@ def test_the_shared_queue_skips_done_photos_and_asks_unclear_ones_again(
     answered = {int(i) for i in page.evaluate("Object.keys(FoodLoop.S.ann)")}
     assert not set(done) & set(got) and len(answered) == 1
     assert set(got[:49]) == set(common) - answered  # the common set stays, and comes first
-    assert set(got[49:54]) == set(more)  # then the photos wanting another answer
+    assert set(got[-5:]) == set(more)  # a full pass first, then the photos wanting another answer
     page.fill("#who", "Ada")
     page.press("#who", "Tab")
     page.locator("#cards li").first.click()
