@@ -177,7 +177,12 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 /* a study card's head (predator, Latin name, date) and its six options with their wording in full */
 .cards .who0{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--s2);margin:0;font-size:15px}.cards .who0 i{color:var(--muted)}.cards .who0 span{color:var(--muted);font-size:12px}
 .mk button .opt{font-weight:600}.mk button .def{display:block;color:var(--muted);font-size:12px;line-height:1.35;margin-top:2px}
-.mk.six{flex-direction:column;align-items:stretch}.mk.six button{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--s2);align-items:baseline;text-align:left;padding:6px var(--s3);border-radius:12px}.mk.six button kbd{grid-row:span 2}.mk.six button .def{grid-column:2}
+.study .mk.six{flex-direction:row;align-items:center}.study .mk.six button{text-align:center}
+.legend{margin:var(--s2) 0 var(--s3);max-width:62em}.legend ol{list-style:none;margin:0;padding:0;display:grid;gap:var(--s1) var(--s4);grid-template-columns:repeat(auto-fill,minmax(26em,1fr))}
+.legend li{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:var(--s2);align-items:baseline;font-size:13px}.legend b{white-space:nowrap}.legend span{color:var(--muted)}
+@media(max-width:600px){.legend ol{grid-template-columns:minmax(0,1fr)}.legend li{grid-template-columns:auto minmax(0,1fr)}.legend span{grid-column:2}}
+.keys{display:none}
 /* the question's kind (survey, X eats, eats Y, X eats Y) is set from the matrix, and the confirmed network is gone from the page */
 #modes,.st4{display:none}
 .mxnow{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);font-size:13px;margin:var(--s2) 0}
+.srcsay{font-size:12px;margin:calc(-1*var(--s2)) 0 var(--s3);max-width:60ch}.study .srcsay{flex:1 1 100%;margin:0}

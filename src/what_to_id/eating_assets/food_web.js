@@ -218,7 +218,9 @@ Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
   // the predator's class limits the cards; ticked() on the click too, as the hash does not change
   seg($('classes'),L.CLASSES.map(function(c){return [c[0],c[1],c[0]?c[1]+' ('+c[0]+')':'Predators of any class'];}),function(c){L.setClass(c);ticked($('classes'),c);said();repick();});
   // the source filter only means something with the model study's file
-  if(d[2]){$('sources').hidden=false;seg($('sources'),L.SOURCES,function(c){L.setSource(c);ticked($('sources'),c);study();repick();});}
+  // which photos the cards come from, with the chosen source said in one line under the buttons
+  function srcSay(){var k=L.SOURCES.filter(function(x){return x[0]===L.src();})[0];$('srcsay').textContent=k?k[2]:'';}
+  if(d[2]){$('sources').hidden=false;$('sources').after(el('p','muted srcsay'));$('sources').nextSibling.id='srcsay';seg($('sources'),L.SOURCES,function(c){L.setSource(c);ticked($('sources'),c);srcSay();study();repick();});srcSay();}
   var tr=$('try');TRY.forEach(function(x){var h={};Object.keys(x[2]).forEach(function(k){h[k]=k==='q'?x[2][k]:E.find(x[2][k],ALL);});
     if(Object.keys(h).some(function(k){return !h[k];}))return;
     var b=el('button','chip');b.type='button';b.onclick=function(){go(h);};b.append(el('span',null,x[0]),el('em',null,x[1]));tr.append(b);$('tryw').hidden=false;});
@@ -228,7 +230,7 @@ Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
   // the model study is a focused labeling tool: the question, sections 2 and 4 are hidden, the class and source rows and the annotations export stay in view
   function study(){var on=!!d[2]&&L.src()==='study';$('draw').parentNode.append($('export'));document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
     document.body.classList.toggle('study',on);$('qf').open=true;
-    if(on)$('qf').before($('sources'));else $('classes').after($('sources'));
+    if(on)$('qf').before($('sources'));else $('classes').after($('sources'));if($('srcsay'))$('sources').after($('srcsay'));
     [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=!on&&wide.matches;});}
   study();
   paint();window.__food=true;

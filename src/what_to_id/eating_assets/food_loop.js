@@ -13,7 +13,7 @@ var FoodLoop=(function(){
 // the predator classes the filter offers: [iNaturalist class, button]; '' is all
 var CLASSES=[['','All classes'],['Aves','Birds'],['Mammalia','Mammals'],['Reptilia','Reptiles'],['Amphibia','Amphibians'],['Insecta','Insects']],ANS=['yes','no','unsure'],
   // where a card comes from, the filter's buttons [key, button, title]; the model study (foodweb-vlm.json) wins over the other two
-  SOURCES=[['study','Model study','Photos a vision model flagged as predation, prey not yet named'],['','All sources','Every source, the model study first'],['field','iNaturalist field','Observers filled in the Eating or Eaten by field'],['text','Description or tags','The description or tags talk about food']],
+  SOURCES=[['study','Model study','Photos a vision model picked out of about 300,000 BC predator photos as possibly showing a meal. These are the ones to label.'],['','All sources','All photos from the three sources together, model study first.'],['field','iNaturalist field','Photos whose observer filled in the Eating or Eaten by field on iNaturalist.'],['text','Description or tags','Photos whose description or tags mention eating or prey, found by a text search.']],
   // FOOD: the words foodweb_obs.SEARCHES looked for; the four options of a card's question and the three checks each one saves; only eating shows it (and asks which animal when the field did not name it)
   OPTS=[['Not this predator',['no','unsure','unsure']],['Not eating',['yes','yes','no']],['Can’t tell',['unsure','unsure','unsure']],['Eating',['yes','yes','yes']]],
   // a model-study card's blind six options [label, definition, the three checks, saved label, short button text], [P] the predator's name; the button shows the short text, its title the label and definition; only eating prey asks which animal
@@ -394,7 +394,7 @@ function card(c){
   else d.append(E.el('p','pair',pairText(c.e)),E.el('p','evl','Why: '+c.e.why+'.'),meta);
   (sd?STUDY:OPTS).forEach(function(x,i){
     var k=E.el('button',null,sd?'':x[0]+' ');k.type='button';
-    if(sd){k.append(E.el('kbd',null,i+1),E.el('span','opt',x[0].replace(/\[P\]/g,P)),E.el('span','def',x[1].replace(/\[P\]/g,P)));}else k.append(E.el('kbd',null,i+1));k.onclick=function(){focus(deck.indexOf(c));answer(c,i);};b.append(k);});
+    if(sd){var df=x[0].replace(/\[P\]/g,P)+': '+x[1].replace(/\[P\]/g,P);k.title=df;k.setAttribute('aria-description',df);k.append(E.el('kbd',null,i+1),' ',E.el('b',null,x[4]));}else k.append(E.el('kbd',null,i+1));k.onclick=function(){focus(deck.indexOf(c));answer(c,i);};b.append(k);});
   var w=E.el('div','which'),pk=E.el('div','pk'),all=E.el('button','lnk all','Not in this list'),ok=E.el('button','ok','Confirm');
   w.hidden=true;all.type=ok.type='button';
   w.append(E.el('span','lab','Which '+(o.k==='by'?'predator':'prey')+'?'),pk,E.el('span','ev'),E.el('button','cp','Copy'),E.el('span','cs'),ok,all);
@@ -448,8 +448,15 @@ function reload(){
   E.R.text.forEach(function(r){var m=mod.get(r.o.id);if(m&&!fld.has(r.o.id)){var es=entries(r).filter(function(e){return e.prey;});if(es.length)merged.set(m,es);}});
   ITEMS=E.R.all.concat(E.R.text.filter(function(r){return !ids.has(r.o.id);})).map(function(r){return {r:r,es:merged.get(r)||entries(r)};}).filter(function(it){return it.es.length;});
 }
+// the six answers in full, once above the photos: each card keeps only its number and short label
+function legend(){
+  var box=$('legend');if(!box||W.cards===false)return;var ol=E.el('ol');
+  STUDY.forEach(function(x,i){var g=function(t){return t.replace(/^no \[P\]/,'no predator').replace(/a \[P\]/g,'that predator').replace(/\[P\]/g,'the predator');},li=E.el('li');
+    li.append(E.el('kbd',null,i+1),E.el('b',null,g(x[0])),E.el('span',null,g(x[1])));ol.append(li);});
+  box.replaceChildren(ol);box.hidden=false;
+}
 function init(core,onChange){
-  E=core;change=onChange;load();
+  E=core;change=onChange;load();legend();
   reload();Object.keys(S.ann).forEach(send);
   var nm=$('who');if(nm){nm.value=S.name;nm.onchange=function(){S.name=nm.value.trim().slice(0,80);save();};}
   $('draw').onclick=function(){draw();};$('export').onclick=exportCsv;
