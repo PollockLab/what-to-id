@@ -32,7 +32,7 @@ jobs:
           python-version: "3.12"
       - name: Fetch the live data files and build the page
         run: |
-          pip install -q requests
+          pip install -q -e .
           mkdir -p out/preview
           for f in foodweb-obs.json metaweb.json foodweb-text.json foodweb-vlm.json; do
             curl -fsSL --retry 3 "https://id.openbiodiversity.ca/$f" -o "out/preview/$f"
