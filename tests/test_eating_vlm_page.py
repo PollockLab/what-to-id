@@ -183,6 +183,7 @@ def test_study_mode_hides_the_question_and_sections_2_and_4_but_keeps_the_filter
     assert qf.locator("summary").is_hidden()
     for sel in ("#sources", "#classes", "#export"):
         assert page.locator(sel).is_visible()
+    assert page.inner_text("#s3").endswith("Photos to label")
     assert page.errors == []
 
 

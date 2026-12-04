@@ -87,7 +87,10 @@ SWAPS = [
         "by the plant it visits.",
     ),
     ('<div class="flow">', '<div class="flow pollen">'),
-    ("<span>3</span>Evidence search", "<span>3</span>Identify the pollinator"),
+    (
+        '<span>3</span><b class="nost">Evidence search</b>',
+        '<span>3</span><b class="nost">Identify the pollinator</b>',
+    ),
     (
         "Predicted from the expert food web (GloBI stand-in). Click a cell to ask about that "
         "pair, or a name to ask what it eats or what eats it.",

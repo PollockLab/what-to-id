@@ -157,6 +157,7 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 .study .st3>h2>span{display:none}
 /* a part link is an annotator's page: only the photos, their answers and the export */
 .annot .st1,.annot .st2,.annot .st4,.annot #draw,.annot #kind{display:none}
+#s3 b{font:inherit}#s3 .lab,.study #s3 .nost{display:none}.study #s3 .lab{display:inline}
 .study .st2,.study .st4,.study #s1,.study #modes,.study .qf>summary,.study #sent,.study #tryw{display:none}
 .study .st1 .qf[open]{flex-basis:100%}
 .study .qf>:not(summary){max-width:36rem}
