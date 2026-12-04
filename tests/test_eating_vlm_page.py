@@ -171,14 +171,18 @@ def test_key_4_on_a_study_card_opens_the_picker_with_no_guess(browser, tmp_path,
     assert page.errors == []
 
 
-def test_study_mode_hides_the_question_and_sections_2_and_4_but_keeps_the_filters(browser, tmp_path, monkeypatch):
+def test_study_mode_hides_the_question_and_sections_2_and_4_but_keeps_the_filters(
+    browser, tmp_path, monkeypatch
+):
     page = _study_page(browser, tmp_path, monkeypatch)
     page.set_viewport_size({"width": 1400, "height": 900})
     assert "study" in page.evaluate("document.body.className")
     qf = page.locator("#qf")
-    assert page.locator("#modes").is_hidden() and qf.locator("summary").is_hidden() and page.locator("#s1").is_hidden()
-    assert page.locator("#sources").is_visible() and page.locator("#classes").is_visible() and page.locator("#export").is_visible()
-    assert page.locator(".st2").is_hidden() and page.locator(".st4").is_hidden()
+    for sel in ("#modes", "#s1", ".st2", ".st4"):
+        assert page.locator(sel).is_hidden()
+    assert qf.locator("summary").is_hidden()
+    for sel in ("#sources", "#classes", "#export"):
+        assert page.locator(sel).is_visible()
     assert page.errors == []
 
 
