@@ -42,6 +42,9 @@ function axes(h){
 }
 function matrix(h){
   var a=axes(h),box=$('mx'),t=el('table'),hd=el('tr');box.replaceChildren();
+  // what the matrix shows now, and the way back to the whole web once a name or cell narrowed it
+  $('mxnow').textContent=h.q==='eats'?'Showing what '+label(h.x)+' '+W.eats+'.':h.q==='eaten'?'Showing what '+W.eats+' '+label(h.y)+'.':h.q==='does'?'Showing one pair: '+label(h.x)+' and '+label(h.y)+'.':'Showing the whole web: the '+a.rows.length+' '+W.preds+' with the most records and their main '+(W.prey==='Prey'?'prey':W.prey.toLowerCase()+'s')+'.';
+  $('whole').hidden=!h.q;
   if(!a.rows.length||!a.cols.length){box.append(el('p','muted','The metaweb has no pair for this question.'));return;}
   hd.append(el('td','corner',null));hd.firstChild.append(el('span',null,'rows '+W.eat+' columns'));
   a.cols.forEach(function(c){var th=el('th','v'),b=el('button',null,label(c));b.type='button';b.title='What '+W.eats+' '+label(c)+'?';b.onclick=function(){go({q:'eaten',y:c});};th.append(b);hd.append(th);});
@@ -211,6 +214,7 @@ Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
   E.init(d[0],d[1],null);M=E.M();ALL=E.all();L.hints(d[2]);L.init(E,again);$('exportnet').onclick=exportNet;$('src').textContent=E.how(d[1],null);
   if(C.page){$('kind').hidden=false;seg($('kind'),[['food-web.html','Predation','Predation: who eats whom'],['pollination.html','Pollination','Pollination: who visits flowers of what']],function(u){location.href=u;});ticked($('kind'),C.page);}
   seg($('modes'),MODES,function(q){go(q?{q:q}:{});});
+  $('whole').onclick=function(){go({});};
   // the predator's class limits the cards; ticked() on the click too, as the hash does not change
   seg($('classes'),L.CLASSES.map(function(c){return [c[0],c[1],c[0]?c[1]+' ('+c[0]+')':'Predators of any class'];}),function(c){L.setClass(c);ticked($('classes'),c);said();repick();});
   // the source filter only means something with the model study's file
@@ -224,7 +228,7 @@ Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
   // the model study is a focused labeling tool: the question, sections 2 and 4 are hidden, the class and source rows and the annotations export stay in view
   function study(){var on=!!d[2]&&L.src()==='study';document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
     document.body.classList.toggle('study',on);$('qf').open=true;
-    if(on){$('qf').before($('sources'));$('draw').parentNode.append($('export'));}else{$('classes').after($('sources'));$('exportnet').before($('export'));}
+    if(on)$('qf').before($('sources'));else $('classes').after($('sources'));$('draw').parentNode.append($('export'));
     [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=!on&&wide.matches;});}
   study();
   paint();window.__food=true;
