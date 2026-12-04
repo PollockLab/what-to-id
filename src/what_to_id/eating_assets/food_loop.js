@@ -387,7 +387,7 @@ function card(c){
   if((o.np||1)>1){pn.textContent='1 / '+o.np;[['‹','Previous photo',-1],['›','Next photo',1]].forEach(function(x){
     var k=E.el('button','pv',x[0]);k.type='button';k.setAttribute('aria-label',x[1]);k.onclick=function(){flip(c,(c.pi||0)+x[2]);};f.append(k);});}
   if(o.k==='visit')return insect(c,li,f,d);
-  var sd=study(c),P=E.label(c.e.pred);  // a study card is blind: no hint, pair or why
+  var sd=study(c),P=E.label(c.e.pred);if(sd)b.classList.add('six');  // a study card is blind: no hint, pair or why
   if(!sd)hint(o,a,d,c.e.tier>1);
   var meta=E.el('p','evl',E.pl(o.np||1,'photo')+(o.c?' · '+E.pl(o.c,'comment'):'')+' · '+(o.on||'Date unknown')+' · '+(o.at||'Place unknown'));
   if(sd){var hd0=E.el('p','who0');hd0.append(E.el('b',null,P),E.el('i',null,c.e.pred),E.el('span',null,o.on||'Date unknown'));meta.textContent=E.pl(o.np||1,'photo')+(o.c?' · '+E.pl(o.c,'comment'):'')+' · '+(o.at||'Place unknown');d.append(hd0,meta);}

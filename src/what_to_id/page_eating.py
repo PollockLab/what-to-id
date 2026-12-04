@@ -80,8 +80,8 @@ SWAPS = [
     ("<h1>Food web in BC</h1>", "<h1>Pollination in BC</h1>"),
     (
         "Which predator-prey pairs are documented, and which photos could show a new one. Pick a "
-        "question, mark what you can see in the most promising photos, and watch the network "
-        "fill in. Marks stay in this browser for now.",
+        "predator or prey in the web, then mark what you can see in the most promising photos. "
+        "Marks stay in this browser for now.",
         "Which pollinators are documented visiting which flowers in BC. Pick a question and "
         "read the predicted web, see which pairs have a photograph, then narrow a record's insect "
         "by the plant it visits.",
