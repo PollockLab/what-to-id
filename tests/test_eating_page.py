@@ -565,6 +565,8 @@ def test_sections_two_and_four_collapse_to_one_line_summaries_on_a_phone(browser
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.goto(base + "#q=eats&x=Strix varia")
     page.wait_for_function("window.__food && window.__text")
+    if page.locator("#sources").is_visible():  # the model study hides sections 2 and 4
+        page.locator("#sources button", has_text="All sources").click()
     assert page.locator("details.fold[open]").count() == 0
     assert page.inner_text("#s2sum") == "2 cells, 1 photographed."
     assert page.inner_text("#s4sum").endswith("confirmed here.")
