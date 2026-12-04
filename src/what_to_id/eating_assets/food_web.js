@@ -45,6 +45,9 @@ function matrix(h){
   // what the matrix shows now, and the way back to the whole web once a name or cell narrowed it
   $('mxnow').textContent=h.q==='eats'?'Showing what '+label(h.x)+' '+W.eats+'.':h.q==='eaten'?'Showing what '+W.eats+' '+label(h.y)+'.':h.q==='does'?'Showing one pair: '+label(h.x)+' and '+label(h.y)+'.':'Showing the whole web: the '+a.rows.length+' '+W.preds+' with the most records and their main '+(W.prey==='Prey'?'prey':W.prey.toLowerCase()+'s')+'.';
   $('whole').hidden=!h.q;
+  // in the labelling list: the pick stays named above the photos, with the way back to the full list
+  $('picked').hidden=!h.q;$('pickedt').textContent=h.q?$('mxnow').textContent.replace(/^Showing /,'Only photos of ').replace(/^Only photos of one pair: /,'Only photos of the pair '):'';
+  if(h.q&&document.body.classList.contains('study'))document.querySelector('.st2 .fold').open=false;
   if(!a.rows.length||!a.cols.length){box.append(el('p','muted','The metaweb has no pair for this question.'));return;}
   hd.append(el('td','corner',null));hd.firstChild.append(el('span',null,'rows '+W.eat+' columns'));
   a.cols.forEach(function(c){var th=el('th','v'),b=el('button',null,label(c));b.type='button';b.title='What '+W.eats+' '+label(c)+'?';b.onclick=function(){go({q:'eaten',y:c});};th.append(b);hd.append(th);});
@@ -214,13 +217,10 @@ Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
   E.init(d[0],d[1],null);M=E.M();ALL=E.all();L.hints(d[2]);L.init(E,again);$('exportnet').onclick=exportNet;$('src').textContent=E.how(d[1],null);
   if(C.page){$('kind').hidden=false;seg($('kind'),[['food-web.html','Predation','Predation: who eats whom'],['pollination.html','Pollination','Pollination: who visits flowers of what']],function(u){location.href=u;});ticked($('kind'),C.page);}
   seg($('modes'),MODES,function(q){go(q?{q:q}:{});});
-  $('whole').onclick=function(){go({});};
+  $('whole').onclick=$('backall').onclick=function(){go({});};
   // the predator's class limits the cards; ticked() on the click too, as the hash does not change
   seg($('classes'),L.CLASSES.map(function(c){return [c[0],c[1],c[0]?c[1]+' ('+c[0]+')':'Predators of any class'];}),function(c){L.setClass(c);ticked($('classes'),c);said();repick();});
   // the source filter only means something with the model study's file
-  // which photos the cards come from, with the chosen source said in one line under the buttons
-  function srcSay(){var k=L.SOURCES.filter(function(x){return x[0]===L.src();})[0];$('srcsay').textContent=k?k[2]:'';}
-  if(d[2]){$('sources').hidden=false;$('sources').after(el('p','muted srcsay'));$('sources').nextSibling.id='srcsay';seg($('sources'),L.SOURCES,function(c){L.setSource(c);ticked($('sources'),c);srcSay();study();repick();});srcSay();}
   var tr=$('try');TRY.forEach(function(x){var h={};Object.keys(x[2]).forEach(function(k){h[k]=k==='q'?x[2][k]:E.find(x[2][k],ALL);});
     if(Object.keys(h).some(function(k){return !h[k];}))return;
     var b=el('button','chip');b.type='button';b.onclick=function(){go(h);};b.append(el('span',null,x[0]),el('em',null,x[1]));tr.append(b);$('tryw').hidden=false;});
@@ -228,10 +228,12 @@ Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
   var wide=matchMedia('(min-width:700px)');
   [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;f.addEventListener('toggle',function(){if(wide.matches&&!f.open&&!document.body.classList.contains('study'))f.open=true;});});
   // the model study is a focused labeling tool: the question, sections 2 and 4 are hidden, the class and source rows and the annotations export stay in view
-  function study(){var on=!!d[2]&&L.src()==='study';$('draw').parentNode.append($('export'));document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
+  // with the model's file the page is one labelling list: the class filter and an optional pick in the web sit above the photos
+function study(){var on=!!d[2];$('draw').parentNode.append($('export'));document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
     document.body.classList.toggle('study',on);$('qf').open=true;
-    if(on)$('qf').before($('sources'));else $('classes').after($('sources'));if($('srcsay'))$('sources').after($('srcsay'));
-    [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=!on&&wide.matches;});}
+    if(on){var st=document.querySelector('.st2'),f=st.querySelector('.fold');$('cand').before($('classes'),st,$('picked'));f.open=false;
+      $('s2').replaceChildren('Pick a predator or prey instead');$('s2sum').textContent='optional: label only the photos of one predator, one prey or one pair';}
+    else [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;});}
   study();
   paint();window.__food=true;
   Promise.all([get(C.text,true),L.go()]).then(function(v){var t=v[0];if(t){E.init(d[0],d[1],t);M=E.M();ALL=E.all();L.reload();$('src').textContent=E.how(d[1],t);}
