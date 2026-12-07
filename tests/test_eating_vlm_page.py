@@ -188,6 +188,13 @@ def test_key_4_on_a_study_card_opens_the_picker_with_no_guess(browser, tmp_path,
     page.keyboard.press("4")
     assert page.locator("#cards li").first.locator(".which input").input_value() == ""
     assert page.evaluate("FoodLoop.csv()").strip().count("\n") == 0  # not saved until Confirm
+    page.keyboard.press("Escape")
+    page.locator("#cards li").first.locator(".which .ok").click()  # nothing picked: the list opens
+    assert (
+        page.locator("#cards li").first.get_by_role("combobox").get_attribute("aria-expanded")
+        == "true"
+    )
+    assert page.evaluate("FoodLoop.csv()").strip().count("\n") == 0
     assert page.errors == []
 
 

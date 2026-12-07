@@ -360,7 +360,7 @@ function which(c){
   function uniq(l){return Array.from(new Set(l));}
   fill(uniq((eat?E.preys(known):E.preds(known)).map(function(q){return q[eat?1:0];})));
   box.querySelector('.all').onclick=function(){fill(uniq(M.pairs.map(function(q){return q[eat?1:0];})));};
-  box.querySelector('.ok').onclick=function(){if(pick){box.hidden=true;put(c,c.ans,eat?known:pick,eat?pick:known);}};
+  box.querySelector('.ok').onclick=function(){if(pick){box.hidden=true;put(c,c.ans,eat?known:pick,eat?pick:known);}else box.querySelector('.pk input').focus();};  // nothing picked: the list opens, not silence
   (pick?box.querySelector('.ok'):box.querySelector('.pk input')).focus();  // nothing chosen yet: Enter on Confirm would do nothing
 }
 // any taxon, for an animal the metaweb lacks: iNaturalist's taxon search, the Latin name picked as the metaweb's are
