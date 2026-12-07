@@ -216,7 +216,8 @@ function ranked(){
   var one=new Set();  // an observation with both fields is two records: its best one only
   // with the model's file: a pair the field already names comes last (iNaturalist has it), the model study's observations before the text search's
   // insect cards: narrow, then confirm, then the already identified
-  var late=function(c){return H?(c.e.tier===4)*2-(source(c.r)==='study'):0;};
+  // not in the model study alone: there a field's photos last would show which photos the observer answered
+  var late=function(c){return H&&S.src!=='study'?(c.e.tier===4)*2-(source(c.r)==='study'):0;};
   // the model study alone is drawn in a fixed scrambled order: best first would show the model's confidence through the order
   // the common set first, then one full pass over the unanswered photos, then in the shared queue the photos wanting another answer; the queue's order differs per annotator so people starting together do not overlap
   if(H&&S.src==='study')out.forEach(function(c){var id=c.r.o.id;c.s=(S.part?mix(id,3):(mix(id,3)^parseInt(S.who,16))>>>0)+(common(id)?2*4294967296:!S.part&&QD.more.has(id)?0:4294967296);});
