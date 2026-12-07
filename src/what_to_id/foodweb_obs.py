@@ -18,9 +18,10 @@ observed animal visits), as k "visit" records in pollination-obs.json, for polli
 
 `--ids FILE` adds the observations of a vision model's run (CSV with an obs_id column, fetched by
 id, any place) as k "model" records: the observed taxon is the predator, no field, so the card
-asks for the prey like an empty Eating field. Beside --out it writes foodweb-study-key.csv: for
-each of those observations whose observer named the other animal in a feeding field, the field,
-GloBI's term and the taxon, as the answer key the model and the annotators are scored against.
+asks for the prey like an empty Eating field. `--key PATH` (needs --ids; never written otherwise,
+so a site folder holding --out does not publish it) writes the answer key: for each of those
+observations whose observer named the other animal in a feeding field, the field, GloBI's term
+and the taxon, which the model and the annotators are scored against.
 
 `--metaweb FILE` also writes foodweb-text.json beside it: BC observations of a metaweb predator
 species (or of a predator's genus or family) whose description (words eating, eats, ate,
@@ -67,7 +68,6 @@ VISITS = [
 ]
 VISIT_IDS = {FIELDS["visit"][1], 498, 11442, 33}
 ANIMALIA = 1
-KEY_FILE = "foodweb-study-key.csv"
 KEY_COLUMNS = ["obs_id", "observed", "field", "globi", "taxon", "taxon_id", "by_observer"]
 POLLINATION_FILE = "pollination-obs.json"
 PER_PAGE = 200
@@ -352,7 +352,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--kind", choices=("predation", "pollination"), default="predation")
     ap.add_argument("--metaweb", help="metaweb.json: also write foodweb-text.json beside --out")
     ap.add_argument("--ids", help="CSV with an obs_id column: add those observations as k model")
+    ap.add_argument(
+        "--key", help="with --ids: write the study answer key CSV here, not beside --out"
+    )
     a = ap.parse_args(argv)
+    if a.key and not a.ids:
+        ap.error("--key needs --ids")
     if a.kind == "pollination":  # the flower-visit fields; no text search, no map copy
         obs = fetch_all(fields=VISITS)
         if not obs:
@@ -370,11 +375,11 @@ def main(argv: list[str] | None = None) -> int:
     n = counts(obs)  # the field records, before the study's model records join them
     if a.ids:
         ids = read_ids(a.ids)
-        key = study_key(obs, ids)
-        with open(Path(a.out).parent / KEY_FILE, "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=KEY_COLUMNS)
-            w.writeheader()
-            w.writerows(key)
+        if a.key:
+            with open(a.key, "w", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=KEY_COLUMNS)
+                w.writeheader()
+                w.writerows(study_key(obs, ids))
         # a study card asks about the observed animal as the predator: its record of kind by
         # (the field names what ate it) gives way to the model's record
         obs = [o for o in obs if not (o["k"] == "by" and o["id"] in set(ids))]

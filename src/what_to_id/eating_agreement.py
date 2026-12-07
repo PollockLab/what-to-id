@@ -8,10 +8,11 @@ is the same, and Krippendorff's alpha for nominal data. An empty cell counts as 
 photo one annotator skipped is not a disagreement. Alpha is ``nan`` when every answer is the same
 value, because chance agreement is then undefined.
 
-`--key foodweb-study-key.csv` (written by foodweb_obs --ids) also scores each annotator against
-the observers: on the photos where a feeding field names the prey, the share answered
-eating, and among those the share whose prey has the field's genus. The second is a lower
-bound, because a field that names a family or a class matches no genus.
+`--key foodweb-study-key.csv` (made on a laptop by `foodweb_obs --ids FILE --key PATH`, never by
+the site build) also scores each annotator against the observers: on the photos where a feeding
+field names the prey, the share answered eating, and among those the share whose prey has the
+field's genus. The second is a lower bound, because a field that names a family or a class
+matches no genus.
 """
 
 from __future__ import annotations

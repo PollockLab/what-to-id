@@ -3,6 +3,8 @@ stand-in metaweb with its implausibility rule. iNaturalist is not called."""
 
 import json
 
+import pytest
+
 from what_to_id import foodweb_obs, metaweb
 
 from .foodweb_page import META
@@ -316,3 +318,40 @@ def test_a_rate_limit_reply_is_waited_out_and_asked_again(monkeypatch):
     monkeypatch.setattr(requests, "get", lambda *a, **k: replies.pop(0))
     monkeypatch.setattr(foodweb_obs.time, "sleep", waits.append)
     assert foodweb_obs._get({}).status_code == 200 and waits == [10]
+
+
+def run_study(monkeypatch, tmp_path, *extra):
+    monkeypatch.setattr(
+        foodweb_obs,
+        "fetch_all",
+        lambda fields=None: [
+            {"id": 1, "t": ["Falco peregrinus", 4647, ""], "k": "eating", "c": 0, "q": "research"}
+            | {"f": ["Columba livia", 3017], "fn": "Interaction->Preyed on", "own": 1}
+        ],
+    )
+    monkeypatch.setattr(foodweb_obs, "fetch_ids", lambda ids: [])
+    ids = tmp_path / "ids.csv"
+    ids.write_text("obs_id\n1\n")
+    site = tmp_path / "site"
+    site.mkdir()
+    return site, foodweb_obs.main(["--out", str(site / "o.json"), "--ids", str(ids), *extra])
+
+
+def test_ids_without_key_writes_no_key_beside_out(monkeypatch, tmp_path):
+    site, rc = run_study(monkeypatch, tmp_path)
+    assert rc == 0 and [p.name for p in site.iterdir()] == ["o.json"]
+
+
+def test_key_is_written_at_the_given_path(monkeypatch, tmp_path):
+    key = tmp_path / "k.csv"
+    site, rc = run_study(monkeypatch, tmp_path, "--key", str(key))
+    assert rc == 0 and [p.name for p in site.iterdir()] == ["o.json"]
+    assert (
+        "1,Falco peregrinus,Interaction->Preyed on,preys on,Columba livia,3017,1" in key.read_text()
+    )
+
+
+def test_key_without_ids_is_an_error(tmp_path, capsys):
+    with pytest.raises(SystemExit):
+        foodweb_obs.main(["--out", str(tmp_path / "o.json"), "--key", str(tmp_path / "k.csv")])
+    assert "--key needs --ids" in capsys.readouterr().err
