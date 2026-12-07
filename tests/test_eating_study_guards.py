@@ -101,3 +101,13 @@ def test_escape_leaves_the_prey_step_so_number_keys_answer_again(browser, tmp_pa
     assert page.locator("#cards li").first.locator(".which").is_hidden()
     page.keyboard.press("2")
     assert page.evaluate(ANSWERED) == 1 and page.errors == []
+
+
+def test_the_prey_list_of_a_study_card_is_not_cut_off_by_the_card(browser, tmp_path, monkeypatch):
+    page = _study_page(browser, tmp_path, monkeypatch)
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.keyboard.press("4")
+    page.keyboard.press("ArrowDown")
+    card, lst = (page.locator(s).first.bounding_box() for s in ("#cards li", "#cards li .cbp"))
+    assert lst["height"] > 0 and lst["y"] + lst["height"] <= card["y"] + card["height"]
+    assert page.errors == []
