@@ -21,13 +21,13 @@ def config(html):
 
 def test_both_pages_carry_the_oauth_config_and_script():
     want = {"client": page_identify.INAT_CLIENT_ID, "redirect": page_identify.INAT_REDIRECT}
+    want["project"] = page_identify.INAT_PROJECT
     for html in (page_eating.render(kind="pollination"), page_eating.render()):
         assert config(html)["oauth"] == want
         assert "var IdentifyInat=" in html
 
 
-@pytest.fixture(scope="module")
-def site(tmp_path_factory):
+def built(tmp_path_factory, project):
     root = tmp_path_factory.mktemp("pollination-post")
     for name, data in (
         (page_eating.OBS_FILE, OBS),
@@ -38,8 +38,19 @@ def site(tmp_path_factory):
         (root / name).write_text(json.dumps(data))
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(page_identify, "INAT_CLIENT_ID", "test-client")
+        mp.setattr(page_identify, "INAT_PROJECT", project)
         assert page_eating.build(root)
-    yield next(serve(root, "pollination.html"))
+    return next(serve(root, "pollination.html"))
+
+
+@pytest.fixture(scope="module")
+def site(tmp_path_factory):
+    return built(tmp_path_factory, {})
+
+
+@pytest.fixture(scope="module")
+def project_site(tmp_path_factory):
+    return built(tmp_path_factory, {"id": "via", "title": "Open Biodiversity IDs"})
 
 
 def mock_inat(page, posts):
@@ -239,3 +250,93 @@ def test_an_id_posted_in_the_add_id_box_settles_the_cards_agree(browser, site):
         obs,
     )
     assert b.inner_text() == "Posted" and b.is_disabled() and posts == []
+
+
+def project_page(browser, project_site, adds, status=200, inside=0):
+    page = food_web(browser, project_site, init=SIGNED_IN)
+    posts = []
+    mock_inat(page, posts)
+
+    def add(route):
+        adds.append(json.loads(route.request.post_data))
+        route.fulfill(status=status, json={"error": {"original": {"errors": ["refused"]}}})
+
+    page.route("https://api.inaturalist.org/v1/projects/via/add", add)
+    page.route(
+        "https://api.inaturalist.org/v1/observations?per_page=0&id=5&project_id=via",
+        lambda r: r.fulfill(json={"total_results": inside}),
+    )
+    return page, posts
+
+
+def test_an_identified_observation_joins_the_project(browser, project_site):
+    adds = []
+    page, posts = project_page(browser, project_site, adds)
+    page.evaluate("document.addEventListener('wtid-project',e=>window.filed=e.detail)")
+    page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
+    page.wait_for_function("window.filed")
+    assert page.evaluate("window.filed") == {"obs": 5, "on": True}
+    assert len(posts) == 1 and adds == [{"observation_id": 5}]
+    page.click("#acct summary")
+    href = page.get_attribute("#acct .acctp a >> nth=1", "href")
+    assert href.endswith("/observations?project_id=via&ident_user_id=tester&verifiable=any")
+    assert page.inner_text("#acct .acctp a >> nth=1") == "Your IDs in Open Biodiversity IDs"
+    assert "not added" not in page.inner_text("#acct .acctp") and page.errors == []
+
+
+def test_a_refused_add_keeps_the_id_and_is_counted(browser, project_site):
+    adds = []
+    page, posts = project_page(browser, project_site, adds, status=422)
+    page.evaluate("document.addEventListener('wtid-project',e=>window.filed=e.detail)")
+    posted = page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3).then(j=>j.id)")
+    page.wait_for_function("window.filed")
+    assert posted == 1 and page.evaluate("window.filed") == {"obs": 5, "on": False}
+    page.click("#acct summary")
+    assert "1 not added: refused on iNaturalist" in page.inner_text("#acct .acctp")
+    assert page.errors == []
+
+
+def test_a_busy_inaturalist_is_not_counted_as_a_refusal(browser, project_site):
+    adds = []
+    page, posts = project_page(browser, project_site, adds, status=429)
+    page.click("#acct summary")
+    page.focus("#acct .acctp input")
+    page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
+    page.wait_for_selector("#acct .acctk")
+    page.wait_for_timeout(2500)
+    assert len(adds) == 1 and page.evaluate("sessionStorage.getItem('wtid-inat-filed')") is None
+    # the count's redraw left the open menu open, with the keyboard still in it
+    assert page.evaluate("document.querySelector('#acct details').open")
+    assert page.evaluate("document.querySelector('#acct').contains(document.activeElement)")
+    assert page.errors == []
+
+
+def test_a_refusal_for_an_observation_already_in_the_project_counts_as_added(browser, project_site):
+    page, _ = project_page(browser, project_site, [], status=422, inside=1)
+    page.evaluate("document.addEventListener('wtid-project',e=>window.filed=e.detail)")
+    page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
+    page.wait_for_function("window.filed")
+    assert page.evaluate("window.filed") == {"obs": 5, "on": True} and page.errors == []
+
+
+def test_the_viewer_can_keep_observations_out_of_the_project(browser, project_site):
+    adds = []
+    page, posts = project_page(browser, project_site, adds)
+    page.click("#acct summary")
+    page.uncheck("#acct .acctp input")
+    page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
+    page.wait_for_selector("#acct .acctk")
+    page.wait_for_timeout(2500)
+    assert len(posts) == 1 and adds == [] and page.errors == []
+
+
+def test_with_no_project_named_nothing_is_added(browser, site):
+    page = food_web(browser, site, init=SIGNED_IN)
+    posts, adds = [], []
+    mock_inat(page, posts)
+    page.route("https://api.inaturalist.org/v1/projects/**", lambda r: adds.append(r.request.url))
+    page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
+    page.wait_for_selector("#acct .acctk")
+    page.wait_for_timeout(2500)
+    page.click("#acct summary")
+    assert len(posts) == 1 and adds == [] and page.locator("#acct .acctp input").count() == 0

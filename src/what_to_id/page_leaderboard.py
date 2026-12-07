@@ -26,7 +26,7 @@ GROUPS = [[GROUP_NAMES.get(g, g), t] for g, t in GROUP_TAXA.items() if g not in 
 def render(gap: int = 1000) -> str:
     """The page. `gap` is the least wait in ms between two requests to iNaturalist."""
     cfg = {"place": BC_PLACE, "gap": gap, "groups": sorted(GROUPS)}
-    cfg["oauth"] = {"client": page_identify.INAT_CLIENT_ID, "redirect": page_identify.INAT_REDIRECT}
+    cfg["oauth"] = page_identify.oauth()
     html = (ASSETS / "leaderboard.html").read_text()
     for key, value in {
         "__SITE_CSS__": page_nav.CSS,

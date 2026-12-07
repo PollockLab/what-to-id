@@ -183,13 +183,15 @@ font-size:12px;text-align:center}
 .acctn{position:absolute;right:0;top:100%;z-index:60;margin-top:4px;padding:6px 10px;
 border-radius:6px;background:var(--warnbg);color:var(--warn);font-size:13px;white-space:nowrap}
 .acctp{position:absolute;right:0;top:100%;z-index:60;margin-top:4px;padding:4px;min-width:14em;
+width:max-content;max-width:min(22em,calc(100vw - 16px));
 display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);
 border-radius:12px;box-shadow:var(--shadow)}
 .acctp>*{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:6px;
 font:inherit;color:var(--ink);text-decoration:none;background:none;border:0;text-align:left;
-cursor:pointer;white-space:nowrap}
+cursor:pointer;padding-block:6px}
 .acctp>span{color:var(--muted);font-size:13px;cursor:default}
-.acctp>a:hover,.acctp>button:hover{background:var(--chip)}
+.acctp>a:hover,.acctp>button:hover,.acctp>label:hover{background:var(--chip)}
+.acctp input{margin:0 8px 0 0;accent-color:var(--on)}
 @media (max-width:640px){.acctw{display:none}.acctb{padding:0 10px}}
 [data-acct=out] .idpick,[data-acct=out] .acts,[data-acct=out] .post{display:none}
 .embed .site-shell,.embed .site-skip,.embed .site-held{display:none}
