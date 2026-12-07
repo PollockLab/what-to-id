@@ -274,7 +274,7 @@ def test_a_class_with_no_study_photos_names_the_filter_not_a_finish(browser, tmp
     page = _study_page(browser, tmp_path, monkeypatch)
     page.locator("#classes button", has_text="Insects").click()
     assert page.locator("#qf summary").text_content().endswith("Insects")
-    assert page.inner_text("#cand").startswith("No photos left in this class. Pick All classes")
+    assert page.inner_text("#cand").startswith("No photos to answer in this class. Pick All classes")
     assert page.errors == []
 
 
