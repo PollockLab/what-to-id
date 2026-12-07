@@ -300,3 +300,19 @@ def test_slim_marks_whether_the_observer_added_the_feeding_field():
             "taxon": {"name": "Lepus", "id": 6, "ancestor_ids": [1]}}  # fmt: skip
     assert foodweb_obs.slim({**_obs([prey]), "user": {"id": 7}}, "eating")["own"] == 1
     assert foodweb_obs.slim({**_obs([prey]), "user": {"id": 8}}, "eating")["own"] == 0
+
+
+def test_a_rate_limit_reply_is_waited_out_and_asked_again(monkeypatch):
+    import requests
+
+    class R:
+        def __init__(self, code):
+            self.status_code = code
+
+        def raise_for_status(self):
+            assert self.status_code == 200
+
+    replies, waits = [R(429), R(200)], []
+    monkeypatch.setattr(requests, "get", lambda *a, **k: replies.pop(0))
+    monkeypatch.setattr(foodweb_obs.time, "sleep", waits.append)
+    assert foodweb_obs._get({}).status_code == 200 and waits == [10]

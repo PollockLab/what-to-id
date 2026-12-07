@@ -126,10 +126,21 @@ def slim(o: dict, kind: str) -> dict | None:
     return r
 
 
-def fetch(kind: str, pause: float = 1.0, name: str = "") -> list[dict]:
-    """The BC observations with one field: FIELDS[kind]'s, or the feeding field called `name`."""
+def _get(params: dict):
+    """One iNaturalist observations request; a rate-limit reply (429) is waited out three times."""
     import requests
 
+    for wait in (10, 30, 60, None):
+        r = requests.get(API, params=params, timeout=60, headers={"User-Agent": "what-to-id"})
+        if wait is None or getattr(r, "status_code", 200) != 429:
+            break
+        time.sleep(wait)
+    r.raise_for_status()
+    return r
+
+
+def fetch(kind: str, pause: float = 1.0, name: str = "") -> list[dict]:
+    """The BC observations with one field: FIELDS[kind]'s, or the feeding field called `name`."""
     out, page = [], 1
     while True:
         p = {
@@ -138,8 +149,7 @@ def fetch(kind: str, pause: float = 1.0, name: str = "") -> list[dict]:
             "per_page": PER_PAGE,
             "page": page,
         }
-        r = requests.get(API, params=p, timeout=60, headers={"User-Agent": "what-to-id"})
-        r.raise_for_status()
+        r = _get(p)
         res = r.json()["results"]
         out += [x for x in (slim(o, kind) for o in res) if x]
         if len(res) < PER_PAGE:
@@ -187,13 +197,10 @@ def study_key(obs: list[dict], ids: list[int]) -> list[dict]:
 
 def fetch_ids(ids: list[int], pause: float = 1.0) -> list[dict]:
     """Records (k "model", no field) for observations a vision model flagged, by id in batches."""
-    import requests
-
     out = []
     for i in range(0, len(ids), PER_PAGE):
         p = {"id": ",".join(map(str, ids[i : i + PER_PAGE])), "per_page": PER_PAGE}
-        r = requests.get(API, params=p, timeout=60, headers={"User-Agent": "what-to-id"})
-        r.raise_for_status()
+        r = _get(p)
         out += [x for x in (slim(o, "model") for o in r.json()["results"]) if x]
         time.sleep(pause)
     return out
