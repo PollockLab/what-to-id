@@ -266,6 +266,7 @@ function zoom(c){
     var bar=E.el('div','zbar');bar.append(p,n,x);Z.d.append(bar,Z.img);document.body.append(Z.d);
   }
   Z.c=c;Z.d.classList.remove('full');Z.img.alt='Photo of '+E.label(c.r.o.t[0])+', larger';Z.img.src=c.r.o.ph.replace('/medium.','/large.');
+  Z.d.querySelectorAll('.zbar button:not(.zx)').forEach(function(b){b.hidden=!c.li.querySelector('.pv');});  // one photo: no arrows, as on the card
   Z.d.showModal();Z.img.focus();flip(c,c.pi||0);
 }
 // the vision-model hint of an observation (foodweb-vlm.json, absent is fine): the card's first line with a P(feeding) bar, and the prey box over the photo (0-1000 coords)

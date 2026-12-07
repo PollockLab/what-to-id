@@ -134,6 +134,7 @@ def test_the_zoom_view_shows_a_large_photo_and_keeps_the_keys(browser, base):
         assert page.locator("dialog.zoom").is_visible() and img.evaluate(
             "e=>e===document.activeElement"
         )
+        assert page.locator("dialog.zoom").get_by_role("button", name="Next photo").is_visible()
         page.keyboard.press("ArrowRight")
         page.wait_for_function(
             "document.querySelector('dialog.zoom img').src.endsWith('/2/large.jpg')"
@@ -146,5 +147,10 @@ def test_the_zoom_view_shows_a_large_photo_and_keeps_the_keys(browser, base):
         page.keyboard.press("Escape")
         assert not page.locator("dialog.zoom").is_visible()
         assert card.locator(".zb").evaluate("e=>e===document.activeElement")
+        page.locator("#cards li").first.get_by_role("button", name="Zoom photo").click()
+        zoomed = page.locator("dialog.zoom")  # one photo: Close only, as the card has no arrows
+        assert zoomed.get_by_role("button").all_inner_texts() == ["Close"]
+        page.keyboard.press("Escape")
+        card.locator(".zb").focus()
         page.keyboard.press("j")
         assert page.errors == []
