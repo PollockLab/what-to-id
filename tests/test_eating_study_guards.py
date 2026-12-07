@@ -111,3 +111,25 @@ def test_the_prey_list_of_a_study_card_is_not_cut_off_by_the_card(browser, tmp_p
     card, lst = (page.locator(s).first.bounding_box() for s in ("#cards li", "#cards li .cbp"))
     assert lst["height"] > 0 and lst["y"] + lst["height"] <= card["y"] + card["height"]
     assert page.errors == []
+
+
+def test_the_study_says_how_to_go_back_and_change_an_answer(browser, tmp_path, monkeypatch):
+    page = _study_page(browser, tmp_path, monkeypatch)
+    assert page.locator(".back").inner_text() == "k goes back. A number changes the answer."
+    page.locator("#sources a", has_text="All sources").click()
+    assert page.locator(".back").is_hidden()
+
+
+@pytest.mark.parametrize("name", ["Ada", ""])
+def test_a_returning_annotator_on_a_short_screen_starts_on_the_photo(
+    browser, tmp_path, monkeypatch, name
+):
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"1": {"p": 0.99, "prey": []}}})
+    init = f"localStorage.setItem('wtid-loop', JSON.stringify({{src: 'study', name: '{name}'}}))"
+    page = browser.new_page(viewport={"width": 390, "height": 420})
+    page.add_init_script(init)
+    page.goto(next(build_site(tmp_path)) + "#q=eats&x=Strix varia")
+    page.wait_for_selector("#cards li")
+    page.wait_for_timeout(300)
+    top = page.evaluate("document.querySelector('#cards li').getBoundingClientRect().top")
+    assert (top < 100) == bool(name)  # a first visit keeps the name box in view

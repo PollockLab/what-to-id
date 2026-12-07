@@ -424,6 +424,8 @@ function draw(auto){
   var got=r.slice(0,TEN),ul=$('cards'),first=deck.length;
   got.forEach(function(c){deck.push(c);ul.append(card(c));});
   save();meter();if(got.length)focus(first,auto===true);
+  // a returning annotator (name given) starts on the photo when its answers are below the fold; a first visit keeps the name box in view
+  if(auto===true&&!first&&got.length&&S.name&&study(deck[0])&&deck[0].li.querySelector('.mk').getBoundingClientRect().bottom>innerHeight)deck[0].li.scrollIntoView({block:'start'});
 }
 // asking starts over: the first ten are drawn for every question, the survey too, once the food-word file has settled
 function ask(q){Q=q;deck=[];cur=-1;$('cards').replaceChildren();meter();if(ready)draw(true);}
