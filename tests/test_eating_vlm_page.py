@@ -155,11 +155,31 @@ def test_an_unsent_answer_says_so_and_is_sent_on_the_next_visit(browser, tmp_pat
     page.wait_for_function(
         "document.querySelector('#cards li .sum').textContent.includes('Not sent yet')"
     )
+    late = "1 answer not sent yet. Kept in this browser and sent again later."
+    assert page.inner_text("#cand").endswith(late)  # the card's own line is hidden in the study
     page.unroute("https://script.google.com/**")
     page.route("https://script.google.com/**", lambda r: sheet(page, r))
     page.reload()
     page.wait_for_function("!JSON.parse(localStorage.getItem('wtid-loop')).ann[1].out")
+    assert "not sent" not in page.inner_text("#cand")
     assert [r["label"] for r in page.rows] == ["not_eating"]
+    assert page.errors == []
+
+
+def test_an_answer_that_gets_through_takes_the_unsent_ones_with_it(browser, tmp_path, monkeypatch):
+    page = _served(browser, tmp_path, monkeypatch)[2]  # one answer sent
+    page.unroute("https://script.google.com/**")
+    page.route("https://script.google.com/**", lambda r: r.abort())
+    page.keyboard.press("3")
+    page.wait_for_function("document.querySelector('#cand').textContent.includes('1 answer not')")
+    page.unroute("https://script.google.com/**")
+    page.route("https://script.google.com/**", lambda r: sheet(page, r))
+    page.keyboard.press("6")
+    page.wait_for_function("!document.querySelector('#cand').textContent.includes('not sent')")
+    page.wait_for_function(
+        "Object.values(JSON.parse(localStorage.getItem('wtid-loop')).ann).every(a => !a.out)"
+    )
+    assert sorted(r["label"] for r in page.rows)[:2] == ["cannot_tell", "carrion"]
     assert page.errors == []
 
 

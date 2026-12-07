@@ -291,7 +291,7 @@ function meter(){
   if(ready&&n&&!deck.length)setTimeout(function(){if(!deck.length)draw(true);},0);
   var shown=deck.filter(function(c){return !c.ans;}).length;  // shown and not yet answered: still left
   $('draw').hidden=!n||!ready;  // the first photos come on their own, so the button only ever offers more
-  $('cand').textContent=(S.part&&S.part[1]>1?'Your share: part '+S.part[0]+' of '+S.part[1]+'. ':'')+(H&&S.src==='study'&&ready?(n+shown?(S.cls||Q.x||Q.y?E.pl(n+shown,'photo')+' left to answer.':done()+' of '+(done()+n+shown)+' photos answered.'):S.cls||Q.x||Q.y?(S.cls?'No photos left in this class. Pick All classes to widen it.':'No photos left for this question.'):'All photos answered. Thank you.'):!ready?E.pl(n,CAND)+' so far. Searching descriptions and tags.':n?got+(Q.x||Q.y?' for this question.':' across the whole web.'):deck.length?(deck.length>1?'All '+E.pl(deck.length,'card')+' for this question are shown.':'The one card for this question is shown.'):Q.x&&Q.y&&!S.cls?W.nophoto||'No photo of this pair yet. Ask X eats or eats Y to see what there is.':W.noquestion||'No photo for this question yet. Try another class or source.');
+  $('cand').textContent=(S.part&&S.part[1]>1?'Your share: part '+S.part[0]+' of '+S.part[1]+'. ':'')+(H&&S.src==='study'&&ready?(n+shown?(S.cls||Q.x||Q.y?E.pl(n+shown,'photo')+' left to answer.':done()+' of '+(done()+n+shown)+' photos answered.'):S.cls||Q.x||Q.y?(S.cls?'No photos left in this class. Pick All classes to widen it.':'No photos left for this question.'):'All photos answered. Thank you.')+(LATE.size?' '+E.pl(LATE.size,'answer')+' not sent yet. Kept in this browser and sent again later.':''):!ready?E.pl(n,CAND)+' so far. Searching descriptions and tags.':n?got+(Q.x||Q.y?' for this question.':' across the whole web.'):deck.length?(deck.length>1?'All '+E.pl(deck.length,'card')+' for this question are shown.':'The one card for this question is shown.'):Q.x&&Q.y&&!S.cls?W.nophoto||'No photo of this pair yet. Ask X eats or eats Y to see what there is.':W.noquestion||'No photo for this question yet. Try another class or source.');
 }
 // the three answers of a mark: a saved single mark (yes, no, unsure) is the same answer to all three
 function steps(a){var t=a&&a.st;return Array.isArray(t)&&t.length===3&&t.every(function(x){return ANS.indexOf(x)>=0;})?t:a&&ANS.indexOf(a.v)>=0?[a.v,a.v,a.v]:[];}
@@ -329,11 +329,13 @@ function put(c,t,pred,prey){
 }
 // posts a study answer's row to the Sheet; it stays in a.out (localStorage) until the post goes through, and is sent again on the next visit
 // no-cors: the reply is unreadable, so a reached network counts as sent
+var LATE=new Set();  // answers whose post failed on this visit: the study card hides its own Not sent line, so the status line counts them
 function send(id){
   var a=S.ann[id];if(!a||!a.out)return;
   fetch(SHEET,{method:'POST',mode:'no-cors',body:JSON.stringify(a.out)}).then(function(){
-    if(S.ann[id]!==a)return;delete a.out;a.sent=1;save();deck.forEach(function(c){if(c.r.o.id===+id)status(c);});
-  },function(){});
+    var l=Array.from(LATE);LATE.clear();l.forEach(function(i){if(i!==id)send(i);});  // the network is back: the failed ones go again now
+    if(S.ann[id]!==a)return;delete a.out;a.sent=1;save();deck.forEach(function(c){if(c.r.o.id===+id)status(c);});meter();
+  },function(){LATE.add(id);meter();});
 }
 function copy(t,cs){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){cs.textContent='Copied';},function(){cs.textContent='Copy failed';});}
 // the model's best prey guess for an observation among the names, or a species within the card's prey (its Latin name, "Latin (common)" read as Latin)
