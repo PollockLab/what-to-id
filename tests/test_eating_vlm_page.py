@@ -427,3 +427,17 @@ def test_a_study_photo_that_does_not_load_asks_for_a_reload(browser, tmp_path, m
     said = page.locator("#cards li.cur .nophoto").inner_text()
     assert said == "Photo did not load. Reload the page before you answer it."
     assert page.errors == []
+
+
+def test_the_study_is_laid_out_before_its_data_lands(browser, tmp_path, monkeypatch):
+    page = _served(browser, tmp_path, monkeypatch)[2]
+    held = []
+    page.route("**/metaweb.json", lambda r: held.append(r))
+    page.reload(wait_until="domcontentloaded")
+    laid = "document.body.classList.contains('study') && document.querySelector('.flow').inert"
+    assert page.evaluate(laid)  # no survey layout to jump away from, and no click before the data
+    assert page.locator("#classes button").count() == 6
+    assert page.locator("#sources button[aria-checked=true]").inner_text() == "Model study"
+    held[0].continue_()
+    page.wait_for_selector("#cards li")
+    assert not page.evaluate("document.querySelector('.flow').inert") and page.errors == []

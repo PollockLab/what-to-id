@@ -462,5 +462,6 @@ function init(core,onChange){
 // the first draw waits for the queue's state (or its failure) so a done photo is not shown first
 function go(){if(S.part)ready=true;else return queue().then(function(){ready=true;});}
 function hints(v){H=v&&v.obs?v:null;}
+load();  // the stored source and class, before the data: the page lays itself out for them
 return {likely:likely,hints:hints,init:init,reload:reload,go:go,ask:ask,state:state,pairs:pairs,marks:marks,searched:searched,shown:shown,csv:csv,best:best,left:function(){return ranked().map(function(c){return c.r.o.id;});},CLASSES:CLASSES,SOURCES:SOURCES,src:function(){return S.src;},setSource:setSource,cls:function(){return S.cls;},setClass:setClass,steps:steps,verdict:verdict,entries:entries,S:S};
 })();

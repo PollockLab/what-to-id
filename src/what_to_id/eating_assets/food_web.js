@@ -206,27 +206,31 @@ function fold(){var c=$('mx').querySelectorAll('td button').length,e=$('mx').que
 function again(){var h=resolve(hash());matrix(h);network(h);fold();}
 window.addEventListener('hashchange',paint);
 function get(u,soft){if(!u)return Promise.resolve(null);return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' '+r.status);return r.json();}).catch(function(e){if(soft)return null;throw e;});}
+// what needs no data is laid out before the data lands, so the page does not jump when it does: the rows of buttons, the folds, the study's layout
+var HAS=!!C.vlm,FLOW=document.querySelector('.flow');FLOW.inert=true;  // nothing answers a click before the data
+if(C.page){$('kind').hidden=false;seg($('kind'),[['food-web.html','Predation','Predation: who eats whom'],['pollination.html','Pollination','Pollination: who visits flowers of what']],function(u){location.href=u;});ticked($('kind'),C.page);}
+seg($('modes'),MODES,function(q){go(q?{q:q}:{});});
+// the predator's class limits the cards; ticked() on the click too, as the hash does not change
+seg($('classes'),L.CLASSES.map(function(c){return [c[0],c[1],c[0]?c[1]+' ('+c[0]+')':'Predators of any class'];}),function(c){L.setClass(c);ticked($('classes'),c);said();repick();});
+// the source filter only means something with the model study's file
+if(HAS){$('sources').hidden=false;seg($('sources'),L.SOURCES,function(c){L.setSource(c);ticked($('sources'),c);study();repick();});}
+// sections 2 and 4 start collapsed under 700px and cannot be closed above it
+var wide=matchMedia('(min-width:700px)');
+[].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;f.addEventListener('toggle',function(){if(wide.matches&&!f.open&&!document.body.classList.contains('study'))f.open=true;});});
+// the model study is a focused labeling tool: the question, sections 2 and 4 are hidden, the class and source rows and the annotations export stay in view
+function study(){var on=HAS&&L.src()==='study';document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
+  document.body.classList.toggle('study',on);$('qf').open=true;
+  if(on){$('qf').before($('sources'));$('draw').parentNode.append($('export'));}else{$('classes').after($('sources'));$('exportnet').before($('export'));}
+  [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=!on&&wide.matches;});}
+study();ticked($('classes'),L.cls());ticked($('sources'),L.src());
 // the 1.4 MB food-word file loads after the first paint; the evidence stage fills in when it lands
 Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
   E.init(d[0],d[1],null);M=E.M();ALL=E.all();L.hints(d[2]);L.init(E,again);$('exportnet').onclick=exportNet;$('src').textContent=E.how(d[1],null);
+  HAS=!!d[2];$('sources').hidden=!HAS;FLOW.inert=false;  // the guess gives way to what loaded
   var fl=E.fields(d[1]),ft=$('flds');if(ft)ft.hidden=!fl.length;if(ft)ft.tBodies[0].replaceChildren.apply(ft.tBodies[0],fl.map(function(f){var tr=el('tr');tr.append(el('td',null,f[0]),el('td',null,E.ro(f[0])),el('td','num',f[1].toLocaleString('en-CA')));return tr;}));
-  if(C.page){$('kind').hidden=false;seg($('kind'),[['food-web.html','Predation','Predation: who eats whom'],['pollination.html','Pollination','Pollination: who visits flowers of what']],function(u){location.href=u;});ticked($('kind'),C.page);}
-  seg($('modes'),MODES,function(q){go(q?{q:q}:{});});
-  // the predator's class limits the cards; ticked() on the click too, as the hash does not change
-  seg($('classes'),L.CLASSES.map(function(c){return [c[0],c[1],c[0]?c[1]+' ('+c[0]+')':'Predators of any class'];}),function(c){L.setClass(c);ticked($('classes'),c);said();repick();});
-  // the source filter only means something with the model study's file
-  if(d[2]){$('sources').hidden=false;seg($('sources'),L.SOURCES,function(c){L.setSource(c);ticked($('sources'),c);study();repick();});}
   var tr=$('try');TRY.forEach(function(x){var h={};Object.keys(x[2]).forEach(function(k){h[k]=k==='q'?x[2][k]:E.find(x[2][k],ALL);});
     if(Object.keys(h).some(function(k){return !h[k];}))return;
     var b=el('button','chip');b.type='button';b.onclick=function(){go(h);};b.append(el('span',null,x[0]),el('em',null,x[1]));tr.append(b);$('tryw').hidden=false;});
-  // sections 2 and 4 start collapsed under 700px and cannot be closed above it
-  var wide=matchMedia('(min-width:700px)');
-  [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;f.addEventListener('toggle',function(){if(wide.matches&&!f.open&&!document.body.classList.contains('study'))f.open=true;});});
-  // the model study is a focused labeling tool: the question, sections 2 and 4 are hidden, the class and source rows and the annotations export stay in view
-  function study(){var on=!!d[2]&&L.src()==='study';document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
-    document.body.classList.toggle('study',on);$('qf').open=true;
-    if(on){$('qf').before($('sources'));$('draw').parentNode.append($('export'));}else{$('classes').after($('sources'));$('exportnet').before($('export'));}
-    [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=!on&&wide.matches;});}
   study();
   paint();window.__food=true;
   Promise.all([get(C.text,true),L.go()]).then(function(v){var t=v[0];if(t){E.init(d[0],d[1],t);M=E.M();ALL=E.all();L.reload();$('src').textContent=E.how(d[1],t);}
