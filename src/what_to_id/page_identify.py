@@ -14,9 +14,11 @@ as cards.
 from __future__ import annotations
 
 import argparse
+import gzip
 import html as htmllib
 import json
 import re
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from urllib.parse import urljoin
@@ -29,6 +31,9 @@ ASSETS = HERE / "identify_assets"
 PAGE_NAME = "identify.html"
 DATES_NAME = "pool-levels-dates.json"  # written by `pool_levels` beside the levels
 FIRST_NAME = "pool-levels-first.bin"  # likewise: the first cards, drawn while the pool loads
+SNAP_N = (
+    24  # the first cards' observations the page asks iNaturalist for at once: 12 drawn, 12 next
+)
 # The group of records labelled above species whose photo points to one species of the label.
 # A placeholder name: rename it here and nowhere else.
 NARROW_LABEL = "Narrow it down"
@@ -147,10 +152,12 @@ def render(
     first: str | None = None,
     goatcounter: str | None = None,
     study: str | None = None,
+    snap: list[dict] | None = None,
 ) -> str:
     """The page; `dates` is `pool_levels.scoring_dates` output, for the About; `first` the URL of
     the first cards beside the map, None without them; `goatcounter` a GoatCounter site code,
-    None for no counting; `study` the URL of the study file, None for no Batches tab."""
+    None for no counting; `study` the URL of the study file, None for no Batches tab; `snap` the
+    default list's first observations as `snapshot` returns them."""
     photos, scored = _day((dates or {}).get("photos")), _day((dates or {}).get("scored"))
     when = f"Photos downloaded on {photos}" if photos else ""
     if scored:
@@ -173,6 +180,10 @@ def render(
         f'<link rel="preload" as="fetch" crossorigin href="{htmllib.escape(urljoin(map_url, f))}">'
         for f in (site_files.META_NAME, first)
         if f
+    ) + (
+        # cold phones pay a handshake per origin before the first cards' API call and photos
+        '<link rel="preconnect" href="https://api.inaturalist.org" crossorigin>'
+        '<link rel="preconnect" href="https://inaturalist-open-data.s3.amazonaws.com">'
     )
     for key, value in {
         "__PRELOADS__": preload,
@@ -195,6 +206,7 @@ def render(
                 "first": first,
                 "study": study and urljoin(map_url, study),
                 "oauth": {"client": INAT_CLIENT_ID, "redirect": INAT_REDIRECT},
+                "snap": snap or [],
             }
         ).replace("<", "\\u003c"),
         **{f"__LEVEL_{n}__": name for n, name, _ in LEVELS},
@@ -206,6 +218,46 @@ def render(
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
     return html
+
+
+def snapshot(first: Path, fetch: Callable[[list[int]], list[dict]]) -> list[dict]:
+    """The observations of the first SNAP_N cards a cold load draws (no filter, no saved tab:
+    `first()` in identify_app.js) from `fetch` (ids -> iNaturalist API v1 results), in the
+    compact shape `keep()` in identify_card.js stores, so their photos paint before the API
+    answers; the page still checks each. Empty when the fetch fails."""
+    s = json.loads(gzip.decompress(first.read_bytes()))["s"][""]
+    lv = next((lv for lv, *_ in LEVELS if s["total"][lv]), LEVELS[1][0])
+    lv = MERGE.get(lv, (lv,))[0]  # a tab of several kinds opens on its first kind's list
+    try:
+        got = fetch([r[0] for r in s["rows"][lv][:SNAP_N]])
+    except Exception as e:  # any failure: the page asks iNaturalist itself, as without it
+        print(f"page_identify: no snapshot of the first cards: {e}")
+        return []
+    out = []
+    for o in got:
+        if o.get("quality_grade") != "needs_id":
+            continue
+        t, ph = o.get("taxon"), (o.get("photos") or [{}])[0].get("url")
+        keys = ("id", "name", "preferred_common_name", "rank_level")
+        out.append(
+            {
+                "s": 1,
+                "id": o["id"],
+                "quality_grade": o["quality_grade"],
+                "observed_on": o.get("observed_on"),
+                "place_guess": o.get("place_guess"),
+                "photos": [{"url": ph}] if ph else [],
+                "taxon": t and {k: t.get(k) for k in keys},
+                "identifications": [
+                    {
+                        "current": d.get("current"),
+                        "taxon": d.get("taxon") and {"rank_level": d["taxon"].get("rank_level")},
+                    }
+                    for d in o.get("identifications") or []
+                ],
+            }
+        )
+    return out
 
 
 def _publish_study(out: Path, study: dict) -> str:
@@ -227,8 +279,10 @@ def build(
     map_url: str = "map.html",
     goatcounter: str | None = None,
     study: str | Path | None = None,
+    fetch: Callable[[list[int]], list[dict]] | None = None,
 ) -> Path:
-    """Write ``identify.html`` into ``out_dir`` and return its path; ``study`` a study.json."""
+    """Write ``identify.html`` into ``out_dir`` and return its path; ``study`` a study.json;
+    ``fetch`` (ids -> iNaturalist observations) snapshots the first cards, None for none."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     target = out / PAGE_NAME
@@ -241,6 +295,7 @@ def build(
         first.name if first else None,
         goatcounter,
         name,
+        snapshot(first, fetch) if first and fetch else None,
     )
     target.write_text(html)
     return target
@@ -256,7 +311,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--study", type=Path, help="study.json (page_rotation); adds the Batches tab")
     a = p.parse_args(argv)
-    print(f"page_identify: wrote {build(a.out, a.map_url, a.goatcounter, a.study)}")
+    from what_to_id.inat import fetch_by_ids  # requests and pandas: the build's, not render's
+
+    path = build(a.out, a.map_url, a.goatcounter, a.study, fetch_by_ids)
+    print(f"page_identify: wrote {path}")
     return 0
 
 

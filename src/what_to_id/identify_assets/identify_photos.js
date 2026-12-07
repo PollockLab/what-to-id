@@ -44,7 +44,7 @@ return function(ctx){
   // a card whose observation did not load: "Photo unavailable" and Retry, which asks again for this card alone
   function lost(li){
     var ph=li.querySelector('.ph'),b=el('button','lnk','Retry');if(ph.querySelector('img'))return;b.type='button';
-    b.onclick=function(e){e.stopPropagation();ph.classList.remove('bad');ph.textContent='Loading photo';photos([li]);};
+    b.onclick=function(e){e.stopPropagation();ph.classList.remove('bad','in');ph.textContent='Loading photo';photos([li]);};
     ph.classList.add('bad');ph.replaceChildren(el('span',null,'Photo unavailable'),b);
   }
   // A card's photo, date and place (and a batch record's name) from its observation; a photo already shown stays.
@@ -52,8 +52,8 @@ return function(ctx){
     var ph=li.querySelector('.ph'),w=li.querySelector('.when'),t=o.taxon,u=CARD.med(o),img=ph.querySelector('img'),cmp=ctx.cmp();
     if(!li.dataset.i){var nm=el('div','name');nm.appendChild(el('i',null,t?t.name:'Unidentified'));
       li.querySelector('.title').replaceChildren(nm);if(t&&t.preferred_common_name&&I18N.names!=='latin')nm.after(el('div','com',t.preferred_common_name));}
-    if(!img||img.getAttribute('src')!==u){ph.classList.remove('bad');ph.textContent='';img=u&&el('img');
-      if(img){CARD.hi(img,li.e);img.onerror=function(){img.removeAttribute('src');};img.src=u;ph.appendChild(img);}else ph.textContent='No photo on iNaturalist now';}if(img)IdentifyAlt(li);
+    if(!img||img.getAttribute('src')!==u){ph.classList.remove('bad','in');ph.textContent='';img=u&&el('img');
+      if(img){CARD.hi(img,li.e);img.onerror=img.onload=function(e){if(e.type==='error')img.removeAttribute('src');ph.classList.add('in');};img.src=u;ph.appendChild(img);}else{ph.textContent='No photo on iNaturalist now';ph.classList.add('in');}}if(img)IdentifyAlt(li);
     w.textContent=(o.observed_on||'Date unknown')+' · '+(o.place_guess||'Place unknown');w.title=w.textContent;CARD.face(li,o.place_guess||'');
     if(ctx.inat.user()&&t&&t.id&&!o.s&&!li.querySelector('.acts'))ctx.acts(li,t,o);
     if(cmp)cmp.landed(li);
