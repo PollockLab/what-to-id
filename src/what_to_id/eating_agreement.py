@@ -68,26 +68,37 @@ def agreement(df: pd.DataFrame, columns: list[str] | None = None) -> pd.DataFram
 
 
 def against_key(df: pd.DataFrame, key: pd.DataFrame) -> pd.DataFrame:
-    """Per annotator: key photos answered, share answered eating, share of those with the genus."""
+    """Per annotator: key photos answered, share answered eating, share of those with the genus.
+
+    by_observer counts the eating answers on photos whose field the observer added, and
+    same_genus_observer is the genus share on those: the other fields are a few curators'
+    readings of the same photo."""
     key = key[~key["globi"].str.endswith(" by")]  # a "by" field names the predator, not the prey
     prey = dict(zip(key["obs_id"].str.strip(), key["taxon"].str.split().str[0], strict=True))
+    own = set()  # a key written before the column marks no photo as the observer's
+    if "by_observer" in key:
+        own = set(key.loc[key["by_observer"] == "1", "obs_id"].str.strip())
     df = df[df["observation_id"].isin(prey) & (df["answer"].str.strip() != "")]
     rows = []
     for who, g in df.groupby("annotator"):
         yes = g[g["answer"] == "yes"]
-        hit = sum(
-            p.split()[:1] == [prey[i]]
+        hits = [
+            (i in own, p.split()[:1] == [prey[i]])
             for i, p in zip(yes["observation_id"], yes["prey"], strict=True)
-        )
+        ]
+        mine = [h for o, h in hits if o]
         rows.append(
             {
                 "annotator": who,
                 "photos": len(g),
                 "eating": len(yes) / len(g),
-                "same_genus": hit / len(yes) if len(yes) else float("nan"),
+                "same_genus": sum(h for _, h in hits) / len(hits) if hits else float("nan"),
+                "by_observer": len(mine),
+                "same_genus_observer": sum(mine) / len(mine) if mine else float("nan"),
             }
         )
-    return pd.DataFrame(rows, columns=["annotator", "photos", "eating", "same_genus"])
+    cols = ["annotator", "photos", "eating", "same_genus", "by_observer", "same_genus_observer"]
+    return pd.DataFrame(rows, columns=cols)
 
 
 def main(argv: list[str] | None = None) -> int:
