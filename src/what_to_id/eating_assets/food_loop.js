@@ -231,7 +231,7 @@ function state(pred,prey){
 function pairs(){var m=new Map();Object.keys(S.ann).forEach(function(i){var a=S.ann[i];if(a&&a.v==='yes'&&a.pred&&a.prey)m.set(a.pred+'|'+a.prey,[a.pred,a.prey]);});return Array.from(m.values());}
 function photo(o,a){
   var img=E.el('img');img.src=o.ph;img.alt='Photo of '+E.label(o.t[0]);img.loading='lazy';
-  img.onerror=function(){a.replaceChildren(E.el('span','nophoto','Photo not shown here'));};
+  img.onerror=function(){a.replaceChildren(E.el('span','nophoto',source({o:o})==='study'?'Photo did not load. Reload the page before you answer it.':'Photo not shown here'));};
   return img;
 }
 // an observation's photos (medium), fetched from iNaturalist on the first flip or zoom only; the card's one photo if that fails

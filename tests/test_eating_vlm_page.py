@@ -274,7 +274,9 @@ def test_a_class_with_no_study_photos_names_the_filter_not_a_finish(browser, tmp
     page = _study_page(browser, tmp_path, monkeypatch)
     page.locator("#classes button", has_text="Insects").click()
     assert page.locator("#qf summary").text_content().endswith("Insects")
-    assert page.inner_text("#cand").startswith("No photos to answer in this class. Pick All classes")
+    assert page.inner_text("#cand").startswith(
+        "No photos to answer in this class. Pick All classes"
+    )
     assert page.errors == []
 
 
@@ -417,3 +419,11 @@ def test_the_common_set_goes_to_all_a_shared_photo_to_two_and_the_rest_to_one(
     assert not page.locator(".st1, .st2, .st4").first.is_visible()
     assert page.locator("#export").is_visible()
     assert "of 3." in page.locator("#cand").inner_text()
+
+
+def test_a_study_photo_that_does_not_load_asks_for_a_reload(browser, tmp_path, monkeypatch):
+    page = _served(browser, tmp_path, monkeypatch)[2]
+    page.evaluate("document.querySelector('#cards li.cur img').dispatchEvent(new Event('error'))")
+    said = page.locator("#cards li.cur .nophoto").inner_text()
+    assert said == "Photo did not load. Reload the page before you answer it."
+    assert page.errors == []
