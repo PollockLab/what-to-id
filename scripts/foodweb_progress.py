@@ -51,7 +51,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", required=True, type=Path)
     a = ap.parse_args(argv)
-    obs = foodweb_obs.fetch("eating", pause=0) + foodweb_obs.fetch("by", pause=0)
+    obs = foodweb_obs.fetch_all(  # the series stays on its two fields
+        pause=0, fields=[f for f in foodweb_obs.TROPHIC if f["name"] in ("Eating", "Eaten by")]
+    )
     r = row(obs, date.today().isoformat())
     append(a.out, r)
     print(r)

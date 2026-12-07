@@ -13,7 +13,7 @@ var FoodLoop=(function(){
 // the predator classes the filter offers: [iNaturalist class, button]; '' is all
 var CLASSES=[['','All classes'],['Aves','Birds'],['Mammalia','Mammals'],['Reptilia','Reptiles'],['Amphibia','Amphibians'],['Insecta','Insects']],ANS=['yes','no','unsure'],
   // where a card comes from, the filter's buttons [key, button, title]; the model study (foodweb-vlm.json) wins over the other two
-  SOURCES=[['study','Model study','Photos a vision model flagged as predation, prey not yet named'],['','All sources','Every source, the model study first'],['field','iNaturalist field','Observers filled in the Eating or Eaten by field'],['text','Description or tags','The description or tags talk about food']],
+  SOURCES=[['study','Model study','Photos a vision model flagged as predation, prey not yet named'],['','All sources','Every source, the model study first'],['field','iNaturalist field','Observers named the other animal in a feeding field (Eating, Preyed on and the like)'],['text','Description or tags','The description or tags talk about food']],
   // FOOD: the words foodweb_obs.SEARCHES looked for; the four options of a card's question and the three checks each one saves; only eating shows it (and asks which animal when the field did not name it)
   OPTS=[['Not this predator',['no','unsure','unsure']],['Not eating',['yes','yes','no']],['Can’t tell',['unsure','unsure','unsure']],['Eating',['yes','yes','yes']]],
   // a model-study card's blind six options [label, definition, the three checks, saved label, short button text], [P] the predator's name; the button shows the short text, its title the label and definition; only eating prey asks which animal
@@ -140,7 +140,7 @@ function entries(r){
     var g=l.map(function(n){return String(n||'').replace(/ \(.*$/,'');}).filter(function(n){return E.all().has(n);})[0];
     if(!g)l.some(function(n){return Object.keys(GROUP).some(function(w){var c=GROUP[w];return mention(lc(n),w)&&all.some(function(m){return E.within(m,c);})&&(g=c);});});
     add(g||'',1,why);return out;}
-  all.forEach(function(n){add(n,1,o.k==='text'?'Description or tags mention food':o.k==='model'?'A vision model flagged feeding':'The '+(eat?'Eating':'Eaten by')+' field '+(o.x?'has text, no taxon':'is empty'));});
+  all.forEach(function(n){add(n,1,o.k==='text'?'Description or tags mention food':o.k==='model'?'A vision model flagged feeding':'The '+(o.fn||(eat?'Eating':'Eaten by'))+' field '+(o.x?'has text, no taxon':'is empty'));});
   return out;
 }
 // an insect card's one pair; a species already confirmed, or a record with no plant named, has none
@@ -305,7 +305,10 @@ function status(c){
   [].forEach.call(li.querySelectorAll('.mk button'),function(k,i){k.setAttribute('aria-pressed',(!!a||busy)&&i===c.pick);});  // the answer just given stays marked; shortcut: not restored after a reload, the .res line carries it then
   var h=li.querySelector('.hand'),y=!!a&&!busy&&a.v==='yes'&&!!a.pred&&!!a.prey;h.hidden=!y;li.querySelector('a.open').hidden=y;  // one link to the observation: the hand-off, else the plain one
   if(y){var by=c.r.o.k==='by',n=E.label(by?a.pred:a.prey),f=by?'Eaten by':'Eating';h.dataset.name=n;
-    h.querySelector('a').textContent='Add '+f+' = '+n+' on iNaturalist';h.querySelector('.hint').textContent='On the observation, open Observation fields, pick '+f+', enter '+(by?'the predator':'the prey')+'.';h.querySelector('.cp').textContent='Copy';}
+    h.querySelector('a').textContent='Add '+f+' = '+n+' on iNaturalist';h.querySelector('.hint').textContent='On the observation, open Observation fields, pick '+f+', enter '+(by?'the predator':'the prey')+'. GloBI reads that field as “'+(by?'eaten by':'eats')+'”, so the pair joins the open record.';h.querySelector('.cp').textContent='Copy';
+    // the field already names the confirmed pair: nothing to add, say where it is recorded
+    var o=c.r.o,has=!!o.fn&&!!o.f&&o.f[0]===(by?a.pred:a.prey);h.querySelector('.cp').hidden=has;
+    if(has){h.querySelector('a').textContent='Recorded on iNaturalist: '+o.fn+' = '+n;h.querySelector('.hint').textContent=E.ro(o.fn)?'GloBI reads this field as “'+E.ro(o.fn)+'”. Nothing to add.':'Nothing to add.';}}
 }
 function next(){for(var k=1;k<=deck.length;k++){var i=(cur+k)%deck.length;if(!S.ann[deck[i].r.o.id]){focus(i);return;}}draw();}
 function focus(i,quiet){
@@ -376,6 +379,7 @@ function card(c){
   var sd=study(c),P=E.label(c.e.pred);  // a study card is blind: no hint, pair or why
   if(!sd)hint(o,a,d,c.e.tier>1);
   d.append.apply(d,(sd?[]:[E.el('p','pair',pairText(c.e)),E.el('p','evl','Why: '+c.e.why+'.')]).concat(E.el('p','evl',E.pl(o.np||1,'photo')+(o.c?' · '+E.pl(o.c,'comment'):'')+' · '+(o.on||'Date unknown')+' · '+(o.at||'Place unknown'))));
+  if(!sd&&o.fn)d.append(E.el('p','evl fld','Field: '+o.fn+(E.ro(o.fn)?' · GloBI reads it as “'+E.ro(o.fn)+'”':'')));
   (sd?STUDY:OPTS).forEach(function(x,i){
     var k=E.el('button',null,sd?'':x[0]+' ');k.type='button';
     if(sd){var df=x[0].replace(/\[P\]/g,P)+': '+x[1].replace(/\[P\]/g,P);k.title=df;k.setAttribute('aria-description',df);k.append(E.el('kbd',null,i+1),' ',E.el('b',null,x[4].replace(/\[P\]/g,P)));}else k.append(E.el('kbd',null,i+1));k.onclick=function(){focus(deck.indexOf(c));answer(c,i);};b.append(k);});

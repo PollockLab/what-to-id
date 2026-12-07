@@ -37,6 +37,27 @@ def test_slim_keeps_the_named_prey_or_the_text_and_drops_what_cannot_show():
     assert foodweb_obs.slim({**obs(5), "taxon": None}, "eating") is None
 
 
+def test_slim_reads_any_field_globi_maps_and_drops_what_is_not_an_animal():
+    prey = {"name": "Columba livia", "id": 3017, "ancestor_ids": [48460, 1, 2]}
+    r = foodweb_obs.slim(
+        obs(
+            7,
+            {"field_id": 3134, "name": "Interaction->Preyed on", "taxon": prey},
+            ofvs=[
+                {"field_id": 13, "name": "Eating", "value": "a pigeon"},
+                {"field_id": 3134, "name": "Interaction->Preyed on", "taxon": prey},
+            ],
+        ),
+        "eating",
+    )
+    assert r["f"] == ["Columba livia", 3017] and r["fn"] == "Interaction->Preyed on"  # taxon wins
+    plant = {"name": "Rubus", "id": 5, "ancestor_ids": [48460, 47126]}
+    assert foodweb_obs.slim(obs(8, {"field_id": 1685, "taxon": plant}), "eating") is None
+    assert foodweb_obs.slim(obs(9, {"field_id": 8587, "taxon": prey}), "eating")["np"] == 1
+    assert "f" not in foodweb_obs.slim(obs(9, {"field_id": 8587, "taxon": prey}), "eating")
+    assert foodweb_obs.slim(obs(9, {"field_id": 8587, "taxon": prey}), "by")["f"][1] == 3017
+
+
 def test_counts_split_named_text_only_and_empty():
     rows = [
         {"f": ["a", 1], "c": 1, "q": "research"},
@@ -50,6 +71,7 @@ def test_counts_split_named_text_only_and_empty():
         "empty": 1,
         "with_comments": 1,
         "needs_id": 2,
+        "fields": {},
     }
     assert foodweb_obs.counts([])["obs"] == 0
 
@@ -204,3 +226,22 @@ def test_model_flagged_ids_are_fetched_in_batches_and_kept_as_model_records(
 def test_text_search_keeps_caught_and_prey_for_the_page_to_filter():
     words = {w for on, w in foodweb_obs.SEARCHES if on == "description"}
     assert {"eating", "feeding", "caught", "prey"} <= words
+
+
+def test_study_key_is_the_observers_named_animal_for_the_study_photos():
+    obs = [
+        {"id": 1, "t": ["Falco peregrinus", 4647, ""], "k": "eating", "f": ["Columba livia", 3017]}
+        | {"fn": "Interaction->Preyed on"},
+        {"id": 2, "t": ["Larus", 7, ""], "k": "eating", "x": "a fish"},
+    ]
+    assert foodweb_obs.study_key(obs, [2, 1, 3]) == [
+        {
+            "obs_id": 1,
+            "observed": "Falco peregrinus",
+            "field": "Interaction->Preyed on",
+            "globi": "preys on",
+            "taxon": "Columba livia",
+            "taxon_id": 3017,
+        }
+    ]
+    assert foodweb_obs.study_key([], [1]) == []

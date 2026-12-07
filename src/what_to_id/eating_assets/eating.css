@@ -79,6 +79,8 @@ dialog.zoom::backdrop{background:rgba(0,0,0,.8)}
 .cards .evl{color:var(--muted);font-size:12px;text-wrap:pretty}
 .cards .vlm{display:flex;align-items:center;gap:var(--s2);margin-top:0}
 .vbar{flex:none;width:48px;height:var(--s2);border-radius:6px;background:var(--line);overflow:hidden}.vbar i{display:block;height:100%;background:var(--first)}
+.flds{border-collapse:collapse;margin:var(--s3) 0;font-size:13px;max-width:100%}.flds caption{text-align:left;font-weight:600;padding-bottom:var(--s1)}
+.flds th,.flds td{text-align:left;padding:3px var(--s3) 3px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.flds .num{text-align:right;font-variant-numeric:tabular-nums;padding-right:0}.flds[hidden]{display:none}
 .cards .nophoto{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;background:var(--chip);color:var(--muted);font-size:12px}
 .mk{display:flex;flex-wrap:wrap;gap:var(--s1) 6px;margin:var(--s2) 0}
 .mk button,.which button,.cards .post{min-height:32px;padding:2px var(--s3);border:1px solid var(--line);border-radius:20px;background:var(--chip);cursor:pointer}

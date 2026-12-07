@@ -1,22 +1,26 @@
-"""BC observations with iNaturalist's Eating or Eaten by field, as the small static file the Eating
-page reads.
+"""BC observations of an animal with an iNaturalist observation field GloBI reads as feeding, as
+the small static file the Food web page reads.
 
     python -m what_to_id.foodweb_obs --out SITE_DIR/foodweb-obs.json
 
-Read-only: public GETs of /v1/observations with field:Eating or field:Eaten by in BC (place
-7085), no login. iNaturalist has no Eating annotation (controlled_terms lists none), only these
-fields. Eating (field 13) holds a taxon (the prey) or text; Eaten by (field 879) holds a taxon
-(the predator) or text. Each record keeps its own taxon, what the field names (f: [name, id] for
-a taxon, x: text), the comment count (their text is not kept), quality grade, date, place and
-photo: {"obs": [{id, t: [name, id, common], k: "eating"|"by", f, x, c, q, on, at, ph, np}], "n":
-{...}}. np is the photo count, from the same response.
+Read-only: public GETs of /v1/observations in BC (place 7085), one search per field of
+globi_trophic_fields.csv (GloBI's iNaturalist mapping, see scripts/globi_trophic_fields.py), no
+login. iNaturalist has no Eating annotation (controlled_terms lists none), only these fields. A
+field of kind eating holds a taxon (the prey) or text; one of kind by holds the predator. A
+record whose own taxon or field taxon is not an animal is left out (the page is about predators
+and prey). Each record keeps its own taxon, what the field names (f: [name, id] for a taxon, x:
+text, fn: the field's name), the comment count (their text is not kept), quality grade, date,
+place and photo: {"obs": [{id, t: [name, id, common], k: "eating"|"by", f, x, fn, c, q, on, at,
+ph, np}], "n": {...}, "globi": {field name: GloBI's term}}. np is the photo count.
 
 `--kind pollination` reads only field 3126, Interaction->Visited flower of (a taxon: the plant the
 observed animal visits), as k "visit" records in pollination-obs.json, for pollination.html.
 
 `--ids FILE` adds the observations of a vision model's run (CSV with an obs_id column, fetched by
 id, any place) as k "model" records: the observed taxon is the predator, no field, so the card
-asks for the prey like an empty Eating field.
+asks for the prey like an empty Eating field. Beside --out it writes foodweb-study-key.csv: for
+each of those observations whose observer named the other animal in a feeding field, the field,
+GloBI's term and the taxon, as the answer key the model and the annotators are scored against.
 
 `--metaweb FILE` also writes foodweb-text.json beside it: BC observations of a metaweb predator
 species (or of a predator's genus or family) whose description (words eating, eats, ate,
@@ -35,6 +39,7 @@ import json
 import re
 import sys
 import time
+from collections import Counter
 from datetime import date
 from pathlib import Path
 
@@ -50,6 +55,11 @@ FIELDS = {
         3126,
     ),  # a taxon: the plant the observed animal visits
 }
+# the feeding fields GloBI reads, most used first: id, name, kind (eating|by), ro (GloBI's term)
+TROPHIC = list(csv.DictReader((Path(__file__).parent / "globi_trophic_fields.csv").open()))
+KINDS = {int(f["id"]): f["kind"] for f in TROPHIC}
+ANIMALIA = 1
+KEY_FILE = "foodweb-study-key.csv"
 POLLINATION_FILE = "pollination-obs.json"
 PER_PAGE = 200
 TEXT = 80  # characters of a field's text kept
@@ -62,12 +72,23 @@ def _species(t: dict) -> str:
     return " ".join(n.split()[:2]) if t.get("rank") in ("subspecies", "variety", "form") else n
 
 
+def animal(t: dict) -> bool:
+    """False only for a taxon known to sit outside Animalia."""
+    return ANIMALIA in (t.get("ancestor_ids") or [ANIMALIA])
+
+
 def slim(o: dict, kind: str) -> dict | None:
-    """One observation as the file's record, or None when it has no taxon or photo."""
-    t, name = o.get("taxon"), FIELDS.get(kind, (None, None))[1]
+    """One observation as the file's record, or None when it has no taxon or photo, or (for a
+    feeding field) when it or the taxon its field names is not an animal."""
+    t, feeding = o.get("taxon"), kind in ("eating", "by")
     ph = (o.get("photos") or [{}])[0].get("url")
-    if not t or not ph:
+    if not t or not ph or (feeding and not animal(t)):
         return None
+    if feeding:  # any field of this kind; one that names a taxon wins over one with text
+        mine = [f for f in o.get("ofvs") or [] if KINDS.get(f.get("field_id")) == kind]
+        mine.sort(key=lambda f: not f.get("taxon"))
+    else:
+        mine = [f for f in o.get("ofvs") or [] if f.get("field_id") == FIELDS.get(kind, ("", 0))[1]]
     ll = [round(float(v), 4) for v in o["location"].split(",")] if o.get("location") else None
     r = {
         "id": o["id"],
@@ -81,25 +102,27 @@ def slim(o: dict, kind: str) -> dict | None:
         "ph": ph.replace("/square.", "/medium."),
         "np": len(o["photos"]),
     }
-    for f in o.get("ofvs") or []:
-        if f.get("field_id") != name:
-            continue
+    for f in mine[:1]:
         if f.get("taxon"):
+            if feeding and not animal(f["taxon"]):
+                return None
             r["f"] = [_species(f["taxon"]), f["taxon"]["id"]]
         elif str(f.get("value") or "").strip():
             r["x"] = str(f["value"]).strip()[:TEXT]
-        break
+        if feeding and f.get("name"):
+            r["fn"] = f["name"]
     return r
 
 
-def fetch(kind: str, pause: float = 1.0) -> list[dict]:
+def fetch(kind: str, pause: float = 1.0, name: str = "") -> list[dict]:
+    """The BC observations with one field: FIELDS[kind]'s, or the feeding field called `name`."""
     import requests
 
     out, page = [], 1
     while True:
         p = {
             "place_id": BC_PLACE_ID,
-            f"field:{FIELDS[kind][0]}": "",
+            f"field:{name or FIELDS[kind][0]}": "",
             "per_page": PER_PAGE,
             "page": page,
         }
@@ -114,6 +137,34 @@ def fetch(kind: str, pause: float = 1.0) -> list[dict]:
             return out
         page += 1
         time.sleep(pause)
+
+
+def fetch_all(pause: float = 1.0, fields: list[dict] = TROPHIC) -> list[dict]:
+    """Every feeding field's BC records, one per observation; a record that names a taxon wins."""
+    out: dict[int, dict] = {}
+    for f in fields:
+        for r in fetch(f["kind"], pause, f["name"]):
+            if r["id"] not in out or ("f" in r and "f" not in out[r["id"]]):
+                out[r["id"]] = r
+    return list(out.values())
+
+
+def study_key(obs: list[dict], ids: list[int]) -> list[dict]:
+    """The observer's own answer for the study observations whose feeding field names a taxon."""
+    ro = {f["name"]: f["ro"] for f in TROPHIC}
+    by = {o["id"]: o for o in obs if "f" in o}
+    return [
+        {
+            "obs_id": i,
+            "observed": by[i]["t"][0],
+            "field": by[i].get("fn", ""),
+            "globi": ro.get(by[i].get("fn"), ""),
+            "taxon": by[i]["f"][0],
+            "taxon_id": by[i]["f"][1],
+        }
+        for i in ids
+        if i in by
+    ]
 
 
 def fetch_ids(ids: list[int], pause: float = 1.0) -> list[dict]:
@@ -266,6 +317,7 @@ def counts(obs: list[dict]) -> dict:
         "empty": sum("f" not in o and "x" not in o for o in obs),
         "with_comments": sum(o["c"] > 0 for o in obs),
         "needs_id": sum(o["q"] == "needs_id" for o in obs),
+        "fields": dict(Counter(o["fn"] for o in obs if o.get("fn")).most_common()),
     }
 
 
@@ -286,16 +338,30 @@ def main(argv: list[str] | None = None) -> int:
         Path(a.out).write_text(json.dumps(doc, separators=(",", ":")))
         print(doc["n"], "->", a.out)
         return 0
-    obs = fetch("eating") + fetch("by")
+    obs = fetch_all()
     if a.ids:
+        ids = read_ids(a.ids)
+        key = study_key(obs, ids)
+        with open(Path(a.out).parent / KEY_FILE, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(key[0]) if key else ["obs_id"])
+            w.writeheader()
+            w.writerows(key)
+        # a study card asks about the observed animal as the predator: its record of kind by
+        # (the field names what ate it) gives way to the model's record
+        obs = [o for o in obs if not (o["k"] == "by" and o["id"] in set(ids))]
         seen = {o["id"] for o in obs}
-        obs += [o for o in fetch_ids(read_ids(a.ids)) if o["id"] not in seen]
+        obs += [o for o in fetch_ids(ids) if o["id"] not in seen]
     if not obs:
         print("no feeding observations read", file=sys.stderr)
         return 1
     with open(a.out, "w") as f:
         json.dump(
-            {"fetched": date.today().isoformat(), "n": counts(obs), "obs": obs},
+            {
+                "fetched": date.today().isoformat(),
+                "n": counts(obs),
+                "globi": {f["name"]: f["ro"] for f in TROPHIC},
+                "obs": obs,
+            },
             f,
             separators=(",", ":"),
         )

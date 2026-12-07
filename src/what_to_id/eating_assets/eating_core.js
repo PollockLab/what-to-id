@@ -12,7 +12,7 @@ function is(a,m){return !!a&&!!m&&(a===m||m.indexOf(' ')<0&&genus(a)===m);}
 function hit(a,m){return is(a,m)||within(a,m);}
 // x: a name asked about, which may be a clade, m: a metaweb name
 function cov(x,m){return is(x,m)||within(m,x);}
-var M=null,names=null,ids=null,tid=null,ALL=null,R={all:[],text:[]};
+var M=null,G={},names=null,ids=null,tid=null,ALL=null,R={all:[],text:[]};
 function pl(n,w){return n+' '+w+(n===1?'':'s');}
 // common name by Latin name (the metaweb's, then the observations'), and Latin name by taxon id
 function common(M,O){var c=new Map(Object.entries(M.common||{}));O.forEach(function(o){if(o.t[2])c.set(o.t[0],o.t[2]);});return c;}
@@ -57,13 +57,17 @@ function words(p){return p<0.6?'one record':p<0.8?'two records':'three or more r
 function plants(G){var m=MapGroups({groups:Object.keys(G||{})});if(!m.gmap)return G;var o={};
   m.groups.forEach(function(g){o[g]=g==='Plantae'?'Plants':G[g];});return o;}
 function init(metaweb,file,text){
-  metaweb.groups=plants(metaweb.groups);M=metaweb;PY.clear();PD.clear();var O=file.obs,T=(text&&text.obs)||[];R.all=O.map(roles);R.text=T.map(roles);names=common(M,O.concat(T));ids=idsOf(O.concat(T));tid=new Map();O.concat(T).forEach(function(o){tid.set(o.t[0],o.t[1]);if(o.f)tid.set(o.f[0],o.f[1]);});ALL=new Map();
+  metaweb.groups=plants(metaweb.groups);M=metaweb;G=file.globi||{};PY.clear();PD.clear();var O=file.obs,T=(text&&text.obs)||[];R.all=O.map(roles);R.text=T.map(roles);names=common(M,O.concat(T));ids=idsOf(O.concat(T));tid=new Map();O.concat(T).forEach(function(o){tid.set(o.t[0],o.t[1]);if(o.f)tid.set(o.f[0],o.f[1]);});ALL=new Map();
   M.pairs.forEach(function(x){ALL.set(x[0],1);ALL.set(x[1],1);});Object.keys(M.parent||{}).forEach(function(n){ALL.set(n,1);ALL.set(M.parent[n],1);});
   O.concat(T).forEach(function(o){ALL.set(o.t[0],1);if(o.f)ALL.set(o.f[0],1);});
 }
+// GloBI's term for an observation field by its name ('eats', 'preys on', 'eaten by'), '' when GloBI does not read the field
+function ro(fn){return G[fn]||'';}
+// the fields the records came from, most used first, as [[name, observations]]
+function fields(file){return Object.entries(file.n.fields||{});}
 // the page's "How this is made" note
-function how(file,text){return 'Pairs: '+M.source+'. '+M.rule+'. Photographed before: '+pl(file.n.obs,'observation')+' with the '+(file.field||'Eating or Eaten by')+' field (fetched '+file.fetched+'), '+file.n.named+' name a taxon in the field.'+
+function how(file,text){return 'Pairs: '+M.source+'. '+M.rule+'. Photographed before: '+pl(file.n.obs,'observation')+(file.field||!Object.keys(G).length?' with the '+(file.field||'Eating or Eaten by')+' field':' of an animal with one of the '+Object.keys(G).length+' observation fields GloBI reads as feeding')+' (fetched '+file.fetched+'), '+file.n.named+' name a taxon in the field.'+
   (text?' Searched for food: '+pl(text.n,'observation')+' of a metaweb predator whose description or tags say eating, eats, ate, feeding, prey or caught, or are tagged predation, eating or feeding. Comments cannot be searched through the iNaturalist API, so they are not read.':file.field?'':' The description and tag search was not available.');}
-return {init:init,taxonId:taxonId,add:add,el:el,pl:pl,label:label,find:find,hit:hit,cov:cov,within:within,inClass:inClass,open:open,p:p,seen:seen,preys:preys,preds:preds,words:words,how:how,
+return {init:init,taxonId:taxonId,add:add,el:el,pl:pl,label:label,find:find,hit:hit,cov:cov,within:within,inClass:inClass,open:open,p:p,seen:seen,preys:preys,preds:preds,words:words,how:how,ro:ro,fields:fields,
   R:R,M:function(){return M;},all:function(){return ALL;}};
 })();
