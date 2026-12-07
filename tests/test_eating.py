@@ -228,10 +228,10 @@ def test_text_search_keeps_caught_and_prey_for_the_page_to_filter():
     assert {"eating", "feeding", "caught", "prey"} <= words
 
 
-def test_study_key_is_the_observers_named_animal_for_the_study_photos():
+def test_study_key_is_the_field_named_animal_for_the_study_photos():
     obs = [
         {"id": 1, "t": ["Falco peregrinus", 4647, ""], "k": "eating", "f": ["Columba livia", 3017]}
-        | {"fn": "Interaction->Preyed on"},
+        | {"fn": "Interaction->Preyed on", "own": 0},
         {"id": 2, "t": ["Larus", 7, ""], "k": "eating", "x": "a fish"},
     ]
     assert foodweb_obs.study_key(obs, [2, 1, 3]) == [
@@ -242,6 +242,7 @@ def test_study_key_is_the_observers_named_animal_for_the_study_photos():
             "globi": "preys on",
             "taxon": "Columba livia",
             "taxon_id": 3017,
+            "by_observer": 0,
         }
     ]
     assert foodweb_obs.study_key([], [1]) == []
@@ -292,3 +293,10 @@ def test_fetch_all_keeps_the_record_that_names_the_prey(monkeypatch):
     for order in (["by", "eating"], ["eating", "by"]):
         got = foodweb_obs.fetch_all(0, [{"kind": k, "name": k} for k in order])
         assert [r["k"] for r in got] == ["eating"]
+
+
+def test_slim_marks_whether_the_observer_added_the_feeding_field():
+    prey = {"field_id": 13, "name": "Eating", "user_id": 7,
+            "taxon": {"name": "Lepus", "id": 6, "ancestor_ids": [1]}}  # fmt: skip
+    assert foodweb_obs.slim({**_obs([prey]), "user": {"id": 7}}, "eating")["own"] == 1
+    assert foodweb_obs.slim({**_obs([prey]), "user": {"id": 8}}, "eating")["own"] == 0

@@ -68,7 +68,7 @@ VISITS = [
 VISIT_IDS = {FIELDS["visit"][1], 498, 11442, 33}
 ANIMALIA = 1
 KEY_FILE = "foodweb-study-key.csv"
-KEY_COLUMNS = ["obs_id", "observed", "field", "globi", "taxon", "taxon_id"]
+KEY_COLUMNS = ["obs_id", "observed", "field", "globi", "taxon", "taxon_id", "by_observer"]
 POLLINATION_FILE = "pollination-obs.json"
 PER_PAGE = 200
 TEXT = 80  # characters of a field's text kept
@@ -117,6 +117,8 @@ def slim(o: dict, kind: str) -> dict | None:
             if feeding and not animal(f["taxon"]):
                 return None
             r["f"] = [_species(f["taxon"]), f["taxon"]["id"]]
+            if feeding:  # anyone may add a field to an observation: 1 when the observer did
+                r["own"] = int(f.get("user_id") == (o.get("user") or {}).get("id"))
         elif str(f.get("value") or "").strip():
             r["x"] = str(f["value"]).strip()[:TEXT]
         if feeding and f.get("name"):
@@ -164,7 +166,8 @@ def fetch_all(pause: float = 1.0, fields: list[dict] = TROPHIC) -> list[dict]:
 
 
 def study_key(obs: list[dict], ids: list[int]) -> list[dict]:
-    """The observer's own answer for the study observations whose feeding field names a taxon."""
+    """The taxon a feeding field names on each study observation that has one. by_observer is 0
+    when another iNaturalist user added the field, which is someone reading the same photo."""
     ro = {f["name"]: f["ro"] for f in TROPHIC}
     by = {o["id"]: o for o in obs if "f" in o}
     return [
@@ -175,6 +178,7 @@ def study_key(obs: list[dict], ids: list[int]) -> list[dict]:
             "globi": ro.get(by[i].get("fn"), ""),
             "taxon": by[i]["f"][0],
             "taxon_id": by[i]["f"][1],
+            "by_observer": by[i].get("own", ""),
         }
         for i in ids
         if i in by

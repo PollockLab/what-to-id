@@ -9,9 +9,9 @@ photo one annotator skipped is not a disagreement. Alpha is ``nan`` when every a
 value, because chance agreement is then undefined.
 
 `--key foodweb-study-key.csv` (written by foodweb_obs --ids) also scores each annotator against
-the observers: on the photos whose observer named the prey in a feeding field, the share answered
-eating, and among those the share whose prey has the observer's genus. The second is a lower
-bound, because an observer who named a family or a class matches no genus.
+the observers: on the photos where a feeding field names the prey, the share answered
+eating, and among those the share whose prey has the field's genus. The second is a lower
+bound, because a field that names a family or a class matches no genus.
 """
 
 from __future__ import annotations
@@ -93,7 +93,7 @@ def against_key(df: pd.DataFrame, key: pd.DataFrame) -> pd.DataFrame:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("exports", nargs="+", type=Path, help="one CSV export per annotator")
-    ap.add_argument("--key", type=Path, help="foodweb-study-key.csv: score against the observers")
+    ap.add_argument("--key", type=Path, help="foodweb-study-key.csv: score against the feeding fields")
     args = ap.parse_args(argv)
     names = [p.stem for p in args.exports]
     if len(set(names)) < len(names):
