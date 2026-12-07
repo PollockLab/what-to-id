@@ -38,6 +38,9 @@ return function(cfg){
   // Explore holds this page in a frame: the sign in leaves and comes back to the whole page. openbiodiversity.ca holds
   // it too, on another origin whose address the frame cannot read: back to its Identify view, by the referrer.
   function start(){
+    // iNaturalist returns to the redirect's site only, and the sign in is kept per site: a copy elsewhere (a preview) says so
+    var site=new URL(cfg.redirect);
+    if(site.origin!==location.origin){put(NOTE,'Sign in works on '+site.host+' only. This is a preview copy.');document.dispatchEvent(new Event('wtid-account'));return;}
     var verifier=random(),state=random(),top,ref=document.referrer;
     try{top=window.top.location.href;}catch(e){top=/^https:\/\/([\w-]+\.)*openbiodiversity\.ca\//.test(ref)?ref+'#identify':location.href;}
     put(FLOW,{verifier:verifier,state:state,back:top});
