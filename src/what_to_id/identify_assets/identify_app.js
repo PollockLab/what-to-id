@@ -8,6 +8,8 @@
 'use strict';
 var CFG=IDENTIFY_CONFIG,L=EmbeddingsLayout,Meta=AtlasSearchMeta,PER_SPECIES=3,LIMIT=12,STEPS=16,NO_LOOK=65535,NOTAX=65535,LS='wtid-identify-tab',IO=null,T=0,TK=0,AB=null,D=IdentifyDecode;
 var MAP=new URL(CFG.mapUrl,location.href).href,nf=I18N.nf,OBS='https://www.inaturalist.ca/observations/';
+// embedded only in the split page (same origin); framed by another site, as openbiodiversity.ca does, Identify stands alone
+var SPLIT=parent!==window&&(function(){try{return parent.location.origin===location.origin;}catch(e){return false;}})();
 // one record opens its own page at the ID form; iNat's Identify grid would need a click on the tile first
 function one(id){return OBS+id+'#comment-id-tabs';}
 var CARD=IdentifyCard({ref:function(n){return CMP?CMP.ref(n):Promise.resolve(null);}}),TAB=[],SUBK=[],NK=1,KIND=null,SUB=null,KF=0,KC=[],UF=null,UON=false,MINE=[],CMP=null,BT=false,ST=null,SK='',IN=IdentifyInat(CFG.oauth);
@@ -114,7 +116,7 @@ function title(i,lv){
   return box;
 }
 // A card tells the map which record it is on (hover and focus) and which was picked (click); links are left alone.
-function tell(type,id){if(parent!==window)parent.postMessage({type:type,id:id},location.origin);}
+function tell(type,id){if(SPLIT)parent.postMessage({type:type,id:id},location.origin);}
 // "+N more <name>" on the first card of a cut species: picks that species in the shared selection, all its records.
 function more_(i){
   var t=TAXA[P.tax[i]],nm=t[1]||t[0],b=el('button','sp','+'+nf.format(MORE.get(i))+' more '+nm);
@@ -125,7 +127,7 @@ function more_(i){
 function pick(picks){
   if(MF){S.picks=picks;TF=TX.filter(TAXA,picks);}
   else PEND=[sel(),picks.length?'taxa='+TX.write(picks):''].filter(Boolean).join('&');  // taken once the records load
-  if(parent===window)keep('taxa',TX.write(picks));  // embedded, the split page holds the address
+  if(!SPLIT)keep('taxa',TX.write(picks));  // embedded, the split page holds the address
   again();SYNC.send();
 }
 // i<0: a batch record the pool does not hold, its name filled in with its photo; old: the card drawn for it before, kept with its photo
@@ -336,7 +338,7 @@ function refresh(){
   status(nf.format(kept)+(VIEW?' in view':' records')+' · '+nf.format(lev)+' ');
   var why=el('a',null,'in a level');why.href='#about';why.onclick=function(e){e.preventDefault();$('about').open=true;$('about').scrollIntoView({block:'nearest'});};
   $('status').append(why,MORE.size?' · '+PER_SPECIES+' per species':'');
-  counts();if(WW)WW.sync();$('unpick').hidden=parent!==window||!S.picks.length;
+  counts();if(WW)WW.sync();$('unpick').hidden=SPLIT||!S.picks.length;
   if(!LV)LV=first();
   paint();
 }
@@ -384,7 +386,7 @@ function take(str,withArea){
 }
 // The address with the tokens drop() names replaced by add, standalone only: embedded, the split page holds it.
 function rewrite(drop,add){
-  if(parent===window)history.replaceState(null,'','#'+location.hash.slice(1).split('&').filter(function(x){return x&&!drop(x);}).concat(add).join('&'));
+  if(!SPLIT)history.replaceState(null,'','#'+location.hash.slice(1).split('&').filter(function(x){return x&&!drop(x);}).concat(add).join('&'));
 }
 // The bar or the User box changed S: its part of the address follows S, then the split view and the cards.
 function put(){
@@ -449,9 +451,9 @@ async function load(){
     bounds:function(){return {w:b[0],s:b[1],e:b[2],n:b[3]};}});
   CMP=IdentifyCompare({inat:IN,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain});
   MF=MapFilter(META);Object.assign(S,MF.read(new URLSearchParams()));  // the defaults, until the address is read
-  OX=IdentifyOnly({META:META,mf:MF,P:function(){return P;},taxa:function(){return TAXA;},range:function(){return R;},rewrite:rewrite,changed:refresh,embedded:parent!==window,get:function(f){return get(new URL(f,MAP));}});
+  OX=IdentifyOnly({META:META,mf:MF,P:function(){return P;},taxa:function(){return TAXA;},range:function(){return R;},rewrite:rewrite,changed:refresh,embedded:SPLIT,get:function(f){return get(new URL(f,MAP));}});
   BAR=IdentifyBar({rewrite:rewrite,S:S,META:META,mf:MF,nf:nf,taxa:function(){return TAXA;},P:function(){return P;},tf:function(){return TF;},mask:atLevel,all:kept,tab:function(){var l=CFG.levels.filter(function(x){return x[0]===LV;})[0];return {name:l?l[1]:'',has:function(i){return LV===6||(LV?LEVEL[i]===LV:LEVEL[i]>0);}};},changed:put,blocked:function(){return !!(AREA||VIEW||KEEPIDS||SUBIDS||PIDS||UF.active());},
-    where:where,get:function(u){return get(new URL(u,MAP));},map:MAP,key:key,user:function(){var u=IN.user();return u?u.login:IdentifyProgress.login();},signin:IN.on?function(){IN.start();}:null,leave:function(){if(BT)choose(LV);},embedded:parent!==window,
+    where:where,get:function(u){return get(new URL(u,MAP));},map:MAP,key:key,user:function(){var u=IN.user();return u?u.login:IdentifyProgress.login();},signin:IN.on?function(){IN.start();}:null,leave:function(){if(BT)choose(LV);},embedded:SPLIT,
     prio:{w:function(){return GP.weights();},gap:function(){return GP.tiers();},out:function(){return R&&R.outside();}}});
   RKF=function(){if(RK||rkp)return;LKF();Promise.all([rk(),lk()]).then(function(d){var ok=rank(d[0]);RKW=false;ok&&LV===3?redraw(true):(build(),counts());});};  // the count waits until the rank is read, not just fetched
   PCF=function(){if(RK||rkp||PC||pcp)return;if(!META.files.pct)return RKF();if(!ftp)LKF();pcp=file('pct').catch(function(){return null;});Promise.all([pcp,ftd]).then(function(d){if(!(PC=D.pct(d[0],KIND)))return RKF();return FT?0:(LKF(),lk());}).then(function(){if(PC){RKW=false;build();counts();}});};  // the count needs the percentiles, not the rank, so the rank waits for level 3
