@@ -380,9 +380,10 @@ def main(argv: list[str] | None = None) -> int:
                 w = csv.DictWriter(f, fieldnames=KEY_COLUMNS)
                 w.writeheader()
                 w.writerows(study_key(obs, ids))
-        # a study card asks about the observed animal as the predator: its record of kind by
-        # (the field names what ate it) gives way to the model's record
-        obs = [o for o in obs if not (o["k"] == "by" and o["id"] in set(ids))]
+        # a study card is blind and asks about the observed animal as the predator: its field
+        # records (they name the prey, or what ate it) give way to the model's record
+        study = set(ids)
+        obs = [o for o in obs if o["id"] not in study]
         seen = {o["id"] for o in obs}
         obs += [o for o in fetch_ids(ids) if o["id"] not in seen]
     if not obs:

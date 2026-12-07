@@ -329,7 +329,8 @@ def run_study(monkeypatch, tmp_path, *extra):
             | {"f": ["Columba livia", 3017], "fn": "Interaction->Preyed on", "own": 1}
         ],
     )
-    monkeypatch.setattr(foodweb_obs, "fetch_ids", lambda ids: [])
+    model = {"id": 1, "t": ["Falco peregrinus", 4647, ""], "k": "model", "c": 0, "q": "research"}
+    monkeypatch.setattr(foodweb_obs, "fetch_ids", lambda ids: [model])
     ids = tmp_path / "ids.csv"
     ids.write_text("obs_id\n1\n")
     site = tmp_path / "site"
@@ -340,6 +341,7 @@ def run_study(monkeypatch, tmp_path, *extra):
 def test_ids_without_key_writes_no_key_beside_out(monkeypatch, tmp_path):
     site, rc = run_study(monkeypatch, tmp_path)
     assert rc == 0 and [p.name for p in site.iterdir()] == ["o.json"]
+    assert "Columba" not in (site / "o.json").read_text()  # the page is not sent the prey
 
 
 def test_key_is_written_at_the_given_path(monkeypatch, tmp_path):
