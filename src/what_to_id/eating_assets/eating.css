@@ -16,13 +16,14 @@ button{font:inherit;color:var(--ink)}
 @media(min-width:720px){.flow{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"q m" "e e" "n n"}.st1{grid-area:q}.st2{grid-area:m}.st3{grid-area:e}.st4{grid-area:n}}
 @media(min-width:1180px){.flow{grid-template-columns:minmax(320px,1fr) minmax(440px,1.6fr) minmax(320px,1fr);grid-template-areas:"q e n" "m e n";grid-template-rows:auto 1fr}.st4{position:sticky;top:var(--s2)}}
 .seg{display:flex;margin:0 0 var(--s3)}
-.seg button{flex:1 1 0;min-height:32px;padding:2px var(--s2);background:var(--chip);border:1px solid var(--line);margin-left:-1px;cursor:pointer;white-space:nowrap}
+.seg a{display:flex;align-items:center;justify-content:center;color:var(--ink);text-decoration:none;flex:1 1 0;min-height:32px;padding:2px var(--s2);background:var(--chip);border:1px solid var(--line);margin-left:-1px;cursor:pointer;white-space:nowrap}
 #kind{max-width:24em}
 .pollen #export,.pollen #classes,.pollen .keys{display:none}
-.seg.cls{flex-wrap:wrap}.seg.cls button{flex:0 1 auto}
-.seg button:hover{border-color:var(--muted)}
-.seg button:first-child{border-radius:20px 0 0 20px;margin-left:0}.seg button:last-child{border-radius:0 20px 20px 0}
-.seg button[aria-checked=true]{background:var(--on);color:var(--onink);border-color:var(--on);position:relative}
+.seg.cls{flex-wrap:wrap}.seg.cls a{flex:0 1 auto}
+@media(max-width:480px){.seg.cls{gap:var(--s1)}.seg.cls a,.seg.cls a:first-child,.seg.cls a:last-child{border-radius:20px;margin-left:0}}
+.seg a[hidden]{display:none}@media(min-width:481px){.seg a:not(:has(~a:not([hidden]))){border-radius:0 20px 20px 0}}.seg a:hover{border-color:var(--muted)}
+.seg a:first-child{border-radius:20px 0 0 20px;margin-left:0}.seg a:last-child{border-radius:0 20px 20px 0}
+.seg a[aria-checked=true]{background:var(--on);color:var(--onink);border-color:var(--on);position:relative}
 .sent{font-size:17px;line-height:2;margin:var(--s2) 0 var(--s3)}
 .sent .cb{display:inline-block;vertical-align:middle}.sent .cb input{width:12em}
 .cb input{font:inherit;min-height:32px;padding:2px 28px 2px var(--s3);color:var(--ink);border:1px solid var(--line);border-radius:20px;text-overflow:ellipsis;
@@ -79,6 +80,8 @@ dialog.zoom::backdrop{background:rgba(0,0,0,.8)}
 .cards .evl{color:var(--muted);font-size:12px;text-wrap:pretty}
 .cards .vlm{display:flex;align-items:center;gap:var(--s2);margin-top:0}
 .vbar{flex:none;width:48px;height:var(--s2);border-radius:6px;background:var(--line);overflow:hidden}.vbar i{display:block;height:100%;background:var(--first)}
+.flds{border-collapse:collapse;margin:var(--s3) 0;font-size:13px;max-width:100%}.flds caption{text-align:left;font-weight:600;padding-bottom:var(--s1)}
+.flds th,.flds td{text-align:left;padding:3px var(--s3) 3px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.flds .num{text-align:right;font-variant-numeric:tabular-nums;padding-right:0}.flds[hidden]{display:none}
 .cards .nophoto{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;background:var(--chip);color:var(--muted);font-size:12px}
 .mk{display:flex;flex-wrap:wrap;gap:var(--s1) 6px;margin:var(--s2) 0}
 .mk button,.which button,.cards .post{min-height:32px;padding:2px var(--s3);border:1px solid var(--line);border-radius:20px;background:var(--chip);cursor:pointer}
@@ -111,6 +114,7 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 .cb{position:relative;max-width:100%}
 .cb input{width:15em;max-width:100%;box-sizing:border-box}
+.who[hidden]{display:none}.who{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}.who label{font-weight:600}.who input{font:inherit;min-height:32px;padding:2px var(--s3);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:20px;width:15em;max-width:100%;box-sizing:border-box}@media (pointer:coarse){.who input{min-height:44px}}
 .cbp{position:absolute;z-index:20;top:calc(100% + 4px);left:0;width:min(30em,calc(100vw - 24px));max-height:min(60vh,26em);overflow:auto;scroll-padding-top:30px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.14)}
 .cbp ul{list-style:none;margin:0;padding:2px 0}
 .cbh{display:flex;gap:8px;padding:5px 10px 3px 32px;font-size:11px;color:var(--muted);position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -146,10 +150,13 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 .study .st4{position:static}
 .study .cards{grid-template-columns:minmax(0,1fr)}
 .study .cards>li{flex-direction:row}.study .cards>li>figure{flex:1 1 55%;min-width:0}.study .cards>li>div{flex:1 1 45%;min-width:0}
-.study .cards img{aspect-ratio:auto;max-height:75vh;object-fit:contain}
+.flow.wait .cards:empty{min-height:100vh}body:not(.study) .flow.wait .st1{min-height:286px}.study .cards img{aspect-ratio:auto 4/3;max-height:75vh;object-fit:contain}
 .study .mk{flex-direction:column;align-items:stretch}.study .mk button{text-align:left}.study .mk kbd{margin-right:var(--s1)}
 @media(max-width:699px){.study .cards>li{flex-direction:column}.study .mk{flex-direction:row}}
-.study .keys{display:none}
+.study .keys,.back{display:none}.study .back{display:block}@media (pointer:coarse){.study .back{display:none}}
+.study #cand{position:sticky;top:0;z-index:2;margin:0;padding:var(--s2) 0;background:var(--bg)}.study #cand.err{padding:var(--s2) var(--s3)}.study .cards>li{scroll-margin-top:3.5rem}
+/* the study card clips what hangs out of it, so its prey list sits in the card's flow at every width */
+.study .cards .cbp{position:static;width:100%;box-shadow:none}
 /* the nav already names the page: the title stays for screen readers only */
 .study main>h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .study .slead{margin-top:var(--s2)}
@@ -165,6 +172,6 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 .study .which .ev,.study .which .cp,.study .which .cs,.study .sum{display:none}
 .study #draw{display:none}
 /* touch: every control on a card is at least 44px tall, as in the shared header */
-@media (pointer:coarse){.mk button,.which button,.cards .post,.which button.lnk,.cards button.lnk,.seg button,.chip,.btn,.hand .cp,.ph button{min-height:44px}.cb input{width:24px;height:24px}.mx td,.mx td button{width:44px;height:44px}}
+@media (pointer:coarse){.mk button,.which button,.cards .post,.which button.lnk,.cards button.lnk,.seg a,.chip,.btn,.hand .cp,.ph button,.cb input,.about summary,dialog.zoom button{min-height:44px}.cards a.open{display:inline-flex;align-items:center;min-height:44px}.cards a.open[hidden]{display:none}dialog.zoom button{min-width:44px}.cards .wshare{min-width:44px;min-height:44px}.ph button{min-width:44px}.ph .pv+.pv{left:60px}.mx td,.mx td button{width:44px;height:44px}}
 /* phone: the prey list sits in the card's flow at full width instead of hanging off its right edge */
 @media(max-width:480px){.cards .pk,.cards .cb{padding-left:0;padding-right:0}.cards .cbp{position:static;width:100%;box-shadow:none}}

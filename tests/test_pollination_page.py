@@ -78,7 +78,7 @@ def test_the_pollination_page_asks_about_visits_and_leaves_the_cards_out(browser
     page.wait_for_selector("#mx td button", state="attached")
     assert page.locator("h1").inner_text() == "Pollination in BC"
     assert page.inner_text("#sent") == "What evidence is there for the pollination web?"
-    assert [b.inner_text() for b in page.locator("#modes button").all()][1] == "X visits"
+    assert [b.inner_text() for b in page.locator("#modes a").all()][1] == "X visits"
     assert not page.is_visible("#classes") and not page.is_visible("#export")
     assert page.is_visible("#mx") and page.is_visible("#net")
     assert page.locator("#net line.e.before").count() == 1

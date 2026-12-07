@@ -3,6 +3,8 @@ stand-in metaweb with its implausibility rule. iNaturalist is not called."""
 
 import json
 
+import pytest
+
 from what_to_id import foodweb_obs, metaweb
 
 from .foodweb_page import META
@@ -37,6 +39,27 @@ def test_slim_keeps_the_named_prey_or_the_text_and_drops_what_cannot_show():
     assert foodweb_obs.slim({**obs(5), "taxon": None}, "eating") is None
 
 
+def test_slim_reads_any_field_globi_maps_and_drops_what_is_not_an_animal():
+    prey = {"name": "Columba livia", "id": 3017, "ancestor_ids": [48460, 1, 2]}
+    r = foodweb_obs.slim(
+        obs(
+            7,
+            {"field_id": 3134, "name": "Interaction->Preyed on", "taxon": prey},
+            ofvs=[
+                {"field_id": 13, "name": "Eating", "value": "a pigeon"},
+                {"field_id": 3134, "name": "Interaction->Preyed on", "taxon": prey},
+            ],
+        ),
+        "eating",
+    )
+    assert r["f"] == ["Columba livia", 3017] and r["fn"] == "Interaction->Preyed on"  # taxon wins
+    plant = {"name": "Rubus", "id": 5, "ancestor_ids": [48460, 47126]}
+    assert foodweb_obs.slim(obs(8, {"field_id": 1685, "taxon": plant}), "eating") is None
+    assert foodweb_obs.slim(obs(9, {"field_id": 8587, "taxon": prey}), "eating")["np"] == 1
+    assert "f" not in foodweb_obs.slim(obs(9, {"field_id": 8587, "taxon": prey}), "eating")
+    assert foodweb_obs.slim(obs(9, {"field_id": 8587, "taxon": prey}), "by")["f"][1] == 3017
+
+
 def test_counts_split_named_text_only_and_empty():
     rows = [
         {"f": ["a", 1], "c": 1, "q": "research"},
@@ -50,6 +73,7 @@ def test_counts_split_named_text_only_and_empty():
         "empty": 1,
         "with_comments": 1,
         "needs_id": 2,
+        "fields": {},
     }
     assert foodweb_obs.counts([])["obs"] == 0
 
@@ -204,3 +228,132 @@ def test_model_flagged_ids_are_fetched_in_batches_and_kept_as_model_records(
 def test_text_search_keeps_caught_and_prey_for_the_page_to_filter():
     words = {w for on, w in foodweb_obs.SEARCHES if on == "description"}
     assert {"eating", "feeding", "caught", "prey"} <= words
+
+
+def test_study_key_is_the_field_named_animal_for_the_study_photos():
+    obs = [
+        {"id": 1, "t": ["Falco peregrinus", 4647, ""], "k": "eating", "f": ["Columba livia", 3017]}
+        | {"fn": "Interaction->Preyed on", "own": 0},
+        {"id": 2, "t": ["Larus", 7, ""], "k": "eating", "x": "a fish"},
+    ]
+    assert foodweb_obs.study_key(obs, [2, 1, 3]) == [
+        {
+            "obs_id": 1,
+            "observed": "Falco peregrinus",
+            "field": "Interaction->Preyed on",
+            "globi": "preys on",
+            "taxon": "Columba livia",
+            "taxon_id": 3017,
+            "by_observer": 0,
+        }
+    ]
+    assert foodweb_obs.study_key([], [1]) == []
+
+
+def test_slim_reads_a_flower_visit_from_any_of_the_visit_fields():
+    plant = {"name": "Trifolium repens", "id": 5, "ancestor_ids": [48460, 47126]}
+    for fid in (3126, 498):
+        r = foodweb_obs.slim(obs(12, {"field_id": fid, "taxon": plant}), "visit")
+        assert r["f"] == ["Trifolium repens", 5] and r["k"] == "visit"
+    assert "f" not in foodweb_obs.slim(obs(12, {"field_id": 7807, "taxon": plant}), "visit")
+
+
+def test_metaweb_source_says_how_many_records_are_inaturalist_observations():
+    web = {"eats": {"Owl": [["Robin", 3]]}, "n": 3, "inat": 2}
+    assert metaweb.build(web)["source"].endswith(
+        "; 2 of its 3 records are iNaturalist observations"
+    )
+    assert metaweb.build({"eats": {}})["source"] == "GloBI, British Columbia (stand-in)"
+
+
+def _obs(ofvs):
+    return {"id": 1, "taxon": {"name": "Bubo virginianus", "id": 2, "ancestor_ids": [1]},
+            "photos": [{"url": "x/square.jpg"}], "ofvs": ofvs}  # fmt: skip
+
+
+def test_slim_reads_the_animal_field_when_another_of_its_kind_names_a_plant():
+    plant = {
+        "field_id": 4935,
+        "name": "p",
+        "taxon": {"name": "Salix", "id": 5, "ancestor_ids": [47126]},
+    }
+    prey = {
+        "field_id": 13,
+        "name": "Eating",
+        "taxon": {"name": "Lepus", "id": 6, "ancestor_ids": [1]},
+    }
+    assert foodweb_obs.slim(_obs([plant, prey]), "eating")["f"] == ["Lepus", 6]
+    assert foodweb_obs.slim(_obs([plant]), "eating") is None
+
+
+def test_fetch_all_keeps_the_record_that_names_the_prey(monkeypatch):
+    recs = {
+        "by": {"id": 1, "k": "by", "f": ["Owl", 2]},
+        "eating": {"id": 1, "k": "eating", "f": ["Hare", 3]},
+    }
+    monkeypatch.setattr(foodweb_obs, "fetch", lambda kind, pause, name: [recs[kind]])
+    for order in (["by", "eating"], ["eating", "by"]):
+        got = foodweb_obs.fetch_all(0, [{"kind": k, "name": k} for k in order])
+        assert [r["k"] for r in got] == ["eating"]
+
+
+def test_slim_marks_whether_the_observer_added_the_feeding_field():
+    prey = {"field_id": 13, "name": "Eating", "user_id": 7,
+            "taxon": {"name": "Lepus", "id": 6, "ancestor_ids": [1]}}  # fmt: skip
+    assert foodweb_obs.slim({**_obs([prey]), "user": {"id": 7}}, "eating")["own"] == 1
+    assert foodweb_obs.slim({**_obs([prey]), "user": {"id": 8}}, "eating")["own"] == 0
+
+
+def test_a_rate_limit_reply_is_waited_out_and_asked_again(monkeypatch):
+    import requests
+
+    class R:
+        def __init__(self, code):
+            self.status_code = code
+
+        def raise_for_status(self):
+            assert self.status_code == 200
+
+    replies, waits = [R(429), R(200)], []
+    monkeypatch.setattr(requests, "get", lambda *a, **k: replies.pop(0))
+    monkeypatch.setattr(foodweb_obs.time, "sleep", waits.append)
+    assert foodweb_obs._get({}).status_code == 200 and waits == [10]
+
+
+def run_study(monkeypatch, tmp_path, *extra):
+    monkeypatch.setattr(
+        foodweb_obs,
+        "fetch_all",
+        lambda fields=None: [
+            {"id": 1, "t": ["Falco peregrinus", 4647, ""], "k": "eating", "c": 0, "q": "research"}
+            | {"f": ["Columba livia", 3017], "fn": "Interaction->Preyed on", "own": 1}
+        ],
+    )
+    model = {"id": 1, "t": ["Falco peregrinus", 4647, ""], "k": "model", "c": 0, "q": "research"}
+    monkeypatch.setattr(foodweb_obs, "fetch_ids", lambda ids: [model])
+    ids = tmp_path / "ids.csv"
+    ids.write_text("obs_id\n1\n")
+    site = tmp_path / "site"
+    site.mkdir()
+    return site, foodweb_obs.main(["--out", str(site / "o.json"), "--ids", str(ids), *extra])
+
+
+def test_ids_without_key_writes_no_key_beside_out(monkeypatch, tmp_path):
+    site, rc = run_study(monkeypatch, tmp_path)
+    assert rc == 0 and [p.name for p in site.iterdir()] == ["o.json"]
+    assert "Columba" not in (site / "o.json").read_text()  # the page is not sent the prey
+
+
+def test_key_is_written_at_the_given_path(monkeypatch, tmp_path):
+    key = tmp_path / "k.csv"
+    site, rc = run_study(monkeypatch, tmp_path, "--key", str(key))
+    assert rc == 0 and [p.name for p in site.iterdir()] == ["o.json"]
+    assert (
+        "1,Falco peregrinus,Interaction->Preyed on,preys on,Columba livia,3017,1" in key.read_text()
+    )
+
+
+def test_key_without_ids_is_an_error(tmp_path, capsys):
+    with pytest.raises(SystemExit):
+        foodweb_obs.main(["--out", str(tmp_path / "o.json"), "--key", str(tmp_path / "k.csv")])
+    assert "--key needs --ids" in capsys.readouterr().err

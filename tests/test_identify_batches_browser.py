@@ -440,3 +440,12 @@ def test_names_stay_hidden_until_asked_for_and_agree_waits_too(browser, keyed_si
     page.wait_for_selector("#grid .card .ph img")
     assert page.get_attribute("#grid .card .ph img", "alt") == "Photo of this record"
     assert page.is_checked("#blind") and not page.is_visible("#grid .card .title")
+
+
+def test_a_copy_on_another_site_does_not_send_the_viewer_away_to_sign_in(browser, keyed_site):
+    page = open_batches(browser, keyed_site, hash_="")
+    here = page.url
+    page.click("#acct button")
+    page.wait_for_selector("#acct .acctn")
+    said = "Sign in works on id.openbiodiversity.ca only. This is a preview copy."
+    assert page.inner_text("#acct .acctn") == said and page.url == here and page.errors == []

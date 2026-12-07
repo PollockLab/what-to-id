@@ -1,0 +1,50 @@
+id,name,kind,ro,uses
+4935,Nectar / Pollen delivering plant,eating,eats,215749
+3134,Interaction->Preyed on,eating,preys on,52773
+13,Eating,eating,eats,47128
+1685,Feeding on,eating,eats,46951
+3133,Interaction->Preyed upon by,by,preyed on by,18609
+3136,Interaction->Herbivore of,eating,eats,13105
+7026,Preying on,eating,preys on,12673
+8587,Predator taxon,by,preyed on by,11662
+8548,互動關係->什麼生物吃這植物的果實/種子？,eating,eats,10758
+3011,Predating,eating,preys on,7256
+879,Eaten by,by,eaten by,6479
+3146,Interaction->Scavenged carcass of,eating,eats,4260
+8586,Prey taxon,eating,preys on,2991
+3135,Interaction->Herbivory by,by,eaten by,2763
+2976,Depredando,eating,preys on,2519
+3128,Interaction->Ate fruit of,eating,eats,1936
+10110,Associated Larder Species,by,is killed by,1713
+5226,predator of odonate,by,preyed on by,1459
+8644,互動關係->吃什麼植物的果實/種子,eating,eats,1450
+3145,Interaction->Carcass scavenged by,by,eaten by,1122
+10360,Molluscan Mycophagy Associated Species,eating,eats,1115
+3525,Prey ID,eating,preys on,1000
+2294,Food Source,eating,eats,860
+7478,Observed Species Association: Predated by,by,preyed on by,783
+3127,Interaction->Fruit eaten by,by,eaten by,713
+1542,Hunted by,by,preyed on by,585
+1543,Hunting,eating,preys on,504
+5396,Observed Species Association: Predating,eating,preys on,490
+8746,互動關係->正在吃什麼生物,eating,eats,340
+3131,Interaction->Ate seed of,eating,eats,216
+3456,Depredado por:,by,preyed on by,184
+8409,Interaction->fungivore of,eating,eats,150
+8567,食草,eating,eats,134
+5410,eats,eating,eats,122
+4994,Food 1:,eating,eats,113
+3935,Other Prey Species,eating,preys on,106
+3132,Interaction->Seed eaten by,by,eaten by,48
+2924,Name of predator species,by,preyed on by,45
+4952,Observed Species Association: Food,eating,eats,38
+8410,Interaction->fungivory by,by,eaten by,37
+7205,Observed Species Association: Scavenging,eating,eats,26
+3144,Interaction->Decomposed by,by,eaten by,24
+3319,Kleptoparasite Forage,eating,eats,18
+9674,found in gut of,by,eaten by,17
+6230,Es planta anfitriona de,eating,eats,14
+4995,Food 2:,eating,eats,6
+3956,Fungivore of,eating,eats,4
+5241,Maggot Food Source,eating,eats,4
+343,Mariposas que alimenta,eating,eats,3
