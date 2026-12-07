@@ -219,6 +219,18 @@ def test_a_study_card_shows_the_photo_beside_the_answers_and_stacks_on_a_phone(
     assert mk["y"] > ph["y"] + ph["height"] - 1
 
 
+def test_the_prey_box_keeps_its_width_on_a_touch_screen(browser, tmp_path, monkeypatch):
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"1": {"p": 0.99, "prey": []}}})
+    ctx = browser.new_context(has_touch=True, viewport={"width": 390, "height": 800})
+    page = ctx.new_page()
+    page.route("https://script.google.com/**", lambda r: r.abort())
+    page.goto(next(build_site(tmp_path)) + HASH)
+    page.wait_for_selector("#cards li")
+    page.keyboard.press("4")
+    assert page.locator("#cards li .cb input").first.bounding_box()["width"] > 150
+    ctx.close()
+
+
 def test_a_class_with_no_study_photos_names_the_filter_not_a_finish(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
     page.locator("#classes button", has_text="Insects").click()

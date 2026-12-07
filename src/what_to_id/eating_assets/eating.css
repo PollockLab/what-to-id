@@ -169,6 +169,6 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 .study .which .ev,.study .which .cp,.study .which .cs,.study .sum{display:none}
 .study #draw{display:none}
 /* touch: every control on a card is at least 44px tall, as in the shared header */
-@media (pointer:coarse){.mk button,.which button,.cards .post,.which button.lnk,.cards button.lnk,.seg button,.chip,.btn,.hand .cp,.ph button{min-height:44px}.cb input{width:24px;height:24px}.mx td,.mx td button{width:44px;height:44px}}
+@media (pointer:coarse){.mk button,.which button,.cards .post,.which button.lnk,.cards button.lnk,.seg button,.chip,.btn,.hand .cp,.ph button{min-height:44px}.mx td,.mx td button{width:44px;height:44px}}
 /* phone: the prey list sits in the card's flow at full width instead of hanging off its right edge */
 @media(max-width:480px){.cards .pk,.cards .cb{padding-left:0;padding-right:0}.cards .cbp{position:static;width:100%;box-shadow:none}}
