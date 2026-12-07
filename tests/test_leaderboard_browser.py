@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from what_to_id import page_leaderboard
+from what_to_id import page_identify, page_leaderboard
 
 from . import foodweb_page
 from . import test_embeddings_browser as eb
@@ -536,3 +536,14 @@ def test_a_looked_up_row_below_the_board_stays_in_view_until_opened(browser, sit
         "document.querySelector('#foot tr.hit').getBoundingClientRect().top < innerHeight"
     )
     page.close()
+
+
+def test_a_named_project_is_linked_and_no_project_adds_nothing(monkeypatch):
+    assert (
+        'id="via"' not in page_leaderboard.render()
+        and "__PROJECT__" not in page_leaderboard.render()
+    )
+    monkeypatch.setattr(page_identify, "INAT_PROJECT", {"id": "via", "title": "IDs <from> here"})
+    html = page_leaderboard.render()
+    assert 'href="https://www.inaturalist.org/projects/via"' in html
+    assert ">IDs &lt;from&gt; here</a> on iNaturalist." in html
