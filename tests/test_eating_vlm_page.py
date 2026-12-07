@@ -292,6 +292,18 @@ def test_the_model_study_is_served_in_a_fixed_order_that_hides_the_models_score(
     assert drawn + page.evaluate("FoodLoop.left()") == first[1:]
 
 
+def test_a_clicked_answer_moves_on_so_the_next_key_answers_the_next_photo(
+    browser, tmp_path, monkeypatch
+):
+    page = _served(browser, tmp_path, monkeypatch)[2]
+    page.locator("#cards li.cur .mk button", has_text="Not eating").click()
+    assert page.locator("#cards li.cur.done").count() == 0
+    page.keyboard.press("3")
+    labels = [r.split(",")[-3] for r in page.evaluate("FoodLoop.csv()").strip().split("\n")[1:]]
+    assert sorted(labels) == ['"cannot_tell"', '"not_eating"', '"not_eating"']
+    assert page.errors == []
+
+
 def test_a_class_filter_counts_the_shown_photos_as_left_to_answer(browser, tmp_path, monkeypatch):
     page = _served(browser, tmp_path, monkeypatch)[2]
     page.locator("#classes button", has_text="Birds").click()

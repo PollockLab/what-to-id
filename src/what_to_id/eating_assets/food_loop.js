@@ -403,7 +403,8 @@ function card(c){
   // a needs-ID observation's own taxon, to agree with; a study card is blind, so none there
   var me=IN&&IN.on&&IN.user(),ag=!sd&&o.q==='needs_id'&&o.t&&o.t[1]?(me?post('Agree: '+E.label(o.t[0]),o.id,+o.t[1],'Agree with '+E.label(o.t[0])+' on iNaturalist'):null):null;
   d.append(E.el('p','ask'),b,w,E.el('p','res'),E.el('p','sum evl'),hd);if(ag)d.append(ag);if(me&&!sd)d.append(IN.picker(o.id));d.append(go,sh);li.append(f,d);
-  li.onclick=function(){if(cur!==deck.indexOf(c))focus(deck.indexOf(c));};
+  // an answer button moves on by itself: taking the card back here made the next key overwrite the answer just given
+  li.onclick=function(e){if(!e.target.closest('.mk,.which')&&cur!==deck.indexOf(c))focus(deck.indexOf(c));};
   status(c);return li;
 }
 function draw(auto){
