@@ -51,7 +51,8 @@ def browser():
         api = pytest.importorskip("playwright.sync_api")
     with api.sync_playwright() as pw:
         try:
-            instance = pw.chromium.launch()
+            # no test reaches the food web study's real Sheet, stubbed or not
+            instance = pw.chromium.launch(args=["--host-rules=MAP script.google.com 0.0.0.0"])
         except Exception as error:
             if required:
                 pytest.fail(f"Required Chromium unavailable: {error}")

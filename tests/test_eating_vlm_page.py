@@ -6,7 +6,7 @@ import pytest
 
 from . import foodweb_page
 from . import test_embeddings_browser as eb
-from .foodweb_page import build_site, open_page, sheet
+from .foodweb_page import build_site, open_page
 
 browser = eb.browser
 HASH = "#q=eats&x=Strix varia"
@@ -145,16 +145,13 @@ def test_a_study_answer_posts_its_row_to_the_sheet_and_the_card_says_sent(
 
 def test_an_unsent_answer_says_so_and_is_sent_on_the_next_visit(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
-    page.unroute("https://script.google.com/**")
-    page.route("https://script.google.com/**", lambda r: r.abort())
+    page.down = True
     page.keyboard.press("2")
-    page.wait_for_function(
-        "document.querySelector('#cards li .sum').textContent.includes('Not sent yet')"
-    )
+    # the status line, not the card's own line: that one can say so before the post has failed
+    page.wait_for_function("document.querySelector('#cand').textContent.includes('not sent yet')")
     late = "1 answer not sent yet. Kept in this browser and sent again later."
     assert page.inner_text("#cand").endswith(late)  # the card's own line is hidden in the study
-    page.unroute("https://script.google.com/**")
-    page.route("https://script.google.com/**", lambda r: sheet(page, r))
+    page.down = False
     page.reload()
     page.wait_for_function("!JSON.parse(localStorage.getItem('wtid-loop')).ann[1].out")
     assert "not sent" not in page.inner_text("#cand")
@@ -164,12 +161,10 @@ def test_an_unsent_answer_says_so_and_is_sent_on_the_next_visit(browser, tmp_pat
 
 def test_an_answer_that_gets_through_takes_the_unsent_ones_with_it(browser, tmp_path, monkeypatch):
     page = _served(browser, tmp_path, monkeypatch)[2]  # one answer sent
-    page.unroute("https://script.google.com/**")
-    page.route("https://script.google.com/**", lambda r: r.abort())
+    page.down = True
     page.keyboard.press("3")
     page.wait_for_function("document.querySelector('#cand').textContent.includes('1 answer not')")
-    page.unroute("https://script.google.com/**")
-    page.route("https://script.google.com/**", lambda r: sheet(page, r))
+    page.down = False
     page.keyboard.press("6")
     page.wait_for_function("!document.querySelector('#cand').textContent.includes('not sent')")
     page.wait_for_function(
