@@ -22,7 +22,7 @@
 .cpstrip{display:flex;gap:4px;overflow-x:auto;margin-top:6px;scrollbar-color:var(--line) transparent}
 .cpthumb{padding:0;border:2px solid transparent;border-radius:6px;background:none;cursor:pointer;width:52px;height:52px;flex:none}
 .cpthumb[aria-pressed=true]{border-color:var(--on)}.cpthumb img{width:100%;height:100%;object-fit:cover;display:block;border-radius:6px}
-.cpwhen{display:block;font-size:12px;min-height:24px;line-height:24px;margin-top:2px}
+.cpwhen,.cplike{display:block;font-size:12px;min-height:24px;line-height:24px;margin-top:2px}
 #cpdet{margin-top:4px}
 /* the candidates */
 #cprefs{display:flex;flex-direction:column;gap:6px}

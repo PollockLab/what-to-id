@@ -272,6 +272,9 @@ def test_the_panel_asks_for_its_observation_when_the_cards_have_not_got_it(brows
     page.locator("#grid .card .title").first.click()
     page.wait_for_selector("#cpobs .cpbig")
     assert "Vancouver" in page.inner_text("#cpobs .cpwhen")
+    like = page.locator("#cpobs .cplike")
+    assert like.inner_text() == "More like this"
+    assert like.get_attribute("href").startswith("search.html#id=1")
     assert page.errors == []
 
 
