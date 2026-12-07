@@ -49,3 +49,19 @@ def test_two_files_with_one_name_are_refused(tmp_path):
     p = export(tmp_path, "a", [(1, "yes", "")])
     with pytest.raises(SystemExit):
         ea.main([str(p), str(p)])
+
+
+def test_against_key_scores_each_annotator_on_the_observers_named_prey(tmp_path):
+    import pandas as pd
+
+    key = pd.DataFrame(
+        [("1", "preys on", "Columba livia"), ("2", "eats", "Aves"), ("3", "eaten by", "Buteo")],
+        columns=["obs_id", "globi", "taxon"],
+    )
+    a = export(tmp_path, "a", [(1, "yes", "Columba"), (2, "yes", "Turdus"), (3, "yes", "Buteo")])
+    b = export(tmp_path, "b", [(1, "no", ""), (4, "yes", "Mus")])
+    out = ea.against_key(ea.read_exports([a, b]), key).set_index("annotator")
+    assert out.loc["a"].tolist() == [2, 1.0, 0.5]  # photo 3's field names the predator: not scored
+    assert out.loc["b", "photos"] == 1 and out.loc["b", "eating"] == 0.0
+    assert math.isnan(out.loc["b", "same_genus"])
+    assert ea.against_key(ea.read_exports([]), key).empty
