@@ -121,7 +121,7 @@ def render(data_url: str = "", kind: str = "predation", toggle: bool = False) ->
         search = "\n".join(p.read_text() for p in [*SEARCH_SCRIPTS, ASSETS / "food_search.js"])
     # Identify's iNaturalist app: its redirect page (identify.html) finishes the sign in and
     # returns to the page that started it, so the cards can post IDs
-    cfg["oauth"] = {"client": page_identify.INAT_CLIENT_ID, "redirect": page_identify.INAT_REDIRECT}
+    cfg["oauth"] = page_identify.oauth()
     inat = (page_identify.ASSETS / "identify_inat.js").read_text()
     if toggle:
         cfg["page"] = POLLINATION_NAME if kind == "pollination" else PAGE_NAME

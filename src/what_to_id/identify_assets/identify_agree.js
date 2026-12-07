@@ -12,6 +12,8 @@ return function(ctx){
   // any post or withdrawal on the page (a card, the panel, the Add ID box): its buttons and the study trace follow
   document.addEventListener('wtid-posted',function(e){var d=e.detail;mark(d.obs+':'+d.taxon,d.on?'Posted':'',d.on);
     if(d.on){IdentifyStudy.posted(d.obs,d.taxon,IN.user());ctx.track('post');}else IdentifyStudy.withdrawn(d.obs,d.taxon);});
+  // how often the project takes an identified observation, and how often its observer's settings refuse
+  document.addEventListener('wtid-project',function(e){ctx.track(e.detail.on?'project-added':'project-refused');});
   function acts(li,t,o){
     var id=+li.dataset.id,pr=li.dataset.i&&ctx.pair(+li.dataset.i),row=el('div','acts'),TAXA=ctx.taxa();
     function act(text,taxon,label){

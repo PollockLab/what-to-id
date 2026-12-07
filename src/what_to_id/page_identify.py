@@ -73,6 +73,17 @@ GOATCOUNTER_SRI = "sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugb
 # Identify links. The app's redirect URI must be INAT_REDIRECT exactly.
 INAT_CLIENT_ID = "12y4atxyYsJTjY6ZN3K6Q0zDC81Wc5V4Si37A6NHX7w"
 INAT_REDIRECT = "https://id.openbiodiversity.ca/identify.html"
+# The iNaturalist Traditional Project that collects every observation identified from these
+# pages: {"id": its number or slug, "title": its name}. Empty, nothing is added. The project
+# must let any user add observations (not curators only).
+INAT_PROJECT: dict = {}
+
+
+def oauth() -> dict:
+    """The sign-in config of every page that posts IDs (read at build, so tests can patch it)."""
+    return {"client": INAT_CLIENT_ID, "redirect": INAT_REDIRECT, "project": INAT_PROJECT}
+
+
 SCRIPTS = {
     "__IDENTIFY_FR__": ASSETS / "identify_fr.js",
     "__IDENTIFY_I18N__": ASSETS / "identify_i18n.js",
@@ -205,7 +216,7 @@ def render(
                 "kinds": KINDS,
                 "first": first,
                 "study": study and urljoin(map_url, study),
-                "oauth": {"client": INAT_CLIENT_ID, "redirect": INAT_REDIRECT},
+                "oauth": oauth(),
                 "snap": snap or [],
             }
         ).replace("<", "\\u003c"),
