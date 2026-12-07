@@ -307,7 +307,7 @@ function status(c){
   if(y){var by=c.r.o.k==='by',n=E.label(by?a.pred:a.prey),f=by?'Eaten by':'Eating';h.dataset.name=n;
     h.querySelector('a').textContent='Add '+f+' = '+n+' on iNaturalist';h.querySelector('.hint').textContent='On the observation, open Observation fields, pick '+f+', enter '+(by?'the predator':'the prey')+'. GloBI reads that field as “'+(by?'eaten by':'eats')+'”, so the pair joins the open record.';h.querySelector('.cp').textContent='Copy';
     // the field already names the confirmed pair: nothing to add, say where it is recorded
-    var o=c.r.o,has=!!o.fn&&!!o.f&&o.f[0]===(by?a.pred:a.prey);h.querySelector('.cp').hidden=has;
+    var o=c.r.o,has=!study(c)&&!!o.fn&&!!o.f&&o.f[0]===(by?a.pred:a.prey);h.querySelector('.cp').hidden=has;
     if(has){h.querySelector('a').textContent='Recorded on iNaturalist: '+o.fn+' = '+n;h.querySelector('.hint').textContent=E.ro(o.fn)?'GloBI reads this field as “'+E.ro(o.fn)+'”. Nothing to add.':'Nothing to add.';}}
 }
 function next(){for(var k=1;k<=deck.length;k++){var i=(cur+k)%deck.length;if(!S.ann[deck[i].r.o.id]){focus(i);return;}}draw();}

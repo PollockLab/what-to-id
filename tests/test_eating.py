@@ -261,3 +261,34 @@ def test_metaweb_source_says_how_many_records_are_inaturalist_observations():
         "; 2 of its 3 records are iNaturalist observations"
     )
     assert metaweb.build({"eats": {}})["source"] == "GloBI, British Columbia (stand-in)"
+
+
+def _obs(ofvs):
+    return {"id": 1, "taxon": {"name": "Bubo virginianus", "id": 2, "ancestor_ids": [1]},
+            "photos": [{"url": "x/square.jpg"}], "ofvs": ofvs}  # fmt: skip
+
+
+def test_slim_reads_the_animal_field_when_another_of_its_kind_names_a_plant():
+    plant = {
+        "field_id": 4935,
+        "name": "p",
+        "taxon": {"name": "Salix", "id": 5, "ancestor_ids": [47126]},
+    }
+    prey = {
+        "field_id": 13,
+        "name": "Eating",
+        "taxon": {"name": "Lepus", "id": 6, "ancestor_ids": [1]},
+    }
+    assert foodweb_obs.slim(_obs([plant, prey]), "eating")["f"] == ["Lepus", 6]
+    assert foodweb_obs.slim(_obs([plant]), "eating") is None
+
+
+def test_fetch_all_keeps_the_record_that_names_the_prey(monkeypatch):
+    recs = {
+        "by": {"id": 1, "k": "by", "f": ["Owl", 2]},
+        "eating": {"id": 1, "k": "eating", "f": ["Hare", 3]},
+    }
+    monkeypatch.setattr(foodweb_obs, "fetch", lambda kind, pause, name: [recs[kind]])
+    for order in (["by", "eating"], ["eating", "by"]):
+        got = foodweb_obs.fetch_all(0, [{"kind": k, "name": k} for k in order])
+        assert [r["k"] for r in got] == ["eating"]

@@ -68,6 +68,7 @@ VISITS = [
 VISIT_IDS = {FIELDS["visit"][1], 498, 11442, 33}
 ANIMALIA = 1
 KEY_FILE = "foodweb-study-key.csv"
+KEY_COLUMNS = ["obs_id", "observed", "field", "globi", "taxon", "taxon_id"]
 POLLINATION_FILE = "pollination-obs.json"
 PER_PAGE = 200
 TEXT = 80  # characters of a field's text kept
@@ -92,9 +93,9 @@ def slim(o: dict, kind: str) -> dict | None:
     ph = (o.get("photos") or [{}])[0].get("url")
     if not t or not ph or (feeding and not animal(t)):
         return None
-    if feeding:  # any field of this kind; one that names a taxon wins over one with text
+    if feeding:  # any field of this kind; one that names an animal wins, then a taxon, then text
         mine = [f for f in o.get("ofvs") or [] if KINDS.get(f.get("field_id")) == kind]
-        mine.sort(key=lambda f: not f.get("taxon"))
+        mine.sort(key=lambda f: (not f.get("taxon"), not animal(f.get("taxon") or {})))
     else:
         mine = [f for f in o.get("ofvs") or [] if f.get("field_id") in VISIT_IDS]
         mine.sort(key=lambda f: not f.get("taxon"))
@@ -149,11 +150,15 @@ def fetch(kind: str, pause: float = 1.0, name: str = "") -> list[dict]:
 
 
 def fetch_all(pause: float = 1.0, fields: list[dict] = TROPHIC) -> list[dict]:
-    """Every feeding field's BC records, one per observation; a record that names a taxon wins."""
+    """Every feeding field's BC records, one per observation; a record that names a taxon wins,
+    and among those one that names the prey wins over one that names the predator."""
     out: dict[int, dict] = {}
-    for f in fields:
+    for n, f in enumerate(fields):
+        if n:
+            time.sleep(pause)  # one query per field, most a single page
         for r in fetch(f["kind"], pause, f["name"]):
-            if r["id"] not in out or ("f" in r and "f" not in out[r["id"]]):
+            old = out.get(r["id"])
+            if not old or ("f" in r and ("f" not in old or (old["k"], r["k"]) == ("by", "eating"))):
                 out[r["id"]] = r
     return list(out.values())
 
@@ -356,7 +361,7 @@ def main(argv: list[str] | None = None) -> int:
         ids = read_ids(a.ids)
         key = study_key(obs, ids)
         with open(Path(a.out).parent / KEY_FILE, "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=list(key[0]) if key else ["obs_id"])
+            w = csv.DictWriter(f, fieldnames=KEY_COLUMNS)
             w.writeheader()
             w.writerows(key)
         # a study card asks about the observed animal as the predator: its record of kind by
