@@ -97,7 +97,7 @@ function create(o){
     render();setAct(rows.findIndex(function(r){return r.n===o.value;}));
   }
   function hide(){isOpen=false;typed=false;pop.hidden=true;inp.setAttribute('aria-expanded','false');inp.removeAttribute('aria-activedescendant');reset();}
-  function pick(n){if(n==='')return toggle(n);hide();inp.blur();o.onPick(n);}
+  function pick(n){if(n==='')return toggle(n);o.value=n;hide();inp.blur();o.onPick(n);}
   inp.onfocus=function(){inp.select();show();};
   inp.onclick=show;
   inp.onblur=hide;

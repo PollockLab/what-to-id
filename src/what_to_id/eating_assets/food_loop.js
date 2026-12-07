@@ -346,7 +346,7 @@ function which(c){
   function fill(names){
     var g=eat&&!study(c)?guess(c,names):null,v=study(c)?null:g||(eat?c.e.prey:c.e.pred)||null,h=box.querySelector('.pk');if(g&&names.indexOf(g)<0)names=names.concat(g);
     h.replaceChildren(EatingPicker.create({id:'w'+o.id,ph:'Which '+(eat?'prey':'predator')+'?',value:v,names:names,obs:[],parent:M.parent,rank:M.rank,groups:M.groups,label:E.label,more:more,
-      onPick:function(n){pick=n;value(n);}}));
+      onPick:function(n){pick=n;value(n);box.querySelector('.ok').focus();}}));  // Enter picks, Enter again confirms
     h.querySelector('input').setAttribute('aria-label','Which '+(eat?'prey':'predator')+' does the photo show?');pick=v;value(v);
   }
   // the iNaturalist field value for the animal picked, to copy before Confirm
@@ -361,7 +361,11 @@ function which(c){
 // any taxon, for an animal the metaweb lacks: iNaturalist's taxon search, the Latin name picked as the metaweb's are
 function more(q){
   return fetch(API+'taxa/autocomplete?per_page=10&q='+encodeURIComponent(q)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
-    .then(function(j){return (j.results||[]).filter(function(t){return t.name;}).map(function(t){E.add(t.name,t.preferred_common_name,t.id);return t.name;});});
+    .then(function(j){
+      // iNaturalist also matches names the list does not show: a row that shows the typed text goes first, so Enter picks what was typed
+      function off(t){return ((t.preferred_common_name||'')+' '+t.name).toLowerCase().indexOf(q.toLowerCase())<0;}
+      return (j.results||[]).filter(function(t){return t.name;}).sort(function(a,b){return off(a)-off(b);}).map(function(t){E.add(t.name,t.preferred_common_name,t.id);return t.name;});
+    });
 }
 // option i (0-3, a study card 0-5) of the card's question finishes the mark; Eating on a card whose field does not name the pair (a study card always) asks which animal
 function answer(c,i){

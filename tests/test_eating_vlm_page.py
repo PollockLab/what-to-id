@@ -171,6 +171,18 @@ def test_key_4_on_a_study_card_opens_the_picker_with_no_guess(browser, tmp_path,
     assert page.errors == []
 
 
+def test_the_prey_picked_on_a_study_card_stays_in_the_box(browser, tmp_path, monkeypatch):
+    page = _study_page(browser, tmp_path, monkeypatch)
+    page.keyboard.press("4")
+    box = page.locator("#cards li").first.locator(".which input")
+    box.press("ArrowDown")
+    box.press("Enter")
+    assert box.input_value() != ""  # the study card has no other line that names the pick
+    page.keyboard.press("Enter")  # the pick moved focus to Confirm
+    assert page.evaluate("FoodLoop.csv()").strip().count("\n") == 1
+    assert page.errors == []
+
+
 def test_study_mode_hides_the_question_and_sections_2_and_4_but_keeps_the_filters(
     browser, tmp_path, monkeypatch
 ):

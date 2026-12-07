@@ -79,6 +79,26 @@ def test_a_prey_the_metaweb_lacks_is_found_on_inaturalist_and_exported(browser, 
     assert page.errors == []
 
 
+def test_an_inaturalist_name_that_shows_the_typed_text_lists_first(browser, base):
+    page = open_page(browser, base + "#q=eats&x=Strix varia")
+    found = [  # iNaturalist's order: the order matches on a name the list does not show
+        {"id": 67561, "name": "Charadriiformes", "preferred_common_name": "Shorebirds and Allies"},
+        {"id": 4342, "name": "Laridae", "preferred_common_name": "Gulls, Terns, and Skimmers"},
+    ]
+    page.route("https://api.inaturalist.org/v1/**", lambda r: r.fulfill(json={"results": found}))
+    page.click("#draw")
+    card = page.locator("#cards li", has_text="Description mentions “myodes”")
+    answer(card, "Eating")
+    card.locator(".which input").fill("gull")
+    card.get_by_role("option", name="Shorebirds and Allies").wait_for()
+    names = card.get_by_role("option").all_inner_texts()
+    assert [n.split("\n")[0] for n in names] == [
+        "Gulls, Terns, and Skimmers",
+        "Shorebirds and Allies",
+    ]
+    assert page.errors == []
+
+
 def test_cards_flip_through_the_observation_photos_fetched_on_demand(browser, base):
     page = open_page(browser, base + "#q=eats&x=Strix varia")
     calls = []
