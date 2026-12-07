@@ -1,0 +1,91 @@
+"""The model study's guards in Chromium: no stray or duplicate answers, a blind photo."""
+
+import pytest
+
+from . import foodweb_page
+from . import test_embeddings_browser as eb
+from .foodweb_page import build_site, open_page, sheet
+from .test_eating_vlm_page import _served, _study_page
+
+browser = eb.browser
+PHOTO = "figure a"  # the 1px test photo is never "visible", so ask for its href
+SHEET = "https://script.google.com/**"
+ANSWERED = "FoodLoop.csv().trim().split('\\n').length - 1"
+
+
+def test_a_held_number_key_answers_only_one_photo(browser, tmp_path, monkeypatch):
+    page = _served(browser, tmp_path, monkeypatch)[2]  # one answer given
+    page.keyboard.down("3")
+    page.keyboard.down("3")  # auto-repeat
+    page.keyboard.down("3")
+    page.keyboard.up("3")
+    assert page.evaluate(ANSWERED) == 2 and page.errors == []
+
+
+@pytest.mark.parametrize("bad", ["#q=%", "#class=%E0"])
+def test_a_malformed_hash_value_does_not_kill_the_page(browser, tmp_path, bad):
+    page = open_page(browser, next(build_site(tmp_path)) + bad)
+    page.wait_for_selector("#cards li")
+    assert page.errors == []
+
+
+def test_a_study_photo_that_failed_to_load_cannot_be_answered(browser, tmp_path, monkeypatch):
+    page = _served(browser, tmp_path, monkeypatch)[2]
+    page.evaluate("document.querySelector('#cards li.cur img').dispatchEvent(new Event('error'))")
+    page.keyboard.press("2")
+    page.locator("#cards li.cur .mk button").first.click()
+    assert page.evaluate(ANSWERED) == 1 and page.errors == []
+
+
+def test_an_unanswered_study_card_links_to_inaturalist_only_after_the_answer(
+    browser, tmp_path, monkeypatch
+):
+    page = _study_page(browser, tmp_path, monkeypatch)
+    card = page.locator("#cards li").first
+    assert card.locator(PHOTO).get_attribute("href") is None
+    assert card.locator("a.open").is_hidden() and card.locator(".wshare").is_hidden()
+    page.keyboard.press("2")
+    assert card.locator(PHOTO).get_attribute("href").endswith("/observations/1")
+    assert card.locator("a.open").is_visible() and card.locator(".wshare").is_visible()
+    assert page.errors == []
+
+
+def test_a_storage_event_for_an_id_not_in_flight_replaces_the_local_copy(
+    browser, tmp_path, monkeypatch
+):
+    page = _served(browser, tmp_path, monkeypatch)[2]
+    page.unroute(SHEET)
+    page.route(SHEET, lambda r: r.abort())
+    page.keyboard.press("3")  # fails: its row stays in a.out, not in flight
+    page.wait_for_function("document.querySelector('#cand').textContent.includes('1 answer not')")
+    page.unroute(SHEET)
+    page.route(SHEET, lambda r: sheet(page, r))
+    page.evaluate(
+        """() => {  // another tab sent it
+        const v = JSON.parse(localStorage.getItem('wtid-loop'));
+        for (const a of Object.values(v.ann)) { delete a.out; a.sent = 1; }
+        dispatchEvent(new StorageEvent('storage', {key: 'wtid-loop', newValue: JSON.stringify(v)}));
+    }"""
+    )
+    page.keyboard.press("6")  # this tab saves again
+    stored = "Object.values(JSON.parse(localStorage.getItem('wtid-loop')).ann)"
+    page.wait_for_function(f"{stored}.length === 3 && {stored}.every(a => !a.out)")
+    page.reload()
+    page.wait_for_selector("#cards li")
+    page.wait_for_load_state("networkidle")
+    assert [r["label"] for r in page.rows] == ["not_eating", "carrion"]  # no second row for the 3
+    assert page.errors == []
+
+
+def test_unsent_answers_are_not_called_kept_when_the_browser_cannot_save(
+    browser, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"1": {"p": 0.99, "prey": []}}})
+    init = "Storage.prototype.setItem = function () { throw new Error('full'); }"
+    page = open_page(browser, next(build_site(tmp_path)) + "#q=eats&x=Strix varia", init, True)
+    page.unroute(SHEET)
+    page.route(SHEET, lambda r: r.abort())
+    page.keyboard.press("2")
+    page.wait_for_function("document.querySelector('#cand').textContent.includes('not sent yet')")
+    assert page.inner_text("#cand").endswith("Not kept in this browser, so keep this tab open.")
+    assert page.errors == []

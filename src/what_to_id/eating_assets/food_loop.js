@@ -56,10 +56,11 @@ function common(id){
 function overlap(id){return common(id)?'all':shared(id)?1:'';}
 function mine(id){if(!S.part||common(id))return true;var n=S.part[1],k=id%n,i=S.part[0]-1;return k===i||shared(id)&&(k+1+mix(id,11)%(n-1))%n===i;}
 // food web and pollination share the marks, but each page keeps its own class filter
-function save(){S.by=S.by||{};S.by[location.pathname]=S.cls;try{localStorage.setItem(KEY,JSON.stringify({ann:S.ann,src:S.src,part:S.part,by:S.by,who:S.who,name:S.name}));}catch(e){}}
-// a second tab (the other page, or this one twice) holds its own copy of the marks: take what it just wrote, so this tab's next save does not undo it; a mark this tab is still sending stays its own, or send() would not see it land
+var LOST=false;  // the last save failed: the marks live in this tab only
+function save(){S.by=S.by||{};S.by[location.pathname]=S.cls;try{localStorage.setItem(KEY,JSON.stringify({ann:S.ann,src:S.src,part:S.part,by:S.by,who:S.who,name:S.name}));LOST=false;}catch(e){LOST=true;}}
+// a second tab (the other page, or this one twice) holds its own copy of the marks: take what it just wrote, so this tab's next save does not undo it; a mark this tab is sending right now stays its own, or send() would not see it land
 addEventListener('storage',function(e){if(e.key!==KEY)return;try{var v=JSON.parse(e.newValue);if(!v||typeof v!=='object')return;
-  if(v.ann&&typeof v.ann==='object'&&!Array.isArray(v.ann))Object.keys(v.ann).forEach(function(k){if(!(S.ann[k]&&S.ann[k].out))S.ann[k]=v.ann[k];});if(v.by&&typeof v.by==='object')S.by=Object.assign({},S.by,v.by);}catch(x){}});
+  if(v.ann&&typeof v.ann==='object'&&!Array.isArray(v.ann))Object.keys(v.ann).forEach(function(k){if(!SENDING.has(+k))S.ann[k]=v.ann[k];});if(v.by&&typeof v.by==='object')S.by=Object.assign({},S.by,v.by);}catch(x){}});
 // the shared queue (no part link): skip photos the Sheet says are done, except the common set; failures keep the last known state
 function queue(){
   return fetch(SHEET).then(function(r){return r.json();}).then(function(d){
@@ -291,7 +292,7 @@ function meter(){
   if(ready&&n&&!deck.length)setTimeout(function(){if(!deck.length)draw(true);},0);
   var shown=deck.filter(function(c){return !c.ans;}).length;  // shown and not yet answered: still left
   $('draw').hidden=!n||!ready;  // the first photos come on their own, so the button only ever offers more
-  $('cand').textContent=(S.part&&S.part[1]>1?'Your share: part '+S.part[0]+' of '+S.part[1]+'. ':'')+(H&&S.src==='study'&&ready?(n+shown?(S.cls||Q.x||Q.y?E.pl(n+shown,'photo')+' left to answer.':done()+' of '+(done()+n+shown)+' photos answered.'):S.cls||Q.x||Q.y?(S.cls?'No photos to answer in this class. Pick All classes to widen it.':'No photos left for this question.'):'All photos answered. Thank you.')+(LATE.size?' '+E.pl(LATE.size,'answer')+' not sent yet. Kept in this browser and sent again later.':''):!ready?E.pl(n,CAND)+' so far. Searching descriptions and tags.':n?got+(Q.x||Q.y?' for this question.':' across the whole web.'):deck.length?(deck.length>1?'All '+E.pl(deck.length,'card')+' for this question are shown.':'The one card for this question is shown.'):Q.x&&Q.y&&!S.cls?W.nophoto||'No photo of this pair yet. Ask X eats or eats Y to see what there is.':W.noquestion||'No photo for this question yet. Try another class or source.');
+  $('cand').textContent=(S.part&&S.part[1]>1?'Your share: part '+S.part[0]+' of '+S.part[1]+'. ':'')+(H&&S.src==='study'&&ready?(n+shown?(S.cls||Q.x||Q.y?E.pl(n+shown,'photo')+' left to answer.':done()+' of '+(done()+n+shown)+' photos answered.'):S.cls||Q.x||Q.y?(S.cls?'No photos to answer in this class. Pick All classes to widen it.':'No photos left for this question.'):'All photos answered. Thank you.')+(LATE.size?' '+E.pl(LATE.size,'answer')+' not sent yet. '+(LOST?'Not kept in this browser, so keep this tab open.':'Kept in this browser and sent again later.'):''):!ready?E.pl(n,CAND)+' so far. Searching descriptions and tags.':n?got+(Q.x||Q.y?' for this question.':' across the whole web.'):deck.length?(deck.length>1?'All '+E.pl(deck.length,'card')+' for this question are shown.':'The one card for this question is shown.'):Q.x&&Q.y&&!S.cls?W.nophoto||'No photo of this pair yet. Ask X eats or eats Y to see what there is.':W.noquestion||'No photo for this question yet. Try another class or source.');
 }
 // the three answers of a mark: a saved single mark (yes, no, unsure) is the same answer to all three
 function steps(a){var t=a&&a.st;return Array.isArray(t)&&t.length===3&&t.every(function(x){return ANS.indexOf(x)>=0;})?t:a&&ANS.indexOf(a.v)>=0?[a.v,a.v,a.v]:[];}
@@ -308,7 +309,8 @@ function status(c){
   s.textContent=!a||busy?'':a.v==='yes'?'Shows it'+(a.pred&&a.prey?': '+pairText({pred:a.pred,prey:a.prey,tier:4}).replace(' eats ',' eating '):''):said(a.lab)||(a.v==='no'?'Not visible':'Can’t tell');
   li.classList.toggle('done',!!a);
   [].forEach.call(li.querySelectorAll('.mk button'),function(k,i){k.setAttribute('aria-pressed',(!!a||busy)&&i===c.pick);});  // the answer just given stays marked; shortcut: not restored after a reload, the .res line carries it then
-  var h=li.querySelector('.hand'),y=!!a&&!busy&&a.v==='yes'&&!!a.pred&&!!a.prey;h.hidden=!y;li.querySelector('a.open').hidden=y;  // one link to the observation: the hand-off, else the plain one
+  var h=li.querySelector('.hand'),y=!!a&&!busy&&a.v==='yes'&&!!a.pred&&!!a.prey,bl=study(c)&&!a,pa=li.querySelector('.ph a');h.hidden=!y;li.querySelector('a.open').hidden=y||bl;c.sh.style.display=bl?'none':'';  // one link to the observation: the hand-off, else the plain one; a study card shows none until answered (the observation page shows the prey)
+  if(!bl&&!pa.href){pa.href=OBS+c.r.o.id;pa.target='_blank';pa.rel='noopener';}
   if(y){var by=c.r.o.k==='by',n=E.label(by?a.pred:a.prey),f=by?'Eaten by':'Eating';h.dataset.name=n;
     h.querySelector('a').textContent='Add '+f+' = '+n+' on iNaturalist';h.querySelector('.hint').textContent='On the observation, open Observation fields, pick '+f+', enter '+(by?'the predator':'the prey')+'. GloBI reads that field as “'+(by?'eaten by':'eats')+'”, so the pair joins the open record.';h.querySelector('.cp').textContent='Copy';
     // the field already names the confirmed pair: nothing to add, say where it is recorded
@@ -329,13 +331,13 @@ function put(c,t,pred,prey){
 }
 // posts a study answer's row to the Sheet; it stays in a.out (localStorage) until the post goes through, and is sent again on the next visit
 // no-cors: the reply is unreadable, so a reached network counts as sent
-var LATE=new Set();  // answers whose post failed on this visit: the study card hides its own Not sent line, so the status line counts them
+var SENDING=new Set(),LATE=new Set();  // answers whose post failed on this visit: the study card hides its own Not sent line, so the status line counts them
 function send(id){
-  var a=S.ann[id];if(!a||!a.out)return;
+  id=+id;var a=S.ann[id];if(!a||!a.out||SENDING.has(id))return;SENDING.add(id);
   fetch(SHEET,{method:'POST',mode:'no-cors',body:JSON.stringify(a.out)}).then(function(){
-    var l=Array.from(LATE);LATE.clear();l.forEach(function(i){if(i!==id)send(i);});  // the network is back: the failed ones go again now
-    if(S.ann[id]!==a)return;delete a.out;a.sent=1;save();deck.forEach(function(c){if(c.r.o.id===+id)status(c);});meter();
-  },function(){LATE.add(id);meter();});
+    SENDING.delete(id);var l=Array.from(LATE);LATE.clear();l.forEach(function(i){if(i!==id)send(i);});  // the network is back: the failed ones go again now
+    if(S.ann[id]!==a)return send(id);delete a.out;a.sent=1;save();deck.forEach(function(c){if(c.r.o.id===+id)status(c);});meter();
+  },function(){SENDING.delete(id);LATE.add(id);meter();});
 }
 function copy(t,cs){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){cs.textContent='Copied';},function(){cs.textContent='Copy failed';});}
 // the model's best prey guess for an observation among the names, or a species within the card's prey (its Latin name, "Latin (common)" read as Latin)
@@ -374,13 +376,14 @@ function more(q){
 }
 // option i (0-3, a study card 0-5) of the card's question finishes the mark; Eating on a card whose field does not name the pair (a study card always) asks which animal
 function answer(c,i){
+  if(study(c)&&c.li.querySelector('.nophoto'))return;  // its photo failed: the card asks for a reload first
   var sd=study(c),t=sd?STUDY[i][2]:OPTS[i][1],y=verdict(t)==='yes';c.ans=t;c.pick=i;c.lab=sd?STUDY[i][3]:null;c.li.querySelector('.which').hidden=true;
   if(y&&(sd||c.e.tier!==4))return which(c),status(c);
   put(c,t,y?c.e.pred:undefined,c.e.prey);
 }
 function card(c){
   var o=c.r.o,li=E.el('li'),f=E.el('figure','ph'),a=E.el('a'),d=E.el('div'),b=E.el('p','mk');c.li=li;
-  a.href=OBS+o.id;a.target='_blank';a.rel='noopener';a.append(photo(o,a));f.append(a);
+  a.dataset.id=o.id;if(!study(c)){a.href=OBS+o.id;a.target='_blank';a.rel='noopener';}a.append(photo(o,a));f.append(a);
   // flip through the observation's photos and zoom in, to tell the prey
   var zb=E.el('button','zb','Zoom');zb.type='button';zb.setAttribute('aria-label','Zoom photo');zb.onclick=function(){zoom(c);};
   var pn=E.el('span','pn');f.append(zb,pn);
@@ -404,7 +407,7 @@ function card(c){
   cp.onclick=function(){copy(hd.dataset.name,cs);};
   hd.append(ha,cp,cs,E.el('p','hint evl'));
   var go=E.el('a','open','Open on iNaturalist');go.href=OBS+o.id;go.target='_blank';go.rel='noopener';
-  var sh=E.el('button');WtidCarry.share(sh,function(){return ['record='+o.id];});
+  var sh=c.sh=E.el('button');WtidCarry.share(sh,function(){return ['record='+o.id];});
   // a needs-ID observation's own taxon, to agree with; a study card is blind, so none there
   var me=IN&&IN.on&&IN.user(),ag=!sd&&o.q==='needs_id'&&o.t&&o.t[1]?(me?post('Agree: '+E.label(o.t[0]),o.id,+o.t[1],'Agree with '+E.label(o.t[0])+' on iNaturalist'):null):null;
   d.append(E.el('p','ask'),b,w,E.el('p','res'),E.el('p','sum evl'),hd);if(ag)d.append(ag);if(me&&!sd)d.append(IN.picker(o.id));d.append(go,sh);li.append(f,d);
@@ -458,7 +461,7 @@ function init(core,onChange){
   document.addEventListener('keydown',function(e){
     var t=e.target;if(e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||!deck.length||Z.c)return;
     if(e.key==='j'||e.key==='k'){e.preventDefault();focus(Math.max(0,Math.min(deck.length-1,(cur<0?0:cur)+(e.key==='j'?1:-1))));return;}
-    var v=['1','2','3','4','5','6'].indexOf(e.key);if(v>=0&&cur>=0&&deck[cur].r.o.k!=='visit'&&(v<4||study(deck[cur]))){e.preventDefault();answer(deck[cur],v);}
+    var v=['1','2','3','4','5','6'].indexOf(e.key);if(v>=0&&!e.repeat&&cur>=0&&deck[cur].r.o.k!=='visit'&&(v<4||study(deck[cur]))){e.preventDefault();answer(deck[cur],v);}
   });
 }
 // the first draw waits for the queue's state (or its failure) so a done photo is not shown first

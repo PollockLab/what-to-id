@@ -40,18 +40,14 @@ def test_pairs_the_field_already_names_come_after_the_model_studys_open_cards(
     monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
     monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": hints})
     page = open_page(browser, next(build_site(tmp_path)) + HASH)
-    ids = page.locator("#cards li > figure > a").evaluate_all(
-        "a => a.map(x => x.href.split('/').pop())"
-    )
+    ids = page.locator("#cards li > figure > a").evaluate_all("a => a.map(x => x.dataset.id)")
     assert ids == ["1", "200", "0"]  # 0's field names the pair, so iNaturalist has it: last
     assert page.errors == []
 
 
 def test_a_part_link_draws_only_that_annotators_share(browser, base):
     page = open_page(browser, base + HASH.replace("#", "#part=2/2&"))
-    ids = page.locator("#cards li > figure > a").evaluate_all(
-        "a => a.map(x => +x.href.split('/').pop())"
-    )
+    ids = page.locator("#cards li > figure > a").evaluate_all("a => a.map(x => +x.dataset.id)")
     odd = [i for i in ids if i % 2]  # an even id here is a photo shared with part 1
     assert odd and len(odd) > len(ids) - len(odd)
     assert page.locator("#cand").inner_text().startswith("Your share: part 2 of 2.")
@@ -68,9 +64,7 @@ def test_the_source_filter_keeps_one_source(browser, tmp_path, monkeypatch):
     monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"200": {"p": 0.9, "prey": []}}})
     page = open_page(browser, next(build_site(tmp_path)) + HASH)
     page.locator("#sources a", has_text="Model study").click()
-    ids = page.locator("#cards li > figure > a").evaluate_all(
-        "a => a.map(x => x.href.split('/').pop())"
-    )
+    ids = page.locator("#cards li > figure > a").evaluate_all("a => a.map(x => x.dataset.id)")
     assert ids == ["200"] and page.errors == []
 
 
@@ -82,7 +76,9 @@ def _study_page(browser, tmp_path, monkeypatch):
 def test_a_study_card_is_blind_and_shows_the_six_options(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
     card = page.locator("#cards li").first
-    assert card.locator("a").first.get_attribute("href").endswith("/observations/1")
+    assert (
+        card.locator("a").first.get_attribute("href") is None
+    )  # the observation page shows the prey
     assert card.locator(".ask").inner_text() == "Is Barred Owl (Strix varia) eating something?"
     assert card.locator(".mk button b").all_inner_texts() == [
         "Predator not here",
@@ -295,9 +291,7 @@ def _served(browser, tmp_path, monkeypatch, part=""):
     monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": hints})
     page = open_page(browser, next(build_site(tmp_path)) + "#" + part, study=True)
     page.wait_for_selector("#cards li")
-    drawn = page.locator("#cards li > figure > a").evaluate_all(
-        "a => a.map(x => +x.href.split('/').pop())"
-    )
+    drawn = page.locator("#cards li > figure > a").evaluate_all("a => a.map(x => +x.dataset.id)")
     page.keyboard.press("2")
     row = page.evaluate("FoodLoop.csv()").strip().split("\n")[1]
     assert page.errors == []
@@ -319,9 +313,7 @@ def test_the_model_study_is_served_in_a_fixed_order_that_hides_the_models_score(
         assert 150 < down < 250
     page.reload()  # the same browser keeps its order
     page.wait_for_selector("#cards li")
-    drawn = page.locator("#cards li > figure > a").evaluate_all(
-        "a => a.map(x => +x.href.split('/').pop())"
-    )
+    drawn = page.locator("#cards li > figure > a").evaluate_all("a => a.map(x => +x.dataset.id)")
     assert drawn + page.evaluate("FoodLoop.left()") == first[1:]
 
 
@@ -362,9 +354,7 @@ def test_a_study_photo_whose_field_names_the_pair_is_not_served_last(
     monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": hints})
     page = open_page(browser, next(build_site(tmp_path)) + "#", study=True)
     page.wait_for_selector("#cards li")
-    drawn = page.locator("#cards li > figure > a").evaluate_all(
-        "a => a.map(x => +x.href.split('/').pop())"
-    )
+    drawn = page.locator("#cards li > figure > a").evaluate_all("a => a.map(x => +x.dataset.id)")
     order = drawn + page.evaluate("FoodLoop.left()")
     assert len(order) == 400
     assert 60 < sum(i % 2 for i in order[:200]) < 140  # the order would tell which have a field
@@ -383,7 +373,7 @@ def test_the_shared_queue_skips_done_photos_and_asks_unclear_ones_again(
         page.reload()
         page.wait_for_selector("#cards li")
         drawn = page.locator("#cards li > figure > a").evaluate_all(
-            "a => a.map(x => +x.href.split('/').pop())"
+            "a => a.map(x => +x.dataset.id)"
         )
         return drawn + page.evaluate("FoodLoop.left()")
 
