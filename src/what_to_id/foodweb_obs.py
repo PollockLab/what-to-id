@@ -351,6 +351,7 @@ def main(argv: list[str] | None = None) -> int:
         print(doc["n"], "->", a.out)
         return 0
     obs = fetch_all()
+    n = counts(obs)  # the field records, before the study's model records join them
     if a.ids:
         ids = read_ids(a.ids)
         key = study_key(obs, ids)
@@ -370,7 +371,7 @@ def main(argv: list[str] | None = None) -> int:
         json.dump(
             {
                 "fetched": date.today().isoformat(),
-                "n": counts(obs),
+                "n": n,
                 "globi": {f["name"]: f["ro"] for f in TROPHIC},
                 "obs": obs,
             },
