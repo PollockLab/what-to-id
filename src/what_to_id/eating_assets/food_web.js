@@ -11,7 +11,15 @@ var MODES=[['','Survey','What evidence is there for '+W.web+'?'],['eats','X '+(W
 var TRY=W.tries||[['Barred Owl','expanding west',{q:'eats',x:'Barred Owl'}],['Northern Leopard Frog','at risk',{q:'eaten',y:'Northern Leopard Frog'}],
   ['Northwestern Crow on American Red Squirrel','unconfirmed',{q:'does',x:'Northwestern Crow',y:'American Red Squirrel'}]];
 function hash(){var h={};location.hash.slice(1).split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)h[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1));});return h;}
-function go(h){location.hash=Object.keys(h).filter(function(k){return h[k];}).map(function(k){return k+'='+encodeURIComponent(h[k]);}).join('&');}
+// the source and class as address tokens: only what differs from the default, or (all) every choice spelled out, as a link needs
+function sc(src,cls,all){var t=[];if(HAS&&(all||src!=='study'))t.push('src='+(src||'all'));if(all||cls)t.push('class='+(cls||'all'));return t;}
+function here(h,t){return Object.keys(h).filter(function(k){return h[k];}).map(function(k){return k+'='+encodeURIComponent(h[k]);}).concat(t||sc(L.src(),L.cls())).join('&');}
+function go(h){location.hash=here(h);}
+// a link's src and class win over the stored ones
+function linked(){var h=hash(),s=h.src==='all'?'':h.src,c=h['class']==='all'?'':h['class'];if(HAS&&s!=null&&s!==L.src())L.setSource(s);if(c!=null&&c!==L.cls())L.setClass(c);}
+// a class or source click shows in the address without a new history entry, and every option's link follows
+function links(){[].forEach.call(document.querySelectorAll('.seg a'),function(a){a.href=a.to();});}
+function sync(){history.replaceState(null,'','#'+here(resolve(hash())));links();}
 function inMeta(n,side){return M.pairs.some(function(q){return E.cov(n,q[side==='pred'?0:1]);});}
 // the species most often photographed on that side with a metaweb pair, else the one in most pairs: a default for a blank slot
 function top(side){
@@ -182,16 +190,17 @@ function sentence(h){
   if(h.q==='eaten')b.append('What '+W.eats+' ',pk('y',W.prey,h.y,yn,'prey',W.prey),'?');
   if(h.q==='does')b.append('Does ',pk('x',W.pred,h.x,pn,'pred',W.pred),' '+W.eat+' ',pk('y',W.prey,h.y,yn,'prey',W.prey),'?');
 }
-// a radiogroup of buttons [value, text, full question] in the box: arrows move and pick, one tab stop, ticked() marks the current value
-function seg(box,items,pick){
-  items.forEach(function(x,i){var b=el('button',null,x[1]);b.type='button';b.setAttribute('role','radio');b.dataset.q=x[0];b.setAttribute('aria-label',x[2]);b.title=x[2];
-    b.onclick=function(){pick(x[0]);};b.onkeydown=function(e){var j=e.key==='ArrowRight'||e.key==='ArrowDown'?1:e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:0;
+// a radiogroup of links [value, text, full question] (to(value) the address of each, for a new tab or a copied link) in the box: arrows move and pick, one tab stop, ticked() marks the current value
+function seg(box,items,pick,to){
+  items.forEach(function(x,i){var b=el('a',null,x[1]);b.href='#';b.to=function(){return to(x[0]);};b.setAttribute('role','radio');b.dataset.q=x[0];b.setAttribute('aria-label',x[2]);b.title=x[2];
+    b.onclick=function(e){if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();pick(x[0]);};b.onkeydown=function(e){if(e.key===' '){e.preventDefault();b.click();}var j=e.key==='ArrowRight'||e.key==='ArrowDown'?1:e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:0;
       if(j){e.preventDefault();var n=box.children[(i+j+items.length)%items.length];n.focus();n.click();}};box.append(b);});
 }
 function ticked(box,v){[].forEach.call(box.children,function(b){b.setAttribute('aria-checked',String(b.dataset.q===v));b.tabIndex=b.dataset.q===v?0:-1;});}
 function paint(){
-  var h=resolve(hash()),now=Object.keys(h).filter(function(k){return h[k];}).map(function(k){return k+'='+encodeURIComponent(h[k]);}).join('&');
-  if(now!==location.hash.slice(1)&&(h.q||location.hash.length>1))history.replaceState(null,'','#'+now);  // a blank or unknown taxon shows as the default
+  linked();study();
+  var h=resolve(hash()),now=here(h);links();
+  if(now!==location.hash.slice(1)&&(now||location.hash.length>1))history.replaceState(null,'','#'+now);  // a blank or unknown taxon shows as the default
   ticked($('modes'),h.q);ticked($('classes'),L.cls());ticked($('sources'),L.src());
   // folded in study mode, the question still filters the photos: name any non-default choice on the fold
   said();
@@ -208,12 +217,12 @@ window.addEventListener('hashchange',paint);
 function get(u,soft){if(!u)return Promise.resolve(null);return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' '+r.status);return r.json();}).catch(function(e){if(soft)return null;throw e;});}
 // what needs no data is laid out before the data lands, so the page does not jump when it does: the rows of buttons, the folds, the study's layout
 var HAS=!!C.vlm,FLOW=document.querySelector('.flow');FLOW.inert=true;FLOW.classList.add('wait');  // nothing answers a click before the data; wait holds room for what the data fills
-if(C.page){$('kind').hidden=false;seg($('kind'),[['food-web.html','Predation','Predation: who eats whom'],['pollination.html','Pollination','Pollination: who visits flowers of what']],function(u){location.href=u;});ticked($('kind'),C.page);}
-seg($('modes'),MODES,function(q){go(q?{q:q}:{});});
+if(C.page){$('kind').hidden=false;seg($('kind'),[['food-web.html','Predation','Predation: who eats whom'],['pollination.html','Pollination','Pollination: who visits flowers of what']],function(u){location.href=u;},function(u){return u;});ticked($('kind'),C.page);}
+seg($('modes'),MODES,function(q){go(q?{q:q}:{});},function(q){return '#'+here(q?{q:q}:{},sc(L.src(),L.cls(),true));});
 // the predator's class limits the cards; ticked() on the click too, as the hash does not change
-seg($('classes'),L.CLASSES.map(function(c){return [c[0],c[1],c[0]?c[1]+' ('+c[0]+')':'Predators of any class'];}),function(c){L.setClass(c);ticked($('classes'),c);said();repick();});
+seg($('classes'),L.CLASSES.map(function(c){return [c[0],c[1],c[0]?c[1]+' ('+c[0]+')':'Predators of any class'];}),function(c){L.setClass(c);ticked($('classes'),c);said();sync();repick();},function(c){return '#'+here(resolve(hash()),sc(L.src(),c,true));});
 // the source filter only means something with the model study's file
-if(HAS){$('sources').hidden=false;seg($('sources'),L.SOURCES,function(c){L.setSource(c);ticked($('sources'),c);study();repick();});}
+if(HAS){$('sources').hidden=false;seg($('sources'),L.SOURCES,function(c){L.setSource(c);ticked($('sources'),c);study();sync();repick();},function(c){return '#'+here(resolve(hash()),sc(c,L.cls(),true));});}
 // sections 2 and 4 start collapsed under 700px and cannot be closed above it
 var wide=matchMedia('(min-width:700px)');
 [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;f.addEventListener('toggle',function(){if(wide.matches&&!f.open&&!document.body.classList.contains('study'))f.open=true;});});
@@ -222,7 +231,7 @@ function study(){var on=HAS&&L.src()==='study';document.body.classList.toggle('a
   document.body.classList.toggle('study',on);$('qf').open=true;
   if(on){$('qf').before($('sources'));$('draw').parentNode.append($('export'));}else{$('classes').after($('sources'));$('exportnet').before($('export'));}
   [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=!on&&wide.matches;});}
-study();ticked($('classes'),L.cls());ticked($('sources'),L.src());
+linked();study();ticked($('classes'),L.cls());ticked($('sources'),L.src());
 // the 1.4 MB food-word file loads after the first paint; the evidence stage fills in when it lands
 Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
   E.init(d[0],d[1],null);M=E.M();ALL=E.all();L.hints(d[2]);L.init(E,again);$('exportnet').onclick=exportNet;$('src').textContent=E.how(d[1],null);

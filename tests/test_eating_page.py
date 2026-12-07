@@ -35,7 +35,7 @@ def test_the_survey_is_the_default_and_lists_pairs_in_the_matrix_and_network(bro
         page.wait_for_selector("#mx table")
         assert page.locator("#mx td button").count() >= 4 and page.locator("#mx th").count() >= 3
         assert page.inner_text("#sent") == "What evidence is there for the food web?"
-        assert page.locator("#modes button[aria-checked=true]").inner_text() == "Survey"
+        assert page.locator("#modes a[aria-checked=true]").inner_text() == "Survey"
         assert (
             page.locator("#net line.e.before").count() >= 1
             and page.locator("#net text").count() >= 2
@@ -568,7 +568,7 @@ def test_sections_two_and_four_collapse_to_one_line_summaries_on_a_phone(browser
     page.goto(base + "#q=eats&x=Strix varia")
     page.wait_for_function("window.__food && window.__text")
     if page.locator("#sources").is_visible():  # the model study hides sections 2 and 4
-        page.locator("#sources button", has_text="All sources").click()
+        page.locator("#sources a", has_text="All sources").click()
     assert page.locator("details.fold[open]").count() == 0
     assert page.inner_text("#s2sum") == "2 cells, 1 photographed."
     assert page.inner_text("#s4sum").endswith("confirmed here.")

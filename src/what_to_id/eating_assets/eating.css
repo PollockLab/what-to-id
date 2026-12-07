@@ -16,14 +16,14 @@ button{font:inherit;color:var(--ink)}
 @media(min-width:720px){.flow{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"q m" "e e" "n n"}.st1{grid-area:q}.st2{grid-area:m}.st3{grid-area:e}.st4{grid-area:n}}
 @media(min-width:1180px){.flow{grid-template-columns:minmax(320px,1fr) minmax(440px,1.6fr) minmax(320px,1fr);grid-template-areas:"q e n" "m e n";grid-template-rows:auto 1fr}.st4{position:sticky;top:var(--s2)}}
 .seg{display:flex;margin:0 0 var(--s3)}
-.seg button{flex:1 1 0;min-height:32px;padding:2px var(--s2);background:var(--chip);border:1px solid var(--line);margin-left:-1px;cursor:pointer;white-space:nowrap}
+.seg a{display:flex;align-items:center;justify-content:center;color:var(--ink);text-decoration:none;flex:1 1 0;min-height:32px;padding:2px var(--s2);background:var(--chip);border:1px solid var(--line);margin-left:-1px;cursor:pointer;white-space:nowrap}
 #kind{max-width:24em}
 .pollen #export,.pollen #classes,.pollen .keys{display:none}
-.seg.cls{flex-wrap:wrap}.seg.cls button{flex:0 1 auto}
-@media(max-width:480px){.seg.cls{gap:var(--s1)}.seg.cls button,.seg.cls button:first-child,.seg.cls button:last-child{border-radius:20px;margin-left:0}}
-.seg button:hover{border-color:var(--muted)}
-.seg button:first-child{border-radius:20px 0 0 20px;margin-left:0}.seg button:last-child{border-radius:0 20px 20px 0}
-.seg button[aria-checked=true]{background:var(--on);color:var(--onink);border-color:var(--on);position:relative}
+.seg.cls{flex-wrap:wrap}.seg.cls a{flex:0 1 auto}
+@media(max-width:480px){.seg.cls{gap:var(--s1)}.seg.cls a,.seg.cls a:first-child,.seg.cls a:last-child{border-radius:20px;margin-left:0}}
+.seg a:hover{border-color:var(--muted)}
+.seg a:first-child{border-radius:20px 0 0 20px;margin-left:0}.seg a:last-child{border-radius:0 20px 20px 0}
+.seg a[aria-checked=true]{background:var(--on);color:var(--onink);border-color:var(--on);position:relative}
 .sent{font-size:17px;line-height:2;margin:var(--s2) 0 var(--s3)}
 .sent .cb{display:inline-block;vertical-align:middle}.sent .cb input{width:12em}
 .cb input{font:inherit;min-height:32px;padding:2px 28px 2px var(--s3);color:var(--ink);border:1px solid var(--line);border-radius:20px;text-overflow:ellipsis;
@@ -169,6 +169,6 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 .study .which .ev,.study .which .cp,.study .which .cs,.study .sum{display:none}
 .study #draw{display:none}
 /* touch: every control on a card is at least 44px tall, as in the shared header */
-@media (pointer:coarse){.mk button,.which button,.cards .post,.which button.lnk,.cards button.lnk,.seg button,.chip,.btn,.hand .cp,.ph button,.cb input{min-height:44px}.ph button{min-width:44px}.ph .pv+.pv{left:60px}.mx td,.mx td button{width:44px;height:44px}}
+@media (pointer:coarse){.mk button,.which button,.cards .post,.which button.lnk,.cards button.lnk,.seg a,.chip,.btn,.hand .cp,.ph button,.cb input{min-height:44px}.ph button{min-width:44px}.ph .pv+.pv{left:60px}.mx td,.mx td button{width:44px;height:44px}}
 /* phone: the prey list sits in the card's flow at full width instead of hanging off its right edge */
 @media(max-width:480px){.cards .pk,.cards .cb{padding-left:0;padding-right:0}.cards .cbp{position:static;width:100%;box-shadow:none}}

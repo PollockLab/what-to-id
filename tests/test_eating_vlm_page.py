@@ -67,7 +67,7 @@ def test_the_source_filter_keeps_one_source(browser, tmp_path, monkeypatch):
     monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
     monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"200": {"p": 0.9, "prey": []}}})
     page = open_page(browser, next(build_site(tmp_path)) + HASH)
-    page.locator("#sources button", has_text="Model study").click()
+    page.locator("#sources a", has_text="Model study").click()
     ids = page.locator("#cards li > figure > a").evaluate_all(
         "a => a.map(x => x.href.split('/').pop())"
     )
@@ -229,7 +229,7 @@ def test_study_mode_hides_the_question_and_sections_2_and_4_but_keeps_the_filter
 def test_leaving_study_mode_restores_the_layout(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
     page.set_viewport_size({"width": 1400, "height": 900})
-    page.locator("#sources button", has_text="All sources").click()
+    page.locator("#sources a", has_text="All sources").click()
     assert "study" not in page.evaluate("document.body.className")
     assert (
         page.locator("#qf").evaluate("e => e.open") is True and page.locator("#modes").is_visible()
@@ -237,7 +237,7 @@ def test_leaving_study_mode_restores_the_layout(browser, tmp_path, monkeypatch):
     assert page.locator(".st2 details").evaluate("e => e.open") is True
     assert page.locator("#export").evaluate("e => e.nextElementSibling.id") == "exportnet"
     assert page.locator("#classes").evaluate("e => e.nextElementSibling.id") == "sources"
-    page.locator("#sources button", has_text="Model study").click()
+    page.locator("#sources a", has_text="Model study").click()
     assert "study" in page.evaluate("document.body.className")
     assert page.errors == []
 
@@ -272,7 +272,7 @@ def test_the_prey_box_keeps_its_width_on_a_touch_screen(browser, tmp_path, monke
 
 def test_a_class_with_no_study_photos_names_the_filter_not_a_finish(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
-    page.locator("#classes button", has_text="Insects").click()
+    page.locator("#classes a", has_text="Insects").click()
     assert page.locator("#qf summary").text_content().endswith("Insects")
     assert page.inner_text("#cand").startswith(
         "No photos to answer in this class. Pick All classes"
@@ -337,7 +337,7 @@ def test_a_clicked_answer_moves_on_so_the_next_key_answers_the_next_photo(
 
 def test_a_class_filter_counts_the_shown_photos_as_left_to_answer(browser, tmp_path, monkeypatch):
     page = _served(browser, tmp_path, monkeypatch)[2]
-    page.locator("#classes button", has_text="Birds").click()
+    page.locator("#classes a", has_text="Birds").click()
     page.wait_for_selector("#cards li")
     left = len(page.evaluate("FoodLoop.left()")) + page.locator("#cards li").count()
     assert left == 399 and page.inner_text("#cand") == "399 photos left to answer."
@@ -436,8 +436,26 @@ def test_the_study_is_laid_out_before_its_data_lands(browser, tmp_path, monkeypa
     page.reload(wait_until="domcontentloaded")
     laid = "document.body.classList.contains('study') && document.querySelector('.flow').inert"
     assert page.evaluate(laid)  # no survey layout to jump away from, and no click before the data
-    assert page.locator("#classes button").count() == 6
-    assert page.locator("#sources button[aria-checked=true]").inner_text() == "Model study"
+    assert page.locator("#classes a").count() == 6
+    assert page.locator("#sources a[aria-checked=true]").inner_text() == "Model study"
     held[0].continue_()
     page.wait_for_selector("#cards li")
     assert not page.evaluate("document.querySelector('.flow').inert") and page.errors == []
+
+
+def test_the_source_and_class_options_are_links_the_address_follows(browser, tmp_path, monkeypatch):
+    page = _served(browser, tmp_path, monkeypatch)[2]
+    page.locator("#classes a", has_text="Birds").click()
+    assert page.evaluate("location.hash") == "#class=Aves"
+    page.locator("#sources a", has_text="iNaturalist field").click()
+    assert page.evaluate("location.hash") == "#src=field&class=Aves"
+    back = page.locator("#sources a", has_text="Model study").get_attribute("href")
+    assert (
+        back == "#src=study&class=Aves"
+    )  # every choice spelled out: a new tab shares the stored ones
+    page.evaluate("location.hash='#src=text&class=all'")  # a link wins over what the browser stored
+    page.wait_for_function(
+        "document.querySelector('#sources [aria-checked=true]').dataset.q==='text'"
+    )
+    assert page.locator("#classes [aria-checked=true]").inner_text() == "All classes"
+    assert page.evaluate("location.hash") == "#src=text" and page.errors == []
