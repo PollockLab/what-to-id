@@ -20,6 +20,7 @@ button{font:inherit;color:var(--ink)}
 #kind{max-width:24em}
 .pollen #export,.pollen #classes,.pollen .keys{display:none}
 .seg.cls{flex-wrap:wrap}.seg.cls button{flex:0 1 auto}
+@media(max-width:480px){.seg.cls{gap:var(--s1)}.seg.cls button,.seg.cls button:first-child,.seg.cls button:last-child{border-radius:20px;margin-left:0}}
 .seg button:hover{border-color:var(--muted)}
 .seg button:first-child{border-radius:20px 0 0 20px;margin-left:0}.seg button:last-child{border-radius:0 20px 20px 0}
 .seg button[aria-checked=true]{background:var(--on);color:var(--onink);border-color:var(--on);position:relative}
