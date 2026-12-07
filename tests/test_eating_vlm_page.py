@@ -268,6 +268,29 @@ def test_the_model_study_is_served_in_a_fixed_order_that_hides_the_models_score(
     assert drawn + page.evaluate("FoodLoop.left()") == first[1:]
 
 
+def test_a_study_photo_whose_field_names_the_pair_is_not_served_last(
+    browser, tmp_path, monkeypatch
+):
+    obs = json.loads(json.dumps(foodweb_page.OBS))
+    obs["obs"] = [{**obs["obs"][0], "id": i} for i in IDS]  # every other one keeps its field
+    for o in obs["obs"][::2]:
+        o.pop("f")
+        o["k"] = "model"
+    monkeypatch.setattr(foodweb_page, "OBS", obs)
+    monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
+    hints = {str(i): {"p": 0.9, "prey": []} for i in IDS}
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": hints})
+    page = open_page(browser, next(build_site(tmp_path)) + "#", study=True)
+    page.wait_for_selector("#cards li")
+    drawn = page.locator("#cards li > figure > a").evaluate_all(
+        "a => a.map(x => +x.href.split('/').pop())"
+    )
+    order = drawn + page.evaluate("FoodLoop.left()")
+    assert len(order) == 400
+    assert 60 < sum(i % 2 for i in order[:200]) < 140  # the order would tell which have a field
+    assert page.errors == []
+
+
 def test_the_shared_queue_skips_done_photos_and_asks_unclear_ones_again(
     browser, tmp_path, monkeypatch
 ):
