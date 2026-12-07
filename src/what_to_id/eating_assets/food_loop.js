@@ -440,7 +440,7 @@ function reload(){
 function init(core,onChange){
   E=core;change=onChange;load();
   reload();Object.keys(S.ann).forEach(send);
-  var nm=$('who');if(nm){nm.value=S.name;nm.onchange=function(){S.name=nm.value.trim().slice(0,80);save();};}
+  var nm=$('who');if(nm){nm.parentNode.hidden=!H;nm.value=S.name;nm.onchange=function(){S.name=nm.value.trim().slice(0,80);save();};}
   $('draw').onclick=function(){draw();};$('export').onclick=exportCsv;
   document.addEventListener('keydown',function(e){
     var t=e.target;if(e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||!deck.length||Z.c)return;

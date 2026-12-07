@@ -78,7 +78,7 @@ function drawNet(Ls,Rs,edges,desc,nm){
   }
   edges.forEach(function(e){var g=s('line',{x1:152,x2:228,y1:yl[e[0]],y2:ys(Rs,e[1]),class:'e '+e[2]});g.append(s('title',null,tip(Ls[e[0]],Rs[e[1]],e[2])));svg.append(g);});
   function side(list,x,anchor,k){list.forEach(function(nm0,i){
-    var on=edges.some(function(e){return e[k]===i;}),y=k?ys(list,i):yl[i],ls=wrap(nm(nm0),22),t=s('text',{x:anchor==='end'?140:240,y:y+4-(ls.length-1)*6.5,'text-anchor':anchor,class:on?'on':''});
+    var on=edges.some(function(e){return e[k]===i;}),y=k?ys(list,i):yl[i],ls=wrap(nm(nm0),anchor==='end'?19:22),t=s('text',{x:anchor==='end'?140:240,y:y+4-(ls.length-1)*6.5,'text-anchor':anchor,class:on?'on':''});
     ls.forEach(function(l,j){t.append(s('tspan',{x:anchor==='end'?140:240,dy:j?13:0},l));});
     t.append(s('title',null,nm(nm0)));svg.append(s('circle',{cx:x,cy:y,r:5,class:on?'on':''}),t);});}
   side(Ls,152,'end',0);side(Rs,228,'start',1);box.append(svg);
