@@ -272,7 +272,11 @@ def test_the_prey_box_keeps_its_width_on_a_touch_screen(browser, tmp_path, monke
 
 def test_a_class_with_no_study_photos_names_the_filter_not_a_finish(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
-    page.locator("#classes a", has_text="Insects").click()
+    assert page.locator(
+        "#classes a", has_text="Insects"
+    ).is_hidden()  # not offered, a link still reaches it
+    page.evaluate("location.hash='#class=Insecta'")
+    page.locator("#classes a", has_text="Insects").wait_for()
     assert page.locator("#qf summary").text_content().endswith("Insects")
     assert page.inner_text("#cand").startswith(
         "No photos to answer in this class. Pick All classes"

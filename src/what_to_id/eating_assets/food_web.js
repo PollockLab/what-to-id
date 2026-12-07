@@ -18,7 +18,8 @@ function go(h){location.hash=here(h);}
 // a link's src and class win over the stored ones
 function linked(){var h=hash(),s=h.src==='all'?'':h.src,c=h['class']==='all'?'':h['class'];if(HAS&&s!=null&&s!==L.src())L.setSource(s);if(c!=null&&c!==L.cls())L.setClass(c);}
 // a class or source click shows in the address without a new history entry, and every option's link follows
-function links(){[].forEach.call(document.querySelectorAll('.seg a'),function(a){a.href=a.to();});}
+function links(){[].forEach.call($('classes').children,function(b){b.hidden=b.getAttribute('aria-checked')!=='true'&&!L.has(b.dataset.q);});  // a class the source has no photo of is not offered
+  [].forEach.call(document.querySelectorAll('.seg a'),function(a){a.href=a.to();});}
 function sync(){history.replaceState(null,'','#'+here(resolve(hash())));links();}
 function inMeta(n,side){return M.pairs.some(function(q){return E.cov(n,q[side==='pred'?0:1]);});}
 // the species most often photographed on that side with a metaweb pair, else the one in most pairs: a default for a blank slot
@@ -194,14 +195,14 @@ function sentence(h){
 function seg(box,items,pick,to){
   items.forEach(function(x,i){var b=el('a',null,x[1]);b.href='#';b.to=function(){return to(x[0]);};b.setAttribute('role','radio');b.dataset.q=x[0];b.setAttribute('aria-label',x[2]);b.title=x[2];
     b.onclick=function(e){if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();pick(x[0]);};b.onkeydown=function(e){if(e.key===' '){e.preventDefault();b.click();}var j=e.key==='ArrowRight'||e.key==='ArrowDown'?1:e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:0;
-      if(j){e.preventDefault();var n=box.children[(i+j+items.length)%items.length];n.focus();n.click();}};box.append(b);});
+      if(j){e.preventDefault();var k=i,n;do{k=(k+j+items.length)%items.length;n=box.children[k];}while(n.hidden);n.focus();n.click();}};box.append(b);});
 }
 function ticked(box,v){[].forEach.call(box.children,function(b){b.setAttribute('aria-checked',String(b.dataset.q===v));b.tabIndex=b.dataset.q===v?0:-1;});}
 function paint(){
   linked();study();
-  var h=resolve(hash()),now=here(h);links();
+  var h=resolve(hash()),now=here(h);
   if(now!==location.hash.slice(1)&&(now||location.hash.length>1))history.replaceState(null,'','#'+now);  // a blank or unknown taxon shows as the default
-  ticked($('modes'),h.q);ticked($('classes'),L.cls());ticked($('sources'),L.src());
+  ticked($('modes'),h.q);ticked($('classes'),L.cls());ticked($('sources'),L.src());links();
   // folded in study mode, the question still filters the photos: name any non-default choice on the fold
   said();
   sentence(h);matrix(h);network(h);fold();L.ask({x:h.q==='eats'||h.q==='does'?h.x:null,y:h.q==='eaten'||h.q==='does'?h.y:null});

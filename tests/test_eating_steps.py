@@ -45,7 +45,8 @@ def checked(page):
 def test_the_class_filter_narrows_the_candidates_and_the_drawn_cards(browser, base):
     page = open_page(browser, base)
     assert checked(page) == "Predators of any class"
-    assert page.get_by_role("radiogroup", name="Predator class").get_by_role("radio").count() == 6
+    group = page.get_by_role("radiogroup", name="Predator class")  # only the classes with a photo
+    assert group.get_by_role("radio").all_inner_texts() == ["All classes", "Birds", "Mammals"]
     page.get_by_role("radio", name="Predators of any class").click()
     assert page.inner_text("#cand").startswith("9 candidate observations")  # 19, ten already drawn
     page.get_by_role("radio", name="Mammals (Mammalia)").click()
@@ -61,7 +62,8 @@ def test_the_class_filter_narrows_the_candidates_and_the_drawn_cards(browser, ba
     assert all(
         c.startswith("Barred Owl") for c in page.locator("#cards li .pair").all_inner_texts()
     )
-    page.get_by_role("radio", name="Reptiles (Reptilia)").click()
+    page.evaluate("location.hash='#class=Reptilia'")  # an empty class is reached by a link alone
+    page.get_by_role("radio", name="Reptiles (Reptilia)").wait_for()
     assert page.inner_text("#cand").startswith("No photo for this question yet.")
     assert page.locator("#draw").is_hidden() and page.errors == []
 

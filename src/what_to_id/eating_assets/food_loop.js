@@ -428,6 +428,8 @@ function searched(pred,prey){
   return deck.some(function(c){return c.e.pred===pred&&c.e.prey===prey;})||marks().some(function(a){return m(a.ask);});
 }
 function setSource(c){if(SOURCES.some(function(k){return k[0]===c;})){S.src=c;save();ask(Q);}}
+// whether the source in view holds a photo of a predator in the class, answered or not (true until the photos are in)
+function has(c){return !c||!ITEMS.length||ITEMS.some(function(it){return !(H&&S.src&&source(it.r)!==S.src)&&it.es.some(function(e){return E.inClass(e.pred,c);});});}
 function setClass(c){if(CLASSES.some(function(k){return k[0]===c;})){S.cls=c;save();ask(Q);}}
 function shown(){return deck.length;}
 function csv(){
@@ -463,5 +465,5 @@ function init(core,onChange){
 function go(){if(S.part)ready=true;else return queue().then(function(){ready=true;});}
 function hints(v){H=v&&v.obs?v:null;}
 load();  // the stored source and class, before the data: the page lays itself out for them
-return {likely:likely,hints:hints,init:init,reload:reload,go:go,ask:ask,state:state,pairs:pairs,marks:marks,searched:searched,shown:shown,csv:csv,best:best,left:function(){return ranked().map(function(c){return c.r.o.id;});},CLASSES:CLASSES,SOURCES:SOURCES,src:function(){return S.src;},setSource:setSource,cls:function(){return S.cls;},setClass:setClass,steps:steps,verdict:verdict,entries:entries,S:S};
+return {likely:likely,hints:hints,init:init,reload:reload,go:go,ask:ask,state:state,pairs:pairs,marks:marks,searched:searched,shown:shown,csv:csv,best:best,left:function(){return ranked().map(function(c){return c.r.o.id;});},CLASSES:CLASSES,SOURCES:SOURCES,src:function(){return S.src;},setSource:setSource,cls:function(){return S.cls;},setClass:setClass,has:has,steps:steps,verdict:verdict,entries:entries,S:S};
 })();

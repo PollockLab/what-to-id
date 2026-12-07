@@ -21,7 +21,7 @@ button{font:inherit;color:var(--ink)}
 .pollen #export,.pollen #classes,.pollen .keys{display:none}
 .seg.cls{flex-wrap:wrap}.seg.cls a{flex:0 1 auto}
 @media(max-width:480px){.seg.cls{gap:var(--s1)}.seg.cls a,.seg.cls a:first-child,.seg.cls a:last-child{border-radius:20px;margin-left:0}}
-.seg a:hover{border-color:var(--muted)}
+.seg a[hidden]{display:none}@media(min-width:481px){.seg a:not(:has(~a:not([hidden]))){border-radius:0 20px 20px 0}}.seg a:hover{border-color:var(--muted)}
 .seg a:first-child{border-radius:20px 0 0 20px;margin-left:0}.seg a:last-child{border-radius:0 20px 20px 0}
 .seg a[aria-checked=true]{background:var(--on);color:var(--onink);border-color:var(--on);position:relative}
 .sent{font-size:17px;line-height:2;margin:var(--s2) 0 var(--s3)}
