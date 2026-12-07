@@ -89,8 +89,9 @@ return function(ctx){
   }
   // iNaturalist's answer for the first cards, kept a day from the last visit so their photos paint before it answers again
   // (the fetch still checks each); entries marked s. The grid's first 24, then those kept before and fetched again, 48 at most.
+  // A cold load starts from the build's snapshot of the default list's first cards (IDENTIFY_CONFIG.snap); what this browser kept, fresher, wins.
   var SK='wtid-identify-obs',KEPT=null;
-  function kept(){if(!KEPT){KEPT={};try{var s=JSON.parse(localStorage.getItem(SK));if(s&&Date.now()-s.t<864e5)s.o.forEach(function(o){KEPT[o.id]=o;});}catch(e){}}return KEPT;}
+  function kept(){if(!KEPT){KEPT={};(IDENTIFY_CONFIG.snap||[]).forEach(function(o){KEPT[o.id]=o;});try{var s=JSON.parse(localStorage.getItem(SK));if(s&&Date.now()-s.t<864e5)s.o.forEach(function(o){KEPT[o.id]=o;});}catch(e){}}return KEPT;}
   function keep(grid,cache){
     var o=[],ids=[].slice.call(grid.querySelectorAll('.card'),0,24).map(function(c){return +c.dataset.id;}).concat(Object.keys(kept()).map(Number));
     ids.forEach(function(id){var x=cache.get(id),t=x&&x.taxon;if(!x||x.quality_grade!=='needs_id'||o.length>=48||o.some(function(y){return y.id===id;}))return;

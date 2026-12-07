@@ -66,6 +66,9 @@ out records far outside). Gzipped JSON ``{"bbox": META.bbox, "taxa": [[latin, co
 "n": [...], "rows": [...]}}}``, per level 0..5: the records in it, the cards after the per-species
 cut, and the first FIRST_ROWS cards as ``[id, taxa index (65535 none), looks index (65535 none), how
 many more of its taxon the cut left out]``. Identify draws the life-form row from ``groups``.
+It holds ``""`` only, the cold default, so a first visit downloads little:
+``pool-levels-first-more.bin`` holds the other states as ``{"taxa": [...], "looks": [...], "s":
+{...}}`` (and ``"fr"``), its taxa and looks appended to the first file's, its indices counting on.
 
 ``pool-taxa-fr.bin`` (``--fr``, the cache `taxonomy --fr` fills): gzipped JSON ``{taxon id: French
 common name}`` for taxa whose French name differs from the English one (META.files.taxa_fr), and
@@ -115,6 +118,7 @@ PCT_NAME = "pool-levels-pct.bin"
 TAXA_FR_NAME = "pool-taxa-fr.bin"
 NO_BYTE = 0xFF
 NOTAX = 0xFFFF
+FIRST_MORE_NAME = "pool-levels-first-more.bin"  # the first lists of each one group
 FIRST_ROWS = 200  # one iNaturalist batch, IdentifyLinks.MAX_IDS
 PER_SPECIES = 3  # identify_app.js
 FAR_CODE = 50  # identify_ranges.js OUT_KM: an okm_code of 50 and up is 50 km or more
@@ -515,8 +519,9 @@ def build(
         site_files.publish(site, "fit", FIT_NAME, None)
     # level 3 in strict score order, as identify_app.js orders it with the rank file
     key = np.where(level == NARROW, -ranks(level, score), quantize(level, score))
-    first = pack_first(site, ids, tax, rows, level, key, looks, far, names)
+    first, more = pack_first(site, ids, tax, rows, level, key, looks, far, names)
     site_files.publish(site, "first", FIRST_NAME, first)
+    site_files.publish(site, "first_more", FIRST_MORE_NAME, more)
     # the map's Outside usual range chip shows only with the file
     site_files.flag(site, "range", site_files.path(site, "range") is not None)
     if site_files.path(site, "range") is None:
@@ -524,11 +529,12 @@ def build(
     return {int(lv): int(c) for lv, c in zip(*np.unique(level, return_counts=True), strict=True)}
 
 
-def pack_first(site, ids, tax, taxa, level, q, looks, far, names=None) -> bytes:
-    """The gzipped first lists (see the module doc), as `build()` in identify_app.js orders them:
-    highest `q` (the score bucket, minus the rank for level 3) first, newest id first within
-    one, PER_SPECIES of a taxon (of the suggested species on level 3) unless the level holds one
-    taxon only. `far` per record is far outside its label's range, None without ranges."""
+def pack_first(site, ids, tax, taxa, level, q, looks, far, names=None) -> tuple[bytes, bytes]:
+    """The gzipped first lists, no filter's and the rest (see the module doc), as `build()` in
+    identify_app.js orders them: highest `q` (the score bucket, minus the rank for level 3) first,
+    newest id first within one, PER_SPECIES of a taxon (of the suggested species on level 3)
+    unless the level holds one taxon only. `far` per record is far outside its label's range,
+    None without ranges."""
     meta = map_meta(site, keys=("shards", "groups", "bbox"))
     grp = np.concatenate(
         [
@@ -575,12 +581,19 @@ def pack_first(site, ids, tax, taxa, level, q, looks, far, names=None) -> bytes:
                     for r, m in zip(i[:FIRST_ROWS], left[:FIRST_ROWS], strict=True)
                 ]
             )
-    head = {"bbox": meta["bbox"], "taxa": [taxa[t][:3] for t in tx], "looks": list(nm), "s": out}
+        if not key:  # "" comes first: the taxa and looks so far are its own
+            nt, nl = len(tx), len(nm)
     ng = len(meta["groups"])
-    head["groups"] = np.bincount(grp[grp < ng], minlength=ng).tolist()  # Identify's life-form row
-    if names:
-        head["fr"] = {k: names[k] for k in names.keys() & {str(taxa[t][2]) for t in tx}}
-    return gzip.compress(json.dumps(head, separators=(",", ":")).encode(), mtime=0)
+    head = {"bbox": meta["bbox"], "taxa": list(tx)[:nt], "looks": list(nm)[:nl]}
+    head |= {"s": {"": out.pop("")}, "groups": np.bincount(grp[grp < ng], minlength=ng).tolist()}
+    rest = {"taxa": list(tx)[nt:], "looks": list(nm)[nl:], "s": out}
+    blobs = []
+    for f in (head, rest):
+        f["taxa"] = [taxa[t][:3] for t in f["taxa"]]
+        if names:
+            f["fr"] = {k: names[k] for k in names.keys() & {str(t[2]) for t in f["taxa"]}}
+        blobs.append(gzip.compress(json.dumps(f, separators=(",", ":")).encode(), mtime=0))
+    return blobs[0], blobs[1]
 
 
 def scoring_dates(manifest: dict) -> dict:

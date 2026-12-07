@@ -346,13 +346,18 @@ function again(){if(MF)refresh();else if(FIRST)early();}
 // Until the records load: the selection so far, as MapFilter writes it.
 function sel(){return PEND!==null?PEND:MapFilter.tokens(location.hash);}
 // The first lists (pool-levels-first.bin, format in pool_levels.py) as pool-like columns, P, TAXA and LOOKS until the records load.
+// The second file (each one group) appends to the first: its taxa and looks indices count on from the first file's.
 function firstOf(F){
-  var id=[],tax=[],lk=[];
+  var id=FIRST?FIRST.P.id:[],tax=FIRST?FIRST.P.tax:[],lk=FIRST?LOOKS.lo:[];
   Object.keys(F.s).forEach(function(k){var s=F.s[k];s.rows=s.rows.map(function(r,lv){
     var out=r.map(function(x){var i=id.length;id.push(x[0]);tax.push(x[1]);lk.push(x[2]);if(x[3])MORE.set(i,x[3]);return i;});
     out.n=s.n[lv];return out;});});
+  if(FIRST){FIRST.P.n=id.length;Object.assign(FIRST.s,F.s);TAXA=TAXA.concat(I18N.taxa(F.taxa,F.fr));
+    LOOKS={names:LOOKS.names.concat(F.looks),lo:lk,hi:new Uint8Array(id.length)};return early();}
   F.P={id:id,tax:tax,n:id.length};TAXA=I18N.taxa(F.taxa,F.fr);LOOKS={names:F.looks,lo:lk,hi:new Uint8Array(id.length)};  // lo holds the whole index
-  F.groups=MapGroups.sum(META,F.groups);FIRST=F;if(F.groups)IdentifyBar.row(META,F.groups,nf,/^groups=[^&]*$/.test(sel())&&F.s[sel()]?decodeURIComponent(sel().slice(7)):'');early();  // the life-form row with the first cards
+  // one group is a state the second file holds
+  var g=/^groups=[^&]*$/.test(sel())?decodeURIComponent(sel().slice(7)):'';if(META.groups.indexOf(g)<0)g='';
+  F.groups=MapGroups.sum(META,F.groups);FIRST=F;if(F.groups)IdentifyBar.row(META,F.groups,nf,g);early();  // the life-form row with the first cards
 }
 // The first list of the selection while the records load, when it is one built (no filter or one group) with no area, lasso,
 // photo search or range toggle, and a map view that takes in every record: the split view's map posts its view on load,
@@ -414,7 +419,11 @@ function inbox(){
 async function load(){
   status('Reading the map data…');
   MapGroups.watch();var mp=L.fetchMapMeta(MAP,fetch).then(MapGroups),drawn_=new Promise(function(ok){if(!CFG.first)return ok();setTimeout(ok,2000);  // the bulk files wait for the first cards' paint (2 s at most), then their first row's photos
-    Promise.all([get(new URL(CFG.first,MAP)),mp]).then(function(b){if(!MF)firstOf(JSON.parse(new TextDecoder().decode(b[0])));}).catch(function(){}).then(ok);});  // optional
+    // the other first lists after the cold default's paint, at once (and the paint waits) for a selection only they hold
+    var fm=null;function more(){return fm||(fm=mp.then(function(m){var f=m.files.first_more;return f&&get(new URL(f,MAP));}));}
+    if(sel())more().catch(function(){});
+    Promise.all([get(new URL(CFG.first,MAP)),mp]).then(function(b){if(!MF)firstOf(JSON.parse(new TextDecoder().decode(b[0])));
+      var m=more().then(function(b){if(b&&FIRST&&!BYID)firstOf(JSON.parse(new TextDecoder().decode(b)));}).catch(function(){});if(!FIRST||!FIRST.s[sel()])return m;}).catch(function(){}).then(ok);});  // optional
   META=await mp;
   WW=IdentifyWWW({value:META.value,invasive:META.invasive,taxa:function(){return TAXA;},look:function(i){return looksOf(i)||(P.tax[i]!==NOTAX&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null);},why:whyOf,redraw:function(){if(P)redraw();}});  // the suggestion, else the record's own taxon
   function file(k){var f=META.files[k];return f?get(new URL(f,MAP)):Promise.reject(new Error('the map lists no '+k+' file'));}
