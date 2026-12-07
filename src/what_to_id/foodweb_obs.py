@@ -409,7 +409,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         print(len(text), "text hits ->", site / TEXT_FILE)
-    print(counts(obs), "->", a.out)
+    print(n, "->", a.out)
     return 0
 
 
