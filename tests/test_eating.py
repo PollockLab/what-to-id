@@ -253,3 +253,11 @@ def test_slim_reads_a_flower_visit_from_any_of_the_visit_fields():
         r = foodweb_obs.slim(obs(12, {"field_id": fid, "taxon": plant}), "visit")
         assert r["f"] == ["Trifolium repens", 5] and r["k"] == "visit"
     assert "f" not in foodweb_obs.slim(obs(12, {"field_id": 7807, "taxon": plant}), "visit")
+
+
+def test_metaweb_source_says_how_many_records_are_inaturalist_observations():
+    web = {"eats": {"Owl": [["Robin", 3]]}, "n": 3, "inat": 2}
+    assert metaweb.build(web)["source"].endswith(
+        "; 2 of its 3 records are iNaturalist observations"
+    )
+    assert metaweb.build({"eats": {}})["source"] == "GloBI, British Columbia (stand-in)"

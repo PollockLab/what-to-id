@@ -79,7 +79,12 @@ def build(
             row = taxa[row][4]
     rank = {n: ranks[taxa[at[n]][3]] for n in {*parent, *parent.values()} if ranks and n in at}
     return {
-        "source": "GloBI, British Columbia (stand-in)",
+        "source": "GloBI, British Columbia (stand-in)"
+        + (
+            f"; {web['inat']} of its {web['n']} records are iNaturalist observations"
+            if web.get("inat")
+            else ""
+        ),
         "rule": RULE if scavenging else RULE_PLAIN,
         "pairs": pairs,
         "common": common,

@@ -31,6 +31,8 @@ BC_BBOX = "-139.06,48.30,-114.03,60.00"  # w,s,e,n around British Columbia
 TYPES = ("eats", "preysOn")
 FILE = "foodweb.json"  # beside identify.html; page_identify turns the filter on when it is there
 POLLINATION = ("pollinates", "visitsFlowersOf")
+# GloBI's own reading of iNaturalist's observation fields: the records that are photographs
+INATURALIST = "globi:globalbioticinteractions/inaturalist"
 POLLINATION_FILE = "pollination.json"
 # GloBI paths name the plant kingdom as Plantae, Viridiplantae or only by a clade below it
 PLANT = (
@@ -100,7 +102,10 @@ def pairs(rows: list[dict], kind: str = "predation") -> dict:
     return {"eats": cut(eats), "eatenBy": cut(by, True), "n": n}
 
 
-def fetch(bbox: str = BC_BBOX, pause: float = 1.0, types: tuple = TYPES) -> list[dict]:
+def fetch(
+    bbox: str = BC_BBOX, pause: float = 1.0, types: tuple = TYPES, according: str = ""
+) -> list[dict]:
+    """GloBI's rows in the box; `according` keeps one source dataset's (INATURALIST)."""
     import requests
 
     fields = [
@@ -114,6 +119,7 @@ def fetch(bbox: str = BC_BBOX, pause: float = 1.0, types: tuple = TYPES) -> list
     while True:
         p = [("bbox", bbox), ("type", "json.v2"), ("limit", PAGE), ("offset", off)]
         p += [("interactionType", t) for t in types] + [("field", f) for f in fields]
+        p += [("accordingTo", according)] if according else []
         r = requests.get(API, params=p, timeout=180)
         r.raise_for_status()
         page = r.json()
@@ -136,6 +142,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         rows = fetch(types=POLLINATION if a.kind == "pollination" else TYPES)
     t = pairs(rows, a.kind)
+    if not a.rows and a.kind == "predation":  # how much of the web is iNaturalist observations
+        t["inat"] = pairs(fetch(according=INATURALIST))["n"]
     if not t["n"]:
         print(f"no {a.kind} records read", file=sys.stderr)
         return 1
