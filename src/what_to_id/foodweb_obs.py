@@ -58,6 +58,14 @@ FIELDS = {
 # the feeding fields GloBI reads, most used first: id, name, kind (eating|by), ro (GloBI's term)
 TROPHIC = list(csv.DictReader((Path(__file__).parent / "globi_trophic_fields.csv").open()))
 KINDS = {int(f["id"]): f["kind"] for f in TROPHIC}
+# the fields GloBI reads as "visits flowers of" that BC observers use (2026-12-07: 1,621, 669,
+# 103 and 36 observations). "Name of Associated Plant" is left out: GloBI reads it as "visits",
+# any association, not a flower visit.
+VISITS = [
+    dict(kind="visit", name=n)
+    for n in (FIELDS["visit"][0], "Nectar Plant", "Nectar  Plant", "pollinates")
+]
+VISIT_IDS = {FIELDS["visit"][1], 498, 11442, 33}
 ANIMALIA = 1
 KEY_FILE = "foodweb-study-key.csv"
 POLLINATION_FILE = "pollination-obs.json"
@@ -88,7 +96,8 @@ def slim(o: dict, kind: str) -> dict | None:
         mine = [f for f in o.get("ofvs") or [] if KINDS.get(f.get("field_id")) == kind]
         mine.sort(key=lambda f: not f.get("taxon"))
     else:
-        mine = [f for f in o.get("ofvs") or [] if f.get("field_id") == FIELDS.get(kind, ("", 0))[1]]
+        mine = [f for f in o.get("ofvs") or [] if f.get("field_id") in VISIT_IDS]
+        mine.sort(key=lambda f: not f.get("taxon"))
     ll = [round(float(v), 4) for v in o["location"].split(",")] if o.get("location") else None
     r = {
         "id": o["id"],
@@ -328,12 +337,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--metaweb", help="metaweb.json: also write foodweb-text.json beside --out")
     ap.add_argument("--ids", help="CSV with an obs_id column: add those observations as k model")
     a = ap.parse_args(argv)
-    if a.kind == "pollination":  # only the Visited flower of field; no text search, no map copy
-        obs = fetch("visit")
+    if a.kind == "pollination":  # the flower-visit fields; no text search, no map copy
+        obs = fetch_all(fields=VISITS)
         if not obs:
             print("no flower-visit observations read", file=sys.stderr)
             return 1
-        doc = {"fetched": date.today().isoformat(), "field": FIELDS["visit"][0]}
+        doc = {
+            "fetched": date.today().isoformat(),
+            "field": "Visited flower of, Nectar Plant or pollinates",
+        }
         doc |= {"n": counts(obs), "obs": obs}
         Path(a.out).write_text(json.dumps(doc, separators=(",", ":")))
         print(doc["n"], "->", a.out)

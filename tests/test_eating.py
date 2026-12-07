@@ -245,3 +245,11 @@ def test_study_key_is_the_observers_named_animal_for_the_study_photos():
         }
     ]
     assert foodweb_obs.study_key([], [1]) == []
+
+
+def test_slim_reads_a_flower_visit_from_any_of_the_visit_fields():
+    plant = {"name": "Trifolium repens", "id": 5, "ancestor_ids": [48460, 47126]}
+    for fid in (3126, 498):
+        r = foodweb_obs.slim(obs(12, {"field_id": fid, "taxon": plant}), "visit")
+        assert r["f"] == ["Trifolium repens", 5] and r["k"] == "visit"
+    assert "f" not in foodweb_obs.slim(obs(12, {"field_id": 7807, "taxon": plant}), "visit")
