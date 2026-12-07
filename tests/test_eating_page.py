@@ -407,7 +407,9 @@ def test_the_page_survives_unreadable_or_unwritable_storage(browser, base, init)
     page = open_page(browser, base + "#q=eats&x=Strix varia", init)
     assert page.locator("#cards li").count() >= 1
     page.keyboard.press("2")
-    assert page.locator("#cards .res", has_text="Not visible").count() == 1 and page.errors == []
+    # unreadable storage leaves the default source, the study: its line reads as its button
+    said = re.compile("Not visible|Not eating")
+    assert page.locator("#cards .res", has_text=said).count() == 1 and page.errors == []
 
 
 def test_a_photo_that_does_not_load_leaves_a_link_not_alt_text(browser, base):

@@ -299,6 +299,8 @@ def test_a_clicked_answer_moves_on_so_the_next_key_answers_the_next_photo(
     page.locator("#cards li.cur .mk button", has_text="Not eating").click()
     assert page.locator("#cards li.cur.done").count() == 0
     page.keyboard.press("3")
+    said = page.locator("#cards li.done .res").all_inner_texts()  # each line reads as its button
+    assert said == ["Not eating", "Not eating", "Cannot tell"]
     labels = [r.split(",")[-3] for r in page.evaluate("FoodLoop.csv()").strip().split("\n")[1:]]
     assert sorted(labels) == ['"cannot_tell"', '"not_eating"', '"not_eating"']
     assert page.errors == []
