@@ -93,7 +93,7 @@ def against_key(df: pd.DataFrame, key: pd.DataFrame) -> pd.DataFrame:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("exports", nargs="+", type=Path, help="one CSV export per annotator")
-    ap.add_argument("--key", type=Path, help="foodweb-study-key.csv: score against the feeding fields")
+    ap.add_argument("--key", type=Path, help="foodweb-study-key.csv: score against the fields")
     args = ap.parse_args(argv)
     names = [p.stem for p in args.exports]
     if len(set(names)) < len(names):
