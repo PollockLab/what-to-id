@@ -268,6 +268,15 @@ def test_the_model_study_is_served_in_a_fixed_order_that_hides_the_models_score(
     assert drawn + page.evaluate("FoodLoop.left()") == first[1:]
 
 
+def test_a_class_filter_counts_the_shown_photos_as_left_to_answer(browser, tmp_path, monkeypatch):
+    page = _served(browser, tmp_path, monkeypatch)[2]
+    page.locator("#classes button", has_text="Birds").click()
+    page.wait_for_selector("#cards li")
+    left = len(page.evaluate("FoodLoop.left()")) + page.locator("#cards li").count()
+    assert left == 399 and page.inner_text("#cand") == "399 photos left to answer."
+    assert page.errors == []
+
+
 def test_a_study_photo_whose_field_names_the_pair_is_not_served_last(
     browser, tmp_path, monkeypatch
 ):
