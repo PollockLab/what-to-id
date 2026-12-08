@@ -1,13 +1,20 @@
 // Sign in with iNaturalist (OAuth with PKCE, a public client) so a card can post an identification as the viewer.
 // IdentifyInat(cfg), cfg {client, redirect} from page_identify (INAT_CLIENT_ID, INAT_REDIRECT); no client, no sign in.
 // The redirect page (identify.html) trades the code for an access token, the token for an API token (a JWT), and keeps
-// only the JWT and the user's id and login, in sessionStorage, for this tab. Nothing here logs a token.
+// only the JWT and the user's id and login, in localStorage: every tab of the site shares it, until Sign out, a 401 or the JWT's exp. Nothing here logs a token.
 var IdentifyInat=(function(){
 'use strict';
 var WWW='https://www.inaturalist.org',API='https://api.inaturalist.org/v1/',KEY='wtid-inat',FLOW='wtid-inat-flow',NOTE='wtid-inat-note',COUNT='wtid-inat-n',FILED='wtid-inat-filed',SKIP='wtid-inat-nofile',RECEIPTS='wtid-receipts',SWEPT='wtid-swept',DAY=864e5;
 function get(k){try{return JSON.parse(sessionStorage.getItem(k));}catch(e){return null;}}
 function put(k,v){try{if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,JSON.stringify(v));}catch(e){}}
-function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));}catch(e){return null;}}
+function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}catch(e){return null;}}
+// the sign in, or null: a JWT past its exp claim is removed on read; one without a readable exp is left to the 401 path
+function sign(){
+  var s=ls(KEY),x;
+  try{x=JSON.parse(atob(s.jwt.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp;}catch(e){}
+  if(x*1000<Date.now()){ls(KEY,null);return null;}
+  return s;
+}
 // the batch links opened here (identify_links.js): {t, ids}, kept 7 days
 function receipts(){var n=Date.now(),l=ls(RECEIPTS)||[],k=l.filter(function(r){return n-r.t<7*DAY&&r.ids&&r.ids.length;});if(k.length!==l.length)ls(RECEIPTS,k);return k;}
 function b64(bytes){return btoa(String.fromCharCode.apply(null,new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
@@ -65,13 +72,13 @@ return function(cfg){
       redirect_uri:cfg.redirect,grant_type:'authorization_code',code_verifier:f.verifier})}).then(ok)
       .then(function(t){return fetch(WWW+'/users/api_token',{headers:{Authorization:'Bearer '+t.access_token}}).then(ok);})
       .then(function(j){return fetch(API+'users/me',{headers:{Authorization:j.api_token}}).then(ok).then(function(me){
-        var u=me.results[0];put(KEY,{jwt:j.api_token,user:{id:u.id,login:u.login}});});})
-      .then(function(){return home();},function(){put(KEY,null);return home('Sign in did not finish. Try again.');});  // a failed sign in leaves the viewer signed out, on the Identify links
+        var u=me.results[0];ls(KEY,{jwt:j.api_token,user:{id:u.id,login:u.login}});});})
+      .then(function(){return home();},function(){ls(KEY,null);return home('Sign in did not finish. Try again.');});  // a failed sign in leaves the viewer signed out, on the Identify links
   }
-  function user(){var s=get(KEY);return s&&s.user||null;}
+  function user(){var s=sign();return s&&s.user||null;}
   function note(){var n=get(NOTE);put(NOTE,null);return n||'';}
   // signed in or out: the account control and the page follow (wtid-account)
-  function out(n){put(KEY,null);put(COUNT,null);put(FILED,null);ls(SWEPT,0);if(n)put(NOTE,n);document.dispatchEvent(new Event('wtid-account'));}
+  function out(n){ls(KEY,null);put(COUNT,null);put(FILED,null);ls(SWEPT,0);if(n)put(NOTE,n);document.dispatchEvent(new Event('wtid-account'));}
   function expired(r){if(r.status===401)out('iNaturalist signed you out. Sign in again.');return r;}
   // The one place to sign in, the header's #acct on every page that posts: Sign in with iNaturalist, or the login with
   // the IDs posted in this tab, a link to them on iNaturalist, and Sign out. Signed out, <html data-acct=out> hides what posts.
@@ -111,10 +118,10 @@ return function(cfg){
   }
   // A write as the viewer. iNaturalist asks for about a request a second: writes go one at a time, a second apart.
   function call(path,method,body){
-    if(!get(KEY))return Promise.reject(new Error('Not signed in'));
+    if(!sign())return Promise.reject(new Error('Not signed in'));
     clearTimeout(IDLE);BUSY++;
     var go=Q.then(function(){return new Promise(function(r){setTimeout(r,Math.max(0,LAST+1000-Date.now()));});}).then(function(){
-      var s=get(KEY);if(!s)throw new Error('Not signed in');LAST=Date.now();
+      var s=sign();if(!s)throw new Error('Not signed in');LAST=Date.now();
       return fetch(API+path,{method:method,headers:{Authorization:s.jwt,'Content-Type':'application/json'},body:JSON.stringify(body)});
     }).then(expired).then(ok);
     Q=go.catch(function(){}).then(function(){if(!--BUSY&&LATER.length)IDLE=setTimeout(add,2000);});return go;
@@ -130,7 +137,7 @@ return function(cfg){
     LATER.push(obs);if(!BUSY){clearTimeout(IDLE);IDLE=setTimeout(add,2000);}
   }
   function add(){
-    var obs=LATER.shift();if(obs==null||!get(KEY))return;
+    var obs=LATER.shift();if(obs==null||!sign())return;
     call('projects/'+encodeURIComponent(P.id)+'/add','POST',{observation_id:obs}).then(function(){return true;},function(e){
       if(e.status!==422)throw 0;  // busy, down or signed out: unknown, so not counted
       return fetch(API+'observations?per_page=0&id='+obs+'&project_id='+encodeURIComponent(P.id)).then(ok).then(function(j){return j.total_results>0;});
@@ -142,7 +149,7 @@ return function(cfg){
   // The IDs made on iNaturalist's own Identify page: when this page opens, on sign in and when the tab returns, each receipt's (the viewer's own, or one left signed out)
   // observations the viewer identified within a day after the send (and not yet in the project) go to the add queue, once.
   function sweep(){
-    var s=get(KEY),n=Date.now(),rs=P&&s&&filing()?receipts().filter(function(r){return !r.u||r.u===s.user.login;}):[];
+    var s=sign(),n=Date.now(),rs=P&&s&&filing()?receipts().filter(function(r){return !r.u||r.u===s.user.login;}):[];
     if(!rs.length||SWEEPING||n-SWEEP<60000)return;
     SWEEP=n;SWEEPING=true;
     rs.reduce(function(q,r){return q.then(function(){
@@ -158,11 +165,13 @@ return function(cfg){
       });});},Promise.resolve()).catch(function(){}).then(function(){SWEEPING=false;});  // a failed query changes nothing; the next trigger asks again
   }
   document.addEventListener('wtid-account',sweep);
+  // another tab signed in or out: redraw here; a sign out also drops this tab's own counts
+  addEventListener('storage',function(e){if(e.key!==KEY&&e.key!==null)return;if(!sign()){put(COUNT,null);put(FILED,null);}document.dispatchEvent(new Event('wtid-account'));});
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')sweep();});
   sweep();
   // A closing tab sends the adds still waiting at once: keepalive lets them outlive the page. Their outcome is not counted.
   addEventListener('pagehide',function(){
-    var s=get(KEY);if(!P||!s)return;
+    var s=sign();if(!P||!s)return;
     LATER.splice(0).forEach(function(obs){
       fetch(API+'projects/'+encodeURIComponent(P.id)+'/add',{method:'POST',keepalive:true,headers:{Authorization:s.jwt,'Content-Type':'application/json'},body:JSON.stringify({observation_id:obs})}).catch(function(){});
     });
@@ -211,7 +220,7 @@ return function(cfg){
     function list(l){hits=l;sel=picks().length?0:-1;show();}
     // the observation's computer vision suggestions, asked once per box
     function vision(){
-      var s=get(KEY);if(!s)return;
+      var s=sign();if(!s)return;
       if(cv)return list(cv);
       m.textContent='Asking iNaturalist for suggestions…';
       fetch(API+'computervision/score_observation/'+obs,{headers:{Authorization:s.jwt}}).then(expired).then(ok).then(function(j){

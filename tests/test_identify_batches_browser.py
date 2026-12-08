@@ -109,7 +109,7 @@ def open_batches(browser, base, hash_="#lvl=b", signed_in=False, size=(600, 900)
     page.route("https://api.inaturalist.org/v1/identifications", identifications)
     if signed_in:
         user = json.dumps({"jwt": "test-token", "user": {"id": 7, "login": "me"}})
-        page.add_init_script(f"sessionStorage.setItem('wtid-inat', {json.dumps(user)})")
+        page.add_init_script(f"localStorage.setItem('wtid-inat', {json.dumps(user)})")
     page.goto(f"{base}/identify.html{hash_}")
     page.wait_for_function("window.__identify")
     return page
@@ -195,7 +195,7 @@ def test_signed_in_agree_posts_the_id_and_lands_in_the_trace(browser, site):
     assert page.posts == [{"identification": {"observation_id": first, "taxon_id": 3}}]
     posts = [p for entry in served(page) for p in entry.get("posts", [])]
     assert [(p["id"], p["taxon"], p["user"]) for p in posts] == [(first, 3, 7)]
-    assert "test-token" not in page.evaluate("JSON.stringify(localStorage)")
+    assert "test-token" not in page.evaluate("localStorage.getItem('wtid-study-log')")
     assert page.errors == []
 
 
@@ -261,7 +261,7 @@ def test_a_long_login_fits_a_phone_header_and_its_menu_stays_on_screen(browser, 
     page = open_batches(browser, project_site, size=(320, 700))
     user = json.dumps({"jwt": "t", "user": {"id": 7, "login": login}})
     page.add_init_script(
-        f"sessionStorage.setItem('wtid-inat', {json.dumps(user)});"
+        f"localStorage.setItem('wtid-inat', {json.dumps(user)});"
         "sessionStorage.setItem('wtid-inat-n', '12')"
     )
     page.reload()
