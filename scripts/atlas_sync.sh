@@ -5,9 +5,14 @@
 #                                          manifest and the id files (enough for `atlas_update plan`),
 #                                          "taxa" the manifest and taxa-* (for identify delta),
 #                                          "identify" the manifest and identify.parquet,
-#                                          "confusion" the manifest and confusion-scores.parquet
+#                                          "confusion" the manifest and confusion-scores.parquet,
+#                                          "ref" the manifest, id files, shared core and rows-*
+#                                          (what an append to the reference index needs)
 #   scripts/atlas_sync.sh push DIR         upload DIR; part files first, manifest.json last, so a
 #                                          reader only sees a part once the manifest names it
+#   ATLAS_PUSH=new scripts/atlas_sync.sh push DIR   push a partial pull ("ref"): hf only, one commit
+#                                          with the new files and the manifest, which prunes only
+#                                          the rows-* files it replaces, never a part the pull lacks
 #
 # ATLAS_HOST picks the host:
 #   hf     Hugging Face dataset repo ATLAS_HF_REPO (needs HF_TOKEN; the `hf` CLI, or huggingface-cli)
@@ -43,6 +48,16 @@ hf_cli() {
 check_pushable() {
   [ -s "$dir/manifest.json" ] || die "$dir has no manifest.json; push only a full index"
   local f
+  if [ "${ATLAS_PUSH:-}" = new ]; then
+    # a partial pull: every id file, the last part in full, the rows files
+    while read -r f; do
+      [ -f "$dir/$f" ] || die "manifest names $f but $dir lacks it; pull with \"ref\" first"
+    done < <(jq -r '"centroids.f16", "opq.f16", "pq.f32", .refine.params,
+      (.parts[].name | .+".ids.u32"),
+      (.parts[-1].name | (.+".offsets.u32", .+".codes.u8", .+".refine.u8")),
+      (.rows // empty | .name, .taxa)' "$dir/manifest.json")
+    return
+  fi
   while read -r f; do
     [ -f "$dir/$f" ] || die "manifest names $f but $dir lacks it; pull the full index before pushing"
   done < <(jq -r '"centroids.f16", "opq.f16", "pq.f32", .refine.params,
@@ -64,7 +79,8 @@ pull_local() {
       taxa-*) [ -z "$only" ] || [ "$only" = taxa ] || continue ;;
       identify.parquet) [ -z "$only" ] || [ "$only" = identify ] || continue ;;
       confusion-scores.parquet) [ -z "$only" ] || [ "$only" = confusion ] || continue ;;
-      *.ids.u32) [ -z "$only" ] || [ "$only" = ids ] || continue ;;
+      *.ids.u32) [ -z "$only" ] || [ "$only" = ids ] || [ "$only" = ref ] || continue ;;
+      centroids.f16 | opq.f16 | pq.f32 | refine.f32 | rows-*) [ -z "$only" ] || [ "$only" = ref ] || continue ;;
       *) [ -z "$only" ] || continue ;;
     esac
     cp "$f" "$dir/"
@@ -87,6 +103,8 @@ push_local() {
     case "$(basename "$f")" in
       model) continue ;;
       taxa-*.f16) has_taxa || continue ;;
+      rows-*) ;;
+      *) [ "${ATLAS_PUSH:-}" != new ] || continue ;;
     esac
     [ -e "$dir/$(basename "$f")" ] || rm -f "$f"
   done
@@ -100,6 +118,8 @@ pull_hf() {
     taxa) include=(--include manifest.json --include "taxa-*") skip=() ;;
     identify) include=(--include manifest.json --include identify.parquet) ;;
     confusion) include=(--include manifest.json --include confusion-scores.parquet) ;;
+    ref) include=(--include manifest.json --include "*.ids.u32" --include centroids.f16 --include opq.f16
+      --include pq.f32 --include refine.f32 --include "rows-*") ;;
   esac
   hf_cli download "$ATLAS_HF_REPO" --repo-type dataset --local-dir "$dir" --exclude "model/*" \
     ${skip[@]+"${skip[@]}"} ${include[@]+"${include[@]}"}
@@ -108,16 +128,22 @@ pull_hf() {
 # Index file names; prune deletes only these, never the dataset card, .gitattributes or model/.
 # The hf CLI takes one glob per flag: --delete a --delete b.
 HF_PRUNE=(--delete "*.offsets.u32" --delete "*.ids.u32" --delete "*.codes.u8" --delete "*.refine.u8" --delete "*.dir.u32"
-  --delete "neighbors*.bin" --delete "layout-*.bin")
+  --delete "neighbors*.bin" --delete "layout-*.bin" --delete "rows-*.bin" --delete "rows-taxa-*.tsv.gz")
 
 push_hf() {
   [ -n "${ATLAS_HF_REPO:-}" ] || die "ATLAS_HF_REPO is not set"
-  hf_cli upload "$ATLAS_HF_REPO" "$dir" . --repo-type dataset --exclude manifest.json --exclude "*.tmp" \
-    --exclude ".cache/*" --commit-message "atlas parts"
-  hf_cli upload "$ATLAS_HF_REPO" "$dir/manifest.json" manifest.json --repo-type dataset \
-    --commit-message "atlas manifest"
-  hf_cli upload "$ATLAS_HF_REPO" "$dir" . --repo-type dataset --exclude "*.tmp" --exclude ".cache/*" \
-    --exclude "model/*" "${HF_PRUNE[@]}" --commit-message "atlas prune"
+  if [ "${ATLAS_PUSH:-}" = new ]; then
+    # one atomic commit: the new files, the manifest and the removal of the rows files it replaces
+    hf_cli upload "$ATLAS_HF_REPO" "$dir" . --repo-type dataset --exclude "*.tmp" --exclude ".cache/*" \
+      --delete "rows-*.bin" --delete "rows-taxa-*.tsv.gz" --commit-message "atlas reference update"
+  else
+    hf_cli upload "$ATLAS_HF_REPO" "$dir" . --repo-type dataset --exclude manifest.json --exclude "*.tmp" \
+      --exclude ".cache/*" --commit-message "atlas parts"
+    hf_cli upload "$ATLAS_HF_REPO" "$dir/manifest.json" manifest.json --repo-type dataset \
+      --commit-message "atlas manifest"
+    hf_cli upload "$ATLAS_HF_REPO" "$dir" . --repo-type dataset --exclude "*.tmp" --exclude ".cache/*" \
+      --exclude "model/*" "${HF_PRUNE[@]}" --commit-message "atlas prune"
+  fi
   if [ "${ATLAS_SQUASH:-}" = true ]; then
     python -c 'import os, huggingface_hub as h; h.HfApi().super_squash_history(os.environ["ATLAS_HF_REPO"], repo_type="dataset", commit_message="atlas index")'
   fi
@@ -132,6 +158,7 @@ r2_env() {
 
 pull_r2() {
   r2_env
+  [ "$only" != ref ] || die "pull ref is for the Hugging Face reference index"
   local filter=() skip=(--exclude "taxa-*.f16")
   case "$only" in
     ids) filter=(--exclude "*" --include manifest.json --include "*.ids.u32") ;;
@@ -145,6 +172,7 @@ pull_r2() {
 
 push_r2() {
   r2_env
+  [ "${ATLAS_PUSH:-}" != new ] || die "ATLAS_PUSH=new is for the Hugging Face reference index"
   aws s3 sync "$dir" "s3://$ATLAS_R2_BUCKET/" --endpoint-url "$ATLAS_R2_ENDPOINT" --only-show-errors \
     --exclude manifest.json --exclude "*.tmp"
   aws s3 cp "$dir/manifest.json" "s3://$ATLAS_R2_BUCKET/manifest.json" --endpoint-url "$ATLAS_R2_ENDPOINT" \
