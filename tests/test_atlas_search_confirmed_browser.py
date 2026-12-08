@@ -130,7 +130,7 @@ def test_observation_query_shows_confirmed_lookalikes_by_species(browser, site):
     links = page.locator("#cgroups li").last.get_by_role("link")
     hrefs = links.evaluate_all("a => a.map(x => x.href)")
     want = {f"https://www.inaturalist.ca/observations/{uuid_of(i)}" for i in range(1, 8)}
-    assert len(hrefs) == 6 and set(hrefs) <= want  # row 0 is the query's own observer
+    assert len(hrefs) == 3 and set(hrefs) <= want  # row 0 is the query's own observer
     assert links.first.get_attribute("aria-label") == "Example 1 identified as Amanita muscaria"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert page.errors == []

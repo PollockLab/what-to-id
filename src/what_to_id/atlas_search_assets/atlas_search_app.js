@@ -145,7 +145,7 @@ async function lookalikes(state,run){
       gs.sort(function(a,b){return key(b)-key(a)||rank.get(a.taxon)-rank.get(b.taxon);});
     }
     gs.forEach(function(g){
-      var links=g.uuids.map(function(u,i){
+      var links=g.uuids.slice(0,3).map(function(u,i){  // 3 examples keep each species on one line
         return el('a',{'class':'btn',href:obsUrl(u),target:'_blank',rel:'noopener',
           'aria-label':'Example '+(i+1)+' identified as '+g.name},['Example '+(i+1)]);
       });
