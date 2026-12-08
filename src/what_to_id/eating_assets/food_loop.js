@@ -379,6 +379,7 @@ function more(q){
 }
 // option i (0-3, a study card 0-5) of the card's question finishes the mark; Eating on a card whose field does not name the pair (a study card always) asks which animal
 function answer(c,i){
+  if(study(c)&&!S.name){$('whon').hidden=false;$('who').focus();return;}  // a study answer nobody can be told apart by is not taken
   if(study(c)&&c.li.querySelector('.nophoto'))return;  // its photo failed: the card asks for a reload first
   var sd=study(c),t=sd?STUDY[i][2]:OPTS[i][1],y=verdict(t)==='yes';c.ans=t;c.pick=i;c.lab=sd?STUDY[i][3]:null;c.li.querySelector('.which').hidden=true;
   if(y&&(sd||c.e.tier!==4))return which(c),status(c);
@@ -461,7 +462,12 @@ function reload(){
 function init(core,onChange){
   E=core;change=onChange;load();
   reload();Object.keys(S.ann).forEach(send);
-  var nm=$('who');if(nm){nm.parentNode.hidden=!H;nm.value=S.name;nm.onchange=function(){S.name=nm.value.trim().slice(0,80);save();};}
+  var nm=$('who');if(nm){
+    // signed in: the iNaturalist login is the name, the box is not shown, and a later signed-out visit finds it filled in
+    var box=function(){var u=IN&&IN.on&&IN.user();if(u&&S.name!==u.login){S.name=u.login;save();}nm.parentNode.hidden=!H||!!u;nm.value=S.name;};box();document.addEventListener('wtid-account',box);
+    nm.onchange=function(){S.name=nm.value.trim().slice(0,80);save();if(S.name)$('whon').hidden=true;};
+    nm.onkeydown=function(e){if(e.key==='Enter')nm.blur();};  // back to the number keys
+  }
   $('draw').onclick=function(){draw();};$('export').onclick=exportCsv;
   document.addEventListener('keydown',function(e){
     var t=e.target;if(e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||!deck.length||Z.c)return;
