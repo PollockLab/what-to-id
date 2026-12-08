@@ -104,7 +104,7 @@ def open_page(browser, site, user=None, width=1300, fail=False, query="", **kw):
     page.calls = []
     if user:
         session = json.dumps({"jwt": "t", "user": user})
-        page.add_init_script(f"sessionStorage.setItem('wtid-inat', {json.dumps(session)})")
+        page.add_init_script(f"localStorage.setItem('wtid-inat', {json.dumps(session)})")
     if fail:
         page.route(API, lambda r: r.fulfill(status=429, json={}))
     else:

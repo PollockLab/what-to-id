@@ -87,7 +87,7 @@ def open_yours(browser, base, results, hash_="", signed_in=True, status=200, lan
     page = ib.open_identify(browser, base, size=WIDE)
     if signed_in:
         user = json.dumps({"jwt": "test-token", "user": ME})
-        page.add_init_script(f"sessionStorage.setItem('wtid-inat', {json.dumps(user)})")
+        page.add_init_script(f"localStorage.setItem('wtid-inat', {json.dumps(user)})")
     if lang:
         page.add_init_script(f"localStorage.setItem('wtid-lang', '{lang}')")
     page.data = {"results": results, "status": status}

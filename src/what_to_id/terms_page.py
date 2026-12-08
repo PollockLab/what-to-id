@@ -114,8 +114,8 @@ or switch to another tab at any time.</p>"""
 SHOW_TEST_FOLD = False
 # Shown only while Identify offers Sign in (page_identify.INAT_CLIENT_ID).
 SIGN_IN = (
-    "If you sign in with iNaturalist, the sign in lasts for that tab only, and the IDs you post"
-    " from a card go straight to iNaturalist."
+    "If you sign in with iNaturalist, you stay signed in on this browser until you sign out or"
+    " iNaturalist's token expires, and the IDs you post from a card go straight to iNaturalist."
 )
 
 

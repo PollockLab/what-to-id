@@ -1,5 +1,6 @@
 """Posting an iNaturalist ID from the Pollination page's insect cards, with Identify's sign in"""
 
+import base64
 import json
 
 import pytest
@@ -12,7 +13,7 @@ from .test_pollination_page import POLLEN, POLLEN_OBS
 
 browser = eb.browser
 SESSION = {"jwt": "jwt", "user": {"id": 9, "login": "tester"}}
-SIGNED_IN = f"sessionStorage.setItem('wtid-inat', '{json.dumps(SESSION)}')"
+SIGNED_IN = f"localStorage.setItem('wtid-inat', '{json.dumps(SESSION)}')"
 
 
 def config(html):
@@ -165,7 +166,7 @@ def test_the_header_counts_ids_posted_in_this_tab_and_signs_out(browser, site):
     assert page.get_attribute("#acct .acctp a", "href").endswith("/identifications?user_id=tester")
     page.click("#acct .acctp button")
     assert page.text_content("#acct button") == "Sign in with iNaturalist"
-    assert page.evaluate("sessionStorage.getItem('wtid-inat')") is None
+    assert page.evaluate("localStorage.getItem('wtid-inat')") is None
     assert not page.locator("#cards > li").first.locator(".idpick").is_visible()
     assert page.errors == []
 
@@ -366,3 +367,49 @@ def test_with_no_project_named_nothing_is_added(browser, site):
     page.wait_for_timeout(3500)
     page.click("#acct summary")
     assert len(posts) == 1 and adds == [] and page.locator("#acct .acctp input").count() == 0
+
+
+def two_tabs(browser, site):
+    """Two pages of one browser context, the first signed in (stored, so shared)"""
+    ctx = browser.new_context()
+    tabs = []
+    for _ in range(2):
+        tab = ctx.new_page()
+        tab.goto(site.replace("pollination.html", "food-web.html"))
+        tab.wait_for_function("document.querySelectorAll('#cards > li').length > 0")
+        tabs.append(tab)
+        if len(tabs) == 1:
+            tab.evaluate(f"localStorage.setItem('wtid-inat', '{json.dumps(SESSION)}')")
+    return tabs
+
+
+def test_a_sign_in_survives_a_new_tab(browser, site):
+    _, tab = two_tabs(browser, site)
+    assert tab.inner_text("#acct summary") == "tester"
+    assert tab.evaluate("sessionStorage.getItem('wtid-inat')") is None
+
+
+def test_signing_out_in_one_tab_signs_out_the_other(browser, site):
+    page, tab = two_tabs(browser, site)
+    page.reload()
+    page.wait_for_selector("#acct summary")
+    tab.wait_for_selector("#acct summary")
+    page.click("#acct summary")
+    page.click("#acct .acctp button")
+    tab.wait_for_function(
+        "document.querySelector('#acct button')?.textContent === 'Sign in with iNaturalist'"
+    )
+    assert tab.evaluate("localStorage.getItem('wtid-inat')") is None
+    page.evaluate(
+        "localStorage.setItem('wtid-inat', JSON.stringify({jwt: 'x', user: {login: 'again'}}))"
+    )
+    tab.wait_for_function("document.querySelector('#acct summary')?.textContent === 'again'")
+
+
+def test_an_expired_stored_token_reads_as_signed_out_and_is_removed(browser, site):
+    jwt = "h." + base64.urlsafe_b64encode(b'{"exp": 1}').decode().rstrip("=") + ".s"
+    stale = json.dumps(json.dumps({"jwt": jwt, "user": SESSION["user"]}))
+    page = food_web(browser, site, init=f"localStorage.setItem('wtid-inat', {stale})")
+    assert page.text_content("#acct button") == "Sign in with iNaturalist"
+    assert page.evaluate("localStorage.getItem('wtid-inat')") is None
+    assert page.errors == []

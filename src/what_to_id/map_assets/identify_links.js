@@ -34,7 +34,7 @@ function receipt(e){
   if(!a||e.button===2||a.href.indexOf(IDS)!==0)return;
   try{
     var n=Date.now(),l=(JSON.parse(localStorage.getItem('wtid-receipts'))||[]).filter(function(r){return n-r.t<7*864e5;});
-    var u=(JSON.parse(sessionStorage.getItem('wtid-inat'))||{}).user;  // who opened it, when signed in: only their IDs count for it
+    var u=(JSON.parse(localStorage.getItem('wtid-inat'))||{}).user;  // who opened it, when signed in: only their IDs count for it
     l.push({t:n,u:u&&u.login,ids:a.href.slice(IDS.length).split(',').map(Number).filter(Number.isSafeInteger)});
     localStorage.setItem('wtid-receipts',JSON.stringify(l.slice(-50)));
     document.dispatchEvent(new Event('wtid-receipt'));  // the account menu says a batch is waiting

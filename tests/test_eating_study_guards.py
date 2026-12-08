@@ -152,7 +152,7 @@ def test_a_signed_in_annotator_is_named_by_their_inaturalist_login(browser, tmp_
     monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"1": {"p": 0.99, "prey": []}}})
     init = (
         "localStorage.setItem('wtid-loop', '{}');"
-        "sessionStorage.setItem('wtid-inat', "
+        "localStorage.setItem('wtid-inat', "
         "JSON.stringify({jwt: 'x', user: {id: 7, login: 'ada_inat'}}))"
     )
     page = open_page(browser, next(build_site(tmp_path)) + "#q=eats&x=Strix varia", init, True)
@@ -160,7 +160,7 @@ def test_a_signed_in_annotator_is_named_by_their_inaturalist_login(browser, tmp_
     page.keyboard.press("2")
     page.wait_for_function("document.querySelector('#cards li .sum').textContent.endsWith('Sent')")
     assert page.rows[-1]["name"] == "ada_inat" and page.errors == []
-    page.evaluate("sessionStorage.removeItem('wtid-inat')")  # a later visit, signed out
+    page.evaluate("localStorage.removeItem('wtid-inat')")  # a later visit, signed out
     page.reload()
     page.wait_for_selector("#cards li")
     assert page.input_value("#who") == "ada_inat"
