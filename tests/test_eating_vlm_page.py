@@ -6,7 +6,7 @@ import pytest
 
 from . import foodweb_page
 from . import test_embeddings_browser as eb
-from .foodweb_page import build_site, open_page
+from .foodweb_page import build_site, open_page, sign
 
 browser = eb.browser
 HASH = "#q=eats&x=Strix varia"
@@ -256,6 +256,7 @@ def test_the_prey_box_keeps_its_width_on_a_touch_screen(browser, tmp_path, monke
     page.route("https://script.google.com/**", lambda r: r.abort())
     page.goto(next(build_site(tmp_path)) + HASH)
     page.wait_for_selector("#cards li")
+    sign(page)
     page.keyboard.press("4")
     assert page.locator("#cards li .cb input").first.bounding_box()["width"] > 150
     ctx.close()

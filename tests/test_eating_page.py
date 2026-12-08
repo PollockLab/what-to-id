@@ -11,7 +11,7 @@ from what_to_id import page_eating
 
 from . import foodweb_page
 from . import test_embeddings_browser as eb
-from .foodweb_page import answer, build_site, open_page
+from .foodweb_page import answer, build_site, open_page, sign
 
 browser = eb.browser
 
@@ -292,6 +292,7 @@ def test_keys_annotate_and_move_the_current_card(browser, base):
 def test_export_is_a_csv_of_the_annotations(browser, base):
     page = open_page(browser, base + "#q=eats&x=Strix varia")
     draw_all(page)
+    sign(page)
     for i, k in ((0, "6"), (1, "2")):  # a model-study card: carrion; a field card: not eating
         page.locator("#cards li", has=page.locator(f"a[href$='/observations/{i}']")).locator(
             ".ask"
@@ -406,6 +407,7 @@ def test_an_answer_keeps_the_marks_another_tab_saved_meanwhile(browser, base):
 def test_the_page_survives_unreadable_or_unwritable_storage(browser, base, init):
     page = open_page(browser, base + "#q=eats&x=Strix varia", init)
     assert page.locator("#cards li").count() >= 1
+    sign(page)  # kept for this visit even when the browser cannot store it
     page.keyboard.press("2")
     # unreadable storage leaves the default source, the study: its line reads as its button
     said = re.compile("Not visible|Not eating")

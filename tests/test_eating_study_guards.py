@@ -4,7 +4,7 @@ import pytest
 
 from . import foodweb_page
 from . import test_embeddings_browser as eb
-from .foodweb_page import build_site, open_page
+from .foodweb_page import build_site, open_page, sign
 from .test_eating_vlm_page import _served, _study_page
 
 browser = eb.browser
@@ -133,3 +133,34 @@ def test_a_returning_annotator_on_a_short_screen_starts_on_the_photo(
     page.wait_for_timeout(300)
     top = page.evaluate("document.querySelector('#cards li').getBoundingClientRect().top")
     assert (top < 100) == bool(name)  # a first visit keeps the name box in view
+
+
+def test_a_study_answer_is_not_taken_until_the_annotator_has_a_name(browser, tmp_path, monkeypatch):
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"1": {"p": 0.99, "prey": []}}})
+    nameless = "localStorage.setItem('wtid-loop', '{}')"
+    page = open_page(browser, next(build_site(tmp_path)) + "#q=eats&x=Strix varia", nameless, True)
+    page.keyboard.press("2")
+    assert page.evaluate(ANSWERED) == 0 and page.locator("#whon").is_visible()
+    assert page.evaluate("document.activeElement.id") == "who"
+    sign(page, "Ada")
+    assert page.locator("#whon").is_hidden()
+    page.keyboard.press("2")
+    assert page.evaluate(ANSWERED) == 1 and page.errors == []
+
+
+def test_a_signed_in_annotator_is_named_by_their_inaturalist_login(browser, tmp_path, monkeypatch):
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"1": {"p": 0.99, "prey": []}}})
+    init = (
+        "localStorage.setItem('wtid-loop', '{}');"
+        "sessionStorage.setItem('wtid-inat', "
+        "JSON.stringify({jwt: 'x', user: {id: 7, login: 'ada_inat'}}))"
+    )
+    page = open_page(browser, next(build_site(tmp_path)) + "#q=eats&x=Strix varia", init, True)
+    assert page.locator("#who").is_hidden()
+    page.keyboard.press("2")
+    page.wait_for_function("document.querySelector('#cards li .sum').textContent.endsWith('Sent')")
+    assert page.rows[-1]["name"] == "ada_inat" and page.errors == []
+    page.evaluate("sessionStorage.removeItem('wtid-inat')")  # a later visit, signed out
+    page.reload()
+    page.wait_for_selector("#cards li")
+    assert page.input_value("#who") == "ada_inat"
