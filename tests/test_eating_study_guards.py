@@ -115,7 +115,7 @@ def test_the_prey_list_of_a_study_card_is_not_cut_off_by_the_card(browser, tmp_p
 
 def test_the_study_says_how_to_go_back_and_change_an_answer(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
-    assert page.locator(".back").inner_text() == "k goes back. A number changes the answer."
+    assert page.locator(".back").inner_text() == "k or ← goes back. A number changes the answer."
     page.locator("#sources a", has_text="All sources").click()
     assert page.locator(".back").is_hidden()
 
