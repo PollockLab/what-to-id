@@ -76,7 +76,7 @@ INAT_REDIRECT = "https://id.openbiodiversity.ca/identify.html"
 # The iNaturalist Traditional Project that collects every observation identified from these
 # pages: {"id": its number or slug, "title": its name}. Empty, nothing is added. The project
 # must let any user add observations (not curators only).
-INAT_PROJECT: dict = {}
+INAT_PROJECT: dict = {"id": 319905, "title": "ID the Gap"}
 
 
 def oauth() -> dict:

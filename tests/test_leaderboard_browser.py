@@ -539,6 +539,7 @@ def test_a_looked_up_row_below_the_board_stays_in_view_until_opened(browser, sit
 
 
 def test_a_named_project_is_linked_and_no_project_adds_nothing(monkeypatch):
+    monkeypatch.setattr(page_identify, "INAT_PROJECT", {})
     assert (
         'id="via"' not in page_leaderboard.render()
         and "__PROJECT__" not in page_leaderboard.render()
