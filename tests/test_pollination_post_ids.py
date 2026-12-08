@@ -269,6 +269,17 @@ def project_page(browser, project_site, adds, status=200, inside=0):
     return page, posts
 
 
+def test_a_run_of_ids_posts_before_any_of_its_project_adds(browser, project_site):
+    adds = []
+    page, posts = project_page(browser, project_site, adds)
+    sent = []
+    page.on("request", lambda r: r.method == "POST" and sent.append(r.url.rsplit("/", 1)[-1]))
+    page.evaluate("var i=IdentifyInat(EATING_CONFIG.oauth);[5,6,7].forEach(o=>i.identify(o,3))")
+    page.wait_for_function("(sessionStorage.getItem('wtid-inat-filed')||'').includes('\"in\":3')")
+    assert sent == ["identifications"] * 3 + ["add"] * 3
+    assert [a["observation_id"] for a in adds] == [5, 6, 7] and page.errors == []
+
+
 def test_an_identified_observation_joins_the_project(browser, project_site):
     adds = []
     page, posts = project_page(browser, project_site, adds)
@@ -303,7 +314,7 @@ def test_a_busy_inaturalist_is_not_counted_as_a_refusal(browser, project_site):
     page.focus("#acct .acctp input")
     page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
     page.wait_for_selector("#acct .acctk")
-    page.wait_for_timeout(2500)
+    page.wait_for_timeout(3500)
     assert len(adds) == 1 and page.evaluate("sessionStorage.getItem('wtid-inat-filed')") is None
     # the count's redraw left the open menu open, with the keyboard still in it
     assert page.evaluate("document.querySelector('#acct details').open")
@@ -326,7 +337,7 @@ def test_the_viewer_can_keep_observations_out_of_the_project(browser, project_si
     page.uncheck("#acct .acctp input")
     page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
     page.wait_for_selector("#acct .acctk")
-    page.wait_for_timeout(2500)
+    page.wait_for_timeout(3500)
     assert len(posts) == 1 and adds == [] and page.errors == []
 
 
@@ -337,6 +348,6 @@ def test_with_no_project_named_nothing_is_added(browser, site):
     page.route("https://api.inaturalist.org/v1/projects/**", lambda r: adds.append(r.request.url))
     page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
     page.wait_for_selector("#acct .acctk")
-    page.wait_for_timeout(2500)
+    page.wait_for_timeout(3500)
     page.click("#acct summary")
     assert len(posts) == 1 and adds == [] and page.locator("#acct .acctp input").count() == 0

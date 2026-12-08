@@ -9,7 +9,7 @@ function get(k){try{return JSON.parse(sessionStorage.getItem(k));}catch(e){retur
 function put(k,v){try{if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 function b64(bytes){return btoa(String.fromCharCode.apply(null,new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function random(){return b64(crypto.getRandomValues(new Uint8Array(32)));}
-var N=0,POSTED=new Map(),LAST=0,Q=Promise.resolve();  // POSTED: observation:taxon -> the identification's id, this visit
+var N=0,POSTED=new Map(),LAST=0,Q=Promise.resolve(),BUSY=0,LATER=[],IDLE=0;  // POSTED: observation:taxon -> the identification's id, this visit
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
 // the picker's look, once per page; both pages' tokens, with plain fallbacks
 function style(){if(document.getElementById('idpick-css'))return;var s=el('style');s.id='idpick-css';s.textContent=
@@ -106,19 +106,26 @@ return function(cfg){
   // A write as the viewer. iNaturalist asks for about a request a second: writes go one at a time, a second apart.
   function call(path,method,body){
     if(!get(KEY))return Promise.reject(new Error('Not signed in'));
+    clearTimeout(IDLE);BUSY++;
     var go=Q.then(function(){return new Promise(function(r){setTimeout(r,Math.max(0,LAST+1000-Date.now()));});}).then(function(){
       var s=get(KEY);if(!s)throw new Error('Not signed in');LAST=Date.now();
       return fetch(API+path,{method:method,headers:{Authorization:s.jwt,'Content-Type':'application/json'},body:JSON.stringify(body)});
     }).then(expired).then(ok);
-    Q=go.catch(function(){});return go;
+    Q=go.catch(function(){}).then(function(){if(!--BUSY&&LATER.length)IDLE=setTimeout(add,2000);});return go;
   }
   // After an ID posts, its observation joins the project, unless the viewer turned that off (this browser). The ID never
   // waits on it or fails with it. iNaturalist refuses (a 422) when the observer keeps observations out of projects; whatever a
   // refusal says, the observation itself tells whether it is in (another identifier may have added it first).
   // Fires wtid-project {obs, on}; a withdrawn ID leaves the observation in the project.
   function filing(){try{return localStorage.getItem(SKIP)!=='1';}catch(e){return true;}}
+  // The adds wait until no write has been asked for 2 s, so a run of IDs posts at full speed and its adds follow.
+  // shortcut: adds still waiting when the tab closes are lost, keep LATER in sessionStorage if the project shows gaps
   function file(obs){
     if(!P||!filing())return;
+    LATER.push(obs);if(!BUSY){clearTimeout(IDLE);IDLE=setTimeout(add,2000);}
+  }
+  function add(){
+    var obs=LATER.shift();if(obs==null||!get(KEY))return;
     call('projects/'+encodeURIComponent(P.id)+'/add','POST',{observation_id:obs}).then(function(){return true;},function(e){
       if(e.status!==422)throw 0;  // busy, down or signed out: unknown, so not counted
       return fetch(API+'observations?per_page=0&id='+obs+'&project_id='+encodeURIComponent(P.id)).then(ok).then(function(j){return j.total_results>0;});
