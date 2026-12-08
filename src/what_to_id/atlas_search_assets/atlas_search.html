@@ -51,6 +51,11 @@ button:disabled{opacity:.5;cursor:default}
 .card .links{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto;padding-top:6px}
 .card .links button,.card .links a{font-size:12px;padding:3px 9px}
 progress{width:100%;height:10px}
+.confirmed{margin:18px 0 8px;padding-top:10px;border-top:1px solid var(--line)}
+.groups{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.groups li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.groups .count{flex:1 1 220px;overflow-wrap:anywhere}
+.groups a{font-size:12px;padding:3px 9px}
 @media (max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}header,main{padding:8px 12px}}
 </style>
 </head>
@@ -90,6 +95,12 @@ __SITE_NAV__<header>
 <p id="how" class="hint"></p>
 <p id="dropped" class="hint" role="status"></p>
 <ul class="grid" id="grid"></ul>
+</section>
+<section aria-labelledby="ch" id="confirmed" class="confirmed" hidden>
+<h2 id="ch">Confirmed look-alikes</h2>
+<p class="hint">Research-grade observations whose photos look most like this one, grouped by what the iNaturalist community identified them as. Research grade is a community agreement, not a certainty, and look-alikes from the same observer are left out.</p>
+<p id="cnote" class="hint" role="status"></p>
+<ul class="groups" id="cgroups"></ul>
 </section>
 </main>
 <script>var ATLAS_SEARCH_CONFIG=__ATLAS_SEARCH_CONFIG__;</script>

@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 var CFG=ATLAS_SEARCH_CONFIG,Meta=AtlasSearchMeta,Enc=AtlasEncoder;
-var K=200,WHOLE=4<<20;  // parts up to 4 MB load whole: one request, not 32 ranges
+var K=200,REF_K=12,WHOLE=4<<20;  // parts up to 4 MB load whole: one request, not 32 ranges
 var qs=new URLSearchParams(location.search);
 var DATA=new URL(CFG.dataUrl,location.href).href.replace(/\/*$/,'/');
 var S={index:null,encoder:null,cache:new Map(),hits:[],parts:[],state:null,run:0,include:[],exclude:[],qvec:null,picks:new Set(),picked:0};
@@ -90,7 +90,7 @@ async function hitsFrom(state,confirmed){
 function setFilters(state){S.include=state.include||[];S.exclude=state.exclude||[];chips();}
 async function start(state,confirmed){
   var run=++S.run;
-  S.state=state;S.parts=[];S.qvec=null;S.picks.clear();S.picked=0;$('gate').hidden=true;
+  S.state=state;S.parts=[];S.qvec=null;S.picks.clear();S.picked=0;$('gate').hidden=true;$('confirmed').hidden=true;
   if(!state){render();return;}
   setFilters(state);
   $('q').value=state.kind==='id'?String(state.id):state.text;
@@ -105,10 +105,40 @@ async function start(state,confirmed){
     if(run!==S.run)return;
     render();
     $('rh').focus();
+    if(state.kind==='id')lookalikes(state,run);
   }catch(e){
     if(run!==S.run)return;
     S.hits=[];render();
     status('Something went wrong: '+e.message);
+  }
+}
+
+// Confirmed look-alikes: an observation query also searches the reference index of research-grade records
+// with its own vector (rebuilt from its codes), when the manifest names one; without it nothing is fetched.
+async function lookalikes(state,run){
+  var idx=await getIndex(),spec=idx.manifest.reference;
+  if(!spec||run!==S.run)return;
+  var note=$('cnote'),ul=$('cgroups'),url=new URL(spec.dir,DATA).href.replace(/\/*$/,'/');
+  ul.textContent='';note.textContent='Looking for confirmed look-alikes...';$('confirmed').hidden=false;
+  try{
+    if(!S.ref||S.ref.url!==url)S.ref={url:url,index:AtlasSearchIndex.open(url,{whole:WHOLE})};
+    var ref=await S.ref.index,tag=await idx.tagOf(state.id);
+    if(tag===null){if(run===S.run)$('confirmed').hidden=true;return;}
+    var q=await idx.vector(tag),hits=await ref.search(q,{k:REF_K*2});  // spare rows for the observer's own
+    await Meta.fetchObservations([state.id],function(u){return fetch(u);},S.cache);
+    var o=S.cache.get(state.id),me=o&&o.user&&o.user.id;
+    var rows=(await ref.rows(hits.map(function(h){return h.id;}))).filter(function(r){return !me||r.observer!==me;}).slice(0,REF_K);
+    if(run!==S.run)return;
+    note.textContent=rows.length?'':'No confirmed look-alikes found.';
+    Meta.bySpecies(rows).forEach(function(g){
+      var links=g.uuids.map(function(u,i){
+        return el('a',{'class':'btn',href:'https://www.inaturalist.org/observations/'+u,target:'_blank',rel:'noopener',
+          'aria-label':'Example '+(i+1)+' identified as '+g.name},['Example '+(i+1)]);
+      });
+      ul.appendChild(el('li',{},[el('span',{'class':'count'},[g.n+' of '+rows.length+' identified as ',el('i',{},[g.name])])].concat(links)));
+    });
+  }catch(e){
+    if(run===S.run)note.textContent='Could not load confirmed look-alikes: '+e.message;
   }
 }
 

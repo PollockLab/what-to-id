@@ -291,6 +291,37 @@ Index.prototype.vector=async function(tag){
   for(i=0;i<dims;i++)x[i]/=n;
   return x;
 };
+// The tag of an observation's row (see vector), newest part first, or null. The index has no id -> row map,
+// so each part's ids file is read whole once (about 12 MB for 3M rows).
+Index.prototype.tagOf=async function(obsId){
+  var parts=this.manifest.parts.filter(function(p){return p.count>0;});
+  for(var pi=parts.length-1;pi>=0;pi--){
+    var name=parts[pi].name+'.ids.u32';
+    if(!this.files[name])this.files[name]=this.parallel(name);
+    var row=new Uint32Array(await this.files[name]).indexOf(obsId);
+    if(row>=0)return pi*4294967296+row;
+  }
+  return null;
+};
+// Records of a reference index (see atlas_reference.py) for hit ids, which are its row numbers:
+// [{uuid,taxon,name,observer}] in the order given.
+Index.prototype.rows=async function(ids){
+  var r=this.manifest.rows,self=this;
+  if(!r)throw new Error('This index has no row records.');
+  if(!this._rowTaxa)this._rowTaxa=this.bytes(r.taxa).then(gunzipText).then(function(t){
+    var m=new Map();
+    t.split('\n').forEach(function(line){var p=line.split('\t');if(p[0])m.set(+p[0],p[1]||'');});
+    return m;
+  });
+  var names=await this._rowTaxa;
+  return Promise.all(ids.map(async function(id){
+    var dv=new DataView(await self.bytes(r.name,id*r.record,(id+1)*r.record)),h='';
+    for(var i=0;i<16;i++)h+=(dv.getUint8(i)+256).toString(16).slice(1);
+    var t=dv.getUint32(16,true);
+    return {uuid:h.replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-'),taxon:t,name:names.get(t)||'',
+      observer:dv.getUint32(20,true)};
+  }));
+};
 // Refined scores for a stage-1 shortlist (a Topk tagged with part index * 2^32 + row). Rows of one part
 // are read as Range requests with adjacent rows merged, `concurrency` at a time.
 Index.prototype.refine=async function(top,qr,parts){
