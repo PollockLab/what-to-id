@@ -280,6 +280,21 @@ def test_a_run_of_ids_posts_before_any_of_its_project_adds(browser, project_site
     assert [a["observation_id"] for a in adds] == [5, 6, 7] and page.errors == []
 
 
+def test_a_closing_tab_sends_the_adds_still_waiting(browser, project_site):
+    adds = []
+    page, posts = project_page(browser, project_site, adds)
+    page.evaluate("var i=IdentifyInat(EATING_CONFIG.oauth);[5,6,7].forEach(o=>i.identify(o,3))")
+    while len(posts) < 3:
+        page.wait_for_timeout(100)
+    page.wait_for_timeout(300)  # the third answer lands and its add joins the wait
+    assert adds == []
+    page.evaluate("dispatchEvent(new Event('pagehide'))")
+    page.wait_for_timeout(500)
+    assert sorted(a["observation_id"] for a in adds) == [5, 6, 7]
+    page.wait_for_timeout(3500)
+    assert len(adds) == 3 and page.errors == []
+
+
 def test_an_identified_observation_joins_the_project(browser, project_site):
     adds = []
     page, posts = project_page(browser, project_site, adds)

@@ -119,7 +119,6 @@ return function(cfg){
   // Fires wtid-project {obs, on}; a withdrawn ID leaves the observation in the project.
   function filing(){try{return localStorage.getItem(SKIP)!=='1';}catch(e){return true;}}
   // The adds wait until no write has been asked for 2 s, so a run of IDs posts at full speed and its adds follow.
-  // shortcut: adds still waiting when the tab closes are lost, keep LATER in sessionStorage if the project shows gaps
   function file(obs){
     if(!P||!filing())return;
     LATER.push(obs);if(!BUSY){clearTimeout(IDLE);IDLE=setTimeout(add,2000);}
@@ -134,6 +133,13 @@ return function(cfg){
       document.dispatchEvent(new CustomEvent('wtid-project',{detail:{obs:obs,on:inp}}));
     },function(){});
   }
+  // A closing tab sends the adds still waiting at once: keepalive lets them outlive the page. Their outcome is not counted.
+  addEventListener('pagehide',function(){
+    var s=get(KEY);if(!P||!s)return;
+    LATER.splice(0).forEach(function(obs){
+      fetch(API+'projects/'+encodeURIComponent(P.id)+'/add',{method:'POST',keepalive:true,headers:{Authorization:s.jwt,'Content-Type':'application/json'},body:JSON.stringify({observation_id:obs})}).catch(function(){});
+    });
+  });
   // every post and withdrawal fires wtid-posted {obs, taxon, on}, so each button for that ID on the page follows
   function identify(obs,taxon,remark,disagree){
     var b={observation_id:obs,taxon_id:taxon};if(remark)b.body=remark;if(disagree!=null)b.disagreement=disagree;
