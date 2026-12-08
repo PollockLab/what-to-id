@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import sys
+from html import escape
 from pathlib import Path
 
 from what_to_id import page_identify, page_nav
@@ -23,6 +24,19 @@ BC_PLACE = 7085  # iNaturalist's place id for British Columbia
 GROUPS = [[GROUP_NAMES.get(g, g), t] for g, t in GROUP_TAXA.items() if g not in PLANT_GROUPS]
 
 
+def project_note() -> str:
+    """Where the IDs made from these pages can be seen on iNaturalist; nothing with no project."""
+    project = page_identify.INAT_PROJECT
+    if not project:
+        return ""
+    url = f"https://www.inaturalist.org/projects/{escape(str(project['id']), quote=True)}"
+    return (
+        '<p class="lead" id="via">The board counts every ID, wherever it was made. Observations '
+        f'identified from this site are collected in <a href="{url}" target="_blank" '
+        f'rel="noopener">{escape(project["title"])}</a> on iNaturalist.</p>'
+    )
+
+
 def render(gap: int = 1000) -> str:
     """The page. `gap` is the least wait in ms between two requests to iNaturalist."""
     cfg = {"place": BC_PLACE, "gap": gap, "groups": sorted(GROUPS)}
@@ -31,6 +45,7 @@ def render(gap: int = 1000) -> str:
     for key, value in {
         "__SITE_CSS__": page_nav.CSS,
         "__SITE_NAV__": page_nav.nav(PAGE_NAME, account=True),
+        "__PROJECT__": project_note(),
         "__LB_CSS__": (ASSETS / "leaderboard.css").read_text().rstrip(),
         "__CONFIG__": json.dumps(cfg).replace("<", "\\u003c"),
         "__INAT_JS__": (page_identify.ASSETS / "identify_inat.js").read_text(),
