@@ -154,6 +154,11 @@ async function lookalikes(state,run){
       });
       ul.appendChild(el('li',{},[el('span',{'class':'count'},[g.n+' of '+rows.length+' identified as ',el('i',{},[g.name])])].concat(links)));
     });
+    if(state.show==='confirmed'){  // #id=<obs>&show=confirmed: land on the strip once it is drawn
+      var h=$('ch');h.tabIndex=-1;
+      h.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      h.focus({preventScroll:true});
+    }
   }catch(e){
     if(run===S.run)note.textContent='Could not load confirmed look-alikes: '+e.message;
   }

@@ -24,7 +24,11 @@ function parseTaxa(vals){
 function parseHash(hash){
   var p=new URLSearchParams(String(hash||'').replace(/^#/,'')),id=p.get('id'),q=p.get('q');
   var f={include:parseTaxa(p.getAll('keep')),exclude:parseTaxa(p.getAll('drop'))};
-  if(id&&/^\d+$/.test(id)&&+id>0)return {kind:'id',id:+id,include:f.include,exclude:f.exclude};
+  if(id&&/^\d+$/.test(id)&&+id>0){
+    var s={kind:'id',id:+id,include:f.include,exclude:f.exclude};
+    if(p.get('show')==='confirmed')s.show='confirmed';  // land on the look-alike strip
+    return s;
+  }
   if(q&&q.trim())return {kind:'text',text:q.trim(),include:f.include,exclude:f.exclude};
   return null;
 }

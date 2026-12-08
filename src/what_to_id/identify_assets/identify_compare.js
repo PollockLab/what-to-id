@@ -199,7 +199,8 @@ return function(ctx){
     w.href=li.querySelector('.when').href;w.textContent=(o.observed_on||TXT.dateUnknown)+' · '+(o.place_guess||TXT.placeUnknown);IdentifyFlow.link(w);
     // the photo search's nearest photos to this record, each under the name it holds now (as the map's card links)
     var m=el('a','cplike','More like this');m.href='search.html#id='+id;m.target='_blank';m.rel='noopener';
-    v.append(ZM.view(ps),w,m);
+    var c=el('a','cplike','Confirmed look-alikes');c.href='search.html#id='+id+'&show=confirmed';c.target='_blank';c.rel='noopener';
+    v.append(ZM.view(ps),w,m,c);
   }
   // "Why this card?": one <details> for every card, so it stays open (or shut) from card to card
   function explain(li){

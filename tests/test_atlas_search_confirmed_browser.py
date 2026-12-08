@@ -141,6 +141,19 @@ def test_observation_query_shows_confirmed_lookalikes_by_species(browser, site):
     page.close()
 
 
+def test_show_confirmed_focuses_the_strip_heading_once_drawn(browser, site):
+    base, ref = site
+    obs = ref["lookups"][0]["id"]
+    page = open_search(browser, site, "search.html")
+    page.evaluate(f"location.hash = '#id={obs}&show=confirmed'")  # same query: a hash-only change
+    page.reload()
+    page.wait_for_selector("#cgroups li")
+    page.wait_for_function("document.activeElement && document.activeElement.id === 'ch'")
+    assert page.locator("#ch").get_attribute("tabindex") == "-1"
+    assert page.errors == []
+    page.close()
+
+
 def test_without_reference_key_the_strip_stays_out_and_fetches_nothing(browser, site):
     page = open_search(browser, site, "plain/search.html")
     page.wait_for_selector(".card")
