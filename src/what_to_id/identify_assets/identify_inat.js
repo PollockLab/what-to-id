@@ -4,12 +4,15 @@
 // only the JWT and the user's id and login, in sessionStorage, for this tab. Nothing here logs a token.
 var IdentifyInat=(function(){
 'use strict';
-var WWW='https://www.inaturalist.org',API='https://api.inaturalist.org/v1/',KEY='wtid-inat',FLOW='wtid-inat-flow',NOTE='wtid-inat-note',COUNT='wtid-inat-n',FILED='wtid-inat-filed',SKIP='wtid-inat-nofile';
+var WWW='https://www.inaturalist.org',API='https://api.inaturalist.org/v1/',KEY='wtid-inat',FLOW='wtid-inat-flow',NOTE='wtid-inat-note',COUNT='wtid-inat-n',FILED='wtid-inat-filed',SKIP='wtid-inat-nofile',RECEIPTS='wtid-receipts',SWEPT='wtid-swept',DAY=864e5;
 function get(k){try{return JSON.parse(sessionStorage.getItem(k));}catch(e){return null;}}
 function put(k,v){try{if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));}catch(e){return null;}}
+// the batch links opened here (identify_links.js): {t, ids}, kept 7 days
+function receipts(){var n=Date.now(),l=ls(RECEIPTS)||[],k=l.filter(function(r){return n-r.t<7*DAY&&r.ids&&r.ids.length;});if(k.length!==l.length)ls(RECEIPTS,k);return k;}
 function b64(bytes){return btoa(String.fromCharCode.apply(null,new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function random(){return b64(crypto.getRandomValues(new Uint8Array(32)));}
-var N=0,POSTED=new Map(),LAST=0,Q=Promise.resolve(),BUSY=0,LATER=[],IDLE=0;  // POSTED: observation:taxon -> the identification's id, this visit
+var N=0,POSTED=new Map(),LAST=0,Q=Promise.resolve(),BUSY=0,LATER=[],IDLE=0,SWEEP=0,SWEEPING=false;  // POSTED: observation:taxon -> the identification's id, this visit
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
 // the picker's look, once per page; both pages' tokens, with plain fallbacks
 function style(){if(document.getElementById('idpick-css'))return;var s=el('style');s.id='idpick-css';s.textContent=
@@ -68,7 +71,7 @@ return function(cfg){
   function user(){var s=get(KEY);return s&&s.user||null;}
   function note(){var n=get(NOTE);put(NOTE,null);return n||'';}
   // signed in or out: the account control and the page follow (wtid-account)
-  function out(n){put(KEY,null);put(COUNT,null);put(FILED,null);if(n)put(NOTE,n);document.dispatchEvent(new Event('wtid-account'));}
+  function out(n){put(KEY,null);put(COUNT,null);put(FILED,null);ls(SWEPT,0);if(n)put(NOTE,n);document.dispatchEvent(new Event('wtid-account'));}
   function expired(r){if(r.status===401)out('iNaturalist signed you out. Sign in again.');return r;}
   // The one place to sign in, the header's #acct on every page that posts: Sign in with iNaturalist, or the login with
   // the IDs posted in this tab, a link to them on iNaturalist, and Sign out. Signed out, <html data-acct=out> hides what posts.
@@ -81,6 +84,7 @@ return function(cfg){
       if(!u){
         var b=el('button','acctb');b.type='button';b.append(el('span',null,'Sign in'),el('span','acctw',' with iNaturalist'));
         b.setAttribute('aria-label','Sign in with iNaturalist');b.onclick=start;box.append(b);
+        nt=nt||(P&&filing()&&receipts().length?'Sign in to count the batch you opened':'');
         if(nt){var s=el('span','acctn',nt);s.setAttribute('role','status');box.append(s);}
         return;
       }
@@ -96,10 +100,11 @@ return function(cfg){
         cb.type='checkbox';cb.checked=filing();cb.onchange=function(){try{localStorage.setItem(SKIP,cb.checked?'':'1');}catch(e){}};
         lb.append(cb,' Add what I identify to the project');p.append(pa,lb);
         if(f.no)p.append(el('span',null,f.no+' not added: refused on iNaturalist'));
+        var sw=ls(SWEPT)||0;if(sw)p.append(el('span',null,(sw===1?'1 ID':sw+' IDs')+' from iNaturalist added to the project'));
       }
       p.append(o);d.append(sm,p);box.append(d);if(was){d.open=true;if(foc)sm.focus();}
     }
-    document.addEventListener('wtid-account',draw);document.addEventListener('wtid-posted',draw);document.addEventListener('wtid-project',draw);
+    document.addEventListener('wtid-account',draw);document.addEventListener('wtid-posted',draw);document.addEventListener('wtid-project',draw);document.addEventListener('wtid-receipt',draw);
     document.addEventListener('click',function(e){var d=box.firstChild;if(d&&d.open&&!box.contains(e.target))d.open=false;});
     document.addEventListener('keydown',function(e){var d=box.firstChild;if(e.key==='Escape'&&d&&d.open){d.open=false;d.firstChild.focus();}});
     draw();
@@ -134,6 +139,27 @@ return function(cfg){
       document.dispatchEvent(new CustomEvent('wtid-project',{detail:{obs:obs,on:inp}}));
     },function(){});
   }
+  // The IDs made on iNaturalist's own Identify page: when this page opens, on sign in and when the tab returns, each receipt's (the viewer's own, or one left signed out)
+  // observations the viewer identified within a day after the send (and not yet in the project) go to the add queue, once.
+  function sweep(){
+    var s=get(KEY),n=Date.now(),rs=P&&s&&filing()?receipts().filter(function(r){return !r.u||r.u===s.user.login;}):[];
+    if(!rs.length||SWEEPING||n-SWEEP<60000)return;
+    SWEEP=n;SWEEPING=true;
+    rs.reduce(function(q,r){return q.then(function(){
+      return fetch('https://api.inaturalist.org/v2/observations?id='+r.ids.join(',')+'&ident_user_id='+encodeURIComponent(s.user.login)+'&not_in_project='+encodeURIComponent(P.id)+
+        '&per_page=200&fields=(id:!t,identifications:(created_at:!t,current:!t,user:(login:!t)))').then(ok).then(function(j){
+        var hit=(j.results||[]).filter(function(o){return (o.identifications||[]).some(function(i){var d=Date.parse(i.created_at)-r.t;return i.current&&i.user.login===s.user.login&&d>0&&d<DAY;});}).map(function(o){return o.id;});
+        if(!hit.length)return;
+        var l=ls(RECEIPTS)||[],m=l.filter(function(x){return x.t===r.t;})[0];  // read again: another tab may have written since
+        if(m)m.ids=m.ids.filter(function(i){return hit.indexOf(i)<0;});
+        ls(RECEIPTS,l.filter(function(x){return x.ids.length;}));
+        ls(SWEPT,(ls(SWEPT)||0)+hit.length);hit.forEach(file);
+        document.dispatchEvent(new CustomEvent('wtid-project',{detail:{swept:hit.length}}));
+      });});},Promise.resolve()).catch(function(){}).then(function(){SWEEPING=false;});  // a failed query changes nothing; the next trigger asks again
+  }
+  document.addEventListener('wtid-account',sweep);
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')sweep();});
+  sweep();
   // A closing tab sends the adds still waiting at once: keepalive lets them outlive the page. Their outcome is not counted.
   addEventListener('pagehide',function(){
     var s=get(KEY);if(!P||!s)return;
