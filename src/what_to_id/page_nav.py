@@ -176,6 +176,7 @@ white-space:nowrap}
 .acctb{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;font:inherit;
 font-weight:600;color:var(--ink);background:var(--panel);border:1px solid var(--line);
 border-radius:999px;cursor:pointer;white-space:nowrap;list-style:none}
+.acctu{max-width:min(10em,30vw);overflow:hidden;text-overflow:ellipsis}
 .acctb::-webkit-details-marker{display:none}
 .acctb:hover,.acctm[open]>.acctb{border-color:var(--ink)}
 .acctk{min-width:20px;padding:0 6px;border-radius:999px;background:var(--on);color:var(--onink);
@@ -367,7 +368,10 @@ HELP_CSS = """
 /* room for the account on a phone: Menu keeps its icon and its name */
 @media (max-width:480px){.appbar{gap:4px}
 .appbar .acct:not(:empty)~.hm>button>span{position:absolute;width:1px;height:1px;overflow:hidden;
-clip-path:inset(50%)}}
+clip-path:inset(50%)}
+/* Menu sits right of the account: align its popover to the bar's edge, not off screen */
+.appbar{position:relative}.appbar .acct{position:static}.appbar .acctp,.appbar .acctn{right:12px}
+.appbar .acctp{top:auto}}
 .bl{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:12px;min-width:0}
 .lng{font-size:12px;color:var(--muted)}
 .lng a{color:var(--muted);text-decoration:underline;display:inline-block;padding:11px 2px}

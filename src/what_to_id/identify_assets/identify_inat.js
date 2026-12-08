@@ -84,7 +84,8 @@ return function(cfg){
         if(nt){var s=el('span','acctn',nt);s.setAttribute('role','status');box.append(s);}
         return;
       }
-      var d=el('details','acctm'),sm=el('summary','acctb',u.login),p=el('div','acctp'),a=el('a',null,'Your IDs on iNaturalist'),o=el('button',null,'Sign out');
+      var d=el('details','acctm'),sm=el('summary','acctb'),p=el('div','acctp'),a=el('a',null,'Your IDs on iNaturalist'),o=el('button',null,'Sign out');
+      sm.append(el('span','acctu',u.login));
       if(n){var k=el('span','acctk',String(n));k.title='IDs posted in this tab';sm.append(k);}
       a.href=WWW+'/identifications?user_id='+encodeURIComponent(u.login);a.target='_blank';a.rel='noopener';
       o.type='button';o.onclick=function(){out();};
