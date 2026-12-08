@@ -136,7 +136,15 @@ async function lookalikes(state,run){
     rows=rows.slice(0,REF_K);
     if(run!==S.run)return;
     note.textContent=rows.length?'':'No confirmed look-alikes found.';
-    Meta.bySpecies(rows).forEach(function(g){
+    // order: votes/sqrt(depth), a nearest species with 1 record leads (it can never win a vote), ties by nearest rank; depth counts the viewer's own records too
+    var gs=Meta.bySpecies(rows);
+    if(rows.length&&rows[0].depth!==undefined){
+      var rank=new Map(),d=new Map();
+      rows.forEach(function(r,i){if(!rank.has(r.taxon)){rank.set(r.taxon,i);d.set(r.taxon,r.depth);}});
+      var key=function(g){return g.n/Math.sqrt(d.get(g.taxon))+(rank.get(g.taxon)===0&&d.get(g.taxon)===1?1e9:0);};
+      gs.sort(function(a,b){return key(b)-key(a)||rank.get(a.taxon)-rank.get(b.taxon);});
+    }
+    gs.forEach(function(g){
       var links=g.uuids.map(function(u,i){
         return el('a',{'class':'btn',href:obsUrl(u),target:'_blank',rel:'noopener',
           'aria-label':'Example '+(i+1)+' identified as '+g.name},['Example '+(i+1)]);
