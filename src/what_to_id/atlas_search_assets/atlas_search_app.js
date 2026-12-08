@@ -124,15 +124,21 @@ async function lookalikes(state,run){
     if(!S.ref||S.ref.url!==url)S.ref={url:url,index:AtlasSearchIndex.open(url,{whole:WHOLE})};
     var ref=await S.ref.index,tag=await idx.tagOf(state.id);
     if(tag===null){if(run===S.run)$('confirmed').hidden=true;return;}
-    var q=await idx.vector(tag),hits=await ref.search(q,{k:REF_K*2});  // spare rows for the observer's own
+    var q=await idx.vector(tag);
     await Meta.fetchObservations([state.id],function(u){return fetch(u);},S.cache);
-    var o=S.cache.get(state.id),me=o&&o.user&&o.user.id;
-    var rows=(await ref.rows(hits.map(function(h){return h.id;}))).filter(function(r){return !me||r.observer!==me;}).slice(0,REF_K);
+    var o=S.cache.get(state.id),me=o&&o.user&&o.user.id,rows;
+    // the observer's own records can fill any fixed overfetch, so widen until 12 others or the index runs out
+    for(var k=REF_K*2;;k*=2){
+      var hits=await ref.search(q,{k:k});
+      rows=(await ref.rows(hits.map(function(h){return h.id;}))).filter(function(r){return !me||r.observer!==me;});
+      if(rows.length>=REF_K||hits.length<k||k>=REF_K*64)break;
+    }
+    rows=rows.slice(0,REF_K);
     if(run!==S.run)return;
     note.textContent=rows.length?'':'No confirmed look-alikes found.';
     Meta.bySpecies(rows).forEach(function(g){
       var links=g.uuids.map(function(u,i){
-        return el('a',{'class':'btn',href:'https://www.inaturalist.org/observations/'+u,target:'_blank',rel:'noopener',
+        return el('a',{'class':'btn',href:obsUrl(u),target:'_blank',rel:'noopener',
           'aria-label':'Example '+(i+1)+' identified as '+g.name},['Example '+(i+1)]);
       });
       ul.appendChild(el('li',{},[el('span',{'class':'count'},[g.n+' of '+rows.length+' identified as ',el('i',{},[g.name])])].concat(links)));
