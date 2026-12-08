@@ -471,7 +471,8 @@ function init(core,onChange){
   $('draw').onclick=function(){draw();};$('export').onclick=exportCsv;
   document.addEventListener('keydown',function(e){
     var t=e.target;if(e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||!deck.length||Z.c)return;
-    if(e.key==='j'||e.key==='k'){e.preventDefault();focus(Math.max(0,Math.min(deck.length-1,(cur<0?0:cur)+(e.key==='j'?1:-1))));return;}
+    var d=e.key==='j'||e.key==='ArrowRight'?1:e.key==='k'||e.key==='ArrowLeft'?-1:0;  // an arrow the option links took is theirs
+    if(d&&!e.defaultPrevented){e.preventDefault();focus(Math.max(0,Math.min(deck.length-1,(cur<0?0:cur)+d)));return;}
     var v=['1','2','3','4','5','6'].indexOf(e.key);if(v>=0&&!e.repeat&&cur>=0&&deck[cur].r.o.k!=='visit'&&(v<4||study(deck[cur]))){e.preventDefault();answer(deck[cur],v);}
   });
 }

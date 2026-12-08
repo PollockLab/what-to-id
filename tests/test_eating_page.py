@@ -287,6 +287,13 @@ def test_keys_annotate_and_move_the_current_card(browser, base):
     page.keyboard.press("3")
     assert cards.nth(0).locator(".res").inner_text() == "Can’t tell"
     assert page.locator("#net line.e.new").count() == 0 and page.errors == []
+    page.keyboard.press("ArrowRight")  # the arrows move like j and k
+    assert "cur" in cards.nth(2).get_attribute("class")
+    page.keyboard.press("ArrowLeft")
+    assert "cur" in cards.nth(1).get_attribute("class")
+    page.locator("#sources a").first.focus()  # on the option links an arrow picks an option
+    page.keyboard.press("ArrowRight")
+    assert page.evaluate("!!document.activeElement.closest('#sources')") and page.errors == []
 
 
 def test_export_is_a_csv_of_the_annotations(browser, base):
