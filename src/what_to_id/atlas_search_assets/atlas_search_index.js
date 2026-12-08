@@ -304,21 +304,21 @@ Index.prototype.tagOf=async function(obsId){
   return null;
 };
 // Records of a reference index (see atlas_reference.py) for hit ids, which are its row numbers:
-// [{uuid,taxon,name,observer}] in the order given.
+// [{uuid,taxon,name,observer,depth}] (depth: the taxon's record count, undefined for an index without it) in the order given.
 Index.prototype.rows=async function(ids){
   var r=this.manifest.rows,self=this;
   if(!r)throw new Error('This index has no row records.');
   if(!this._rowTaxa)this._rowTaxa=this.bytes(r.taxa).then(gunzipText).then(function(t){
     var m=new Map();
-    t.split('\n').forEach(function(line){var p=line.split('\t');if(p[0])m.set(+p[0],p[1]||'');});
+    t.split('\n').forEach(function(line){var p=line.split('\t');if(p[0])m.set(+p[0],{name:p[1]||'',depth:p[2]===undefined?undefined:+p[2]});});
     return m;
   });
   var names=await this._rowTaxa;
   return Promise.all(ids.map(async function(id){
     var dv=new DataView(await self.bytes(r.name,id*r.record,(id+1)*r.record)),h='';
     for(var i=0;i<16;i++)h+=(dv.getUint8(i)+256).toString(16).slice(1);
-    var t=dv.getUint32(16,true);
-    return {uuid:h.replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-'),taxon:t,name:names.get(t)||'',
+    var t=dv.getUint32(16,true),n=names.get(t)||{name:''};
+    return {uuid:h.replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-'),taxon:t,name:n.name,depth:n.depth,
       observer:dv.getUint32(20,true)};
   }));
 };

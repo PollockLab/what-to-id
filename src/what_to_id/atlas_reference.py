@@ -9,10 +9,11 @@ The reference index is an ordinary v2 index (see `atlas_index`) whose ids are ro
 so a hit's id is its row here. ``rows-<sha12>.bin`` holds one 24-byte little-endian record per
 row, in row order, for a browser to Range-read the rows of its hits: the observation UUID (16
 bytes), the taxon id and the observer id (uint32, 0 when unknown). ``rows-taxa-<sha12>.tsv.gz``
-has one ``taxon_id<TAB>name`` line per taxon. Both are listed under the reference manifest's
-``rows`` key. ``register`` sets the main manifest's ``reference`` key, ``{"dir": URL}`` with URL
-the reference index base, relative to the main index or absolute; the search page shows the strip
-only when that key exists. Host it outside the main index directory: the HF prune globs in
+has one ``taxon_id<TAB>name<TAB>rows`` line per taxon (rows: its record count, the depth the
+strip orders by; an index without the column still works). Both are listed under the reference
+manifest's ``rows`` key. ``register`` sets the main manifest's ``reference`` key, ``{"dir": URL}``
+with URL the reference index base, relative to the main index or absolute; the search page shows
+the strip only when that key exists. Host it outside the main index directory: the HF prune globs in
 ``atlas_sync.sh`` (``*.ids.u32`` and the like) also match files in subdirectories.
 """
 
@@ -60,7 +61,8 @@ def write_rows(index_dir, uuids, taxon_ids, taxon_names, observer_ids=None) -> d
     rec["taxon"] = _uint32(taxon_ids, "taxon ids")
     rec["observer"] = _uint32(np.nan_to_num(np.asarray(observer_ids, dtype=float)), "observer ids")
     names = dict(zip(rec["taxon"].tolist(), map(str, taxon_names), strict=True))
-    text = "".join(f"{t}\t{names[t]}\n" for t in sorted(names))
+    depth = dict(zip(*np.unique(rec["taxon"], return_counts=True), strict=True))
+    text = "".join(f"{t}\t{names[t]}\t{depth[t]}\n" for t in sorted(names))
     base = Path(index_dir)
     entry = {
         "name": _hashed(base, "rows", ".bin", rec.tobytes()),
