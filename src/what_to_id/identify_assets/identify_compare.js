@@ -197,7 +197,9 @@ return function(ctx){
     if(!o&&own.get(id)===undefined)fetchObs(li);
     if(!ps.length){v.append(el('p','muted',o||own.get(id)===null?TXT.noObs:TXT.loadingObs));return;}
     w.href=li.querySelector('.when').href;w.textContent=(o.observed_on||TXT.dateUnknown)+' · '+(o.place_guess||TXT.placeUnknown);IdentifyFlow.link(w);
-    v.append(ZM.view(ps),w);
+    // the photo search's nearest photos to this record, each under the name it holds now (as the map's card links)
+    var m=el('a','cplike','More like this');m.href='search.html#id='+id;m.target='_blank';m.rel='noopener';
+    v.append(ZM.view(ps),w,m);
   }
   // "Why this card?": one <details> for every card, so it stays open (or shut) from card to card
   function explain(li){
