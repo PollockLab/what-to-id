@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 var CFG=ATLAS_SEARCH_CONFIG,Meta=AtlasSearchMeta,Enc=AtlasEncoder;
-var K=200,REF_K=12,WHOLE=4<<20;  // parts up to 4 MB load whole: one request, not 32 ranges
+var K=200,REF_K=12,DUP=0.995,WHOLE=4<<20;  // parts up to 4 MB load whole: one request, not 32 ranges
 var qs=new URLSearchParams(location.search);
 var DATA=new URL(CFG.dataUrl,location.href).href.replace(/\/*$/,'/');
 var S={index:null,encoder:null,cache:new Map(),hits:[],parts:[],state:null,run:0,include:[],exclude:[],qvec:null,picks:new Set(),picked:0};
@@ -130,11 +130,14 @@ async function lookalikes(state,run){
     // the observer's own records can fill any fixed overfetch, so widen until 12 others or the index runs out
     for(var k=REF_K*2;;k*=2){
       var hits=await ref.search(q,{k:k});
-      rows=(await ref.rows(hits.map(function(h){return h.id;}))).filter(function(r){return !me||r.observer!==me;});
+      // cos > DUP is the same photo re-uploaded by another account (the offline evaluation drops it too); scores are refined, approximate cosines
+      var kept=hits.filter(function(h){return h.score<=DUP;});
+      rows=(await ref.rows(kept.map(function(h){return h.id;}))).filter(function(r){return !me||r.observer!==me;});
       if(rows.length>=REF_K||hits.length<k||k>=REF_K*64)break;
     }
     rows=rows.slice(0,REF_K);
     if(run!==S.run)return;
+    if(ref.manifest.count)$('cn').textContent=(ref.manifest.count/1e6).toFixed(2)+' million';
     note.textContent=rows.length?'':'No confirmed look-alikes found.';
     // order: votes/sqrt(depth), a nearest species with 1 record leads (it can never win a vote), ties by nearest rank; depth counts the viewer's own records too
     var gs=Meta.bySpecies(rows);

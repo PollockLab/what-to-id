@@ -32,6 +32,7 @@ SPECIES = {
     102: "Amanita pantherina",
     103: "Mycena haematopus",
     104: "Hygrophorus singleton",
+    105: "Reuploaded duplicate",
 }
 
 
@@ -40,26 +41,28 @@ def uuid_of(row):
 
 
 def write_reference(out, query):
-    """The query itself as the lone H. singleton record, 8 near copies of it (one by its observer)
-    as A. muscaria, 5 as A. pantherina, 40 more by its observer (more than a fixed 24-row
-    overfetch), and unrelated clustered rows as M. haematopus, as many rows as the main fixture
-    so OPQ trains."""
+    """A close copy of the query as the lone H. singleton record, a near-identical re-upload
+    of it by another observer (cosine above 0.995, must be left out), 8 near copies of it (two
+    by its observer, so exactly 12 others are near) as A. muscaria, 5 as A. pantherina, 40 more
+    by its observer (more than a fixed 24-row overfetch), and unrelated clustered rows as
+    M. haematopus, as many rows as the main fixture so OPQ trains."""
     rng = np.random.default_rng(5)
     near = query + 0.01 * rng.standard_normal((53, FIXTURE_DIMS))
     near /= np.linalg.norm(near, axis=1, keepdims=True)
     E = np.vstack(
         [
             near,
-            query[None] / np.linalg.norm(query),
-            clustered_unit(FIXTURE_ROWS - 54, FIXTURE_DIMS, 24, seed=7),
+            (query + 0.005 * rng.standard_normal(FIXTURE_DIMS))[None],  # cosine about 0.99
+            (query + 0.001 * rng.standard_normal(FIXTURE_DIMS))[None],  # cosine about 0.9995
+            clustered_unit(FIXTURE_ROWS - 55, FIXTURE_DIMS, 24, seed=7),
         ]
     )
     E = E.astype(np.float32)
     atlas_index.build(
         E, np.arange(len(E)), out, nlist=FIXTURE_NLIST, m=64, train_size=len(E), opq_iter=4
     )
-    taxa = [101] * 8 + [102] * 5 + [101] * 40 + [104] + [103] * (len(E) - 54)
-    observers = [OBSERVER] + [1] * 12 + [OBSERVER] * 40 + [1] * (len(E) - 53)
+    taxa = [101] * 8 + [102] * 5 + [101] * 40 + [104] + [105] + [103] * (len(E) - 55)
+    observers = [OBSERVER] * 2 + [1] * 11 + [OBSERVER] * 40 + [1] * (len(E) - 53)
     atlas_reference.write_rows(
         out, [uuid_of(i) for i in range(len(E))], taxa, [SPECIES[t] for t in taxa], observers
     )
@@ -129,8 +132,9 @@ def test_observation_query_shows_confirmed_lookalikes_by_species(browser, site):
     ]
     links = page.locator("#cgroups li").last.get_by_role("link")
     hrefs = links.evaluate_all("a => a.map(x => x.href)")
-    want = {f"https://www.inaturalist.ca/observations/{uuid_of(i)}" for i in range(1, 8)}
-    assert len(hrefs) == 3 and set(hrefs) <= want  # row 0 is the query's own observer
+    want = {f"https://www.inaturalist.ca/observations/{uuid_of(i)}" for i in range(2, 8)}
+    assert len(hrefs) == 3 and set(hrefs) <= want  # rows 0 and 1 are the query's own observer
+    assert "Reuploaded duplicate" not in strip.inner_text()
     assert links.first.get_attribute("aria-label") == "Example 1 identified as Amanita muscaria"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert page.errors == []

@@ -28,6 +28,7 @@ button:disabled{opacity:.5;cursor:default}
 .note{margin:8px 0;padding:8px 10px;border-radius:12px;background:var(--warnbg);color:var(--warn);font-size:13px}
 .note[hidden]{display:none}
 .filter{border:1px solid var(--line);border-radius:6px;padding:4px 10px 8px;margin:8px 0;background:var(--panel)}
+.filter p+p{margin-top:6px}
 .filter summary{cursor:pointer;font-size:12px;font-weight:600;padding:4px 0}
 .filter .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
 .filter input{font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;
@@ -98,7 +99,14 @@ __SITE_NAV__<header>
 </section>
 <section aria-labelledby="ch" id="confirmed" class="confirmed" hidden>
 <h2 id="ch">Confirmed look-alikes</h2>
-<p class="hint">Research-grade observations whose photos look most like this one, grouped by what the iNaturalist community identified them as. A species with few records in BC is listed higher than its count alone would put it, since common species fill more of the 12. Research grade is a community agreement, not a certainty, and look-alikes from the same observer are left out.</p>
+<p class="hint">Research-grade British Columbia (BC) observations whose photos look most like this one, grouped by the species the iNaturalist community identified. Research grade is community agreement, not certainty.</p>
+<details class="filter">
+<summary>How this works</summary>
+<p class="hint"><b>Records:</b> research-grade BC observations with an open photo, about <span id="cn">3.7 million</span> (iNaturalist open data to late November 2026, updated daily).</p>
+<p class="hint"><b>Similarity:</b> cosine between BioCLIP 2.5 image embeddings, from an approximate search. The 12 nearest records from other observers are kept, and near-identical re-uploads of this photo are left out.</p>
+<p class="hint"><b>Order:</b> each species' count among the 12 divided by the square root of its number of BC records. A species with a single BC record goes first when it is the nearest.</p>
+<p class="hint"><b>Accuracy in tests:</b> the top species matches the community ID about 2 times in 3 overall, from about 1 in 3 for species with one BC record to 9 in 10 for species with 100 or more.</p>
+</details>
 <p id="cnote" class="hint" role="status"></p>
 <ul class="groups" id="cgroups"></ul>
 </section>
