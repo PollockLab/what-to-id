@@ -33,18 +33,19 @@ def uuid_of(row):
 
 
 def write_reference(out, query):
-    """8 near copies of the query (one by its observer) as A. muscaria, 5 as A. pantherina, and
-    unrelated clustered rows as M. haematopus, as many rows as the main fixture so OPQ trains."""
+    """8 near copies of the query (one by its observer) as A. muscaria, 5 as A. pantherina,
+    40 more by its observer (more than a fixed 24-row overfetch), and unrelated clustered rows
+    as M. haematopus, as many rows as the main fixture so OPQ trains."""
     rng = np.random.default_rng(5)
-    near = query + 0.01 * rng.standard_normal((13, FIXTURE_DIMS))
+    near = query + 0.01 * rng.standard_normal((53, FIXTURE_DIMS))
     near /= np.linalg.norm(near, axis=1, keepdims=True)
-    E = np.vstack([near, clustered_unit(FIXTURE_ROWS - 13, FIXTURE_DIMS, 24, seed=7)])
+    E = np.vstack([near, clustered_unit(FIXTURE_ROWS - 53, FIXTURE_DIMS, 24, seed=7)])
     E = E.astype(np.float32)
     atlas_index.build(
         E, np.arange(len(E)), out, nlist=FIXTURE_NLIST, m=64, train_size=len(E), opq_iter=4
     )
-    taxa = [101] * 8 + [102] * 5 + [103] * (len(E) - 13)
-    observers = [OBSERVER] + [1] * (len(E) - 1)
+    taxa = [101] * 8 + [102] * 5 + [101] * 40 + [103] * (len(E) - 53)
+    observers = [OBSERVER] + [1] * 12 + [OBSERVER] * 40 + [1] * (len(E) - 53)
     atlas_reference.write_rows(
         out, [uuid_of(i) for i in range(len(E))], taxa, [SPECIES[t] for t in taxa], observers
     )
@@ -100,7 +101,7 @@ def test_observation_query_shows_confirmed_lookalikes_by_species(browser, site):
     ]
     links = page.locator("#cgroups li").first.get_by_role("link")
     hrefs = links.evaluate_all("a => a.map(x => x.href)")
-    want = {f"https://www.inaturalist.org/observations/{uuid_of(i)}" for i in range(1, 8)}
+    want = {f"https://www.inaturalist.ca/observations/{uuid_of(i)}" for i in range(1, 8)}
     assert set(hrefs) == want  # row 0 is the query's own observer
     assert links.first.get_attribute("aria-label") == "Example 1 identified as Amanita muscaria"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
