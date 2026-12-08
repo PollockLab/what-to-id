@@ -542,7 +542,8 @@ def test_refine_reads_only_shortlisted_rows_with_bounded_concurrency(fixture):
         const res = await fakeFetch(url, opts); live--; return res;
       }};
       const q = Float32Array.from({json.dumps(ref["queries"][0])});
-      const idx = await IDX.open('http://data.test/atlas/', {{fetch: slow, concurrency: 4}});
+      const idx = await IDX.open('http://data.test/atlas/',
+        {{fetch: slow, concurrency: 4, refineGap: 0}});
       await idx.search(q, {{k: 10, nprobe: 4}});
       peak = 0; requests.length = 0;
       await idx.search(q, {{k: 10, nprobe: 4}});
@@ -554,6 +555,29 @@ def test_refine_reads_only_shortlisted_rows_with_bounded_concurrency(fixture):
     # nprobe 16 reaches every row, so the shortlist is exactly 500 rows and nothing else is read
     assert sum(r["bytes"] for r in got["refine"]) == 500 * rb
     assert all(r["bytes"] % rb == 0 for r in got["refine"])
+
+
+def test_refine_gap_merges_nearby_rows_without_changing_hits(fixture):
+    directory, ref = fixture
+    rb = 1024 * 3 // 8
+    script = f"""(async () => {{
+      const q = Float32Array.from({json.dumps(ref["queries"][0])}), res = {{}};
+      for (const [name, gap] of [['exact', 0], ['merged', undefined], ['mid', 4 * {rb}]]) {{
+        const idx = await IDX.open('http://data.test/atlas/', {{fetch: fakeFetch, refineGap: gap}});
+        await idx.search(q, {{k: 10, nprobe: 1}});
+        requests.length = 0;
+        const hits = await idx.search(q, {{k: 10, nprobe: 4}});
+        const refine = requests.filter(r => r.name.includes('.refine.'));
+        res[name] = {{n: refine.length, bytes: refine.reduce((a, r) => a + r.bytes, 0), hits}};
+      }}
+      out(res);
+    }})()"""
+    got = node(script, directory)
+    exact, mid, merged = got["exact"], got["mid"], got["merged"]
+    assert exact["n"] > 3, "the fixture must scatter the shortlist over several rows"
+    assert merged["n"] < exact["n"] and mid["n"] < exact["n"]
+    assert exact["bytes"] == 500 * rb <= merged["bytes"]  # merging reads the gaps too
+    assert merged["hits"] == exact["hits"] == mid["hits"]
 
 
 def test_shortlist_zero_and_stage1_callback_match_python(fixture):
