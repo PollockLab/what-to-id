@@ -256,6 +256,23 @@ def test_the_batches_line_says_who_ids_post_as_and_the_header_signs_in(browser, 
     assert page.inner_text("#acct summary") == "me"
 
 
+def test_a_long_login_fits_a_phone_header_and_its_menu_stays_on_screen(browser, project_site):
+    login = "a_very_long_login_name_indeed"
+    page = open_batches(browser, project_site, size=(320, 700))
+    user = json.dumps({"jwt": "t", "user": {"id": 7, "login": login}})
+    page.add_init_script(
+        f"sessionStorage.setItem('wtid-inat', {json.dumps(user)});"
+        "sessionStorage.setItem('wtid-inat-n', '12')"
+    )
+    page.reload()
+    page.wait_for_function("window.__identify")
+    assert page.inner_text("#acct summary").startswith(login)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click("#acct summary")
+    box = page.locator("#acct .acctp").bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= 320 and page.errors == []
+
+
 def test_the_sign_in_line_counts_unseen_replies_and_drops_them_at_sign_out(browser, keyed_site):
     page = open_batches(browser, keyed_site, signed_in=True)
     reply = {
