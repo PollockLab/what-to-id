@@ -2,6 +2,8 @@
 phone, and following the map's group chips, area and lasso and the photo search. The map is a
 photo space here (the real one needs a CDN), as in the other split tests."""
 
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -54,12 +56,15 @@ def test_the_split_page_offers_identify_only_once_it_is_built(tmp_path):
     assert 'data-p="identify"' in html and 'identify:"identify.html"' in html
 
 
-def explore(browser, base, query="", width=1280):
+def explore(browser, base, query="", width=1280, hold=None):
     page = browser.new_page(viewport={"width": width, "height": 900})
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     stub_inat(page, None)
     page.route(ib.WTB, lambda r: r.abort())  # no live checklist: the card order stays put
+    page.held = []
+    if hold:
+        page.route(hold, lambda r: page.held.append(r))  # kept waiting until the test lets them go
     page.goto(f"{base}/explore.html{query}")
     return page
 
@@ -213,6 +218,21 @@ def test_the_levels_forward_is_written_beside_explore(tmp_path):
     assert "explore.html?view=identify-map" in html and "groups=" in html
 
 
+def test_a_record_picked_before_the_records_land_is_ringed_once_they_have(browser, site, pts):
+    page = explore(browser, site[0], hold=re.compile(r"-levels\.\w+\.bin"))
+    ident, left = frame_of(page, "identify"), frame_of(page, "map")
+    ident.wait_for_selector("#grid .card")
+    assert page.held and ident.evaluate("!window.__identify")  # the preview: no records yet
+    a = ident.evaluate("+document.querySelector('#grid .card').dataset.id")
+    left.evaluate(f"parent.postMessage({{type: 'wtid-record', id: {a}}}, location.origin)")
+    page.wait_for_function(f"location.hash.includes('id={a}')")  # relayed to the pane
+    for r in page.held:
+        r.continue_()
+    ident.wait_for_function("window.__identify")
+    ident.wait_for_function(f"document.querySelector('.card.cur')?.dataset.id === '{a}'")
+    page.close()
+
+
 SPY = (
     "window.__m = []; "
     "addEventListener('message', e => e.data && __m.push([e.data.type, e.data.id]))"
@@ -220,7 +240,7 @@ SPY = (
 
 
 def first_cards(ident, n=3):
-    ident.wait_for_function("window.__identify")  # the preview's cards come before the pane listens
+    ident.wait_for_function("window.__identify")  # the preview's cards may be replaced
     ident.wait_for_function(f"document.querySelectorAll('#grid .card').length >= {n}")
     return [
         int(i)
