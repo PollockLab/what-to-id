@@ -27,15 +27,16 @@ from what_to_id.inat import BC_PLACE_ID, _check_date, _write_atomic, make_sessio
 from what_to_id.page_identify import INAT_PROJECT
 from what_to_id.participants import API, SLEEP, _get, fetch_project_members, resolve_project_id
 
-BLITZ_START = "2027-01-10"  # the blitz dates, inclusive
-BLITZ_END = "2027-01-31"
+SINCE = (
+    "2026-12-08"  # the day the site began adding to the project; the analysis picks its own window
+)
 PER_PAGE = 200
 COLUMNS = {
     "identification_id": "int64",
     "user_id": "int64",
     "login": "object",
     "observation_id": "int64",
-    "created_at": "object",
+    "created_at": "datetime64[ns, UTC]",  # iNaturalist answers in mixed offsets
     "category": "object",
     "current": "bool",
     "own_observation": "bool",
@@ -80,13 +81,13 @@ def fetch_identifications(
     user_id: int,
     project_id: int,
     d1: str,
-    d2: str,
+    d2: str | None,
     *,
     session: requests.Session,
     per_page: int = PER_PAGE,
     sleep: float = SLEEP,
 ) -> list[dict]:
-    """Rows for every identification ``user_id`` made on BC observations from ``d1`` to ``d2``.
+    """Rows for each ID ``user_id`` made on BC observations from ``d1``, to ``d2`` if set.
 
     Pages by ``id_above`` (``page=`` stops at 10,000 results) until a short page.
     """
@@ -99,7 +100,7 @@ def fetch_identifications(
             user_id=user_id,
             place_id=BC_PLACE_ID,
             d1=d1,
-            d2=d2,
+            **({"d2": d2} if d2 else {}),
             per_page=per_page,
             order="asc",
             order_by="id",
@@ -117,7 +118,7 @@ def fetch_identifications(
 def pull(
     project: str,
     d1: str,
-    d2: str,
+    d2: str | None,
     out: Path,
     *,
     session: requests.Session | None = None,
@@ -128,8 +129,7 @@ def pull(
     Returns the table and the member count. Nothing is written unless every request succeeded.
     """
     _check_date("d1", d1)
-    _check_date("d2", d2)
-    if d1 > d2:
+    if d2 is not None and _check_date("d2", d2) < d1:
         raise ValueError(f"d1 {d1} is after d2 {d2}")
     session = session or make_session()
     project_id = resolve_project_id(project, session=session)
@@ -141,11 +141,13 @@ def pull(
         rows += fetch_identifications(uid, project_id, d1, d2, session=session, sleep=sleep)
         if sleep and i + 1 < len(members):
             time.sleep(sleep)
-    frame = pd.DataFrame(rows, columns=list(COLUMNS)).astype(COLUMNS)
+    frame = pd.DataFrame(rows, columns=list(COLUMNS))
+    frame["created_at"] = pd.to_datetime(frame["created_at"], utc=True, format="ISO8601")
+    frame = frame.astype(COLUMNS)
     meta = {
         "project_id": str(project_id),
         "d1": d1,
-        "d2": d2,
+        "d2": d2 or "",
         "pulled_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -156,8 +158,8 @@ def pull(
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Record project members' BC identifications.")
     ap.add_argument("--project", default=str(INAT_PROJECT["id"]), help="project id or slug")
-    ap.add_argument("--d1", default=BLITZ_START)
-    ap.add_argument("--d2", default=BLITZ_END)
+    ap.add_argument("--d1", default=SINCE, help="first day of identifications")
+    ap.add_argument("--d2", help="last day; left out, the pull runs to today")
     ap.add_argument("--out", required=True, type=Path)
     a = ap.parse_args(argv)
     frame, members = pull(a.project, a.d1, a.d2, a.out)

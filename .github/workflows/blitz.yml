@@ -8,18 +8,18 @@ name: blitz
 # repo's own commit history is the nightly series.
 # Separate from map.yml and the other workflows on purpose: a failure here never touches the site
 # deploy. Nothing runs until the repository variable BLITZ_HF_REPO is set. A manual run takes
-# optional d1 and d2 (YYYY-MM-DD); left empty they are the blitz dates in blitz_ids.py.
+# optional d1 and d2 (YYYY-MM-DD); left empty the pull runs from SINCE in blitz_ids.py to today.
 on:
   schedule:
     - cron: "29 11 * * *" # 03:29 in Vancouver in winter time; clear of the other workflows' crons
   workflow_dispatch:
     inputs:
       d1:
-        description: "First day of identifications (YYYY-MM-DD); empty for the blitz start"
+        description: "First day of identifications (YYYY-MM-DD); empty for the day the project went live"
         type: string
         default: ""
       d2:
-        description: "Last day of identifications (YYYY-MM-DD); empty for the blitz end"
+        description: "Last day of identifications (YYYY-MM-DD); empty for today"
         type: string
         default: ""
 

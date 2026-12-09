@@ -150,7 +150,18 @@ def test_zero_identifications_writes_empty_table(tmp_path):
     assert list(disk.columns) == list(blitz_ids.COLUMNS)
     assert str(disk["identification_id"].dtype) == "int64"
     assert str(disk["added_by"].dtype) == "Int64"
+    assert str(disk["created_at"].dtype) == "datetime64[ns, UTC]"
     assert str(disk["in_project"].dtype) == "bool"
+
+
+def test_no_end_date_leaves_d2_out_of_the_request(tmp_path):
+    sess = _session([10], _page(_ident(5, 10, 50)))
+    frame, _ = blitz_ids.pull(
+        str(PROJECT), "2026-12-08", None, tmp_path / "ids.parquet", session=sess, sleep=0
+    )
+    assert frame["created_at"].iloc[0] == pd.Timestamp("2026-12-08T18:00:00Z")
+    idents = [c[1] for c in sess.calls if c[0].endswith("/identifications")]
+    assert idents and all("d2" not in c and c["d1"] == "2026-12-08" for c in idents)
 
 
 @pytest.mark.parametrize(
@@ -173,5 +184,5 @@ def test_main_prints_summary_and_defaults(tmp_path, monkeypatch, capsys):
 
     monkeypatch.setattr(blitz_ids, "pull", fake_pull)
     assert blitz_ids.main(["--out", str(tmp_path / "x.parquet")]) == 0
-    assert seen == {"project": "319905", "d1": blitz_ids.BLITZ_START, "d2": blitz_ids.BLITZ_END}
+    assert seen == {"project": "319905", "d1": blitz_ids.SINCE, "d2": None}
     assert "4 members, 3 identifications (site 1, other 0, none 2)" in capsys.readouterr().out
