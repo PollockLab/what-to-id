@@ -153,8 +153,9 @@ return function(cfg){
     if(!rs.length||SWEEPING||n-SWEEP<60000)return;
     SWEEP=n;SWEEPING=true;
     rs.reduce(function(q,r){return q.then(function(){
+      // no-store: iNaturalist lets the browser keep an answer 5 minutes, and a kept "none yet" hides the ID made since
       return fetch('https://api.inaturalist.org/v2/observations?id='+r.ids.join(',')+'&ident_user_id='+encodeURIComponent(s.user.login)+'&not_in_project='+encodeURIComponent(P.id)+
-        '&per_page=200&fields=(id:!t,identifications:(created_at:!t,current:!t,user:(login:!t)))').then(ok).then(function(j){
+        '&per_page=200&fields=(id:!t,identifications:(created_at:!t,current:!t,user:(login:!t)))',{cache:'no-store'}).then(ok).then(function(j){
         var hit=(j.results||[]).filter(function(o){return (o.identifications||[]).some(function(i){var d=Date.parse(i.created_at)-r.t;return i.current&&i.user.login===s.user.login&&d>0&&d<DAY;});}).map(function(o){return o.id;});
         if(!hit.length)return;
         var l=ls(RECEIPTS)||[],m=l.filter(function(x){return x.t===r.t;})[0];  // read again: another tab may have written since

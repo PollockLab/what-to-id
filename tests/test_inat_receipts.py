@@ -57,6 +57,11 @@ def sweep_page(browser, site, receipts, signed_in=True, nofile=False, results=No
     page.route("https://api.inaturalist.org/v2/observations*", answer)
     page.route("https://api.inaturalist.org/v1/projects/via/add", add)
     page.add_init_script(ALL_SOURCES)
+    page.add_init_script(  # how each question to iNaturalist treats the browser's kept answers
+        "var f=fetch;window.__kept=[];fetch=function(u,o){"
+        "if(String(u).indexOf('/v2/observations')>0)__kept.push(o&&o.cache);"
+        "return f.apply(this,arguments);}"
+    )
     if signed_in:
         page.add_init_script(SIGNED_IN)
     if nofile:
@@ -83,6 +88,7 @@ def test_an_observation_identified_after_the_send_joins_the_project(browser, pro
     assert page.adds == [11]
     assert len(page.queries) == 1 and "ident_user_id=tester" in page.queries[0]
     assert "not_in_project=via" in page.queries[0] and "id=11,12,13&" in page.queries[0]
+    assert page.evaluate("__kept") == ["no-store"]  # a kept "none yet" would hide an ID made since
     assert left(page)[0]["ids"] == [12, 13]  # not counted: kept until the receipt expires
     page.click("#acct summary")
     assert "1 ID from iNaturalist added to the project" in page.inner_text("#acct .acctp")
