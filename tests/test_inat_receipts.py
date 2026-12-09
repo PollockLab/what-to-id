@@ -37,17 +37,23 @@ def observed(sent):
     ]
 
 
-def sweep_page(browser, site, receipts, signed_in=True, nofile=False, results=None, status=200):
-    """A food web page opened with receipts in storage, iNaturalist stubbed before it loads"""
+def sweep_page(
+    browser, site, receipts, signed_in=True, nofile=False, results=None, status=200, later=None
+):
+    """A food web page opened with receipts in storage, iNaturalist stubbed before it loads.
+    `later` answers the second and later queries; its page has a fake clock (page.clock)."""
     page = browser.new_page()
     page.errors, page.queries, page.adds = [], [], []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
+    if later is not None:
+        page.clock.install()
     page.route("https://script.google.com/**", lambda r: r.fulfill(json={}))
 
     def answer(route):
         page.queries.append(route.request.url)
         asked = route.request.url.split("id=")[1].split("&")[0].split(",")
-        found = [o for o in results or observed(NOW - 2 * HOUR) if str(o["id"]) in asked]
+        source = later if later is not None and len(page.queries) > 1 else results
+        found = [o for o in source or observed(NOW - 2 * HOUR) if str(o["id"]) in asked]
         route.fulfill(status=status, json={"results": found})
 
     def add(route):
@@ -93,6 +99,33 @@ def test_an_observation_identified_after_the_send_joins_the_project(browser, pro
     page.click("#acct summary")
     assert "1 ID from iNaturalist added to the project" in page.inner_text("#acct .acctp")
     assert page.errors == []
+
+
+def test_an_id_the_search_missed_is_added_by_one_follow_up_sweep(browser, project_site):
+    late = [{"id": 11, **idents(NOW - HOUR)}]
+    page = sweep_page(browser, project_site, [receipt([11])], results=[{"id": 11}], later=late)
+    page.wait_for_function("window.__kept.length === 1")
+    page.clock.run_for(10_000)
+    assert page.adds == [] and len(page.queries) == 1  # not yet: the timer waits 2 minutes
+    page.clock.run_for(2 * 60_000)
+    page.wait_for_function("window.__kept.length === 2")
+    page.clock.run_for(10_000)
+    page.wait_for_timeout(300)
+    assert page.adds == [11] and left(page) == [] and page.errors == []
+
+
+def test_a_follow_up_sweep_that_finds_nothing_does_not_ask_again(browser, project_site):
+    page = sweep_page(
+        browser, project_site, [receipt([11])], results=[{"id": 11}], later=[{"id": 11}]
+    )
+    page.wait_for_function("window.__kept.length === 1")
+    page.clock.run_for(3 * 60_000)
+    page.wait_for_function("window.__kept.length === 2")
+    page.clock.run_for(30 * 60_000)  # no third query without a load, sign in or return to the tab
+    page.wait_for_timeout(300)
+    assert len(page.queries) == 2 and page.adds == [] and page.errors == []
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function("window.__kept.length === 3")  # a real trigger asks again
 
 
 def test_an_observation_identified_before_the_send_is_not_added(browser, project_site):
