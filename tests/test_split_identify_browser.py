@@ -220,6 +220,7 @@ SPY = (
 
 
 def first_cards(ident, n=3):
+    ident.wait_for_function("window.__identify")  # the preview's cards come before the pane listens
     ident.wait_for_function(f"document.querySelectorAll('#grid .card').length >= {n}")
     return [
         int(i)
