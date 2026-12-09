@@ -1,0 +1,68 @@
+name: blitz
+
+# Records, each night, every identification the members of the blitz project made on British
+# Columbia observations, and whether each observation is in the project and who added it (see
+# what_to_id.blitz_ids). It reads only the public iNaturalist API and uploads one file,
+# identifications.parquet, to the Hugging Face dataset repo BLITZ_HF_REPO with the same `hf` CLI
+# and HF_TOKEN secret that scripts/atlas_sync.sh uses. Each night overwrites the file; the dataset
+# repo's own commit history is the nightly series.
+# Separate from map.yml and the other workflows on purpose: a failure here never touches the site
+# deploy. Nothing runs until the repository variable BLITZ_HF_REPO is set. A manual run takes
+# optional d1 and d2 (YYYY-MM-DD); left empty the pull runs from SINCE in blitz_ids.py to today.
+on:
+  schedule:
+    - cron: "29 11 * * *" # 03:29 in Vancouver in winter time; clear of the other workflows' crons
+  workflow_dispatch:
+    inputs:
+      d1:
+        description: "First day of identifications (YYYY-MM-DD); empty for the day the project went live"
+        type: string
+        default: ""
+      d2:
+        description: "Last day of identifications (YYYY-MM-DD); empty for today"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# Not the pages group: a slow pull never holds up a map deploy.
+concurrency:
+  group: blitz
+  cancel-in-progress: false
+
+env:
+  WHAT_TO_ID_USER_AGENT: what-to-id blitz record (https://github.com/PollockLab/what-to-id)
+
+jobs:
+  record:
+    if: vars.BLITZ_HF_REPO != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      BLITZ_HF_REPO: ${{ vars.BLITZ_HF_REPO }}
+      D1: ${{ inputs.d1 }}
+      D2: ${{ inputs.d2 }}
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - run: pip install --require-hashes -r requirements.lock
+      - run: pip install huggingface_hub==1.10.1 click==8.5.0 # the hf CLI, as in atlas.yml
+      - name: Pull the identifications
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "$D1" ]; then args+=(--d1 "$D1"); fi
+          if [ -n "$D2" ]; then args+=(--d2 "$D2"); fi
+          python -m what_to_id.blitz_ids --out blitz/identifications.parquet ${args[@]+"${args[@]}"}
+      - name: Upload to the dataset repo
+        run: |
+          set -euo pipefail
+          hf upload "$BLITZ_HF_REPO" blitz/identifications.parquet identifications.parquet \
+            --repo-type dataset --commit-message "blitz identifications $(date -u +%F)"
