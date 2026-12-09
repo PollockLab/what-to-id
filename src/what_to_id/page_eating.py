@@ -67,8 +67,9 @@ HOW = (
     "<p>Pairs are GloBI records of pollinates and visitsFlowersOf in British Columbia, an animal "
     "and a plant. A pair is marked pollinates when any record says the animal pollinates the "
     "plant, and visits when the records only say it visits the flowers, which does not show "
-    "pollination. Photographed before counts iNaturalist observations whose Interaction -> "
-    "Visited flower of field names the plant. An insect card is a record whose animal is above "
+    "pollination. Photographed before counts iNaturalist observations whose "
+    "Interaction -> Visited flower of, Nectar Plant or pollinates field names the plant. "
+    "An insect card is a record whose animal is above "
     "species or needs ID and whose plant is named: it lists the species GloBI has on that plant "
     "inside the animal's taxon, most records first, and links each to iNaturalist. Export network "
     "is the Food web page's CSV, with "
@@ -128,7 +129,7 @@ def render(data_url: str = "", kind: str = "predation", toggle: bool = False) ->
         search = "\n".join(p.read_text() for p in [*SEARCH_SCRIPTS, ASSETS / "food_search.js"])
     # Identify's iNaturalist app: its redirect page (identify.html) finishes the sign in and
     # returns to the page that started it, so the cards can post IDs
-    cfg["oauth"] = {"client": page_identify.INAT_CLIENT_ID, "redirect": page_identify.INAT_REDIRECT}
+    cfg["oauth"] = page_identify.oauth()
     inat = (page_identify.ASSETS / "identify_inat.js").read_text()
     if toggle:
         cfg["page"] = POLLINATION_NAME if kind == "pollination" else PAGE_NAME

@@ -19,11 +19,15 @@ site = ib.site
 open_identify = ib.open_identify
 
 
-def first_file(base):
+def first_file(base, key="first"):
+    """The first file, its "s" joined with the second file's (each one group)."""
     with urllib.request.urlopen(f"{base}/{site_files.MAP_NAME}") as r:
-        name = site_files.read_meta(r.read().decode())["files"]["first"]
-    with urllib.request.urlopen(f"{base}/{name}") as r:
-        return json.loads(gzip.decompress(r.read()))
+        files = site_files.read_meta(r.read().decode())["files"]
+    with urllib.request.urlopen(f"{base}/{files[key]}") as r:
+        head = json.loads(gzip.decompress(r.read()))
+    if key == "first":
+        head["s"] |= first_file(base, "first_more")["s"]
+    return head
 
 
 def first_lists(base):
@@ -114,6 +118,33 @@ def test_the_first_cards_show_before_the_records_and_stay_when_they_land(browser
     assert page.locator("#status").inner_text().startswith("2,100 ")
     for r in tiers:  # the tiers land last and may re-rank
         r.continue_()
+    assert page.errors == []
+
+
+def test_a_cold_group_paints_its_cards_from_the_second_file_before_the_records(browser, site):
+    base, _ = site
+    two = first_file(base, "first_more")["s"]
+    assert "groups=Aves" in two and "" not in two  # the cold default's file holds "" only
+    page = browser.new_page(viewport={"width": 380, "height": 800})
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    eb.stub_inat(page, None)
+    held = []
+    page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
+    page.goto(f"{base}/identify.html#groups=Aves&lvl=1")
+    page.wait_for_selector("#grid .card")
+    want = first_lists(base)["groups=Aves"]["rows"][1]
+    got = cards(page)
+    assert [c[0] for c in got] == [r[0] for r in want[:12]]
+    assert all(c[1] for c in got)  # the names come from the second file's taxa
+    assert page.evaluate("window.__identify") is None
+    pressed = "[...document.querySelectorAll('#cats .cat')].map(b => b.ariaPressed)"
+    assert page.evaluate(pressed).count("true") == 1 and page.evaluate(pressed)[0] == "false"
+    for r in held:
+        r.continue_()
+    page.wait_for_function("window.__identify")
+    page.wait_for_selector("#grid .card .ph img")
+    assert [c[0] for c in cards(page)][:12] == [r[0] for r in want[:12]]
     assert page.errors == []
 
 
@@ -257,3 +288,56 @@ def test_a_first_card_opened_before_the_records_land_opens_once_they_do(browser,
         r.continue_()
     page.wait_for_selector("body.cpon #cpanel")
     page.wait_for_selector(f'#cpanel a[href*="/observations/{rec}"]')
+
+
+def snap_of(tmp_path, base, fetch=None):
+    """page_identify.snapshot of the site's first file, every record Needs ID unless `fetch`."""
+    with urllib.request.urlopen(f"{base}/{meta_files(base)['first']}") as r:
+        (tmp_path / "first.bin").write_bytes(r.read())
+
+    def obs(ids):
+        return [
+            {
+                "id": i,
+                "quality_grade": "needs_id",
+                "photos": [{"url": f"https://static.inaturalist.org/photos/{i}/square.jpg"}],
+                "taxon": {"id": 1, "name": f"Taxon {i}", "rank_level": 10},
+                "identifications": [{"current": True, "taxon": {"rank_level": 10}}],
+            }
+            for i in ids
+        ]
+
+    return page_identify.snapshot(tmp_path / "first.bin", fetch or obs)
+
+
+def test_a_failed_snapshot_fetch_is_no_snapshot(site, tmp_path):
+    def down(ids):
+        raise OSError("offline")
+
+    assert snap_of(tmp_path, site[0], down) == []
+
+
+def test_the_snapshot_paints_before_inaturalist_answers_and_is_checked(browser, site, tmp_path):
+    base, _ = site
+    snap = snap_of(tmp_path, base)
+    want = [r[0] for r in first_lists(base)[""]["rows"][1][: page_identify.SNAP_N]]
+    assert [o["id"] for o in snap] == want and snap[0]["s"] == 1
+    stale = want[0]  # it left Needs ID after the build
+    html = page_identify.render("map.html", None, meta_files(base)["first"], snap=snap)
+    page = browser.new_context(viewport={"width": 380, "height": 800}).new_page()
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    eb.stub_inat(page, stale)
+    held = []
+    page.route("https://api.inaturalist.org/v1/observations*", lambda r: held.append(r))
+    page.route(f"{base}/identify.html", lambda r: r.fulfill(body=html, content_type="text/html"))
+    hold_checklist(page)
+    page.goto(f"{base}/identify.html")
+    page.wait_for_selector("#grid .card .ph img")
+    src = page.locator("#grid .card").first.locator(".ph img").get_attribute("src")
+    assert held and f"/photos/{stale}/medium." in src
+    for r in held:
+        r.fallback()
+    page.wait_for_function(f"!document.querySelector('#grid .card[data-id=\"{stale}\"]')")
+    assert page.errors == []
+    page.context.close()

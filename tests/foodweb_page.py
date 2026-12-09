@@ -124,10 +124,15 @@ def build_site(root, vlm=True, data_url=""):
 ALL_SOURCES = (
     "if(!localStorage.getItem('wtid-loop'))localStorage.setItem('wtid-loop','{\"src\":\"\"}')"
 )
+NAMED = (
+    "if(!localStorage.getItem('wtid-loop'))localStorage.setItem('wtid-loop','{\"name\":\"Tess\"}')"
+)
 
 
 def sheet(page, route):
     """A stand-in for the study's Apps Script: a POST is a row, a GET the queue's state."""
+    if page.down:
+        return route.abort()
     if route.request.method == "GET":
         return route.fulfill(json=page.queue, headers={"access-control-allow-origin": "*"})
     page.rows.append(json.loads(route.request.post_data))
@@ -140,14 +145,22 @@ def open_page(browser, url, init=None, study=False):
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.rows = []  # what the page posts to the study's Sheet; never the real one
     page.queue = {"done": [], "more": []}  # what the Sheet's GET says
+    # True: the Sheet cannot be reached. Never unroute it: a request in flight reaches the real one
+    page.down = False
     page.route("https://script.google.com/**", lambda r: sheet(page, r))
-    if not study:
-        page.add_init_script(ALL_SOURCES)
+    # a study answer needs a name: tests have one unless their own init stores another state
+    page.add_init_script(NAMED if study else ALL_SOURCES)
     if init:
         page.add_init_script(init)
     page.goto(url)
     page.wait_for_function("window.__food && window.__text")
     return page
+
+
+def sign(page, name="Tess"):
+    """Type the annotator's name, which a study answer needs."""
+    page.fill("#who", name)
+    page.press("#who", "Enter")
 
 
 OPTIONS = ["Not this predator", "Not eating", "Can’t tell", "Eating"]

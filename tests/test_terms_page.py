@@ -258,7 +258,7 @@ def test_the_study_section_and_its_fold_come_with_the_study_only(monkeypatch):
     assert '<h2 id="study">' in plain and 'id="study-methods"' not in plain
     for words in ("starts at a random batch", "GoatCounter", "nothing to sign up for"):
         assert words in plain
-    assert ("sign in lasts" in plain) == bool(page_identify.INAT_CLIENT_ID)
+    assert ("you stay signed in on this browser" in plain) == bool(page_identify.INAT_CLIENT_ID)
     study = read_study(SRC.parents[1] / "site" / "study.json")
     assert 'id="study-methods"' not in terms_page.render(study=study)  # held with the prereg
     monkeypatch.setattr(terms_page, "SHOW_TEST_FOLD", True)

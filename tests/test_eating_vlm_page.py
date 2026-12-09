@@ -6,7 +6,7 @@ import pytest
 
 from . import foodweb_page
 from . import test_embeddings_browser as eb
-from .foodweb_page import build_site, open_page, sheet
+from .foodweb_page import build_site, open_page, sign
 
 browser = eb.browser
 HASH = "#q=eats&x=Strix varia"
@@ -40,18 +40,14 @@ def test_pairs_the_field_already_names_come_after_the_model_studys_open_cards(
     monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
     monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": hints})
     page = open_page(browser, next(build_site(tmp_path)) + HASH)
-    ids = page.locator("#cards li > figure > a").evaluate_all(
-        "a => a.map(x => x.href.split('/').pop())"
-    )
+    ids = page.locator("#cards li > figure > a").evaluate_all("a => a.map(x => x.dataset.id)")
     assert ids == ["1", "200", "0"]  # 0's field names the pair, so iNaturalist has it: last
     assert page.errors == []
 
 
 def test_a_part_link_draws_only_that_annotators_share(browser, base):
     page = open_page(browser, base + HASH.replace("#", "#part=2/2&"))
-    ids = page.locator("#cards li > figure > a").evaluate_all(
-        "a => a.map(x => +x.href.split('/').pop())"
-    )
+    ids = page.locator("#cards li > figure > a").evaluate_all("a => a.map(x => +x.dataset.id)")
     odd = [i for i in ids if i % 2]  # an even id here is a photo shared with part 1
     assert odd and len(odd) > len(ids) - len(odd)
     assert page.locator("#cand").inner_text().startswith("Your share: part 2 of 2.")
@@ -67,10 +63,8 @@ def test_the_source_filter_keeps_one_source(browser, tmp_path, monkeypatch):
     monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
     monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"200": {"p": 0.9, "prey": []}}})
     page = open_page(browser, next(build_site(tmp_path)) + HASH)
-    page.locator("#sources button", has_text="Model study").click()
-    ids = page.locator("#cards li > figure > a").evaluate_all(
-        "a => a.map(x => x.href.split('/').pop())"
-    )
+    page.locator("#sources a", has_text="Model study").click()
+    ids = page.locator("#cards li > figure > a").evaluate_all("a => a.map(x => x.dataset.id)")
     assert ids == ["200"] and page.errors == []
 
 
@@ -82,7 +76,9 @@ def _study_page(browser, tmp_path, monkeypatch):
 def test_a_study_card_is_blind_and_shows_the_six_options(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
     card = page.locator("#cards li").first
-    assert card.locator("a").first.get_attribute("href").endswith("/observations/1")
+    assert (
+        card.locator("a").first.get_attribute("href") is None
+    )  # the observation page shows the prey
     assert card.locator(".who0").inner_text().split("\n")[0].startswith("Barred Owl")
     assert card.locator(".ask").inner_text() == "Is Barred Owl (Strix varia) eating something?"
     assert card.locator(".mk button .opt").all_inner_texts() == [
@@ -147,17 +143,32 @@ def test_a_study_answer_posts_its_row_to_the_sheet_and_the_card_says_sent(
 
 def test_an_unsent_answer_says_so_and_is_sent_on_the_next_visit(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
-    page.unroute("https://script.google.com/**")
-    page.route("https://script.google.com/**", lambda r: r.abort())
+    page.down = True
     page.keyboard.press("2")
-    page.wait_for_function(
-        "document.querySelector('#cards li .sum').textContent.includes('Not sent yet')"
-    )
-    page.unroute("https://script.google.com/**")
-    page.route("https://script.google.com/**", lambda r: sheet(page, r))
+    # the status line, not the card's own line: that one can say so before the post has failed
+    page.wait_for_function("document.querySelector('#cand').textContent.includes('not sent yet')")
+    late = "1 answer not sent yet. Kept in this browser and sent again later."
+    assert page.inner_text("#cand").endswith(late)  # the card's own line is hidden in the study
+    page.down = False
     page.reload()
     page.wait_for_function("!JSON.parse(localStorage.getItem('wtid-loop')).ann[1].out")
+    assert "not sent" not in page.inner_text("#cand")
     assert [r["label"] for r in page.rows] == ["not_eating"]
+    assert page.errors == []
+
+
+def test_an_answer_that_gets_through_takes_the_unsent_ones_with_it(browser, tmp_path, monkeypatch):
+    page = _served(browser, tmp_path, monkeypatch)[2]  # one answer sent
+    page.down = True
+    page.keyboard.press("3")
+    page.wait_for_function("document.querySelector('#cand').textContent.includes('1 answer not')")
+    page.down = False
+    page.keyboard.press("6")
+    page.wait_for_function("!document.querySelector('#cand').textContent.includes('not sent')")
+    page.wait_for_function(
+        "Object.values(JSON.parse(localStorage.getItem('wtid-loop')).ann).every(a => !a.out)"
+    )
+    assert sorted(r["label"] for r in page.rows)[:2] == ["cannot_tell", "carrion"]
     assert page.errors == []
 
 
@@ -166,6 +177,25 @@ def test_key_4_on_a_study_card_opens_the_picker_with_no_guess(browser, tmp_path,
     page.keyboard.press("4")
     assert page.locator("#cards li").first.locator(".which input").input_value() == ""
     assert page.evaluate("FoodLoop.csv()").strip().count("\n") == 0  # not saved until Confirm
+    page.keyboard.press("Escape")
+    page.locator("#cards li").first.locator(".which .ok").click()  # nothing picked: the list opens
+    assert (
+        page.locator("#cards li").first.get_by_role("combobox").get_attribute("aria-expanded")
+        == "true"
+    )
+    assert page.evaluate("FoodLoop.csv()").strip().count("\n") == 0
+    assert page.errors == []
+
+
+def test_the_prey_picked_on_a_study_card_stays_in_the_box(browser, tmp_path, monkeypatch):
+    page = _study_page(browser, tmp_path, monkeypatch)
+    page.keyboard.press("4")
+    box = page.locator("#cards li").first.locator(".which input")
+    box.press("ArrowDown")
+    box.press("Enter")
+    assert box.input_value() != ""  # the study card has no other line that names the pick
+    page.keyboard.press("Enter")  # the pick moved focus to Confirm
+    assert page.evaluate("FoodLoop.csv()").strip().count("\n") == 1
     assert page.errors == []
 
 
@@ -188,7 +218,7 @@ def test_study_mode_hides_the_question_and_sections_2_and_4_but_keeps_the_filter
 def test_leaving_study_mode_restores_the_layout(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
     page.set_viewport_size({"width": 1400, "height": 900})
-    page.locator("#sources button", has_text="All sources").click()
+    page.locator("#sources a", has_text="All sources").click()
     assert "study" not in page.evaluate("document.body.className")
     assert (
         page.locator("#qf").evaluate("e => e.open") is True and page.locator("#modes").is_visible()
@@ -196,7 +226,7 @@ def test_leaving_study_mode_restores_the_layout(browser, tmp_path, monkeypatch):
     assert page.locator(".st2 details").evaluate("e => e.open") is True
     assert page.locator("#export").evaluate("e => e.nextElementSibling.id") == "exportnet"
     assert page.locator("#classes").evaluate("e => e.nextElementSibling.id") == "sources"
-    page.locator("#sources button", has_text="Model study").click()
+    page.locator("#sources a", has_text="Model study").click()
     assert "study" in page.evaluate("document.body.className")
     assert page.errors == []
 
@@ -221,9 +251,35 @@ def test_a_class_with_no_study_photos_is_hidden_and_the_others_show_their_counts
     browser, tmp_path, monkeypatch
 ):
     page = _study_page(browser, tmp_path, monkeypatch)
-    assert page.locator("#classes button", has_text="Insects").is_hidden()
-    assert page.locator("#classes button", has_text="Birds").inner_text() == "Birds (1)"
-    assert page.locator("#classes button").first.inner_text() == "All classes (1)"
+    assert page.locator("#classes a", has_text="Insects").is_hidden()
+    assert page.locator("#classes a", has_text="Birds").inner_text() == "Birds (1)"
+    assert page.locator("#classes a").first.inner_text() == "All classes (1)"
+
+
+def test_the_prey_box_keeps_its_width_on_a_touch_screen(browser, tmp_path, monkeypatch):
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"1": {"p": 0.99, "prey": []}}})
+    ctx = browser.new_context(has_touch=True, viewport={"width": 390, "height": 800})
+    page = ctx.new_page()
+    page.route("https://script.google.com/**", lambda r: r.abort())
+    page.goto(next(build_site(tmp_path)) + HASH)
+    page.wait_for_selector("#cards li")
+    sign(page)
+    page.keyboard.press("4")
+    assert page.locator("#cards li .cb input").first.bounding_box()["width"] > 150
+    ctx.close()
+
+
+def test_a_class_with_no_study_photos_names_the_filter_not_a_finish(browser, tmp_path, monkeypatch):
+    page = _study_page(browser, tmp_path, monkeypatch)
+    assert page.locator(
+        "#classes a", has_text="Insects"
+    ).is_hidden()  # not offered, a link still reaches it
+    page.evaluate("location.hash='#class=Insecta'")
+    page.locator("#classes a", has_text="Insects").wait_for()
+    assert page.locator("#qf summary").text_content().endswith("Insects")
+    assert page.inner_text("#cand").startswith(
+        "No photos to answer in this class. Pick All classes"
+    )
     assert page.errors == []
 
 
@@ -238,9 +294,7 @@ def _served(browser, tmp_path, monkeypatch, part=""):
     monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": hints})
     page = open_page(browser, next(build_site(tmp_path)) + "#" + part, study=True)
     page.wait_for_selector("#cards li")
-    drawn = page.locator("#cards li > figure > a").evaluate_all(
-        "a => a.map(x => +x.href.split('/').pop())"
-    )
+    drawn = page.locator("#cards li > figure > a").evaluate_all("a => a.map(x => +x.dataset.id)")
     page.keyboard.press("2")
     row = page.evaluate("FoodLoop.csv()").strip().split("\n")[1]
     assert page.errors == []
@@ -262,10 +316,52 @@ def test_the_model_study_is_served_in_a_fixed_order_that_hides_the_models_score(
         assert 150 < down < 250
     page.reload()  # the same browser keeps its order
     page.wait_for_selector("#cards li")
-    drawn = page.locator("#cards li > figure > a").evaluate_all(
-        "a => a.map(x => +x.href.split('/').pop())"
-    )
+    drawn = page.locator("#cards li > figure > a").evaluate_all("a => a.map(x => +x.dataset.id)")
     assert drawn + page.evaluate("FoodLoop.left()") == first[1:]
+
+
+def test_a_clicked_answer_moves_on_so_the_next_key_answers_the_next_photo(
+    browser, tmp_path, monkeypatch
+):
+    page = _served(browser, tmp_path, monkeypatch)[2]
+    page.locator("#cards li.cur .mk button", has_text="Not eating").click()
+    assert page.locator("#cards li.cur.done").count() == 0
+    page.keyboard.press("3")
+    said = page.locator("#cards li.done .res").all_inner_texts()  # each line reads as its button
+    assert said == ["Not eating", "Not eating", "Cannot tell"]
+    labels = [r.split(",")[-3] for r in page.evaluate("FoodLoop.csv()").strip().split("\n")[1:]]
+    assert sorted(labels) == ['"cannot_tell"', '"not_eating"', '"not_eating"']
+    assert page.errors == []
+
+
+def test_a_class_filter_counts_the_shown_photos_as_left_to_answer(browser, tmp_path, monkeypatch):
+    page = _served(browser, tmp_path, monkeypatch)[2]
+    page.locator("#classes a", has_text="Birds").click()
+    page.wait_for_selector("#cards li")
+    left = len(page.evaluate("FoodLoop.left()")) + page.locator("#cards li").count()
+    assert left == 399 and page.inner_text("#cand") == "399 photos left to answer."
+    assert page.errors == []
+
+
+def test_a_study_photo_whose_field_names_the_pair_is_not_served_last(
+    browser, tmp_path, monkeypatch
+):
+    obs = json.loads(json.dumps(foodweb_page.OBS))
+    obs["obs"] = [{**obs["obs"][0], "id": i} for i in IDS]  # every other one keeps its field
+    for o in obs["obs"][::2]:
+        o.pop("f")
+        o["k"] = "model"
+    monkeypatch.setattr(foodweb_page, "OBS", obs)
+    monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
+    hints = {str(i): {"p": 0.9, "prey": []} for i in IDS}
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": hints})
+    page = open_page(browser, next(build_site(tmp_path)) + "#", study=True)
+    page.wait_for_selector("#cards li")
+    drawn = page.locator("#cards li > figure > a").evaluate_all("a => a.map(x => +x.dataset.id)")
+    order = drawn + page.evaluate("FoodLoop.left()")
+    assert len(order) == 400
+    assert 60 < sum(i % 2 for i in order[:200]) < 140  # the order would tell which have a field
+    assert page.errors == []
 
 
 def test_the_shared_queue_skips_done_photos_and_asks_unclear_ones_again(
@@ -280,7 +376,7 @@ def test_the_shared_queue_skips_done_photos_and_asks_unclear_ones_again(
         page.reload()
         page.wait_for_selector("#cards li")
         drawn = page.locator("#cards li > figure > a").evaluate_all(
-            "a => a.map(x => +x.href.split('/').pop())"
+            "a => a.map(x => +x.dataset.id)"
         )
         return drawn + page.evaluate("FoodLoop.left()")
 
@@ -320,3 +416,43 @@ def test_the_common_set_goes_to_all_a_shared_photo_to_two_and_the_rest_to_one(
     assert not page.locator(".st1, .st2, .st4").first.is_visible()
     assert page.locator("#export").is_visible()
     assert "of 3." in page.locator("#cand").inner_text()
+
+
+def test_a_study_photo_that_does_not_load_asks_for_a_reload(browser, tmp_path, monkeypatch):
+    page = _served(browser, tmp_path, monkeypatch)[2]
+    page.evaluate("document.querySelector('#cards li.cur img').dispatchEvent(new Event('error'))")
+    said = page.locator("#cards li.cur .nophoto").inner_text()
+    assert said == "Photo did not load. Reload the page before you answer it."
+    assert page.errors == []
+
+
+def test_the_study_is_laid_out_before_its_data_lands(browser, tmp_path, monkeypatch):
+    page = _served(browser, tmp_path, monkeypatch)[2]
+    held = []
+    page.route("**/metaweb.json", lambda r: held.append(r))
+    page.reload(wait_until="domcontentloaded")
+    laid = "document.body.classList.contains('study') && document.querySelector('.flow').inert"
+    assert page.evaluate(laid)  # no survey layout to jump away from, and no click before the data
+    assert page.locator("#classes a").count() == 6
+    assert page.locator("#sources a[aria-checked=true]").inner_text() == "Model study"
+    held[0].continue_()
+    page.wait_for_selector("#cards li")
+    assert not page.evaluate("document.querySelector('.flow').inert") and page.errors == []
+
+
+def test_the_source_and_class_options_are_links_the_address_follows(browser, tmp_path, monkeypatch):
+    page = _served(browser, tmp_path, monkeypatch)[2]
+    page.locator("#classes a", has_text="Birds").click()
+    assert page.evaluate("location.hash") == "#class=Aves"
+    page.locator("#sources a", has_text="iNaturalist field").click()
+    assert page.evaluate("location.hash") == "#src=field&class=Aves"
+    back = page.locator("#sources a", has_text="Model study").get_attribute("href")
+    assert (
+        back == "#src=study&class=Aves"
+    )  # every choice spelled out: a new tab shares the stored ones
+    page.evaluate("location.hash='#src=text&class=all'")  # a link wins over what the browser stored
+    page.wait_for_function(
+        "document.querySelector('#sources [aria-checked=true]').dataset.q==='text'"
+    )
+    assert page.locator("#classes [aria-checked=true]").inner_text() == "All classes"
+    assert page.evaluate("location.hash") == "#src=text" and page.errors == []

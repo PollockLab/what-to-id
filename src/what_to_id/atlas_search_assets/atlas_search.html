@@ -13,7 +13,7 @@ header,main{max-width:1100px;margin:0 auto;padding:10px 16px}
 header{border-bottom:1px solid var(--line)}
 h1{font-size:18px;margin:0}
 h2{font-size:15px;margin:0}
-.sub,.hint,.muted{color:var(--muted);margin:0;font-size:12px}
+.sub,.hint,.muted{color:var(--muted);margin:0;font-size:12px;max-width:58ch;text-wrap:pretty}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--bar);outline-offset:2px}
 form.search{display:flex;gap:8px;margin:12px 0 4px}
@@ -28,6 +28,7 @@ button:disabled{opacity:.5;cursor:default}
 .note{margin:8px 0;padding:8px 10px;border-radius:12px;background:var(--warnbg);color:var(--warn);font-size:13px}
 .note[hidden]{display:none}
 .filter{border:1px solid var(--line);border-radius:6px;padding:4px 10px 8px;margin:8px 0;background:var(--panel)}
+.filter p+p{margin-top:6px}
 .filter summary{cursor:pointer;font-size:12px;font-weight:600;padding:4px 0}
 .filter .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
 .filter input{font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;
@@ -51,7 +52,14 @@ button:disabled{opacity:.5;cursor:default}
 .card .links{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto;padding-top:6px}
 .card .links button,.card .links a{font-size:12px;padding:3px 9px}
 progress{width:100%;height:10px}
-@media (max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}header,main{padding:8px 12px}}
+.confirmed{margin:18px 0 8px;padding-top:10px;border-top:1px solid var(--line)}
+#ch{width:fit-content;max-width:100%;margin-bottom:4px}
+#ch:focus-visible{outline-offset:3px;border-radius:3px}
+.groups{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:12px}
+.groups li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.groups .count{flex:1 1 220px;overflow-wrap:anywhere}
+.groups a{font-size:12px;padding:3px 9px}
+@media (max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}header,main{padding:8px 12px}.groups .count{flex-basis:100%}}
 </style>
 </head>
 <body>
@@ -90,6 +98,19 @@ __SITE_NAV__<header>
 <p id="how" class="hint"></p>
 <p id="dropped" class="hint" role="status"></p>
 <ul class="grid" id="grid"></ul>
+</section>
+<section aria-labelledby="ch" id="confirmed" class="confirmed" hidden>
+<h2 id="ch">Confirmed look-alikes</h2>
+<p class="hint">Research-grade British Columbia (BC) observations whose photos look most like this one, grouped by the species the iNaturalist community identified. Research grade is community agreement, not certainty.</p>
+<details class="filter">
+<summary>How this works</summary>
+<p class="hint"><b>Records:</b> research-grade BC observations with an open photo, about <span id="cn">3.7 million</span> (iNaturalist open data to late November 2026, updated daily).</p>
+<p class="hint"><b>Similarity:</b> cosine between BioCLIP 2.5 image embeddings, from an approximate search. The 12 nearest records from other observers are kept, and near-identical re-uploads of this photo are left out.</p>
+<p class="hint"><b>Order:</b> each species' count among the 12 divided by the square root of its number of BC records. A species with a single BC record goes first when it is the nearest.</p>
+<p class="hint"><b>Accuracy in tests:</b> the top species matches the community ID about 2 times in 3 overall, from about 1 in 3 for species with one BC record to 9 in 10 for species with 100 or more.</p>
+</details>
+<p id="cnote" class="hint" role="status"></p>
+<ul class="groups" id="cgroups"></ul>
 </section>
 </main>
 <script>var ATLAS_SEARCH_CONFIG=__ATLAS_SEARCH_CONFIG__;</script>

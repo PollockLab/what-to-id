@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from what_to_id import page_leaderboard
+from what_to_id import page_identify, page_leaderboard
 
 from . import foodweb_page
 from . import test_embeddings_browser as eb
@@ -104,7 +104,7 @@ def open_page(browser, site, user=None, width=1300, fail=False, query="", **kw):
     page.calls = []
     if user:
         session = json.dumps({"jwt": "t", "user": user})
-        page.add_init_script(f"sessionStorage.setItem('wtid-inat', {json.dumps(session)})")
+        page.add_init_script(f"localStorage.setItem('wtid-inat', {json.dumps(session)})")
     if fail:
         page.route(API, lambda r: r.fulfill(status=429, json={}))
     else:
@@ -536,3 +536,15 @@ def test_a_looked_up_row_below_the_board_stays_in_view_until_opened(browser, sit
         "document.querySelector('#foot tr.hit').getBoundingClientRect().top < innerHeight"
     )
     page.close()
+
+
+def test_a_named_project_is_linked_and_no_project_adds_nothing(monkeypatch):
+    monkeypatch.setattr(page_identify, "INAT_PROJECT", {})
+    assert (
+        'id="via"' not in page_leaderboard.render()
+        and "__PROJECT__" not in page_leaderboard.render()
+    )
+    monkeypatch.setattr(page_identify, "INAT_PROJECT", {"id": "via", "title": "IDs <from> here"})
+    html = page_leaderboard.render()
+    assert 'href="https://www.inaturalist.org/projects/via"' in html
+    assert ">IDs &lt;from&gt; here</a> on iNaturalist." in html

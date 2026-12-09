@@ -7,6 +7,12 @@ Per answer column it prints the photos with two or more answers, the share on wh
 is the same, and Krippendorff's alpha for nominal data. An empty cell counts as no answer, so a
 photo one annotator skipped is not a disagreement. Alpha is ``nan`` when every answer is the same
 value, because chance agreement is then undefined.
+
+`--key foodweb-study-key.csv` (made on a laptop by `foodweb_obs --ids FILE --key PATH`, never by
+the site build) also scores each annotator against the observers: on the photos where a feeding
+field names the prey, the share answered eating, and among those the share whose prey has the
+field's genus. The second is a lower bound, because a field that names a family or a class
+matches no genus.
 """
 
 from __future__ import annotations
@@ -62,14 +68,53 @@ def agreement(df: pd.DataFrame, columns: list[str] | None = None) -> pd.DataFram
     return pd.DataFrame(rows, columns=["column", "photos", "same", "alpha"])
 
 
+def against_key(df: pd.DataFrame, key: pd.DataFrame) -> pd.DataFrame:
+    """Per annotator: key photos answered, share answered eating, share of those with the genus.
+
+    by_observer counts the eating answers on photos whose field the observer added, and
+    same_genus_observer is the genus share on those: the other fields are a few curators'
+    readings of the same photo."""
+    key = key[~key["globi"].str.endswith(" by")]  # a "by" field names the predator, not the prey
+    prey = dict(zip(key["obs_id"].str.strip(), key["taxon"].str.split().str[0], strict=True))
+    own = set()  # a key written before the column marks no photo as the observer's
+    if "by_observer" in key:
+        own = set(key.loc[key["by_observer"] == "1", "obs_id"].str.strip())
+    df = df[df["observation_id"].isin(prey) & (df["answer"].str.strip() != "")]
+    rows = []
+    for who, g in df.groupby("annotator"):
+        yes = g[g["answer"] == "yes"]
+        hits = [
+            (i in own, p.split()[:1] == [prey[i]])
+            for i, p in zip(yes["observation_id"], yes["prey"], strict=True)
+        ]
+        mine = [h for o, h in hits if o]
+        rows.append(
+            {
+                "annotator": who,
+                "photos": len(g),
+                "eating": len(yes) / len(g),
+                "same_genus": sum(h for _, h in hits) / len(hits) if hits else float("nan"),
+                "by_observer": len(mine),
+                "same_genus_observer": sum(mine) / len(mine) if mine else float("nan"),
+            }
+        )
+    cols = ["annotator", "photos", "eating", "same_genus", "by_observer", "same_genus_observer"]
+    return pd.DataFrame(rows, columns=cols)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("exports", nargs="+", type=Path, help="one CSV export per annotator")
+    ap.add_argument("--key", type=Path, help="foodweb-study-key.csv: score against the fields")
     args = ap.parse_args(argv)
     names = [p.stem for p in args.exports]
     if len(set(names)) < len(names):
         ap.error("two exports share a file name, so their annotators cannot be told apart")
-    print(agreement(read_exports(args.exports)).to_string(index=False, float_format="%.3f"))
+    df = read_exports(args.exports)
+    print(agreement(df).to_string(index=False, float_format="%.3f"))
+    if args.key:
+        key = pd.read_csv(args.key, dtype=str, keep_default_na=False)
+        print(against_key(df, key).to_string(index=False, float_format="%.3f"))
     return 0
 
 

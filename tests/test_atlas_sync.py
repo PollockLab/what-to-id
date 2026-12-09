@@ -168,6 +168,13 @@ def test_sync_script_hf_mode_passes_one_glob_per_flag_and_prunes_only_index_file
     includes = [v for f, v in calls[0]["flags"] if f == "--include"]
     assert includes == ["manifest.json", "*.ids.u32"]
     assert ["--exclude", "model/*"] in calls[0]["flags"]
+    log.unlink()
+    env["ATLAS_PUSH"] = "new"  # the reference update: one commit, manifest included, rows-* swapped
+    calls = run("push", str(index))
+    assert len(calls) == 1
+    deletes = [v for f, v in calls[0]["flags"] if f == "--delete"]
+    assert deletes == ["rows-*.bin", "rows-taxa-*.tsv.gz"]
+    assert ["--exclude", "manifest.json"] not in calls[0]["flags"]
 
 
 def test_workflow_is_gated_pinned_and_off_the_pages_group():
@@ -177,9 +184,18 @@ def test_workflow_is_gated_pinned_and_off_the_pages_group():
     assert (
         wf["concurrency"]["group"] != "pages" and wf["concurrency"]["cancel-in-progress"] is False
     )
-    assert set(wf["jobs"]) == {"plan", "encode", "apply"}
-    for name, job in wf["jobs"].items():
-        assert "vars.ATLAS_ENABLED == 'true'" in job["if"], name
+    main_jobs = {"plan", "encode", "apply"}
+    reference_jobs = {"reference-plan", "reference-encode", "reference-apply"}
+    assert set(wf["jobs"]) == main_jobs | reference_jobs
+    for name in main_jobs:
+        assert "vars.ATLAS_ENABLED == 'true'" in wf["jobs"][name]["if"], name
+    for name in reference_jobs:
+        assert "vars.REFERENCE_ENABLED == 'true'" in wf["jobs"][name]["if"], name
+    for name, job in wf["jobs"].items():  # failure isolation: neither side waits for the other
+        needs = set([job["needs"]] if isinstance(job.get("needs"), str) else job.get("needs", []))
+        assert needs <= (reference_jobs if name in reference_jobs else main_jobs), name
+    assert wf["jobs"]["reference-apply"]["env"]["ATLAS_HOST"] == "hf"
+    assert "what-to-id-reference" in wf["jobs"]["reference-apply"]["env"]["ATLAS_HF_REPO"]
     assert "inputs.dry_run" in wf["jobs"]["plan"]["if"]
     assert wf["jobs"]["encode"]["timeout-minutes"] <= 180
     for name in ("plan", "apply"):  # atlas_sync.sh needs the hf CLI, which requirements.lock lacks
@@ -194,3 +210,46 @@ def test_workflow_is_gated_pinned_and_off_the_pages_group():
         # same SHAs as map.yml / daily.yml
         shas = {ref for a, ref in uses if a == f"actions/{action}"}
         assert len(shas) == 1
+
+
+@pytest.mark.skipif(shutil.which("jq") is None, reason="atlas_sync.sh needs jq")
+def test_sync_script_reference_partial_pull_and_push_new_keeps_the_parts(index, tmp_path):
+    """`pull ref` takes no part codes; `ATLAS_PUSH=new` adds files and swaps rows-* only."""
+    host, work = tmp_path / "host", tmp_path / "work"
+    env = {"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "ATLAS_HOST": "local",
+           "ATLAS_LOCAL_DIR": str(host)}  # fmt: skip
+
+    def run(*args, check=True, **extra):
+        return subprocess.run(
+            ["bash", str(SYNC), *args], env={**env, **extra}, capture_output=True, text=True,
+            check=check,
+        )  # fmt: skip
+
+    m = json.loads((index / "manifest.json").read_text())
+    (index / "rows-aaa.bin").write_bytes(b"r")
+    (index / "rows-taxa-aaa.tsv.gz").write_bytes(b"t")
+    m["rows"] = {"name": "rows-aaa.bin", "taxa": "rows-taxa-aaa.tsv.gz"}
+    (index / "manifest.json").write_text(json.dumps(m))
+    run("push", str(index))
+
+    run("pull", str(work), "ref")
+    names = {p.name for p in work.iterdir()}
+    assert {"rows-aaa.bin", "centroids.f16", "manifest.json"} <= names
+    assert not any(n.endswith((".codes.u8", ".refine.u8", ".offsets.u32")) for n in names)
+    assert run("push", str(work), check=False).returncode != 0  # a full push refuses a partial pull
+
+    last = m["parts"][-1]["name"]
+    for suffix in ("offsets.u32", "codes.u8", "refine.u8"):  # the part the append wrote
+        (work / f"{last}.{suffix}").write_bytes(b"new")
+    for old in ("rows-aaa.bin", "rows-taxa-aaa.tsv.gz"):
+        (work / old).unlink()
+    (work / "rows-bbb.bin").write_bytes(b"r2")
+    (work / "rows-taxa-bbb.tsv.gz").write_bytes(b"t2")
+    m["rows"] = {"name": "rows-bbb.bin", "taxa": "rows-taxa-bbb.tsv.gz"}
+    (work / "manifest.json").write_text(json.dumps(m))
+    run("push", str(work), ATLAS_PUSH="new")
+    assert (host / "rows-bbb.bin").exists() and not (host / "rows-aaa.bin").exists()
+    assert (host / "base.codes.u8").exists()  # parts the pull lacked are left alone
+    assert (host / f"{last}.codes.u8").read_bytes() == b"new"
+    (work / "centroids.f16").unlink()
+    assert run("push", str(work), check=False, ATLAS_PUSH="new").returncode != 0

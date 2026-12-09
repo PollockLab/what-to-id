@@ -76,6 +76,8 @@ def open_level_3(browser, base, hash_="#lvl=3", fail=False):
     stub_checklist(page, fail)
     page.goto(f"{base}/identify.html{hash_}")
     page.wait_for_function("window.__identify && __identify.ids().length > 0")
+    # level 3's cap reads the suggestions: before they land the view is longer and ordered apart
+    page.wait_for_function("__identify.looked()")
     return page
 
 

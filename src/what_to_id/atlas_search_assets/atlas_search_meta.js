@@ -24,7 +24,11 @@ function parseTaxa(vals){
 function parseHash(hash){
   var p=new URLSearchParams(String(hash||'').replace(/^#/,'')),id=p.get('id'),q=p.get('q');
   var f={include:parseTaxa(p.getAll('keep')),exclude:parseTaxa(p.getAll('drop'))};
-  if(id&&/^\d+$/.test(id)&&+id>0)return {kind:'id',id:+id,include:f.include,exclude:f.exclude};
+  if(id&&/^\d+$/.test(id)&&+id>0){
+    var s={kind:'id',id:+id,include:f.include,exclude:f.exclude};
+    if(p.get('show')==='confirmed')s.show='confirmed';  // land on the look-alike strip
+    return s;
+  }
   if(q&&q.trim())return {kind:'text',text:q.trim(),include:f.include,exclude:f.exclude};
   return null;
 }
@@ -153,6 +157,15 @@ function fuse(lists,k){
   out.sort(function(a,b){return b.score-a.score||b.whole-a.whole||a.id-b.id;});
   return out.slice(0,k).map(function(h){return {id:h.id,score:h.score,tag:h.tag};});
 }
-return {BATCH:BATCH,parseInput:parseInput,parseHash:parseHash,toHash:toHash,smallPhoto:smallPhoto,
+// Reference rows in rank order -> [{taxon,name,n,uuids}], most rows first, ties in rank order.
+function bySpecies(rows){
+  var groups=new Map();
+  rows.forEach(function(r){
+    if(!groups.has(r.taxon))groups.set(r.taxon,{taxon:r.taxon,name:r.name||'taxon '+r.taxon,n:0,uuids:[]});
+    var g=groups.get(r.taxon);g.n++;g.uuids.push(r.uuid);
+  });
+  return Array.from(groups.values()).sort(function(a,b){return b.n-a.n;});
+}
+return {BATCH:BATCH,bySpecies:bySpecies,parseInput:parseInput,parseHash:parseHash,toHash:toHash,smallPhoto:smallPhoto,
   fetchObservations:fetchObservations,build:build,autocomplete:autocomplete,subjects:subjects,fuse:fuse,plain:plain};
 });

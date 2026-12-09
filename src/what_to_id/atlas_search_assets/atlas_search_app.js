@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 var CFG=ATLAS_SEARCH_CONFIG,Meta=AtlasSearchMeta,Enc=AtlasEncoder;
-var K=200,WHOLE=4<<20;  // parts up to 4 MB load whole: one request, not 32 ranges
+var K=200,REF_K=12,DUP=0.995,WHOLE=4<<20;  // parts up to 4 MB load whole: one request, not 32 ranges
 var qs=new URLSearchParams(location.search);
 var DATA=new URL(CFG.dataUrl,location.href).href.replace(/\/*$/,'/');
 var S={index:null,encoder:null,cache:new Map(),hits:[],parts:[],state:null,run:0,include:[],exclude:[],qvec:null,picks:new Set(),picked:0};
@@ -90,7 +90,7 @@ async function hitsFrom(state,confirmed){
 function setFilters(state){S.include=state.include||[];S.exclude=state.exclude||[];chips();}
 async function start(state,confirmed){
   var run=++S.run;
-  S.state=state;S.parts=[];S.qvec=null;S.picks.clear();S.picked=0;$('gate').hidden=true;
+  S.state=state;S.parts=[];S.qvec=null;S.picks.clear();S.picked=0;$('gate').hidden=true;$('confirmed').hidden=true;
   if(!state){render();return;}
   setFilters(state);
   $('q').value=state.kind==='id'?String(state.id):state.text;
@@ -105,10 +105,62 @@ async function start(state,confirmed){
     if(run!==S.run)return;
     render();
     $('rh').focus();
+    if(state.kind==='id')lookalikes(state,run);
   }catch(e){
     if(run!==S.run)return;
     S.hits=[];render();
     status('Something went wrong: '+e.message);
+  }
+}
+
+// Confirmed look-alikes: an observation query also searches the reference index of research-grade records
+// with its own vector (rebuilt from its codes), when the manifest names one; without it nothing is fetched.
+async function lookalikes(state,run){
+  var idx=await getIndex(),spec=idx.manifest.reference;
+  if(!spec||run!==S.run)return;
+  var note=$('cnote'),ul=$('cgroups'),url=new URL(spec.dir,DATA).href.replace(/\/*$/,'/');
+  ul.textContent='';note.textContent='Looking for confirmed look-alikes...';$('confirmed').hidden=false;
+  try{
+    if(!S.ref||S.ref.url!==url)S.ref={url:url,index:AtlasSearchIndex.open(url,{whole:WHOLE})};
+    var ref=await S.ref.index,tag=await idx.tagOf(state.id);
+    if(tag===null){if(run===S.run)$('confirmed').hidden=true;return;}
+    var q=await idx.vector(tag);
+    await Meta.fetchObservations([state.id],function(u){return fetch(u);},S.cache);
+    var o=S.cache.get(state.id),me=o&&o.user&&o.user.id,rows;
+    // the observer's own records can fill any fixed overfetch, so widen until 12 others or the index runs out
+    for(var k=REF_K*2;;k*=2){
+      var hits=await ref.search(q,{k:k});
+      // cos > DUP is the same photo re-uploaded by another account (the offline evaluation drops it too); scores are refined, approximate cosines
+      var kept=hits.filter(function(h){return h.score<=DUP;});
+      rows=(await ref.rows(kept.map(function(h){return h.id;}))).filter(function(r){return !me||r.observer!==me;});
+      if(rows.length>=REF_K||hits.length<k||k>=REF_K*64)break;
+    }
+    rows=rows.slice(0,REF_K);
+    if(run!==S.run)return;
+    if(ref.manifest.count)$('cn').textContent=(ref.manifest.count/1e6).toFixed(2)+' million';
+    note.textContent=rows.length?'':'No confirmed look-alikes found.';
+    // order: votes/sqrt(depth), a nearest species with 1 record leads (it can never win a vote), ties by nearest rank; depth counts the viewer's own records too
+    var gs=Meta.bySpecies(rows);
+    if(rows.length&&rows[0].depth!==undefined){
+      var rank=new Map(),d=new Map();
+      rows.forEach(function(r,i){if(!rank.has(r.taxon)){rank.set(r.taxon,i);d.set(r.taxon,r.depth);}});
+      var key=function(g){return g.n/Math.sqrt(d.get(g.taxon))+(rank.get(g.taxon)===0&&d.get(g.taxon)===1?1e9:0);};
+      gs.sort(function(a,b){return key(b)-key(a)||rank.get(a.taxon)-rank.get(b.taxon);});
+    }
+    gs.forEach(function(g){
+      var links=g.uuids.slice(0,3).map(function(u,i){  // 3 examples keep each species on one line
+        return el('a',{'class':'btn',href:obsUrl(u),target:'_blank',rel:'noopener',
+          'aria-label':'Example '+(i+1)+' identified as '+g.name},['Example '+(i+1)]);
+      });
+      ul.appendChild(el('li',{},[el('span',{'class':'count'},[g.n+' of '+rows.length+' identified as ',el('i',{},[g.name])])].concat(links)));
+    });
+    if(state.show==='confirmed'){  // #id=<obs>&show=confirmed: land on the strip once it is drawn
+      var h=$('ch');h.tabIndex=-1;
+      h.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      h.focus({preventScroll:true});
+    }
+  }catch(e){
+    if(run===S.run)note.textContent='Could not load confirmed look-alikes: '+e.message;
   }
 }
 

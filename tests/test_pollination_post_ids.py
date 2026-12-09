@@ -1,5 +1,6 @@
 """Posting an iNaturalist ID from the Pollination page's insect cards, with Identify's sign in"""
 
+import base64
 import json
 
 import pytest
@@ -12,7 +13,7 @@ from .test_pollination_page import POLLEN, POLLEN_OBS
 
 browser = eb.browser
 SESSION = {"jwt": "jwt", "user": {"id": 9, "login": "tester"}}
-SIGNED_IN = f"sessionStorage.setItem('wtid-inat', '{json.dumps(SESSION)}')"
+SIGNED_IN = f"localStorage.setItem('wtid-inat', '{json.dumps(SESSION)}')"
 
 
 def config(html):
@@ -21,13 +22,13 @@ def config(html):
 
 def test_both_pages_carry_the_oauth_config_and_script():
     want = {"client": page_identify.INAT_CLIENT_ID, "redirect": page_identify.INAT_REDIRECT}
+    want["project"] = page_identify.INAT_PROJECT
     for html in (page_eating.render(kind="pollination"), page_eating.render()):
         assert config(html)["oauth"] == want
         assert "var IdentifyInat=" in html
 
 
-@pytest.fixture(scope="module")
-def site(tmp_path_factory):
+def built(tmp_path_factory, project):
     root = tmp_path_factory.mktemp("pollination-post")
     for name, data in (
         (page_eating.OBS_FILE, OBS),
@@ -38,8 +39,19 @@ def site(tmp_path_factory):
         (root / name).write_text(json.dumps(data))
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(page_identify, "INAT_CLIENT_ID", "test-client")
+        mp.setattr(page_identify, "INAT_PROJECT", project)
         assert page_eating.build(root)
-    yield next(serve(root, "pollination.html"))
+    return next(serve(root, "pollination.html"))
+
+
+@pytest.fixture(scope="module")
+def site(tmp_path_factory):
+    return built(tmp_path_factory, {})
+
+
+@pytest.fixture(scope="module")
+def project_site(tmp_path_factory):
+    return built(tmp_path_factory, {"id": "via", "title": "Open Biodiversity IDs"})
 
 
 def mock_inat(page, posts):
@@ -154,7 +166,7 @@ def test_the_header_counts_ids_posted_in_this_tab_and_signs_out(browser, site):
     assert page.get_attribute("#acct .acctp a", "href").endswith("/identifications?user_id=tester")
     page.click("#acct .acctp button")
     assert page.text_content("#acct button") == "Sign in with iNaturalist"
-    assert page.evaluate("sessionStorage.getItem('wtid-inat')") is None
+    assert page.evaluate("localStorage.getItem('wtid-inat')") is None
     assert not page.locator("#cards > li").first.locator(".idpick").is_visible()
     assert page.errors == []
 
@@ -239,3 +251,165 @@ def test_an_id_posted_in_the_add_id_box_settles_the_cards_agree(browser, site):
         obs,
     )
     assert b.inner_text() == "Posted" and b.is_disabled() and posts == []
+
+
+def project_page(browser, project_site, adds, status=200, inside=0):
+    page = food_web(browser, project_site, init=SIGNED_IN)
+    posts = []
+    mock_inat(page, posts)
+
+    def add(route):
+        adds.append(json.loads(route.request.post_data))
+        route.fulfill(status=status, json={"error": {"original": {"errors": ["refused"]}}})
+
+    page.route("https://api.inaturalist.org/v1/projects/via/add", add)
+    page.route(
+        "https://api.inaturalist.org/v1/observations?per_page=0&id=5&project_id=via",
+        lambda r: r.fulfill(json={"total_results": inside}),
+    )
+    return page, posts
+
+
+def test_a_run_of_ids_posts_before_any_of_its_project_adds(browser, project_site):
+    adds = []
+    page, posts = project_page(browser, project_site, adds)
+    sent = []
+    page.on("request", lambda r: r.method == "POST" and sent.append(r.url.rsplit("/", 1)[-1]))
+    page.evaluate("var i=IdentifyInat(EATING_CONFIG.oauth);[5,6,7].forEach(o=>i.identify(o,3))")
+    page.wait_for_function("(sessionStorage.getItem('wtid-inat-filed')||'').includes('\"in\":3')")
+    assert sent == ["identifications"] * 3 + ["add"] * 3
+    assert [a["observation_id"] for a in adds] == [5, 6, 7] and page.errors == []
+
+
+def test_a_closing_tab_sends_the_adds_still_waiting(browser, project_site):
+    adds = []
+    page, posts = project_page(browser, project_site, adds)
+    page.evaluate("var i=IdentifyInat(EATING_CONFIG.oauth);[5,6,7].forEach(o=>i.identify(o,3))")
+    while len(posts) < 3:
+        page.wait_for_timeout(100)
+    page.wait_for_timeout(300)  # the third answer lands and its add joins the wait
+    assert adds == []
+    page.evaluate("dispatchEvent(new Event('pagehide'))")
+    page.wait_for_timeout(500)
+    assert sorted(a["observation_id"] for a in adds) == [5, 6, 7]
+    page.wait_for_timeout(3500)
+    assert len(adds) == 3 and page.errors == []
+
+
+def test_an_identified_observation_joins_the_project(browser, project_site):
+    adds = []
+    page, posts = project_page(browser, project_site, adds)
+    page.evaluate("document.addEventListener('wtid-project',e=>window.filed=e.detail)")
+    page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
+    page.wait_for_function("window.filed")
+    assert page.evaluate("window.filed") == {"obs": 5, "on": True}
+    assert len(posts) == 1 and adds == [{"observation_id": 5}]
+    page.click("#acct summary")
+    href = page.get_attribute("#acct .acctp a >> nth=1", "href")
+    assert href.endswith("/observations?project_id=via&ident_user_id=tester&verifiable=any")
+    assert page.inner_text("#acct .acctp a >> nth=1") == "Your IDs in Open Biodiversity IDs"
+    assert "not added" not in page.inner_text("#acct .acctp") and page.errors == []
+
+
+def test_a_refused_add_keeps_the_id_and_is_counted(browser, project_site):
+    adds = []
+    page, posts = project_page(browser, project_site, adds, status=422)
+    page.evaluate("document.addEventListener('wtid-project',e=>window.filed=e.detail)")
+    posted = page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3).then(j=>j.id)")
+    page.wait_for_function("window.filed")
+    assert posted == 1 and page.evaluate("window.filed") == {"obs": 5, "on": False}
+    page.click("#acct summary")
+    assert "1 not added: refused on iNaturalist" in page.inner_text("#acct .acctp")
+    assert page.errors == []
+
+
+def test_a_busy_inaturalist_is_not_counted_as_a_refusal(browser, project_site):
+    adds = []
+    page, posts = project_page(browser, project_site, adds, status=429)
+    page.click("#acct summary")
+    page.focus("#acct .acctp input")
+    page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
+    page.wait_for_selector("#acct .acctk")
+    page.wait_for_timeout(3500)
+    assert len(adds) == 1 and page.evaluate("sessionStorage.getItem('wtid-inat-filed')") is None
+    # the count's redraw left the open menu open, with the keyboard still in it
+    assert page.evaluate("document.querySelector('#acct details').open")
+    assert page.evaluate("document.querySelector('#acct').contains(document.activeElement)")
+    assert page.errors == []
+
+
+def test_a_refusal_for_an_observation_already_in_the_project_counts_as_added(browser, project_site):
+    page, _ = project_page(browser, project_site, [], status=422, inside=1)
+    page.evaluate("document.addEventListener('wtid-project',e=>window.filed=e.detail)")
+    page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
+    page.wait_for_function("window.filed")
+    assert page.evaluate("window.filed") == {"obs": 5, "on": True} and page.errors == []
+
+
+def test_the_viewer_can_keep_observations_out_of_the_project(browser, project_site):
+    adds = []
+    page, posts = project_page(browser, project_site, adds)
+    page.click("#acct summary")
+    page.uncheck("#acct .acctp input")
+    page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
+    page.wait_for_selector("#acct .acctk")
+    page.wait_for_timeout(3500)
+    assert len(posts) == 1 and adds == [] and page.errors == []
+
+
+def test_with_no_project_named_nothing_is_added(browser, site):
+    page = food_web(browser, site, init=SIGNED_IN)
+    posts, adds = [], []
+    mock_inat(page, posts)
+    page.route("https://api.inaturalist.org/v1/projects/**", lambda r: adds.append(r.request.url))
+    page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
+    page.wait_for_selector("#acct .acctk")
+    page.wait_for_timeout(3500)
+    page.click("#acct summary")
+    assert len(posts) == 1 and adds == [] and page.locator("#acct .acctp input").count() == 0
+
+
+def two_tabs(browser, site):
+    """Two pages of one browser context, the first signed in (stored, so shared)"""
+    ctx = browser.new_context()
+    tabs = []
+    for _ in range(2):
+        tab = ctx.new_page()
+        tab.goto(site.replace("pollination.html", "food-web.html"))
+        tab.wait_for_function("document.querySelectorAll('#cards > li').length > 0")
+        tabs.append(tab)
+        if len(tabs) == 1:
+            tab.evaluate(f"localStorage.setItem('wtid-inat', '{json.dumps(SESSION)}')")
+    return tabs
+
+
+def test_a_sign_in_survives_a_new_tab(browser, site):
+    _, tab = two_tabs(browser, site)
+    assert tab.inner_text("#acct summary") == "tester"
+    assert tab.evaluate("sessionStorage.getItem('wtid-inat')") is None
+
+
+def test_signing_out_in_one_tab_signs_out_the_other(browser, site):
+    page, tab = two_tabs(browser, site)
+    page.reload()
+    page.wait_for_selector("#acct summary")
+    tab.wait_for_selector("#acct summary")
+    page.click("#acct summary")
+    page.click("#acct .acctp button")
+    tab.wait_for_function(
+        "document.querySelector('#acct button')?.textContent === 'Sign in with iNaturalist'"
+    )
+    assert tab.evaluate("localStorage.getItem('wtid-inat')") is None
+    page.evaluate(
+        "localStorage.setItem('wtid-inat', JSON.stringify({jwt: 'x', user: {login: 'again'}}))"
+    )
+    tab.wait_for_function("document.querySelector('#acct summary')?.textContent === 'again'")
+
+
+def test_an_expired_stored_token_reads_as_signed_out_and_is_removed(browser, site):
+    jwt = "h." + base64.urlsafe_b64encode(b'{"exp": 1}').decode().rstrip("=") + ".s"
+    stale = json.dumps(json.dumps({"jwt": jwt, "user": SESSION["user"]}))
+    page = food_web(browser, site, init=f"localStorage.setItem('wtid-inat', {stale})")
+    assert page.text_content("#acct button") == "Sign in with iNaturalist"
+    assert page.evaluate("localStorage.getItem('wtid-inat')") is None
+    assert page.errors == []

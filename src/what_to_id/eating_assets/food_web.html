@@ -14,7 +14,7 @@ __SITE_NAV__
 <div class="legend" id="legend" hidden></div>
 <p class="lead">Which predator-prey pairs are documented, and which photos could show a new one. Pick a predator or prey in the web, then mark what you can see in the most promising photos. Marks stay in this browser for now.</p>
 </div>
-<p class="who"><label for="who">Your name</label> <input id="who" autocomplete="name" maxlength="80"></p>
+<p class="who"><label for="who">Your name</label> <input id="who" autocomplete="name" maxlength="80"> <span id="whon" class="err" role="alert" hidden>Type your name, or sign in with iNaturalist, before answering.</span></p>
 <details class="about"><summary>What these photos are for</summary>
 <p>We transferred a food web from another region to BC, and now need photos that show which of its predator-prey pairs really happen here. In these photos the predator is already identified on iNaturalist; name the prey down to species if the photo allows it. If the species cannot be told, name the genus, the next level up, or the family if even that is unclear.</p>
 </details>
@@ -35,7 +35,8 @@ __SITE_NAV__
 <section class="st3" aria-labelledby="s3"><h2 id="s3"><span>3</span><b class="nost">Evidence search</b><b class="lab">Photos to label</b></h2>
 <p class="picked" id="picked" hidden><span id="pickedt"></span> <button type="button" class="btn quiet" id="backall">Back to the full list</button></p>
 <p id="cand" aria-live="polite">Loading.</p>
-<p class="keys muted"><kbd>1</kbd> not this predator <kbd>2</kbd> not eating <kbd>3</kbd> can’t tell <kbd>4</kbd> eating (model study cards add <kbd>5</kbd> eggs <kbd>6</kbd> carrion), <kbd>j</kbd> <kbd>k</kbd> move. Saved in this browser.</p>
+<p class="keys muted"><kbd>1</kbd> not this predator <kbd>2</kbd> not eating <kbd>3</kbd> can’t tell <kbd>4</kbd> eating (model study cards add <kbd>5</kbd> eggs <kbd>6</kbd> carrion), <kbd>j</kbd> <kbd>k</kbd> or <kbd>→</kbd> <kbd>←</kbd> move. Saved in this browser.</p>
+<p class="back muted"><kbd>k</kbd> or <kbd>←</kbd> goes back. A number changes the answer.</p>
 <ul class="cards" id="cards"></ul>
 <div class="bar"><button type="button" class="btn quiet" id="draw" hidden>More photos</button></div>
 <div id="fsearch" class="fsearch" hidden></div></section>
@@ -47,7 +48,9 @@ __SITE_NAV__
 </div>
 <details class="how"><summary>How this is made</summary>
 <p id="src"></p>
-<p>A card’s rank is the pair’s p in the metaweb times the evidence: the field names the pair, the field names a coarse ancestor of one animal, the description, tags or field text mention a candidate prey, or they only talk about food. Cards link out to iNaturalist; add the prey as the Eating field there if the photo shows it.</p>
+<table class="flds" id="flds"><caption>Where the feeding observations come from</caption><thead><tr><th scope="col">iNaturalist observation field</th><th scope="col">GloBI reads it as</th><th scope="col" class="num">BC observations</th></tr></thead><tbody></tbody></table>
+<p>The fields are the ones <a href="https://github.com/globalbioticinteractions/inaturalist" target="_blank" rel="noopener">GloBI’s iNaturalist mapping</a> reads as eats, preys on, eaten by or preyed on by. A pair written into one of them on iNaturalist reaches GloBI through iNaturalist’s export, so this page adds no second copy.</p>
+<p>A card’s rank is the pair’s p in the metaweb times the evidence: the field names the pair, the field names a coarse ancestor of one animal, the description, tags or field text mention a candidate prey, or they only talk about food. Cards link out to iNaturalist; add the prey as the Eating field there if the photo shows it and no field names it yet.</p>
 <p>Class filter: limits the cards to predators of one class (birds, mammals, reptiles, amphibians or insects), read from the ancestors in the metaweb. A predator whose class the metaweb does not know is left out while a class is chosen.</p>
 <p>One question per card, is the predator eating the prey, with four options: not this predator, not eating, can’t tell, eating. A card counts as shows it, in the confirmed network and the exports, only for eating. The annotations export keeps the three checks per mark (predator, prey, eating): not this predator saves no, can’t tell, can’t tell; not eating saves yes, yes, no; can’t tell saves can’t tell three times; eating saves yes three times. Marks saved earlier load as they were.</p>
 <p>Export network: a CSV for an ecology pipeline, with <code># key: value</code> header lines (question, metaweb, date, shown, the photos shown; read it with comment="#"), then one row per predator-prey pair of the question. Columns: <code>predator</code>, <code>predator_taxon_id</code>, <code>prey</code>, <code>prey_taxon_id</code> (blank when no observation names the taxon), <code>status</code> (<code>confirmed_here</code> first photograph, <code>photographed_before</code>, <code>nothing_found</code> searched without a confirmed mark, <code>not_searched</code>), <code>shows_it</code>, <code>not_visible</code>, <code>cant_tell</code> (marks for the pair), <code>shows_it_observation_ids</code> (separated by ;), <code>prior_records</code> (observations whose field names the pair), <code>metaweb_p</code>. Export annotations: one row per mark, <code>observation_id</code>, <code>url</code>, <code>predator</code>, <code>prey</code>, <code>answer</code>, <code>date</code>, then <code>is_predator</code>, <code>is_prey</code>, <code>is_eating</code> (the three checks), <code>label</code>, <code>model_p</code>, <code>shared</code> (1 when a second annotator gets the photo too).</p></details>

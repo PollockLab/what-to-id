@@ -55,6 +55,27 @@ def keyed_site(tmp_path_factory):
     server.shutdown()
 
 
+@pytest.fixture(scope="module")
+def project_site(tmp_path_factory):
+    """The same site built with a project named, so an identified observation is added to it."""
+    pytest.importorskip("pyarrow")
+    root = tmp_path_factory.mktemp("project-site")
+    ids = np.random.default_rng(3).choice(2**32 - 2, N, replace=False) + 1
+    server, pts = serve(root, pool_frame(ids), np.zeros(N, "float32"))
+    study = {
+        "build": "b1",
+        "day": "2026-09-01",
+        "names": {"Aves": "Birds"},
+        "lists": {"A": {"Aves": [[int(pts["id"][0])]]}},
+    }
+    (root / "study.json").write_text(json.dumps(study))
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(page_identify, "INAT_PROJECT", {"id": "via", "title": "Open Biodiversity IDs"})
+        page_identify.build(root, study=root / "study.json")
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
 def open_batches(browser, base, hash_="#lvl=b", signed_in=False, size=(600, 900)):
     page = browser.new_page(viewport={"width": size[0], "height": size[1]})
     page.errors, page.posts = [], []
@@ -88,7 +109,7 @@ def open_batches(browser, base, hash_="#lvl=b", signed_in=False, size=(600, 900)
     page.route("https://api.inaturalist.org/v1/identifications", identifications)
     if signed_in:
         user = json.dumps({"jwt": "test-token", "user": {"id": 7, "login": "me"}})
-        page.add_init_script(f"sessionStorage.setItem('wtid-inat', {json.dumps(user)})")
+        page.add_init_script(f"localStorage.setItem('wtid-inat', {json.dumps(user)})")
     page.goto(f"{base}/identify.html{hash_}")
     page.wait_for_function("window.__identify")
     return page
@@ -174,7 +195,32 @@ def test_signed_in_agree_posts_the_id_and_lands_in_the_trace(browser, site):
     assert page.posts == [{"identification": {"observation_id": first, "taxon_id": 3}}]
     posts = [p for entry in served(page) for p in entry.get("posts", [])]
     assert [(p["id"], p["taxon"], p["user"]) for p in posts] == [(first, 3, 7)]
-    assert "test-token" not in page.evaluate("JSON.stringify(localStorage)")
+    assert "test-token" not in page.evaluate("localStorage.getItem('wtid-study-log')")
+    assert page.errors == []
+
+
+def test_signed_in_agree_adds_the_observation_to_the_project(browser, project_site):
+    page = open_batches(browser, project_site, signed_in=True)
+    adds = []
+
+    def add(route):
+        if route.request.method == "POST":
+            adds.append(json.loads(route.request.post_data))
+        cors = {
+            "access-control-allow-origin": "*",
+            "access-control-allow-headers": "*",
+            "access-control-allow-methods": "*",
+        }
+        route.fulfill(json={}, headers=cors)
+
+    page.route("https://api.inaturalist.org/v1/projects/via/add", add)
+    page.select_option("#sgroup", "Aves")
+    first = cards(page)[0]
+    ib.panel(page, page.locator(f"#sgrid .card[data-id='{first}']"))
+    page.locator("#cpdet .act", has_text="Agree").click()
+    page.wait_for_function("(sessionStorage.getItem('wtid-inat-filed')||'').includes('\"in\":1')")
+    assert page.posts == [{"identification": {"observation_id": first, "taxon_id": 3}}]
+    assert adds == [{"observation_id": first}]
     assert page.errors == []
 
 
@@ -208,6 +254,23 @@ def test_the_batches_line_says_who_ids_post_as_and_the_header_signs_in(browser, 
     assert line.startswith("IDs you add here are posted as me on iNaturalist.")
     assert "Check Your IDs to see if someone disagreed or commented." in line
     assert page.inner_text("#acct summary") == "me"
+
+
+def test_a_long_login_fits_a_phone_header_and_its_menu_stays_on_screen(browser, project_site):
+    login = "a_very_long_login_name_indeed"
+    page = open_batches(browser, project_site, size=(320, 700))
+    user = json.dumps({"jwt": "t", "user": {"id": 7, "login": login}})
+    page.add_init_script(
+        f"localStorage.setItem('wtid-inat', {json.dumps(user)});"
+        "sessionStorage.setItem('wtid-inat-n', '12')"
+    )
+    page.reload()
+    page.wait_for_function("window.__identify")
+    assert page.inner_text("#acct summary").startswith(login)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click("#acct summary")
+    box = page.locator("#acct .acctp").bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= 320 and page.errors == []
 
 
 def test_the_sign_in_line_counts_unseen_replies_and_drops_them_at_sign_out(browser, keyed_site):
@@ -440,3 +503,12 @@ def test_names_stay_hidden_until_asked_for_and_agree_waits_too(browser, keyed_si
     page.wait_for_selector("#grid .card .ph img")
     assert page.get_attribute("#grid .card .ph img", "alt") == "Photo of this record"
     assert page.is_checked("#blind") and not page.is_visible("#grid .card .title")
+
+
+def test_a_copy_on_another_site_does_not_send_the_viewer_away_to_sign_in(browser, keyed_site):
+    page = open_batches(browser, keyed_site, hash_="")
+    here = page.url
+    page.click("#acct button")
+    page.wait_for_selector("#acct .acctn")
+    said = "Sign in works on id.openbiodiversity.ca only. This is a preview copy."
+    assert page.inner_text("#acct .acctn") == said and page.url == here and page.errors == []

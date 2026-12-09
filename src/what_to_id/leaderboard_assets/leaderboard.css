@@ -2,7 +2,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-u
 main{max-width:760px;margin:0 auto;padding:0 12px 24px}
 h1{font-size:20px;margin:12px 0 4px}
 a{color:var(--bar)}
-.lead{margin:0 0 12px;max-width:70ch;text-wrap:pretty}
+.lead{margin:0 0 12px;max-width:60ch;text-wrap:pretty}
 .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 12px}
 .ctl label{display:flex;align-items:center;gap:8px}
 .seg{display:flex}

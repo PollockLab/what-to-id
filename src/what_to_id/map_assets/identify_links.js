@@ -28,6 +28,19 @@ function prepare(ids){
     throw new Error('An Identify link exceeds the supported URL length.');
   return {ids:sorted,batches:links,duplicateCount:ids.length-sorted.length};
 }
+// A click on a batch link leaves a receipt in this browser, so IDs made over there can join the project (identify_inat.js).
+function receipt(e){
+  var a=e.target.closest&&e.target.closest('a');
+  if(!a||e.button===2||a.href.indexOf(IDS)!==0)return;
+  try{
+    var n=Date.now(),l=(JSON.parse(localStorage.getItem('wtid-receipts'))||[]).filter(function(r){return n-r.t<7*864e5;});
+    var u=(JSON.parse(localStorage.getItem('wtid-inat'))||{}).user;  // who opened it, when signed in: only their IDs count for it
+    l.push({t:n,u:u&&u.login,ids:a.href.slice(IDS.length).split(',').map(Number).filter(Number.isSafeInteger)});
+    localStorage.setItem('wtid-receipts',JSON.stringify(l.slice(-50)));
+    document.dispatchEvent(new Event('wtid-receipt'));  // the account menu says a batch is waiting
+  }catch(x){}
+}
+if(typeof document!=='undefined'&&document.addEventListener)['click','auxclick'].forEach(function(t){document.addEventListener(t,receipt);});
 return {BATCH:BATCH,MAX_IDS:MAX_IDS,MAX_URL_LENGTH:MAX_URL_LENGTH,order:order,batches:batches,prepare:prepare};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=IdentifyLinks;

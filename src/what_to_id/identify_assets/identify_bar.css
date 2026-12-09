@@ -14,7 +14,7 @@
 /* Every record split by group, in the row's order and colours, toned down; a group picked or pointed at takes its full colour */
 .mixrow{display:flex;align-items:center;gap:10px;min-height:15px;margin:4px 0 0}  /* the row's height is held before the records land */
 .mix{flex:1;display:flex;gap:1px;height:6px}
-.mixn{flex:none;color:var(--muted);font-size:11px;line-height:15px;font-variant-numeric:tabular-nums}
+.mixn{flex:none;color:var(--muted);font-size:12px;line-height:15px;font-variant-numeric:tabular-nums}
 .mix i:first-child{border-radius:6px 0 0 6px}.mix i:last-child{border-radius:0 6px 6px 0}
 .mix i{position:relative;flex:1 0 2px;cursor:pointer;background:color-mix(in srgb,var(--c) 50%,var(--muted));opacity:.7;transition:opacity .15s}
 .mix i.on,.mix i.hot,.mix i:hover{background:var(--c);opacity:1}

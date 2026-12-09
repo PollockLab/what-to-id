@@ -6,7 +6,7 @@
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AtlasSearchIndex=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
-var KSUB=256,REFINE_CONCURRENCY=24,WAYS=8,CHUNK_MIN=1<<20;  // whole-file reads: parallel ranges of at least CHUNK_MIN
+var KSUB=256,REFINE_CONCURRENCY=24,REFINE_GAP=1<<16,WAYS=8,CHUNK_MIN=1<<20;  // whole-file reads: parallel ranges of at least CHUNK_MIN; refine rows closer than REFINE_GAP share a request (64 KB costs about the same as one round trip)
 
 // IEEE half to float, including subnormals, infinities and NaN.
 function f16ToF32(h){
@@ -113,7 +113,7 @@ async function pool(tasks,limit){
 function join(base,name){return base.replace(/\/*$/,'/')+name;}
 
 function Index(base,opts){
-  this.base=base;this.fetch=opts.fetch;this.gap=opts.gap||0;this.whole=opts.whole||0;this.concurrency=opts.concurrency||REFINE_CONCURRENCY;
+  this.base=base;this.fetch=opts.fetch;this.gap=opts.gap||0;this.refineGap=opts.refineGap===undefined?REFINE_GAP:opts.refineGap;this.whole=opts.whole||0;this.concurrency=opts.concurrency||REFINE_CONCURRENCY;
   this.offsets={};this.lists={};this.dir={};this.urls={};this.files={};this.resolving={};this.first={};
 }
 // The response for bytes [start,end) of a file, or the whole file without a range.
@@ -291,6 +291,37 @@ Index.prototype.vector=async function(tag){
   for(i=0;i<dims;i++)x[i]/=n;
   return x;
 };
+// The tag of an observation's row (see vector), newest part first, or null. The index has no id -> row map,
+// so each part's ids file is read whole once (about 12 MB for 3M rows).
+Index.prototype.tagOf=async function(obsId){
+  var parts=this.manifest.parts.filter(function(p){return p.count>0;});
+  for(var pi=parts.length-1;pi>=0;pi--){
+    var name=parts[pi].name+'.ids.u32';
+    if(!this.files[name])this.files[name]=this.parallel(name);
+    var row=new Uint32Array(await this.files[name]).indexOf(obsId);
+    if(row>=0)return pi*4294967296+row;
+  }
+  return null;
+};
+// Records of a reference index (see atlas_reference.py) for hit ids, which are its row numbers:
+// [{uuid,taxon,name,observer,depth}] (depth: the taxon's record count, undefined for an index without it) in the order given.
+Index.prototype.rows=async function(ids){
+  var r=this.manifest.rows,self=this;
+  if(!r)throw new Error('This index has no row records.');
+  if(!this._rowTaxa)this._rowTaxa=this.bytes(r.taxa).then(gunzipText).then(function(t){
+    var m=new Map();
+    t.split('\n').forEach(function(line){var p=line.split('\t');if(p[0])m.set(+p[0],{name:p[1]||'',depth:p[2]===undefined?undefined:+p[2]});});
+    return m;
+  });
+  var names=await this._rowTaxa;
+  return Promise.all(ids.map(async function(id){
+    var dv=new DataView(await self.bytes(r.name,id*r.record,(id+1)*r.record)),h='';
+    for(var i=0;i<16;i++)h+=(dv.getUint8(i)+256).toString(16).slice(1);
+    var t=dv.getUint32(16,true),n=names.get(t)||{name:''};
+    return {uuid:h.replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-'),taxon:t,name:n.name,depth:n.depth,
+      observer:dv.getUint32(20,true)};
+  }));
+};
 // Refined scores for a stage-1 shortlist (a Topk tagged with part index * 2^32 + row). Rows of one part
 // are read as Range requests with adjacent rows merged, `concurrency` at a time.
 Index.prototype.refine=async function(top,qr,parts){
@@ -310,7 +341,7 @@ Index.prototype.refine=async function(top,qr,parts){
       files.push({tasks:[function(){return self.file(name).then(function(buf){pieces[pi].push({start:0,buf:new Uint8Array(buf)});});}]});
       return;
     }
-    var ranges=coalesce(rows.map(function(r){return [r.row*rb,(r.row+1)*rb];}),0);
+    var ranges=coalesce(rows.map(function(r){return [r.row*rb,(r.row+1)*rb];}),self.refineGap);
     files.push({tasks:ranges.map(function(r){
       return function(){return self.bytes(name,r[0],r[1]).then(function(buf){pieces[pi].push({start:r[0],buf:new Uint8Array(buf)});});};
     })});
@@ -411,13 +442,13 @@ Index.prototype.taxonVector=async function(text){
   return q;
 };
 
-// open(baseUrl, {fetch, gap, whole, concurrency}) -> Promise<Index>; fetch defaults to the global one, parts of
+// open(baseUrl, {fetch, gap, refineGap, whole, concurrency}) -> Promise<Index>; fetch defaults to the global one, parts of
 // at most `whole` id+code (or refine) bytes are read in full, refine reads run `concurrency` (24) at a time.
 function open(base,opts){
   opts=opts||{};
   var f=opts.fetch||(typeof fetch!=='undefined'?fetch.bind(globalThis):null);
   if(!f)throw new Error('No fetch available.');
-  return new Index(base,{fetch:f,gap:opts.gap,whole:opts.whole,concurrency:opts.concurrency}).init();
+  return new Index(base,{fetch:f,gap:opts.gap,refineGap:opts.refineGap,whole:opts.whole,concurrency:opts.concurrency}).init();
 }
 return {open:open,f16ToF32:f16ToF32,decodeF16:decodeF16,buildLut:buildLut,coarseScores:coarseScores,rotate:rotate,refineScore:refineScore,
   normName:normName,nameRow:nameRow,nameRows:nameRows,topIndices:topIndices,adc:adc,topk:topk,Topk:Topk,coalesce:coalesce};
