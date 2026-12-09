@@ -11,6 +11,7 @@ from what_to_id import page_identify
 from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
 from . import test_identify_ranges_browser as rb
+from . import test_pollination_post_ids as pollination
 
 browser = eb.browser
 site = ib.site
@@ -269,6 +270,7 @@ def test_the_counted_events_name_the_choice_and_nothing_else(browser, site):
         "identify/tab-5",
         "identify/kind-4",
         "identify/batch-5-4",
+        "identify/receipt-out",
         "identify/card-4",
     ]
     assert all(e["event"] is True for e in page.evaluate("EV")) and page.errors == []
@@ -320,3 +322,28 @@ def test_no_event_is_counted_on_the_sign_in_return(browser, site):
     tab(page, 5).click()
     kind(page, "Odd shots").click()
     assert events(page) == [] and page.errors == []
+
+
+def test_a_batch_link_and_a_sweep_are_counted_by_whether_the_viewer_was_signed_in(browser, site):
+    base, _ = site
+    page = counted(browser, base)
+    page.evaluate(
+        "document.addEventListener('click', e => e.target.closest('a') && e.preventDefault())"
+    )
+    tab(page, 5).click()
+    page.wait_for_selector("#go[href]")
+    page.click("#go")  # signed out: its IDs never reach the project
+    page.evaluate(pollination.SIGNED_IN)
+    page.click("#go")
+    page.evaluate(
+        "for (const d of [{swept: 2}, {obs: 1, on: true}, {obs: 2, on: false}])"
+        " document.dispatchEvent(new CustomEvent('wtid-project', {detail: d}))"
+    )
+    assert [e for e in events(page) if not e.startswith("identify/batch")][-5:] == [
+        "identify/receipt-out",
+        "identify/receipt-in",
+        "identify/swept",
+        "identify/project-added",
+        "identify/project-refused",
+    ]
+    assert page.errors == []

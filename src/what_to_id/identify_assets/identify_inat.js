@@ -19,7 +19,7 @@ function sign(){
 function receipts(){var n=Date.now(),l=ls(RECEIPTS)||[],k=l.filter(function(r){return n-r.t<7*DAY&&r.ids&&r.ids.length;});if(k.length!==l.length)ls(RECEIPTS,k);return k;}
 function b64(bytes){return btoa(String.fromCharCode.apply(null,new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function random(){return b64(crypto.getRandomValues(new Uint8Array(32)));}
-var N=0,POSTED=new Map(),LAST=0,Q=Promise.resolve(),BUSY=0,LATER=[],IDLE=0,SWEEP=0,SWEEPING=false;  // POSTED: observation:taxon -> the identification's id, this visit
+var N=0,POSTED=new Map(),LAST=0,Q=Promise.resolve(),BUSY=0,LATER=[],IDLE=0,SWEEP=0,SWEEPING=false,AGAIN=0,FOLLOW=false;  // POSTED: observation:taxon -> the identification's id, this visit
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
 // the picker's look, once per page; both pages' tokens, with plain fallbacks
 function style(){if(document.getElementById('idpick-css'))return;var s=el('style');s.id='idpick-css';s.textContent=
@@ -151,7 +151,7 @@ return function(cfg){
   function sweep(){
     var s=sign(),n=Date.now(),rs=P&&s&&filing()?receipts().filter(function(r){return !r.u||r.u===s.user.login;}):[];
     if(!rs.length||SWEEPING||n-SWEEP<60000)return;
-    SWEEP=n;SWEEPING=true;
+    var fu=FOLLOW;SWEEP=n;SWEEPING=true;clearTimeout(AGAIN);
     rs.reduce(function(q,r){return q.then(function(){
       // no-store: iNaturalist lets the browser keep an answer 5 minutes, and a kept "none yet" hides the ID made since
       return fetch('https://api.inaturalist.org/v2/observations?id='+r.ids.join(',')+'&ident_user_id='+encodeURIComponent(s.user.login)+'&not_in_project='+encodeURIComponent(P.id)+
@@ -163,7 +163,11 @@ return function(cfg){
         ls(RECEIPTS,l.filter(function(x){return x.ids.length;}));
         ls(SWEPT,(ls(SWEPT)||0)+hit.length);hit.forEach(file);
         document.dispatchEvent(new CustomEvent('wtid-project',{detail:{swept:hit.length}}));
-      });});},Promise.resolve()).catch(function(){}).then(function(){SWEEPING=false;});  // a failed query changes nothing; the next trigger asks again
+      });});},Promise.resolve()).catch(function(){}).then(function(){
+      SWEEPING=false;  // a failed query changes nothing; the next trigger asks again
+      // iNaturalist's search lags a few seconds to minutes behind an ID: one more look 2 minutes on, never a chain of them
+      if(!fu&&document.visibilityState==='visible'&&receipts().some(function(r){return Date.now()-r.t<DAY;}))AGAIN=setTimeout(function(){FOLLOW=true;sweep();FOLLOW=false;},12e4);
+    });
   }
   document.addEventListener('wtid-account',sweep);
   // another tab signed in or out: redraw here; a sign out also drops this tab's own counts
