@@ -1,6 +1,6 @@
 name: blitz
 
-# Records, each night, every identification the members of the blitz project made on British
+# Records, each night, every identification the blitz project's members and adders made on British
 # Columbia observations, and whether each observation is in the project and who added it (see
 # what_to_id.blitz_ids). It reads only the public iNaturalist API and uploads one file,
 # identifications.parquet, to the Hugging Face dataset repo BLITZ_HF_REPO with the same `hf` CLI

@@ -1,4 +1,7 @@
-"""Record what members of the blitz project identified in British Columbia, and how.
+"""Record what the blitz project's people identified in British Columbia, and how.
+
+The people are the project's members plus everyone who has added an observation to it, so an
+identifier who uses the site without joining the project is still recorded.
 
 The website adds an observation to the project as the identifier who identified it. So an
 identification on an observation that is in the project and was added by the identifier is read as
@@ -115,6 +118,38 @@ def fetch_identifications(
             time.sleep(sleep)
 
 
+def fetch_adders(
+    project_id: int,
+    *,
+    session: requests.Session,
+    per_page: int = PER_PAGE,
+    sleep: float = SLEEP,
+) -> set[int]:
+    """User ids of everyone who added an observation to the project, paged by ``id_above``."""
+    adders: set[int] = set()
+    last = 0
+    while True:
+        data = _get(
+            session,
+            f"{API}/observations",
+            project_id=project_id,
+            per_page=per_page,
+            order="asc",
+            order_by="id",
+            id_above=last,
+        )
+        results = data.get("results") or []
+        for obs in results:
+            for po in obs.get("project_observations") or []:
+                if (po.get("project") or {}).get("id") == project_id and po.get("user_id"):
+                    adders.add(int(po["user_id"]))
+        if len(results) < per_page:
+            return adders
+        last = max(o["id"] for o in results)
+        if sleep:
+            time.sleep(sleep)
+
+
 def pull(
     project: str,
     d1: str,
@@ -124,18 +159,19 @@ def pull(
     session: requests.Session | None = None,
     sleep: float = SLEEP,
 ) -> tuple[pd.DataFrame, int]:
-    """Pull every member's BC identifications and write the table to ``out`` in one go.
+    """Pull each member's and adder's BC identifications and write the table to ``out`` in one go.
 
-    Returns the table and the member count. Nothing is written unless every request succeeded.
+    Returns the table and the count of people. Nothing is written unless every request succeeded.
     """
     _check_date("d1", d1)
     if d2 is not None and _check_date("d2", d2) < d1:
         raise ValueError(f"d1 {d1} is after d2 {d2}")
     session = session or make_session()
     project_id = resolve_project_id(project, session=session)
-    members = sorted(set(fetch_project_members(str(project_id), session=session, sleep=sleep)))
+    members = set(fetch_project_members(str(project_id), session=session, sleep=sleep))
+    members = sorted(members | fetch_adders(project_id, session=session, sleep=sleep))
     if not members:
-        raise ValueError(f"project {project_id} has no members")
+        raise ValueError(f"project {project_id} has no members and no observations")
     rows: list[dict] = []
     for i, uid in enumerate(members):
         rows += fetch_identifications(uid, project_id, d1, d2, session=session, sleep=sleep)
@@ -156,7 +192,9 @@ def pull(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Record project members' BC identifications.")
+    ap = argparse.ArgumentParser(
+        description="Record BC identifications by the project's members and adders."
+    )
     ap.add_argument("--project", default=str(INAT_PROJECT["id"]), help="project id or slug")
     ap.add_argument("--d1", default=SINCE, help="first day of identifications")
     ap.add_argument("--d2", help="last day; left out, the pull runs to today")
@@ -165,7 +203,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     frame, members = pull(a.project, a.d1, a.d2, a.out)
     counts = frame["link"].value_counts()
     per_link = ", ".join(f"{k} {int(counts.get(k, 0))}" for k in LINKS)
-    print(f"{members} members, {len(frame)} identifications ({per_link}) -> {a.out}")
+    print(f"{members} people, {len(frame)} identifications ({per_link}) -> {a.out}")
     return 0
 
 
