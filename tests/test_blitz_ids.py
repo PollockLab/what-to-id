@@ -36,6 +36,8 @@ class FakeSession:
     def get(self, url, params=None, timeout=None):
         self.calls.append((url, dict(params or {})))
         queue = self.routes.get(url)
+        if not queue and url.startswith(blitz_ids.WWW):
+            return FakeResponse({}, status=404)  # no add time queued: the pull goes on without it
         if not queue:
             raise AssertionError(f"no fake response queued for {url}")
         return queue.pop(0)
@@ -45,7 +47,10 @@ def _ident(ident_id, user_id, obs_id, added_by=None, project=PROJECT):
     """The keys a real /v1/identifications result carries, trimmed to what the module reads."""
     pos = []
     if added_by is not None:
-        pos = [{"id": 1, "project": {"id": project}, "user_id": added_by, "user": {"id": added_by}}]
+        po_id = obs_id * 10
+        pos = [
+            {"id": po_id, "project": {"id": project}, "user_id": added_by, "user": {"id": added_by}}
+        ]
     return {
         "id": ident_id,
         "created_at": "2026-12-08T10:00:00-08:00",
@@ -88,8 +93,23 @@ def _session(members, *ident_pages, obs_pages=None):
     )
 
 
-def _pull(sess, out, d1="2027-01-10", d2="2027-01-31"):
-    return blitz_ids.pull(str(PROJECT), d1, d2, out, session=sess, sleep=0)
+def _pull(sess, out, d1="2027-01-10", d2="2027-01-31", prev=None):
+    return blitz_ids.pull(str(PROJECT), d1, d2, out, prev=prev, session=sess, sleep=0)
+
+
+def _add(obs_id, at="2026-12-08T18:00:03.137Z", ident=1, project=PROJECT):
+    """www.inaturalist.org/observations/<id>.json, trimmed: the only place the add's time shows."""
+    po = {
+        "id": obs_id * 10,
+        "project_id": project,
+        "created_at": at,
+        "curator_identification_id": ident,
+    }
+    return FakeResponse({"id": obs_id, "project_observations": [{"id": 7, "project_id": 1}, po]})
+
+
+def _www(obs_id):
+    return f"{blitz_ids.WWW}/observations/{obs_id}.json"
 
 
 def test_pages_with_id_above(monkeypatch):
@@ -209,3 +229,40 @@ def test_main_prints_summary_and_defaults(tmp_path, monkeypatch, capsys):
     assert blitz_ids.main(["--out", str(tmp_path / "x.parquet")]) == 0
     assert seen == {"project": "319905", "d1": blitz_ids.SINCE, "d2": None}
     assert "4 people, 3 identifications (site 1, other 0, none 2)" in capsys.readouterr().out
+
+
+def test_add_time_read_once_and_kept_from_the_earlier_table(tmp_path):
+    out = tmp_path / "ids.parquet"
+    idents = _page(_ident(1, 10, 100, added_by=10), _ident(2, 10, 300))
+    sess = _session([10], idents)
+    sess.routes[_www(100)] = [_add(100)]
+    frame, _ = _pull(sess, out)
+    assert frame["added_at"][0] == pd.Timestamp("2026-12-08T18:00:03.137Z")
+    assert (frame["added_at"][0] - frame["created_at"][0]).total_seconds() == pytest.approx(3.137)
+    assert frame["add_identification_id"].tolist()[0] == 1
+    assert frame["added_at"].isna().tolist() == [False, True]
+    assert list(pd.read_parquet(out).columns) == list(blitz_ids.COLUMNS)
+    again = _session([10], _page(_ident(1, 10, 100, added_by=10), _ident(2, 10, 300)))
+    frame2, _ = _pull(again, tmp_path / "next.parquet", prev=out)
+    assert frame2["added_at"].tolist()[0] == frame["added_at"].tolist()[0]
+    assert not [c for c in again.calls if c[0].startswith(blitz_ids.WWW)]
+
+
+def test_add_time_failure_keeps_the_identifications(tmp_path, capsys):
+    out = tmp_path / "ids.parquet"
+    sess = _session([10], _page(_ident(1, 10, 100, added_by=10), _ident(2, 10, 200, added_by=10)))
+    sess.routes[_www(100)] = [FakeResponse({}, status=503)]
+    frame, _ = _pull(sess, out)
+    assert len(frame) == 2 and frame["added_at"].isna().all()
+    assert "add times: stopped after 0 of 2" in capsys.readouterr().out
+    assert out.exists()
+
+
+def test_add_time_cap_and_old_table_without_the_columns(tmp_path, monkeypatch):
+    old = tmp_path / "old.parquet"
+    pd.DataFrame({"identification_id": [1]}).to_parquet(old)
+    monkeypatch.setattr(blitz_ids, "ADDS_CAP", 1)
+    sess = _session([10], _page(_ident(1, 10, 100, added_by=10), _ident(2, 10, 200, added_by=10)))
+    sess.routes[_www(100)] = [_add(100)]
+    frame, _ = _pull(sess, tmp_path / "ids.parquet", prev=old)
+    assert frame["added_at"].isna().tolist() == [False, True]

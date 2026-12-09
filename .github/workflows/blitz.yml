@@ -60,7 +60,10 @@ jobs:
           args=()
           if [ -n "$D1" ]; then args+=(--d1 "$D1"); fi
           if [ -n "$D2" ]; then args+=(--d2 "$D2"); fi
-          python -m what_to_id.blitz_ids --out blitz/identifications.parquet ${args[@]+"${args[@]}"}
+          # last night's table carries the add times already read; none yet on the first run
+          hf download "$BLITZ_HF_REPO" identifications.parquet --repo-type dataset --local-dir prev || true
+          python -m what_to_id.blitz_ids --out blitz/identifications.parquet \
+            --prev prev/identifications.parquet ${args[@]+"${args[@]}"}
       - name: Upload to the dataset repo
         run: |
           set -euo pipefail
