@@ -8,6 +8,7 @@ from what_to_id.blitz_ids import API
 
 PROJECT = 319905
 IDENTS = f"{API}/identifications"
+OBS = f"{API}/observations"
 
 
 class FakeResponse:
@@ -70,10 +71,18 @@ def _members(*user_ids):
     return FakeResponse({"results": [{"user_id": u, "user": {"id": u}} for u in user_ids]})
 
 
-def _session(members, *ident_pages):
+def _obs(obs_id, added_by, project=PROJECT):
+    return {
+        "id": obs_id,
+        "project_observations": [{"project": {"id": project}, "user_id": added_by}],
+    }
+
+
+def _session(members, *ident_pages, obs_pages=None):
     return FakeSession(
         {
             f"{API}/projects/{PROJECT}/members": [_members(*members)],
+            OBS: list(obs_pages or [_page()]),
             IDENTS: list(ident_pages),
         }
     )
@@ -125,7 +134,7 @@ def test_link_site_other_none(tmp_path):
 
 def test_no_members_raises_and_writes_nothing(tmp_path):
     out = tmp_path / "ids.parquet"
-    sess = FakeSession({f"{API}/projects/{PROJECT}/members": [_members()]})
+    sess = _session([])
     with pytest.raises(ValueError, match="no members"):
         _pull(sess, out)
     assert not out.exists()
@@ -164,6 +173,20 @@ def test_no_end_date_leaves_d2_out_of_the_request(tmp_path):
     assert idents and all("d2" not in c and c["d1"] == "2026-12-08" for c in idents)
 
 
+def test_adders_who_never_joined_are_pulled(tmp_path):
+    obs = [_page(_obs(50, 10), _obs(60, 20), _obs(80, 30, project=1))]
+    sess = _session([10], _page(_ident(5, 10, 50, 10)), _page(_ident(6, 20, 60, 20)), obs_pages=obs)
+    frame, people = _pull(sess, tmp_path / "ids.parquet")
+    assert people == 2
+    assert sorted(frame["user_id"]) == [10, 20]
+
+
+def test_adders_page_with_id_above():
+    sess = FakeSession({OBS: [_page(_obs(50, 10), _obs(60, 20)), _page(_obs(70, 20))]})
+    assert blitz_ids.fetch_adders(PROJECT, session=sess, per_page=2, sleep=0) == {10, 20}
+    assert [c[1]["id_above"] for c in sess.calls] == [0, 60]
+
+
 @pytest.mark.parametrize(
     ("d1", "d2"), [("2027-02-01", "2027-01-31"), ("2027-1-1", "2027-01-31"), ("2027-01-10", "soon")]
 )
@@ -185,4 +208,4 @@ def test_main_prints_summary_and_defaults(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(blitz_ids, "pull", fake_pull)
     assert blitz_ids.main(["--out", str(tmp_path / "x.parquet")]) == 0
     assert seen == {"project": "319905", "d1": blitz_ids.SINCE, "d2": None}
-    assert "4 members, 3 identifications (site 1, other 0, none 2)" in capsys.readouterr().out
+    assert "4 people, 3 identifications (site 1, other 0, none 2)" in capsys.readouterr().out
