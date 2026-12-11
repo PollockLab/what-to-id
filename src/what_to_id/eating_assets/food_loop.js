@@ -11,7 +11,7 @@
 var FoodLoop=(function(){
 'use strict';
 // the predator classes the filter offers: [iNaturalist class, button]; '' is all
-var CLASSES=[['','All classes'],['Aves','Birds'],['Mammalia','Mammals'],['Reptilia','Reptiles'],['Amphibia','Amphibians'],['Insecta','Insects']],ANS=['yes','no','unsure'],
+var CLASSES=[['','All classes'],['Mammalia','Mammals'],['Aves','Birds'],['Reptilia','Reptiles'],['Amphibia','Amphibians'],['Insecta','Insects']],ANS=['yes','no','unsure'],
   // where a card comes from, the filter's buttons [key, button, title]; the model study (foodweb-vlm.json) wins over the other two
   SOURCES=[['study','Model study','Photos a vision model picked out of about 300,000 BC predator photos as possibly showing a meal. These are the ones to label.'],['','All sources','All photos from the three sources together, model study first.'],['field','iNaturalist field','Photos whose observer named the other animal in a feeding field on iNaturalist (Eating, Preyed on and the like).'],['text','Description or tags','Photos whose description or tags mention eating or prey, found by a text search.']],
   // FOOD: the words foodweb_obs.SEARCHES looked for; the four options of a card's question and the three checks each one saves; only eating shows it (and asks which animal when the field did not name it)
