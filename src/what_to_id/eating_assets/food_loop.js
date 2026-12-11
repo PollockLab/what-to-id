@@ -28,7 +28,7 @@ var WANT=+((/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1))||[])[1]||0
 var PART=/(?:^|&)part=(\d+)\/(\d+)(?:&|$)/.exec(location.hash.slice(1));
 // the model study is the default source: Burak's set
 // who: a random id per browser, the Sheet's annotator column; name: what the annotator typed. QD: the Sheet's {done, more}
-var S={ann:{},cls:'',grp:'',src:'',part:null,who:'',name:''},QD={done:new Set(),more:new Set()},H=null,E=null,Q={x:null,y:null},ITEMS=[],deck=[],cur=-1,change=function(){},TOK=new Map(),ready=false;
+var S={ann:{},cls:'',grp:'',src:'study',part:null,who:'',name:''},QD={done:new Set(),more:new Set()},H=null,E=null,Q={x:null,y:null},ITEMS=[],deck=[],cur=-1,change=function(){},TOK=new Map(),ready=false;
 function load(){
   try{var v=JSON.parse(localStorage.getItem(KEY));
     if(v&&typeof v==='object'){S.ann=v.ann&&typeof v.ann==='object'&&!Array.isArray(v.ann)?v.ann:{};
