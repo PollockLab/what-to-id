@@ -40,6 +40,8 @@ function within0(n,clade){
 }
 // whether a predator is in a class: by its ancestors in the metaweb, a species the table lacks by its genus
 function inClass(n,c){return within(n,c)||within(genus(n),c);}
+// the group one level below clade c that name n sits in (an order under a class), by the metaweb's parent table, a species the table lacks by its genus
+function below(n,c){for(var m=n,k=0;m&&k<40;k++,m=M.parent&&M.parent[m])if(M.parent&&M.parent[m]===c)return m;return n&&n.indexOf(' ')>0?below(genus(n),c):null;}
 function roles(o){return o.k==='by'?{o:o,pred:o.f?o.f[0]:null,prey:o.t[0]}:{o:o,pred:o.t[0],prey:o.f?o.f[0]:null};}
 // the animal is unresolved when unnamed or named above species
 function open(x,side){var n=x[side];return !n||n.indexOf(' ')<0;}
@@ -68,6 +70,6 @@ function fields(file){return Object.entries(file.n.fields||{});}
 // the page's "How this is made" note
 function how(file,text){return 'Pairs: '+M.source+'. '+M.rule+'. Photographed before: '+pl(file.n.obs,'observation')+(file.field||!Object.keys(G).length?' with the '+(file.field||'Eating or Eaten by')+' field':' of an animal with one of the '+Object.keys(G).length+' observation fields GloBI reads as feeding')+' (fetched '+file.fetched+'), '+file.n.named+' name a taxon in the field.'+
   (text?' Searched for food: '+pl(text.n,'observation')+' of a metaweb predator whose description or tags say eating, eats, ate, feeding, prey or caught, or are tagged predation, eating or feeding. Comments cannot be searched through the iNaturalist API, so they are not read.':file.field?'':' The description and tag search was not available.');}
-return {init:init,taxonId:taxonId,add:add,el:el,pl:pl,label:label,find:find,hit:hit,cov:cov,within:within,inClass:inClass,open:open,p:p,seen:seen,preys:preys,preds:preds,words:words,how:how,ro:ro,fields:fields,
+return {init:init,taxonId:taxonId,add:add,el:el,pl:pl,label:label,find:find,hit:hit,cov:cov,within:within,inClass:inClass,below:below,open:open,p:p,seen:seen,preys:preys,preds:preds,words:words,how:how,ro:ro,fields:fields,
   R:R,M:function(){return M;},all:function(){return ALL;}};
 })();
