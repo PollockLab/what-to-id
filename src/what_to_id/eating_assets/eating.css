@@ -202,3 +202,8 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 .picked{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin:0 0 var(--s2);padding:var(--s1) var(--s3);border-radius:12px;background:var(--chip);color:var(--ink);font-weight:600}
 .picked[hidden]{display:none}
 .study #s2sum{display:none}
+
+/* one photo at a time: only the current card shows */
+.flow:not(.pollen) .cards{grid-template-columns:minmax(0,720px)}.flow:not(.pollen) .cards>li:not(.cur){display:none}.flow:not(.pollen) .cards>li.cur{box-shadow:none;border-color:var(--line)}
+.pollen .nav{display:none}.nav{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) 0 0}.nav span{color:var(--muted)}
+.seg.grp{margin-top:calc(-1*var(--s2))}.seg.grp[hidden]{display:none}

@@ -19,7 +19,7 @@ function go(h){location.hash=here(h);}
 function linked(){var h=hash(),s=h.src==='all'?'':h.src,c=h['class']==='all'?'':h['class'];if(HAS&&s!=null&&s!==L.src())L.setSource(s);if(c!=null&&c!==L.cls())L.setClass(c);}
 // a class or source click shows in the address without a new history entry, and every option's link follows
 function links(){[].forEach.call($('classes').children,function(b){b.hidden=b.getAttribute('aria-checked')!=='true'&&!L.has(b.dataset.q);});  // a class the source has no photo of is not offered
-  [].forEach.call(document.querySelectorAll('.seg a'),function(a){a.href=a.to();});}
+  [].forEach.call(document.querySelectorAll('.seg a'),function(a){if(a.to)a.href=a.to();});}
 function sync(){history.replaceState(null,'','#'+here(resolve(hash())));links();}
 function inMeta(n,side){return M.pairs.some(function(q){return E.cov(n,q[side==='pred'?0:1]);});}
 // the species most often photographed on that side with a metaweb pair, else the one in most pairs: a default for a blank slot
@@ -235,7 +235,7 @@ var wide=matchMedia('(min-width:700px)');
 // with the model's file the page is one labelling list: the class filter and an optional pick in the web sit above the photos
 function study(){var on=HAS;$('draw').parentNode.append($('export'));document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
   document.body.classList.toggle('study',on);$('qf').open=true;
-  if(on){var st=document.querySelector('.st2'),f=st.querySelector('.fold');$('cand').before($('classes'),st,$('picked'));f.open=false;
+  if(on){var st=document.querySelector('.st2'),f=st.querySelector('.fold');$('cand').before($('classes'),$('groups'),st,$('picked'));f.open=false;
     $('s2').replaceChildren('Pick a predator or prey instead');$('s2sum').textContent='optional: label only the photos of one predator, one prey or one pair';}
   else [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;});}
 linked();study();ticked($('classes'),L.cls());ticked($('sources'),L.src());
