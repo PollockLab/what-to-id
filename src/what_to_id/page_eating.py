@@ -81,8 +81,8 @@ SWAPS = [
     ("<h1>Food web in BC</h1>", "<h1>Pollination in BC</h1>"),
     (
         "Which predator-prey pairs are documented, and which photos could show a new one. Pick a "
-        "question, mark what you can see in the most promising photos, and watch the network "
-        "fill in. Marks stay in this browser for now.",
+        "predator or prey in the web, then mark what you can see in the most promising photos. "
+        "Marks stay in this browser for now.",
         "Which pollinators are documented visiting which flowers in BC. Pick a question and "
         "read the predicted web, see which pairs have a photograph, then narrow a record's insect "
         "by the plant it visits.",
@@ -93,13 +93,21 @@ SWAPS = [
         '<span>3</span><b class="nost">Identify the pollinator</b>',
     ),
     (
-        "Predicted from the expert food web (GloBI stand-in). Click a cell to ask about that "
-        "pair, or a name to ask what it eats or what eats it.",
-        "Predicted from GloBI's pollination records (stand-in). Click a cell to ask about that "
-        "pair, or a name to ask what it visits or who visits it.",
+        "Who is expected to eat whom, from the expert food web (GloBI records stand in for now). "
+        "Rows are predators, columns are prey; a darker cell has more records, a green outline "
+        "means the pair has a photo. Click a predator for its prey, a prey for its predators, or a "
+        "cell for that one pair.",
+        "Who is recorded visiting which flowers, from GloBI's pollination records (a stand-in). "
+        "Rows are pollinators, columns are plants; a darker cell has more records, a green outline "
+        "means the pair has a photo. Click a pollinator for its plants, a plant for its visitors, "
+        "or a cell for that one pair.",
     ),
     ("Predicted food web, scrolls sideways", "Predicted pollination web, scrolls sideways"),
     ('<span><i class="g"></i>first photograph, confirmed here</span>', ""),
+    (
+        '<p class="lead slead">For each photo: is the predator eating, and if so, what?</p>',
+        '<p class="lead">For each photo: which pollinator is visiting the flower?</p>',
+    ),
 ]
 
 

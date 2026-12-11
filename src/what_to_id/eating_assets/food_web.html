@@ -8,31 +8,37 @@ __EATING_CSS__
 __SITE_NAV__
 <main id="main-content">
 <h1>Food web in BC</h1>
-<p class="lead">Which predator-prey pairs are documented, and which photos could show a new one. Pick a question, mark what you can see in the most promising photos, and watch the network fill in. Marks stay in this browser for now.</p>
-<p class="lead slead">For each photo: is the predator eating, and if so, what?</p>
+<div class="top"><div class="topl">
 <div class="seg" id="kind" role="radiogroup" aria-label="Kind of web" hidden></div>
+<p class="lead slead">For each photo: is the predator eating, and if so, what?</p>
+<div class="legend" id="legend" hidden></div>
+<p class="lead">Which predator-prey pairs are documented, and which photos could show a new one. Pick a predator or prey in the web, then mark what you can see in the most promising photos. Marks stay in this browser for now.</p>
+</div>
+<p class="who"><label for="who">Your name</label> <input id="who" autocomplete="name" maxlength="80"> <span id="whon" class="err" role="alert" hidden>Type your name, or sign in with iNaturalist, before answering.</span></p>
 <details class="about"><summary>What these photos are for</summary>
-<p>A predicted food web for Canada lists thousands of pairs that may eat each other. Most have never been documented here. A vision model went through about 300,000 BC photos of predators and kept about 3,200 that may show one eating. Your answers check those photos and become a test set for a search that looks for new interactions on iNaturalist.</p>
-<p><strong>Name the prey as precisely as the photo allows.</strong> A species is best. A genus or family is fine when the species cannot be told, then move on to the next photo: one pass over every photo matters more than any single answer.</p>
-<p>Eating means the predator holds, carries, kills or swallows an animal. A chick or nestling counts. Eggs and carrion have their own keys. The model's guess is hidden so your answers stay independent of it. You can change an answer while its photo is on the page. After a reload the answered photos are not shown again.</p>
+<p>We transferred a food web from another region to BC, and now need photos that show which of its predator-prey pairs really happen here. In these photos the predator is already identified on iNaturalist; name the prey down to species if the photo allows it. If the species cannot be told, name the genus, the next level up, or the family if even that is unclear.</p>
 </details>
+</div>
 <div class="flow">
 <section class="st1" aria-labelledby="s1"><h2 id="s1"><span>1</span>Question</h2>
 <details class="qf" id="qf" open><summary>Food web question</summary>
 <div class="seg" id="modes" role="radiogroup" aria-label="Kind of question"></div>
 <div class="seg cls" id="classes" role="radiogroup" aria-label="Predator class"></div>
+<div class="seg cls grp" id="groups" role="radiogroup" aria-label="Predator order" hidden></div>
 <div class="seg cls" id="sources" role="radiogroup" aria-label="Source of the photos" hidden></div>
 <p class="sent" id="sent" aria-live="polite"></p>
 <div class="try" id="tryw" hidden><p id="tryh">For example</p><div id="try" role="group" aria-labelledby="tryh"></div></div></details></section>
 <section class="st2" aria-labelledby="s2"><details class="fold" open><summary><h2 id="s2"><span>2</span>Predicted web</h2><span class="one" id="s2sum"></span></summary>
-<p class="muted">Predicted from the expert food web (GloBI stand-in). Click a cell to ask about that pair, or a name to ask what it eats or what eats it.</p>
+<p class="muted">Who is expected to eat whom, from the expert food web (GloBI records stand in for now). Rows are predators, columns are prey; a darker cell has more records, a green outline means the pair has a photo. Click a predator for its prey, a prey for its predators, or a cell for that one pair.</p>
+<p class="mxnow"><span id="mxnow" aria-live="polite"></span> <button type="button" class="btn quiet" id="whole" hidden>Back to the whole web</button></p>
 <div class="mx" id="mx" tabindex="0" role="region" aria-label="Predicted food web, scrolls sideways"></div>
 <div class="key" id="mxkey"><span><i class="sw a"></i><i class="sw b"></i><i class="sw c"></i>one, two, three or more records</span><span><i class="sw ev"></i>photographed</span><span><i class="sw"></i>no pair</span></div></details></section>
 <section class="st3" aria-labelledby="s3"><h2 id="s3"><span>3</span><b class="nost">Evidence search</b><b class="lab">Photos to label</b></h2>
-<p class="who"><label for="who">Your name</label> <input id="who" autocomplete="name" maxlength="80"> <span id="whon" class="err" role="alert" hidden>Type your name, or sign in with iNaturalist, before answering.</span></p>
+<p class="picked" id="picked" hidden><span id="pickedt"></span> <button type="button" class="btn quiet" id="backall">Back to the full list</button></p>
 <p id="cand" aria-live="polite">Loading.</p>
-<p class="keys muted"><kbd>1</kbd> not this predator <kbd>2</kbd> not eating <kbd>3</kbd> can’t tell <kbd>4</kbd> eating (model study cards add <kbd>5</kbd> eggs <kbd>6</kbd> carrion), <kbd>j</kbd> <kbd>k</kbd> or <kbd>→</kbd> <kbd>←</kbd> move. Saved in this browser.</p>
+<p class="keys muted"><kbd>1</kbd> not this predator <kbd>2</kbd> not eating <kbd>3</kbd> can’t tell <kbd>4</kbd> eating, <kbd>j</kbd> <kbd>k</kbd> or <kbd>→</kbd> <kbd>←</kbd> move. Saved in this browser.</p>
 <p class="back muted"><kbd>k</kbd> or <kbd>←</kbd> goes back. A number changes the answer.</p>
+<p class="nav"><button type="button" class="btn quiet" id="prev">&larr; Previous</button> <span id="pos" aria-live="polite"></span> <button type="button" class="btn quiet" id="nextb">Next &rarr;</button></p>
 <ul class="cards" id="cards"></ul>
 <div class="bar"><button type="button" class="btn quiet" id="draw" hidden>More photos</button></div>
 <div id="fsearch" class="fsearch" hidden></div></section>

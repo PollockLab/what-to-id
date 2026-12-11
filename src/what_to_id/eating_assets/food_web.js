@@ -19,7 +19,7 @@ function go(h){location.hash=here(h);}
 function linked(){var h=hash(),s=h.src==='all'?'':h.src,c=h['class']==='all'?'':h['class'];if(HAS&&s!=null&&s!==L.src())L.setSource(s);if(c!=null&&c!==L.cls())L.setClass(c);}
 // a class or source click shows in the address without a new history entry, and every option's link follows
 function links(){[].forEach.call($('classes').children,function(b){b.hidden=b.getAttribute('aria-checked')!=='true'&&!L.has(b.dataset.q);});  // a class the source has no photo of is not offered
-  [].forEach.call(document.querySelectorAll('.seg a'),function(a){a.href=a.to();});}
+  [].forEach.call(document.querySelectorAll('.seg a'),function(a){if(a.to)a.href=a.to();});}
 function sync(){history.replaceState(null,'','#'+here(resolve(hash())));links();}
 function inMeta(n,side){return M.pairs.some(function(q){return E.cov(n,q[side==='pred'?0:1]);});}
 // the species most often photographed on that side with a metaweb pair, else the one in most pairs: a default for a blank slot
@@ -51,6 +51,12 @@ function axes(h){
 }
 function matrix(h){
   var a=axes(h),box=$('mx'),t=el('table'),hd=el('tr');box.replaceChildren();
+  // what the matrix shows now, and the way back to the whole web once a name or cell narrowed it
+  $('mxnow').textContent=h.q==='eats'?'Showing what '+label(h.x)+' '+W.eats+'.':h.q==='eaten'?'Showing what '+W.eats+' '+label(h.y)+'.':h.q==='does'?'Showing one pair: '+label(h.x)+' and '+label(h.y)+'.':'Showing the whole web: the '+a.rows.length+' '+W.preds+' with the most records and their main '+(W.prey==='Prey'?'prey':W.prey.toLowerCase()+'s')+'.';
+  $('whole').hidden=!h.q;
+  // in the labelling list: the pick stays named above the photos, with the way back to the full list
+  $('picked').hidden=!h.q;$('pickedt').textContent=h.q?$('mxnow').textContent.replace(/^Showing /,'Only photos of ').replace(/^Only photos of one pair: /,'Only photos of the pair '):'';
+  if(h.q&&document.body.classList.contains('study'))document.querySelector('.st2 .fold').open=false;
   if(!a.rows.length||!a.cols.length){box.append(el('p','muted','The metaweb has no pair for this question.'));return;}
   hd.append(el('td','corner',null));hd.firstChild.append(el('span',null,'rows '+W.eat+' columns'));
   a.cols.forEach(function(c){var th=el('th','v'),b=el('button',null,label(c));b.type='button';b.title='What '+W.eats+' '+label(c)+'?';b.onclick=function(){go({q:'eaten',y:c});};th.append(b);hd.append(th);});
@@ -208,7 +214,7 @@ function paint(){
   sentence(h);matrix(h);network(h);fold();L.ask({x:h.q==='eats'||h.q==='does'?h.x:null,y:h.q==='eaten'||h.q==='does'?h.y:null});
   if(window.FoodSearch)FoodSearch.ask(h);
 }
-function said(){var on=[$('modes'),$('classes')].map(function(b){var t=b.querySelector('[aria-checked=true]');return t&&t!==b.firstElementChild?t.textContent:'';}).filter(Boolean);
+function said(){var on=[$('modes'),$('classes')].map(function(b){var t=b.querySelector('[aria-checked=true]');return t&&t!==b.firstElementChild?t.dataset.l||t.textContent:'';}).filter(Boolean);
   $('qf').querySelector('summary').textContent='Food web question'+(on.length?': '+on.join(', '):'');}
 // the one line a collapsed section shows on a phone
 function fold(){var c=$('mx').querySelectorAll('td button').length,e=$('mx').querySelectorAll('td.ev').length;
@@ -222,21 +228,21 @@ if(C.page){$('kind').hidden=false;seg($('kind'),[['food-web.html','Predation','P
 seg($('modes'),MODES,function(q){go(q?{q:q}:{});},function(q){return '#'+here(q?{q:q}:{},sc(L.src(),L.cls(),true));});
 // the predator's class limits the cards; ticked() on the click too, as the hash does not change
 seg($('classes'),L.CLASSES.map(function(c){return [c[0],c[1],c[0]?c[1]+' ('+c[0]+')':'Predators of any class'];}),function(c){L.setClass(c);ticked($('classes'),c);said();sync();repick();},function(c){return '#'+here(resolve(hash()),sc(L.src(),c,true));});
-// the source filter only means something with the model study's file
-if(HAS){$('sources').hidden=false;seg($('sources'),L.SOURCES,function(c){L.setSource(c);ticked($('sources'),c);study();sync();repick();},function(c){return '#'+here(resolve(hash()),sc(c,L.cls(),true));});}
+$('whole').onclick=$('backall').onclick=function(){go({});};
 // sections 2 and 4 start collapsed under 700px and cannot be closed above it
 var wide=matchMedia('(min-width:700px)');
 [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;f.addEventListener('toggle',function(){if(wide.matches&&!f.open&&!document.body.classList.contains('study'))f.open=true;});});
-// the model study is a focused labeling tool: the question, sections 2 and 4 are hidden, the class and source rows and the annotations export stay in view
-function study(){var on=HAS&&L.src()==='study';document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
+// with the model's file the page is one labelling list: the class filter and an optional pick in the web sit above the photos
+function study(){var on=HAS;$('draw').parentNode.append($('export'));document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
   document.body.classList.toggle('study',on);$('qf').open=true;
-  if(on){$('qf').before($('sources'));$('draw').parentNode.append($('export'));}else{$('classes').after($('sources'));$('exportnet').before($('export'));}
-  [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=!on&&wide.matches;});}
+  if(on){var st=document.querySelector('.st2'),f=st.querySelector('.fold');$('cand').before($('classes'),$('groups'),st,$('picked'));f.open=false;
+    $('s2').replaceChildren('Pick a predator or prey instead');$('s2sum').textContent='optional: label only the photos of one predator, one prey or one pair';}
+  else [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;});}
 linked();study();ticked($('classes'),L.cls());ticked($('sources'),L.src());
 // the 1.4 MB food-word file loads after the first paint; the evidence stage fills in when it lands
 Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
   E.init(d[0],d[1],null);M=E.M();ALL=E.all();L.hints(d[2]);L.init(E,again);$('exportnet').onclick=exportNet;$('src').textContent=E.how(d[1],null);
-  HAS=!!d[2];$('sources').hidden=!HAS;FLOW.inert=false;  // the guess gives way to what loaded
+  HAS=!!d[2];$('sources').hidden=true;FLOW.inert=false;  // the guess gives way to what loaded
   var fl=E.fields(d[1]),ft=$('flds');if(ft)ft.hidden=!fl.length;if(ft)ft.tBodies[0].replaceChildren.apply(ft.tBodies[0],fl.map(function(f){var tr=el('tr');tr.append(el('td',null,f[0]),el('td',null,E.ro(f[0])),el('td','num',f[1].toLocaleString('en-CA')));return tr;}));
   var tr=$('try');TRY.forEach(function(x){var h={};Object.keys(x[2]).forEach(function(k){h[k]=k==='q'?x[2][k]:E.find(x[2][k],ALL);});
     if(Object.keys(h).some(function(k){return !h[k];}))return;

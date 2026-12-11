@@ -79,20 +79,18 @@ def test_a_study_card_is_blind_and_shows_the_six_options(browser, tmp_path, monk
     assert (
         card.locator("a").first.get_attribute("href") is None
     )  # the observation page shows the prey
+    assert card.locator(".who0").inner_text().split("\n")[0].startswith("Barred Owl")
     assert card.locator(".ask").inner_text() == "Is Barred Owl (Strix varia) eating something?"
-    assert card.locator(".mk button b").all_inner_texts() == [
-        "Predator not here",
-        "Not eating",
-        "Cannot tell",
-        "Eating",
-        "Eggs",
-        "Carrion",
+    assert card.locator(".mk button .opt").all_inner_texts() == [
+        "no Barred Owl in the photo",
+        "Barred Owl is not eating",
+        "cannot tell",
+        "Barred Owl is eating prey",
+        "eggs",
+        "carrion",
     ]
-    assert card.locator(".mk button").nth(0).inner_text() == "1 Predator not here"
     third = card.locator(".mk button").nth(2)
-    assert "cannot show whether it is eating prey" in third.get_attribute("title")
-    assert third.get_attribute("aria-description") == third.get_attribute("title")
-    assert "cannot show whether" not in third.inner_text()
+    assert "cannot show whether it is eating prey" in third.locator(".def").inner_text()
     text = card.inner_text()
     assert "may be eating" not in text and "Why:" not in text
     assert card.locator(".vlm, .pbox, .pair").count() == 0 and page.errors == []
@@ -247,6 +245,15 @@ def test_a_study_card_shows_the_photo_beside_the_answers_and_stacks_on_a_phone(
     page.set_viewport_size({"width": 390, "height": 844})
     ph, mk = box("figure"), box(".mk")
     assert mk["y"] > ph["y"] + ph["height"] - 1
+
+
+def test_a_class_with_no_study_photos_is_hidden_and_the_others_show_their_counts(
+    browser, tmp_path, monkeypatch
+):
+    page = _study_page(browser, tmp_path, monkeypatch)
+    assert page.locator("#classes a", has_text="Insects").is_hidden()
+    assert page.locator("#classes a", has_text="Birds").inner_text() == "Birds (1)"
+    assert page.locator("#classes a").first.inner_text() == "All classes (1)"
 
 
 def test_the_prey_box_keeps_its_width_on_a_touch_screen(browser, tmp_path, monkeypatch):

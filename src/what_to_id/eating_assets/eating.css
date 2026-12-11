@@ -13,8 +13,8 @@ button{font:inherit;color:var(--ink)}
 .fold>summary{cursor:pointer}.fold>summary h2{display:inline-flex}.fold[open]>summary .one{display:none}
 .one{display:block;margin:var(--s1) 0 0;font-size:12px;color:var(--muted)}
 @media(min-width:700px){.fold>summary{pointer-events:none;list-style:none}.fold>summary::-webkit-details-marker{display:none}.one{display:none}}
-@media(min-width:720px){.flow{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"q m" "e e" "n n"}.st1{grid-area:q}.st2{grid-area:m}.st3{grid-area:e}.st4{grid-area:n}}
-@media(min-width:1180px){.flow{grid-template-columns:minmax(320px,1fr) minmax(440px,1.6fr) minmax(320px,1fr);grid-template-areas:"q e n" "m e n";grid-template-rows:auto 1fr}.st4{position:sticky;top:var(--s2)}}
+@media(min-width:720px){.flow{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"q m" "e e"}.st1{grid-area:q}.st2{grid-area:m}.st3{grid-area:e}.st4{grid-area:n}}
+@media(min-width:1180px){.flow{grid-template-columns:minmax(360px,1fr) minmax(440px,1.8fr);grid-template-areas:"q e" "m e";grid-template-rows:auto 1fr}}
 .seg{display:flex;margin:0 0 var(--s3)}
 .seg a{display:flex;align-items:center;justify-content:center;color:var(--ink);text-decoration:none;flex:1 1 0;min-height:32px;padding:2px var(--s2);background:var(--chip);border:1px solid var(--line);margin-left:-1px;cursor:pointer;white-space:nowrap}
 #kind{max-width:24em}
@@ -175,3 +175,35 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 @media (pointer:coarse){.mk button,.which button,.cards .post,.which button.lnk,.cards button.lnk,.seg a,.chip,.btn,.hand .cp,.ph button,.cb input,.about summary,dialog.zoom button{min-height:44px}.cards a.open{display:inline-flex;align-items:center;min-height:44px}.cards a.open[hidden]{display:none}dialog.zoom button{min-width:44px}.cards .wshare{min-width:44px;min-height:44px}.ph button{min-width:44px}.ph .pv+.pv{left:60px}.mx td,.mx td button{width:44px;height:44px}}
 /* phone: the prey list sits in the card's flow at full width instead of hanging off its right edge */
 @media(max-width:480px){.cards .pk,.cards .cb{padding-left:0;padding-right:0}.cards .cbp{position:static;width:100%;box-shadow:none}}
+
+/* the top row: the kind of web and the photo question on the left, What these photos are for on the right */
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:var(--s2) var(--s5)}.top>.who{margin:var(--s1) 0;white-space:nowrap}.top .about{justify-self:end}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.top .about{justify-self:start}}
+.study .top .about{max-width:34em;margin:0}.top .about:not([open]){width:max-content}
+.seg.cls button[hidden]{display:none}
+/* a study card's head (predator, Latin name, date) and its six options with their wording in full */
+.cards .who0{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--s2);margin:0;font-size:15px}.cards .who0 i{color:var(--muted)}.cards .who0 span{color:var(--muted);font-size:12px}
+.mk button .opt{font-weight:600}.mk button .def{display:block;color:var(--muted);font-size:12px;line-height:1.35;margin-top:2px}
+.study .mk.six{flex-direction:row;align-items:center}.study .mk.six button{text-align:center}
+.legend{margin:var(--s2) 0 var(--s3);max-width:62em}.legend ol{list-style:none;margin:0;padding:0;display:grid;gap:var(--s1) var(--s4);grid-template-columns:repeat(auto-fill,minmax(26em,1fr))}
+.legend li{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:var(--s2);align-items:baseline;font-size:13px}.legend b{white-space:nowrap}.legend span{color:var(--muted)}
+@media(max-width:600px){.legend ol{grid-template-columns:minmax(0,1fr)}.legend li{grid-template-columns:auto minmax(0,1fr)}.legend span{grid-column:2}}
+.keys{display:none}
+/* the question's kind (survey, X eats, eats Y, X eats Y) is set from the matrix, and the confirmed network is gone from the page */
+#modes,.st4{display:none}
+.mxnow{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);font-size:13px;margin:var(--s2) 0}
+.srcsay{font-size:12px;margin:calc(-1*var(--s2)) 0 var(--s3);max-width:60ch}.study .srcsay{flex:1 1 100%;margin:0}
+/* the labelling list (model's file present): no question box, the class filter, the optional pick and then the photos */
+.study .st1{display:none}
+.study .st3 #classes{margin:0 0 var(--s2)}
+.study .st3 .st2{display:block;margin:0 0 var(--s2);padding:var(--s2) var(--s3);border:1px solid var(--line);border-radius:12px;background:none;box-shadow:none}
+.study .st2 .fold>summary h2{font-size:15px;display:inline;margin:0}.study .st2 .fold>summary .one{display:inline;margin-left:var(--s2);font-size:12px;color:var(--muted)}
+.study .st2 .mxnow{display:none}
+.picked{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin:0 0 var(--s2);padding:var(--s1) var(--s3);border-radius:12px;background:var(--chip);color:var(--ink);font-weight:600}
+.picked[hidden]{display:none}
+.study #s2sum{display:none}
+
+/* one photo at a time: only the current card shows */
+.flow:not(.pollen) .cards{grid-template-columns:minmax(0,720px)}.flow:not(.pollen) .cards>li:not(.cur){display:none}.flow:not(.pollen) .cards>li.cur{box-shadow:none;border-color:var(--line)}
+.pollen .nav{display:none}.nav{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) 0 0}.nav span{color:var(--muted)}
+.seg.grp{margin-top:calc(-1*var(--s2))}.seg.grp[hidden]{display:none}
