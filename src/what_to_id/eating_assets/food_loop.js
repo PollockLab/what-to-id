@@ -205,7 +205,7 @@ function insect(c,li,f,d){
 }
 // the model's P(feeding) for the observation scales the rank (0.5, the neutral, when it has no hint)
 function score(e,id){var h=H&&H.obs[id];return Math.max(E.p(e.pred,e.prey),0.1)*e.tier*(h?Math.max(h.p,0.1):0.5);}
-function ok(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&(!S.cls||E.inClass(e.pred,S.cls))&&(!S.grp||E.below(e.pred,S.cls)===S.grp);}
+function ok(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&(!S.cls||E.inClass(e.pred,S.cls))&&(!S.grp||E.inClass(e.pred,S.grp));}
 // the records for the question not yet drawn or answered, best first, each with its best pair
 function ranked(){
   var seen=new Set(deck.map(function(c){return c.r.o.id;}).concat(Object.keys(S.ann).map(Number))),out=[];
@@ -290,17 +290,19 @@ function counts(){
     CLASSES.forEach(function(k){if(k[0]&&es.some(function(e){return E.inClass(e.pred,k[0]);}))m[k[0]]++;});});
   return m;
 }
-// photos per order within the chosen class, one per observation, for the second row of chips
-function groups(){
-  var m={},seen={};if(!S.cls)return m;
+// photos per order within the chosen class (or per group within clade c), one per observation, for the second row of chips
+function groups(c){
+  var m={},seen={};c=c||S.cls;if(!c)return m;
   ITEMS.forEach(function(it){var id=it.r.o.id;if(seen[id]||!mine(id)||H&&S.src&&source(it.r)!==S.src)return;
-    var es=it.es.filter(function(e){return !(H&&e.tier===4&&it.r.o.k!=='visit')&&(e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&E.inClass(e.pred,S.cls);});if(!es.length)return;seen[id]=1;
-    var o={};es.forEach(function(e){var g=E.below(e.pred,S.cls);if(g)o[g]=1;});Object.keys(o).forEach(function(g){m[g]=(m[g]||0)+1;});});
+    var es=it.es.filter(function(e){return !(H&&e.tier===4&&it.r.o.k!=='visit')&&(e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&E.inClass(e.pred,c);});if(!es.length)return;seen[id]=1;
+    var o={};es.forEach(function(e){var g=E.below(e.pred,c);if(g)o[g]=1;});Object.keys(o).forEach(function(g){m[g]=(m[g]||0)+1;});});
   return m;
 }
 function gtally(){
-  var box=$('groups');if(!box)return;var m=groups(),ks=Object.keys(m).sort(function(a,b){return m[b]-m[a]||E.label(a).localeCompare(E.label(b));});
-  box.hidden=!S.cls||ks.length<2&&!S.grp;if(box.hidden){box.replaceChildren();return;}
+  var box=$('groups');if(!box)return;var m=groups(),ks=Object.keys(m);
+  for(var d=0;ks.length===1&&d<3;d++){var m2=groups(ks[0]),k2=Object.keys(m2);if(!k2.length)break;m=m2;ks=k2;}  // one order (all reptiles are lizards and snakes, say): its groups instead
+  ks.sort(function(a,b){return m[b]-m[a]||E.label(a).localeCompare(E.label(b));});
+  box.hidden=!S.cls||!ks.length;if(box.hidden){box.replaceChildren();return;}
   var all=CLASSES.filter(function(k){return k[0]===S.cls;})[0][1];
   box.replaceChildren.apply(box,[['','All '+all.toLowerCase()]].concat(ks.map(function(g){var l=E.label(g);return [g,(l===g?g:l+' ('+g+')')+' ('+m[g].toLocaleString('en-US')+')'];})).map(function(x){
     var b=E.el('a',null,x[1]);b.href='#';b.setAttribute('role','radio');b.dataset.q=x[0];b.setAttribute('aria-checked',String(S.grp===x[0]));b.onclick=function(e){e.preventDefault();setGroup(x[0]);};return b;}));
