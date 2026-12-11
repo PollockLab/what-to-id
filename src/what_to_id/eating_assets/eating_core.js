@@ -40,8 +40,9 @@ function within0(n,clade){
 }
 // whether a predator is in a class: by its ancestors in the metaweb, a species the table lacks by its genus
 function inClass(n,c){return within(n,c)||within(genus(n),c);}
-// the group one level below clade c that name n sits in (an order under a class), by the metaweb's parent table, a species the table lacks by its genus
-function below(n,c){for(var m=n,k=0;m&&k<40;k++,m=M.parent&&M.parent[m])if(M.parent&&M.parent[m]===c)return m;return n&&n.indexOf(' ')>0?below(genus(n),c):null;}
+// the order under class c that name n sits in, by the metaweb's parent and rank tables; with no order rank on the way, the group right below c
+// (classes like Mammalia or Insecta have subclasses between them and their orders, which would give one group); a species the table lacks by its genus
+function below(n,c){var o=null,up=null;for(var m=n,k=0;m&&k<40;k++,m=M.parent&&M.parent[m]){if(m===c)return o||up;if(M.rank&&M.rank[m]==='order')o=m;up=m;}return n&&n.indexOf(' ')>0?below(genus(n),c):null;}
 function roles(o){return o.k==='by'?{o:o,pred:o.f?o.f[0]:null,prey:o.t[0]}:{o:o,pred:o.t[0],prey:o.f?o.f[0]:null};}
 // the animal is unresolved when unnamed or named above species
 function open(x,side){var n=x[side];return !n||n.indexOf(' ')<0;}
