@@ -29,7 +29,7 @@
 .cat.more:hover,.cat.more[aria-pressed="true"]{background:var(--chip)}
 .cat.more svg{fill:none;stroke:currentColor;stroke-width:1.8}.cat.more circle{fill:var(--bg)}
 .cat.hot{background:var(--chip);color:var(--ink)}.cat.hot svg{fill:var(--c)}
-.cat.z{opacity:.45}.cat:disabled{cursor:default}
+.cat.z{color:var(--muted);border:1px dashed var(--muted);padding:4px 4px 3px}.cat:disabled{cursor:default}
 .cat:hover{background:var(--chip);color:var(--ink)}
 .cat[aria-pressed="true"]{background:var(--chip);color:var(--ink);font-weight:650}
 .cat:focus-visible{outline:3px solid var(--bar);outline-offset:-2px}
@@ -72,7 +72,7 @@
 .bpanel .sec{border-top:1px solid var(--line);margin-top:8px;padding:2px 0}
 .bpanel .sec>summary{cursor:pointer;font-size:12px;font-weight:600;padding:6px 0 4px}
 .bpanel .prow{display:flex;flex-wrap:wrap;gap:4px}.bpanel .prow label,.bpanel .sec .muted{flex:0 0 100%;font-size:12px;margin:0}.bpanel .padd{font:inherit;font-size:12px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
-.bpanel .prow input.padd{flex:1;min-width:0}.bpanel .tag{margin-left:5px;font-size:10px;opacity:.8}
+.bpanel .prow input.padd{flex:1;min-width:0}.bpanel .tag{margin-left:5px;font-size:12px}
 .bpanel .months button{min-width:40px;padding:3px 0}
 .tseg{display:inline-flex}.tseg button{border-radius:0}
 .tseg button:first-child{border-radius:999px 0 0 999px}.tseg button:last-child{border-radius:0 999px 999px 0;border-left:0}
