@@ -91,7 +91,9 @@ PRIMARY_NOTE = (
     "(novelty) and secondary rows: two-sided, not Holm-adjusted. p_signflip and p_sign are "
     "secondary. ratio, ratio_lo, ratio_hi: list total over control total, with a 95% bootstrap "
     "interval from resampling participants (primary rows: one-sided lower bound, ratio_hi inf); "
-    "it does not use the record-level randomisation, so p decides. "
+    "it does not use the record-level randomisation, so p decides. ratio_exposure (with --obs): "
+    "the same ratio per served record the participant reviewed, over participants with reviews on "
+    "both lists; secondary. "
     "Valid only if every record in a list is served (no "
     "cap on batches binds); the served files cannot show this, so check the build record."
 )
@@ -525,7 +527,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             from what_to_id.confirmatory import at_risk_rows, confirmatory
 
             # The record-level p is already the primary p here, so no p_record column.
-            res = confirmatory(idents, served, control=a.control, reps=a.reps, seed=a.seed, **kw)
+            obs = pd.read_parquet(a.obs, engine="pyarrow") if a.obs else None
+            res = confirmatory(
+                idents, served, control=a.control, reps=a.reps, seed=a.seed, obs=obs, **kw
+            )
             if a.pool:
                 flags = at_risk_flags(pd.read_parquet(a.pool), pd.read_parquet(a.taxon_status))
                 risk = served.assign(at_risk=served["id"].map(flags))
