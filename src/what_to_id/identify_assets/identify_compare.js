@@ -15,7 +15,7 @@ function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=c
 function ic(d){return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';}
 function size(u,s){return String(u).replace(/\/(square|small|medium)\./,'/'+s+'.');}
 return function(ctx){
-  var T=ctx.taxa,row=new Map(),photo=new Map(),full=new Map(),api=inatGate({gap:1000}),now=inatGate({gap:1000}),box=null,cur=null;
+  var T=ctx.taxa,row=new Map(),photo=new Map(),full=new Map(),api=inatGate({gap:1000}),now=inatGate({gap:1000}),box=null,cur=null,rid=null;
   T.forEach(function(t,r){row.set(t[0],r);});
   // [label taxa row, look-alike taxa row] for a card that names a look-alike in the taxa table, else null
   function pair(i){
@@ -224,7 +224,7 @@ return function(ctx){
     box.classList.toggle('rev',li.classList.contains('rev'));if(document.documentElement.hasAttribute('data-blind')&&!li.classList.contains('rev'))box.querySelector('#cplive').textContent=(all.indexOf(li)+1)+' of '+all.length;
     agree(li);obs(li);refs(li);if(ctx.lend)ctx.lend(li,box.querySelector('#cpdet'));
     box.hidden=false;document.body.classList.add('cpon');li.scrollIntoView({block:'nearest'});mark(li.dataset.id);
-    [].forEach.call(document.querySelectorAll('.card.cur'),function(x){x.classList.remove('cur');});li.classList.add('cur');
+    [].forEach.call(document.querySelectorAll('.card.cur'),function(x){x.classList.remove('cur');});li.classList.add('cur');rid=li.dataset.id;
     if(!box.contains(document.activeElement)||document.activeElement===box)box.focus({preventScroll:true});box.scrollTop=0;  // a button in use keeps focus; #cplive names the card
     if(!quiet&&parent!==window)parent.postMessage({type:'wtid-record',id:+li.dataset.id},location.origin);  // j, k, Skip and Enter move the map's card too
   }
@@ -233,13 +233,15 @@ return function(ctx){
     var li=id!=null&&document.querySelector('#grid .card[data-id="'+id+'"],#sgrid .card[data-id="'+id+'"]');
     if(!li||li===cur&&shown())return;
     if(shown())open(li,true);
-    else{[].forEach.call(document.querySelectorAll('.card.cur'),function(x){x.classList.remove('cur');});li.classList.add('cur');li.scrollIntoView({block:'nearest'});}
+    else{[].forEach.call(document.querySelectorAll('.card.cur'),function(x){x.classList.remove('cur');});li.classList.add('cur');rid=li.dataset.id;li.scrollIntoView({block:'nearest'});}
   }
+  // cards drawn again (a level switch, records that arrived): the ringed record's new card keeps its ring
+  function ring(lis){lis.forEach(function(li){if(li.dataset.id===rid)li.classList.add('cur');});}
   // the look-alikes have just loaded: the open panel's explanation names them
   function again(){if(shown())explain(cur);}
   function shown(){return box&&!box.hidden?cur:null;}
   // the cards' request brought the observation: the panel showing it fills in
   function landed(li){if(box&&!box.hidden&&cur===li)obs(li);}
-  return {ref:rival,fill:fill,pair:pair,open:open,again:again,close:close,landed:landed,pick:pick,shown:shown};
+  return {ref:rival,fill:fill,pair:pair,open:open,again:again,close:close,landed:landed,pick:pick,ring:ring,shown:shown};
 };
 })();

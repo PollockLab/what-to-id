@@ -190,6 +190,7 @@ function drawIds(ids){
   if(AB)AB.abort();AB=new AbortController();
   var ol=$('sgrid'),lis=IdentifyLinks.order(ids).map(function(id){var i=BYID?find(id):-1;return i>=0?card(i,LEVEL[i]):card(-1,0,id);});
   ol.replaceChildren.apply(ol,lis);
+  if(CMP)CMP.ring(lis);
   if(lis.length){photos(lis);if(CMP&&LOOKS){CMP.fill(lis);lis.forEach(CARD.paint);}}
 }
 function mode(b){BT=b;document.body.classList.toggle('bt',b);if(!b)SK='';}  // leaving aborts the batch's photos
@@ -206,7 +207,7 @@ function more(){
     if(!KEPT[j]&&!(MINE[LV]>=0)&&left(rows[j],LV===6?LEVEL[rows[j]]:LV)){rows.splice(j,1);if(rows.n)rows.n--;to=Math.min(rows.length,shown);j--;skipped=1;continue;}  // answered gone: never drawn
     if(j===MINE[LV])ol.appendChild(sep(j));
     if(rows.size&&CMP&&looksOf(rows[j])!==(j>FROM?looksOf(rows[j-1]):null))ol.appendChild(IdentifyNarrow.head(looksOf(rows[j]),rows.size.get(looksOf(rows[j])),CMP.ref));var li=card(rows[j],LV===6?LEVEL[rows[j]]:LV,0,KEPT[j]);if(j-FROM<nc)CARD.eager(li);if(!KEPT[j])ol.appendChild(li);lis.push(li);}
-  drawn=to;KEPT=[];
+  drawn=to;KEPT=[];if(CMP)CMP.ring(lis);
   b.hidden=rows.length<=to;b.textContent='Show more ('+nf.format(rows.length-to)+' left)';if(skipped)recount();
   if(lis.length){photos(lis,rows.slice(to,to+Math.min(24,lis.length)).map(function(r){return P.id[r];}));if(CMP&&LOOKS){CMP.fill(lis);lis.forEach(CARD.paint);}}
   if(IO&&!b.hidden){IO.unobserve(b);IO.observe(b);}  // observe again: a tall pane may still show it

@@ -230,6 +230,10 @@ def test_a_record_picked_before_the_records_land_is_ringed_once_they_have(browse
         r.continue_()
     ident.wait_for_function("window.__identify")
     ident.wait_for_function(f"document.querySelector('.card.cur')?.dataset.id === '{a}'")
+    lv = ident.evaluate("document.querySelector('#tabs [aria-selected=true]').dataset.lv")
+    ident.click("#tabs [data-lv]:not([aria-selected=true])")
+    ident.click(f"#tabs [data-lv='{lv}']")  # the grid is drawn again with new cards
+    ident.wait_for_function(f"document.querySelector('.card.cur')?.dataset.id === '{a}'")
     page.close()
 
 
