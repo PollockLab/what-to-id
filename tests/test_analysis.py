@@ -454,3 +454,12 @@ def test_one_sided_record_p_is_the_share_of_redraws_at_least_as_high():
     assert analysis.record_shuffle_p(behind, FOUR, **kw) < 0.5
     with pytest.raises(ValueError, match="alternative must be"):
         analysis.record_shuffle_p(ahead, FOUR, alternative="less", **kw)
+
+
+def test_analyse_weighted_totals_keep_fractions():
+    counts = pd.DataFrame({"c": [0.5, 0.0], "t": [0.8, 0.0]}, index=[10, 11])
+    row = analysis.analyse(counts, control="c", reps=50).iloc[0]
+    assert row["total"] == pytest.approx(0.8)
+    assert row["total_control"] == pytest.approx(0.5)
+    ints = analysis.analyse(counts.astype(int), control="c", reps=50).iloc[0]
+    assert isinstance(ints["total"], (int, np.integer))

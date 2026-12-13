@@ -23,6 +23,7 @@ tested list) with no served records.
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Mapping, Sequence
 
 import numpy as np
@@ -163,6 +164,13 @@ def confirmatory(
     for weight in OUTCOME:
         w = None if weight == "none" else weight
         counts = identifier_counts(idents, served, weight=w, **kw)
+        counts = counts.reindex(sorted({int(u) for u in users}), fill_value=0)
+        if w is None:
+            n_ided = int((counts.sum(axis=1) > 0).sum())
+            if n_ided == 0:
+                raise ValueError("no participant has a counted identification; nothing to test")
+            if n_ided < 2:
+                warnings.warn(f"only {n_ided} participant has a counted ID", stacklevel=2)
         res = analyse(counts, control=control, reps=reps, seed=seed)
         ci = [ratio_interval(counts, a, control, reps=reps, seed=seed) for a in res["arm"]]
         res[["ratio", "ratio_lo", "ratio_hi"]] = ci

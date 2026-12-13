@@ -391,6 +391,11 @@ def holm(p: Mapping[str, float]) -> dict[str, float]:
     return out
 
 
+def _total(col: pd.Series) -> int | float:
+    """Column sum, kept fractional for weighted (float) counts."""
+    return float(col.sum()) if col.dtype.kind == "f" else int(col.sum())
+
+
 def analyse(
     counts: pd.DataFrame, *, control: str, reps: int = 10000, seed: int = 0
 ) -> pd.DataFrame:
@@ -411,8 +416,8 @@ def analyse(
                 "arm": arm,
                 "control": control,
                 "n_identifiers": int(len(counts)),
-                "total": int(counts[arm].sum()),
-                "total_control": int(counts[control].sum()),
+                "total": _total(counts[arm]),
+                "total_control": _total(counts[control]),
                 "mean_diff": float(d.mean()) if d.size else 0.0,
                 "p": sign_flip_p(d, reps=reps, seed=seed),
                 "p_sign": sign_test_p(d),
