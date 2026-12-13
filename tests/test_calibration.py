@@ -151,4 +151,5 @@ def test_diagnostic_reports_ratio_interval_coverage():
         cov = got["ratio_interval_coverage"]
         assert cov["with_interval"] + cov["no_interval"] == 4
         assert 0 <= cov["covers_1"] <= cov["with_interval"]
+        assert cov["covers_1"] <= cov["lower_bound_covers_1"] <= cov["with_interval"]
     json.dumps(result, allow_nan=False)

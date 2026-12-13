@@ -196,6 +196,41 @@ def test_ratio_interval_is_nan_without_a_control_total_or_two_participants():
         assert all(np.isnan(got))
 
 
+def test_ratio_interval_one_sided_gives_a_lower_bound_only():
+    counts = pd.DataFrame({"recency": [1, 2, 3, 4], "novelty": [2, 2, 6, 6]})
+    kw = {"reps": 500, "seed": 3}
+    _, lo2, hi2 = confirmatory.ratio_interval(counts, "novelty", "recency", **kw)
+    ratio, lo1, hi1 = confirmatory.ratio_interval(
+        counts, "novelty", "recency", one_sided=True, **kw
+    )
+    assert hi1 == np.inf and 0 <= lo1 <= ratio and lo1 >= lo2 and hi2 < np.inf
+
+
+def test_ratio_interval_all_nan_bootstrap_and_zero_numerator():
+    # Control is nonzero for one participant only: most resamples have a zero control total.
+    counts = pd.DataFrame({"recency": [0, 0, 0, 5], "novelty": [1, 2, 3, 4]})
+    ratio, lo, hi = confirmatory.ratio_interval(counts, "novelty", "recency", reps=200, seed=1)
+    assert ratio == 2.0 and (np.isnan(lo) or lo <= ratio <= hi)
+    # No resample has a finite studentised ratio (every participant counts the same): no bounds.
+    flat = pd.DataFrame({"recency": [2, 2], "novelty": [2, 2]})
+    got = confirmatory.ratio_interval(flat, "novelty", "recency", reps=50, seed=0)
+    assert got[0] == 1.0 and np.isnan(got[1:]).all()
+    zero_list = pd.DataFrame({"recency": [1, 2, 3], "novelty": [0, 0, 0]})
+    ratio, lo, hi = confirmatory.ratio_interval(
+        zero_list, "novelty", "recency", reps=100, seed=0, one_sided=True
+    )
+    # A list with no count has no spread to studentise by: ratio 0, no bounds.
+    assert ratio == 0.0 and np.isnan([lo, hi]).all()
+
+
+def test_primary_rows_report_a_lower_bound_and_the_rest_two_sided_intervals():
+    res = confirmatory.confirmatory(_idents(), SERVED, control="recency", reps=200, seed=7, **KW)
+    one_sided = res["role"].eq("primary")
+    assert one_sided.sum() == 2
+    assert np.isinf(res.loc[one_sided, "ratio_hi"]).all()
+    assert np.isfinite(res.loc[~one_sided, "ratio_hi"].dropna()).all()
+
+
 def test_ratio_columns_follow_mean_diff_and_leave_the_tests_unchanged():
     res = confirmatory.confirmatory(_idents(), SERVED, control="recency", reps=200, seed=7, **KW)
     cols = list(confirmatory.COLUMNS)

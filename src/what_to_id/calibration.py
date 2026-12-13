@@ -155,6 +155,7 @@ def diagnose(sc: Scenario, *, reps: int = 500, seed: int = 0, flips: int = 2000)
     enrolled_differences = dict.fromkeys(PRIMARY, 0.0)
     expected_differences = dict.fromkeys(PRIMARY, 0.0)
     covered = dict.fromkeys(PRIMARY, 0)
+    lower_covered = dict.fromkeys(PRIMARY, 0)
     no_interval = dict.fromkeys(PRIMARY, 0)
     any_rejected = omitted = 0
     for _ in range(reps):
@@ -187,6 +188,7 @@ def diagnose(sc: Scenario, *, reps: int = 500, seed: int = 0, flips: int = 2000)
                 no_interval[arm] += 1
             else:
                 covered[arm] += int(lo <= 1.0 <= hi)
+                lower_covered[arm] += int(lo <= 1.0)
             difference = float(primary.loc[arm, "mean_diff"])
             differences[arm] += difference
             enrolled_differences[arm] += difference
@@ -218,6 +220,11 @@ def diagnose(sc: Scenario, *, reps: int = 500, seed: int = 0, flips: int = 2000)
                     "with_interval": reps - no_interval[arm],
                     "no_interval": no_interval[arm],
                     "share": covered[arm] / (reps - no_interval[arm])
+                    if reps > no_interval[arm]
+                    else None,
+                    # One-sided 95% lower bound: share of runs with lower bound <= 1.
+                    "lower_bound_covers_1": lower_covered[arm],
+                    "lower_bound_share": lower_covered[arm] / (reps - no_interval[arm])
                     if reps > no_interval[arm]
                     else None,
                 },
