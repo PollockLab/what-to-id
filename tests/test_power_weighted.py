@@ -40,8 +40,8 @@ def test_zero_effect_rejects_near_alpha(exposure):
     # Equal scores and ID rates: both lists are the same, so rejections are false positives.
     sc = WeightedScenario(15, 1.0, exposure, n_arms=2, **SMALL)
     r = weighted_power(sc, FLAT, reps=400, seed=1, alpha=0.2, flips=500)
-    assert r["level"] == 0.2
-    assert 0.12 <= r["power"] + r["behind"] <= 0.28
+    assert r["level"] == 0.1  # alpha / 2, Holm over the two confirmatory comparisons
+    assert 0.05 <= r["power"] <= 0.15
 
 
 def test_larger_id_factor_gives_more_power():
@@ -69,7 +69,18 @@ def test_a_binding_cap_gives_the_data_poor_list_higher_scores():
     )
     assert abs(prev["score_met_data_poor"] - prev["score_met_control"]) < 0.1
     assert blitz["score_met_data_poor"] > 0.85 > 0.6 > blitz["score_met_control"]
-    assert blitz["power"] > 0.9 > prev["power"] + prev["behind"]
+    assert blitz["power"] > 0.9 > prev["power"]
+
+
+def test_no_cap_is_the_default_and_gives_the_lists_the_same_scores():
+    rng = np.random.default_rng(0)
+    split = _pool(rng.choice([0.1, 0.9], 300), rng.choice([0.1, 0.9], 200))
+    kw = {k: v for k, v in SMALL.items() if k != "max_batches"}
+    sc = WeightedScenario(15, 1.0, "blitz", n_arms=2, **kw)
+    assert sc.max_batches is None
+    r = weighted_power(sc, split, reps=150, seed=3)
+    assert abs(r["score_met_data_poor"] - r["score_met_control"]) < 0.1
+    assert r["power"] < 0.2
 
 
 def test_worked_starts_at_a_batch_and_wraps():
@@ -176,7 +187,10 @@ def test_cli_writes_weighted_and_plain_rows(tmp_path):
     rows = json.loads(out.read_text())
     assert [r["outcome"] for r in rows] == ["weighted", "weighted", "plain"]
     assert [r["scenario"]["exposure"] for r in rows[:2]] == ["preview", "blitz"]
-    assert rows[0]["scenario"]["max_batches"] == 20
+    assert rows[0]["scenario"]["max_batches"] is None
+    capped = ["--exposures", "blitz", "--lifts", "", "--max-batches", "20"]
+    assert main([*argv, *capped, "--reps", "3", "--out", str(out)]) == 0
+    assert json.loads(out.read_text())[0]["scenario"]["max_batches"] == 20
     nocap = ["--exposures", "blitz", "--lifts", "", "--max-batches", "0"]
     assert main([*argv, *nocap, "--reps", "3", "--out", str(out)]) == 0
     rows = json.loads(out.read_text())

@@ -1,15 +1,18 @@
 """Section 8 numbers and figures: simulated power of the confirmatory family.
 
-The values are copied from the grid ``python -m what_to_id.power_weighted`` writes, 1,000 runs
-per point, with seed 0 (the figures) and a check run with seed 1 (the ranges in the text).
+The values are copied from the grids ``python -m what_to_id.power_weighted`` writes, with no cap
+on batches (the served build's setting), 1,000 runs per point, seed 0 (the figures) and seed 1
+(the ranges in the text). The test is one-sided at 0.05 / 2, Holm over the two confirmatory
+comparisons. The pool is the 10,000-record preview with the map scores cached on 2026-09-29
+(``preview_scores.parquet`` in the docs repo): the current where-to-blitz grid scores the same
+records higher (mean 0.318 against 0.169), so a rerun needs those cached scores.
 ``WEIGHTED``: the "power" field of the rows with outcome "weighted" and exposure "blitz", per
 id_factor. ``PLAIN``: the "power" field of the rows with outcome "plain", per lift.
 ``SCORE_MET``: the mean over one exposure's seed 0 rows of score_met_control and
-score_met_data_poor. ``PREVIEW_NULL``: power plus behind of the preview rows at id_factor 1.0,
-over both seeds. ``PREVIEW_AHEAD``: the largest "power" of any preview row, over both seeds.
-``BLITZ_BEHIND``: the largest "behind" of any weighted blitz row, over both seeds.
-``PREVIEW_SPAN_DAYS``: newest minus oldest created_at per group in the scored preview pool.
-``NOCAP``: the one row of ``NOCAP_RUN``, the blitz model with no cap on batches.
+score_met_data_poor. ``PREVIEW_NULL``: the "power" field of the preview rows at id_factor 1.0,
+over both seeds: smallest, largest, mean; ``PREVIEW_NULL_BY_N``: its mean over the two seeds at 10
+and at 50 participants. ``PREVIEW_SPAN_DAYS``: newest minus oldest created_at per group in the
+scored preview pool.
 """
 
 from __future__ import annotations
@@ -22,53 +25,47 @@ from what_to_id.page_svg import W, circle, line, svg, text
 IDS = (10, 15, 20, 25, 30, 40, 50)
 WEIGHTED = {
     0: {
-        0.6: (0.113, 0.235, 0.383, 0.458, 0.53, 0.687, 0.79),
-        0.8: (0.513, 0.807, 0.931, 0.959, 0.979, 0.992, 0.998),
-        1.0: (0.809, 0.973, 0.997, 0.999, 1.0, 1.0, 1.0),
+        1.0: (0.017, 0.014, 0.009, 0.012, 0.013, 0.011, 0.014),
+        1.2: (0.119, 0.178, 0.192, 0.235, 0.249, 0.335, 0.386),
+        1.5: (0.425, 0.595, 0.658, 0.748, 0.77, 0.856, 0.906),
     },
     1: {
-        0.6: (0.112, 0.257, 0.305, 0.448, 0.574, 0.688, 0.793),
-        0.8: (0.507, 0.804, 0.91, 0.963, 0.987, 0.996, 0.998),
-        1.0: (0.801, 0.976, 0.997, 1.0, 1.0, 1.0, 1.0),
+        1.0: (0.009, 0.008, 0.009, 0.013, 0.017, 0.014, 0.01),
+        1.2: (0.082, 0.129, 0.184, 0.26, 0.268, 0.322, 0.375),
+        1.5: (0.397, 0.582, 0.654, 0.763, 0.803, 0.874, 0.911),
     },
 }
 PLAIN = {
     0: {
-        0.1: (0.061, 0.143, 0.224, 0.312, 0.403, 0.604, 0.688),
-        0.2: (0.207, 0.45, 0.657, 0.811, 0.915, 0.987, 0.995),
-        0.3: (0.398, 0.716, 0.907, 0.978, 0.993, 1.0, 1.0),
+        0.1: (0.146, 0.301, 0.416, 0.516, 0.625, 0.791, 0.862),
+        0.2: (0.42, 0.671, 0.859, 0.931, 0.977, 0.996, 1.0),
+        0.3: (0.673, 0.896, 0.977, 0.996, 1.0, 1.0, 1.0),
     },
     1: {
-        0.1: (0.053, 0.139, 0.224, 0.322, 0.386, 0.58, 0.708),
-        0.2: (0.207, 0.449, 0.669, 0.782, 0.915, 0.985, 0.99),
-        0.3: (0.407, 0.708, 0.909, 0.971, 0.99, 1.0, 1.0),
+        0.1: (0.145, 0.292, 0.399, 0.507, 0.607, 0.77, 0.846),
+        0.2: (0.427, 0.699, 0.87, 0.915, 0.979, 0.997, 0.999),
+        0.3: (0.659, 0.906, 0.97, 0.993, 0.998, 1.0, 1.0),
     },
 }
 # control, data-poor; five decimals so the page's three-decimal rounding is not a double rounding
-SCORE_MET = {"blitz": (0.15846, 0.36064), "preview": (0.16009, 0.16036)}
-PREVIEW_NULL = (0.011, 0.038, 0.0248)  # smallest, largest, mean
-PREVIEW_AHEAD = 0.019
+SCORE_MET = {"blitz": (0.15848, 0.15887), "preview": (0.16009, 0.16036)}
+PREVIEW_NULL = (0.016, 0.052, 0.028)  # smallest, largest, mean
+PREVIEW_NULL_BY_N = (0.0165, 0.046)  # at 10 and at 50 participants, mean of the two seeds
 PREVIEW_PER_GROUP = 1000
 PREVIEW_SPAN_DAYS = {"Plantae": 0.71, "Actinopterygii": 81.8}
 NULL_RUNS = 14_000  # preview rows at id_factor 1.0: 7 participant counts, 2 seeds, 1,000 runs
-BLITZ_BEHIND = 0.001
 _RUN = (
-    "uv run python -m what_to_id.power_weighted --pool data/pool_sample_2026-09-11.parquet "
-    "--webapp-dir ../where-to-blitz/cluster_results/ca"
+    "uv run python -m what_to_id.power_weighted --pool preview_scores_with_created_at.parquet "
+    "--max-batches 0 --reps 1000"
 )
-# The output names are those of the files the values above were copied from.
+# The weighted grid is the blitz model at factors 0.6 to 1.5, of which the page draws 1.0, 1.2
+# and 1.5; the output names are those of the files the values above were copied from.
 RERUN_ARGS = tuple(
-    f"--reps 1000 --seed {s} --out {out}"
-    for s, out in ((0, "weighted_grid.json"), (1, "weighted_grid_seed1.json"))
+    '--exposures blitz --factors 0.6,0.8,1.0,1.2,1.5 --lifts "" '
+    f"--seed {s} --out weighted_grid_s{s}.json"
+    for s in (0, 1)
 )
 RERUN = tuple(f"{_RUN} {args}" for args in RERUN_ARGS)
-# runs, participants, score met on the control and on the data-poor list, share ahead
-NOCAP = (300, 20, 0.15909, 0.15779, 0.0)
-NOCAP_ARGS = (
-    '--identifiers 20 --factors 1.0 --exposures blitz --lifts "" --max-batches 0 '
-    "--reps 300 --seed 0 --out weighted_nocap.json"
-)
-NOCAP_RUN = f"{_RUN} {NOCAP_ARGS}"
 
 
 def p2(x: float) -> str:

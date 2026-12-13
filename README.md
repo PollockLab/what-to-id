@@ -92,8 +92,8 @@ open out/sample/site/identify.html
 # 1. Freeze the needs-ID pool (hours for all groups; --groups and --cap-pages for a sample)
 python -m what_to_id.inat --d1 2025-01-01 --freeze YYYY-MM-DD --out data/pool_YYYY-MM-DD.parquet
 
-# 2. Build lists, batches, manifest and site. --max-batches fixes the read-back denominator before the blitz
-what-to-id build --pool data/pool_YYYY-MM-DD.parquet --freeze YYYY-MM-DD --d1 YYYY-MM-DD --seed <private-seed> --max-batches N --design rotation --out out/build
+# 2. Build lists, batches, manifest and site. Every record is served; --max-batches N would keep only each list's first N batches, which makes the record-level test inexact
+what-to-id build --pool data/pool_YYYY-MM-DD.parquet --freeze YYYY-MM-DD --d1 YYYY-MM-DD --seed <private-seed> --design rotation --out out/build
 
 # 3. Daily build, as .github/workflows/daily.yml runs it (OFFLINE=1 rehearses on a saved pool)
 export WTB_DIR=../where-to-blitz/cluster_results/ca BLITZ_D1=<blitz-start> EMBEDDING_RELEASE=<bundle-tag>

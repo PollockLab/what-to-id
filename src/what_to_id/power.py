@@ -196,13 +196,21 @@ def power(sc: Scenario, *, reps: int = 2000, seed: int = 0, alpha: float = 0.05)
 
 
 def identifier_power(
-    sc: Scenario, *, reps: int = 1000, seed: int = 0, alpha: float = 0.05, flips: int = 1000
+    sc: Scenario,
+    *,
+    reps: int = 1000,
+    seed: int = 0,
+    alpha: float = 0.05,
+    flips: int = 1000,
+    level: float | None = None,
+    alternative: str = "two-sided",
 ) -> float:
     """Power of the pre-registered per-identifier test (analysis.sign_flip_p), rotation only.
 
     One treatment arm is compared with control at Holm's first-step level, alpha / (n_arms - 1),
     the bar the smallest p value must clear when only one arm differs, so the result is slightly
-    conservative for the Holm-corrected analysis.
+    conservative for the Holm-corrected analysis. ``level`` replaces that bar, and
+    ``alternative`` the test's sidedness (analysis.sign_flip_p).
 
     Each identifier's species-level identifications in an arm are Binomial(effort, skill *
     lift_arm); queue competition and the window cap are ignored, which is conservative for
@@ -210,7 +218,7 @@ def identifier_power(
     """
     if sc.design != "rotation":
         raise ValueError("the per-identifier test needs the rotation design")
-    level = alpha / (sc.n_arms - 1)
+    level = alpha / (sc.n_arms - 1) if level is None else level
     rng = np.random.default_rng(seed)
     hits = 0
     for _ in range(reps):
@@ -219,7 +227,9 @@ def identifier_power(
         effort = _effort(sc, depth, rng)
         control = rng.binomial(effort[:, 0], skill)
         treated = rng.binomial(effort[:, 1], np.minimum(1.0, skill * (1.0 + sc.lift)))
-        p = sign_flip_p(treated - control, reps=flips, seed=int(rng.integers(2**32)))
+        p = sign_flip_p(
+            treated - control, reps=flips, seed=int(rng.integers(2**32)), alternative=alternative
+        )
         hits += p < level
     return hits / reps
 

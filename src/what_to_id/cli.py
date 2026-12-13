@@ -271,7 +271,7 @@ def make_parser() -> argparse.ArgumentParser:
         "--max-batches",
         type=int,
         default=None,
-        help="serve only the first N batches per arm and taxon group",
+        help="serve only the first N batches per arm and taxon group (default: every record)",
     )
     b.add_argument("--arms", default="recency,gap_first", help="comma-separated arm names")
     b.add_argument(

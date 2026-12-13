@@ -137,7 +137,8 @@ def test_bundle_rejects_missing_groups(embedding_build, tmp_path):
     assert not (tmp_path / "incomplete").exists()
 
 
-def test_offline_daily_four_list_build(embedding_build, webapp_dir, tmp_path):
+@pytest.mark.parametrize("max_batches", ["2", None])
+def test_offline_daily_four_list_build(embedding_build, webapp_dir, tmp_path, max_batches):
     import os
     import subprocess
     import sys
@@ -171,9 +172,11 @@ def test_offline_daily_four_list_build(embedding_build, webapp_dir, tmp_path):
         "WTB_DIR": str(webapp_dir),
         "WHAT_TO_ID_KEY": KEY.hex(),
         "EMBEDDING_BUNDLE": str(bundle),
-        "MAX_BATCHES": "2",
         "ARMS": "recency,gap_first,similarity,novelty",
     }
+    env.pop("MAX_BATCHES", None)  # unset: no cap, every record served
+    if max_batches:
+        env["MAX_BATCHES"] = max_batches
     root = Path(__file__).resolve().parents[1]
     run = subprocess.run(
         ["bash", "scripts/daily.sh", "build"],
@@ -186,6 +189,7 @@ def test_offline_daily_four_list_build(embedding_build, webapp_dir, tmp_path):
     assert run.returncode == 0, run.stdout + run.stderr
     record = json.loads((state / "days/build-2026-09-28.json").read_text())
     assert len(record["arms"]) == 4 and record["design"] == "rotation"
+    assert record["max_batches"] == (int(max_batches) if max_batches else None)
     assert KEY.hex() not in run.stdout + run.stderr
     assert "arm_labels" not in record
     assert (output / "final/site/study.json").is_file()

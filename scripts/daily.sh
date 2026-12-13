@@ -21,7 +21,7 @@ OUT=${OUT_DIR:-out}
 TODAY=${TODAY:-$(date -u +%F)}
 D1=${D1:-2025-01-01}
 STATE_TAG=${STATE_TAG:-pool-state}
-MAX_BATCHES=${MAX_BATCHES:-20}
+MAX_BATCHES=${MAX_BATCHES:-0} # 0: serve every record, which keeps the record-level test exact
 ARMS=${ARMS:-recency,gap_first,similarity,novelty}
 EMBEDDING_BUNDLE=${EMBEDDING_BUNDLE:-data/embedding-bundle}
 PY=${PYTHON:-python}
@@ -196,8 +196,10 @@ build() {
       || echo "::warning::taxon status fill failed; the next run resumes it"
   fi
 
+  local cap=()
+  [ "$MAX_BATCHES" = 0 ] || cap=(--max-batches "$MAX_BATCHES")
   local common=(--pool "$pool" --freeze "$TODAY" --d1 "$BLITZ_D1"
-    --arms "$ARMS" --design rotation --max-batches "$MAX_BATCHES" --key-env WHAT_TO_ID_KEY
+    --arms "$ARMS" --design rotation ${cap[@]+"${cap[@]}"} --key-env WHAT_TO_ID_KEY
     --webapp-dir "$WTB_DIR" "${EMBEDDING_ARGS[@]}")
   rm -rf "$OUT/draft" "$OUT/final" "$OUT/ordering-cache"
   mkdir -p "$OUT/ordering-cache"

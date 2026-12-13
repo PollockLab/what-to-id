@@ -41,6 +41,7 @@ def test_build_end_to_end(tmp_path, webapp_dir):
     d = json.loads((out / "manifest.json").read_text())
     validate_manifest(d)
     assert d["pool_rows"] == 300 and d["seed"] == 3 and d["arms"] == ["recency", "gap_first"]
+    assert d["max_batches"] is None  # no --max-batches: no cap, every record is served
     assert sum(len(b["ids"]) for b in d["batches"].values()) == 300
     a = pd.read_parquet(out / "assign.parquet")
     b = pd.read_parquet(out / "batches.parquet")
