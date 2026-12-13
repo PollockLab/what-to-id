@@ -31,6 +31,7 @@ import pandas as pd
 
 from what_to_id.analysis import (
     analyse,
+    exposure,
     holm,
     identifier_counts,
     record_shuffle_p,
@@ -55,6 +56,7 @@ COLUMNS = (
     "ratio",
     "ratio_lo",
     "ratio_hi",
+    "ratio_exposure",
     "p",
     "p_signflip",
     "p_sign",
@@ -102,6 +104,21 @@ def ratio_interval(
         float(lo),
         np.inf if one_sided else float(ratio - se * np.quantile(t, tail)),
     )
+
+
+def exposure_ratio(counts: pd.DataFrame, expo: pd.DataFrame, arm: str, control: str) -> float:
+    """Ratio of the list's count per reviewed record to the control's, secondary to ``ratio``.
+
+    ``expo`` is ``analysis.exposure``: served records each participant marked reviewed, per list.
+    Only participants with exposure on both lists enter, so an uneven rotation split does not
+    move the ratio. NaN when no participant qualifies or the control's count there is 0.
+    """
+    e = expo.reindex(index=counts.index, columns=[arm, control], fill_value=0)
+    both = (e > 0).all(axis=1).to_numpy()
+    if not both.any() or counts.loc[both, control].sum() == 0:
+        return np.nan
+    rate = counts.loc[both, [arm, control]].sum() / e.loc[both].sum()
+    return float(rate[arm] / rate[control])
 
 
 def primary_outcome(arm: str) -> str:
@@ -160,8 +177,12 @@ def confirmatory(
     users: Sequence[int] | None,
     reps: int = 10000,
     seed: int = 0,
+    obs: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Each tested list against ``control`` on its pinned outcome, Holm over H1 and H2.
+
+    ``obs`` (the read-back, with ``reviewed_by``) adds ``ratio_exposure``, the ratio per reviewed
+    record; it is secondary, outside the Holm family, and NaN without ``obs``.
 
     ``users`` is the participant list and must not be empty: the family counts participants
     only. Every design list, ``control`` and each list in ``PRIMARY``, must have served records,
@@ -200,6 +221,10 @@ def confirmatory(
             for a in res["arm"]
         ]
         res[["ratio", "ratio_lo", "ratio_hi"]] = ci
+        res["ratio_exposure"] = np.nan
+        if obs is not None:
+            expo = exposure(obs, served, users=users)
+            res["ratio_exposure"] = [exposure_ratio(counts, expo, a, control) for a in res["arm"]]
         totals = record_totals(idents, served, weight=w, **kw)
         record = [
             record_shuffle_p(

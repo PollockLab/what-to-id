@@ -235,7 +235,12 @@ def test_ratio_columns_follow_mean_diff_and_leave_the_tests_unchanged():
     res = confirmatory.confirmatory(_idents(), SERVED, control="recency", reps=200, seed=7, **KW)
     cols = list(confirmatory.COLUMNS)
     assert list(res.columns) == cols
-    assert cols[cols.index("mean_diff") + 1 : cols.index("p")] == ["ratio", "ratio_lo", "ratio_hi"]
+    assert cols[cols.index("mean_diff") + 1 : cols.index("p")] == [
+        "ratio",
+        "ratio_lo",
+        "ratio_hi",
+        "ratio_exposure",
+    ]
     for weight in confirmatory.OUTCOME:
         w = None if weight == "none" else weight
         counts = analysis.identifier_counts(_idents(), SERVED, weight=w, **KW)
@@ -284,3 +289,48 @@ def test_at_risk_rows_are_secondary_and_outside_holm():
     assert "at_risk" not in confirmatory.HOLM_FAMILY
     with pytest.raises(ValueError, match="at_risk"):
         confirmatory.at_risk_rows(_idents(), SERVED, control="recency", **KW)
+
+
+def _expo(rows):
+    """Exposure frame (users by lists) from {user: (recency, gap_first, similarity, novelty)}."""
+    return pd.DataFrame.from_dict(rows, orient="index", columns=ARMS)
+
+
+def test_exposure_ratio_divides_each_count_by_the_records_reviewed():
+    counts = pd.DataFrame({"recency": [2, 2], "novelty": [4, 4]}, index=[1, 2])
+    # Same counts, but twice the novelty exposure: per reviewed record novelty is no better.
+    expo = _expo({1: (2, 0, 0, 4), 2: (2, 0, 0, 4)})
+    assert confirmatory.exposure_ratio(counts, expo, "novelty", "recency") == pytest.approx(1.0)
+    assert counts["novelty"].sum() / counts["recency"].sum() == 2.0
+
+
+def test_exposure_ratio_skips_zero_exposure_and_one_list_participants():
+    counts = pd.DataFrame({"recency": [2, 3, 5], "novelty": [4, 9, 9]}, index=[1, 2, 3])
+    # User 2 reviewed only recency, user 3 only novelty: both drop; user 1 alone gives 4/2 over 2/2.
+    expo = _expo({1: (2, 0, 0, 2), 2: (4, 0, 0, 0), 3: (0, 0, 0, 5)})
+    assert confirmatory.exposure_ratio(counts, expo, "novelty", "recency") == pytest.approx(2.0)
+    # A participant missing from expo has zero exposure everywhere, so none qualifies here.
+    assert np.isnan(confirmatory.exposure_ratio(counts, expo.drop(index=1), "novelty", "recency"))
+    none = _expo({1: (0, 0, 0, 0), 2: (0, 0, 0, 0), 3: (0, 0, 0, 0)})
+    assert np.isnan(confirmatory.exposure_ratio(counts, none, "novelty", "recency"))
+
+
+def test_exposure_ratio_is_nan_when_the_control_count_is_zero():
+    counts = pd.DataFrame({"recency": [0, 0], "novelty": [1, 2]}, index=[1, 2])
+    expo = _expo({1: (3, 0, 0, 3), 2: (3, 0, 0, 3)})
+    assert np.isnan(confirmatory.exposure_ratio(counts, expo, "novelty", "recency"))
+
+
+def test_obs_adds_ratio_exposure_without_changing_anything_else():
+    obs = pd.DataFrame({"id": range(1, 9), "reviewed_by": [USERS] * 8})
+    kw = {"control": "recency", "reps": 200, "seed": 7, **KW}
+    base = confirmatory.confirmatory(_idents(), SERVED, **kw)
+    with_obs = confirmatory.confirmatory(_idents(), SERVED, obs=obs, **kw)
+    assert base["ratio_exposure"].isna().all()
+    assert with_obs["ratio_exposure"].notna().any()
+    pd.testing.assert_frame_equal(
+        base.drop(columns="ratio_exposure"), with_obs.drop(columns="ratio_exposure")
+    )
+    # Every participant reviewed every served record, so equal exposure: ratio equals ratio.
+    ok = with_obs["ratio_exposure"].notna() & with_obs["ratio"].notna()
+    np.testing.assert_allclose(with_obs.loc[ok, "ratio_exposure"], with_obs.loc[ok, "ratio"])
