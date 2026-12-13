@@ -63,24 +63,45 @@ COLUMNS = (
 
 
 def ratio_interval(
-    counts: pd.DataFrame, arm: str, control: str, *, reps: int, seed: int, level: float = 0.95
+    counts: pd.DataFrame,
+    arm: str,
+    control: str,
+    *,
+    reps: int,
+    seed: int,
+    level: float = 0.95,
+    one_sided: bool = False,
 ) -> tuple[float, float, float]:
-    """Ratio of the list's total to the control's, with a percentile bootstrap over participants.
+    """Ratio of the list's total to the control's, with a bootstrap-t interval over participants.
 
-    The interval describes variation between participants only; it does not use the record-level
-    redraw, so the test decides a finding. NaN when the control total is 0 or fewer than 2 rows.
+    Participants are resampled; each resample's ratio is studentised with the delta-method
+    standard error of a ratio of sums. Calibration (``python -m what_to_id.calibration``) found
+    it closer to nominal than the percentile and BCa methods with 10 to 20 participants.
+    ``one_sided`` gives a lower bound at ``level`` with ``ratio_hi = inf``, matching a one-sided
+    test; otherwise a two-sided interval. The interval describes variation between participants
+    only; it does not use the record-level redraw, so the test decides a finding. NaN when the
+    control total is 0 or fewer than 2 rows; NaN bounds when no resample has a finite statistic.
     """
     a, c = counts[arm].to_numpy(float), counts[control].to_numpy(float)
     if len(a) < 2 or c.sum() == 0:
         return (np.nan, np.nan, np.nan)
+    ratio = a.sum() / c.sum()
     idx = np.random.default_rng(seed).integers(0, len(a), size=(min(reps, 2000), len(a)))
     with np.errstate(divide="ignore", invalid="ignore"):
-        boot = np.where(c[idx].sum(1) == 0, np.nan, a[idx].sum(1) / c[idx].sum(1))
-    if np.isnan(boot).all():
-        return (a.sum() / c.sum(), np.nan, np.nan)
-    tail = 50 * (1 - level)
-    lo, hi = np.nanpercentile(boot, [tail, 100 - tail])
-    return (float(a.sum() / c.sum()), float(lo), float(hi))
+        ab, cb = a[idx], c[idx]
+        rb = ab.sum(1) / cb.sum(1)
+        t = (rb - ratio) / (np.sqrt(((ab - rb[:, None] * cb) ** 2).sum(1)) / cb.sum(1))
+    t = t[np.isfinite(t)]
+    if t.size == 0:
+        return (ratio, np.nan, np.nan)
+    se = np.sqrt(((a - ratio * c) ** 2).sum()) / c.sum()
+    tail = 1 - level if one_sided else (1 - level) / 2
+    lo = max(0.0, ratio - se * np.quantile(t, 1 - tail))
+    return (
+        float(ratio),
+        float(lo),
+        np.inf if one_sided else float(ratio - se * np.quantile(t, tail)),
+    )
 
 
 def primary_outcome(arm: str) -> str:
@@ -172,7 +193,12 @@ def confirmatory(
             if n_ided < 2:
                 warnings.warn(f"only {n_ided} participant has a counted ID", stacklevel=2)
         res = analyse(counts, control=control, reps=reps, seed=seed)
-        ci = [ratio_interval(counts, a, control, reps=reps, seed=seed) for a in res["arm"]]
+        ci = [
+            ratio_interval(
+                counts, a, control, reps=reps, seed=seed, one_sided=role(a, weight) == "primary"
+            )
+            for a in res["arm"]
+        ]
         res[["ratio", "ratio_lo", "ratio_hi"]] = ci
         totals = record_totals(idents, served, weight=w, **kw)
         record = [
