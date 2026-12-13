@@ -16,7 +16,7 @@
 .gl .gc,.gl .gp,.gl .tc{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .gl .gp{flex:0 0 42px}
 .gl .not .nm{text-decoration:line-through}
-.gl .z{opacity:.55}
+.gl .z{color:var(--muted)}
 .gl .gx{flex:none;margin-left:2px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);
   font:inherit;font-size:11px;min-height:24px;padding:1px 6px;cursor:pointer}
 /* with a pointer it shows over the share on hover or focus, so it takes no room from the names */
