@@ -215,3 +215,25 @@ def test_ratio_columns_follow_mean_diff_and_leave_the_tests_unchanged():
             )
     primary = res[res["role"] == "primary"].set_index("arm")
     assert primary.loc["gap_first", "p"] == _record_p("gap_first", "cell_score", "greater")
+
+
+def _one_id(n):
+    rows = [(1, 10, "2026-11-02T12:00:00Z", "species", 99)][:n]
+    return pd.DataFrame(rows, columns=["id", "user_id", "created_at", "taxon_rank", "observer_id"])
+
+
+def test_participants_without_ids_count_in_n_identifiers():
+    idents = _idents()
+    idents = idents[idents["user_id"] != USERS[0]]
+    res = confirmatory.confirmatory(idents, SERVED, control="recency", reps=200, **KW)
+    assert set(res["n_identifiers"]) == {len(USERS)}
+
+
+def test_no_counted_ids_raises():
+    with pytest.raises(ValueError, match="no participant has a counted identification"):
+        confirmatory.confirmatory(_one_id(0), SERVED, control="recency", reps=50, **KW)
+
+
+def test_single_identifier_warns():
+    with pytest.warns(UserWarning, match="only 1 participant"):
+        confirmatory.confirmatory(_one_id(1), SERVED, control="recency", reps=50, **KW)

@@ -38,7 +38,7 @@ def test_events_use_capped_keyed_arms_and_repeated_ids_do_not_change_analysis():
         users=list(range(1, 9)),
         reps=100,
     )
-    assert result["n_identifiers"].eq(7).all()
+    assert result["n_identifiers"].eq(8).all()
 
 
 def test_diagnostic_is_deterministic_and_recovers_injected_effect():

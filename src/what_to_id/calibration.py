@@ -160,19 +160,24 @@ def diagnose(sc: Scenario, *, reps: int = 500, seed: int = 0, flips: int = 2000)
     for _ in range(reps):
         draw = int(rng.integers(2**32))
         events, served = simulate(sc, seed=draw)
-        result = confirmatory(
-            events,
-            served,
-            control="recency",
-            start=START,
-            cutoff=CUTOFF,
-            users=list(range(1, sc.participants + 1)),
-            reps=flips,
-            seed=draw,
-        )
+        omitted += sc.participants - events["user_id"].nunique()
+        try:
+            result = confirmatory(
+                events,
+                served,
+                control="recency",
+                start=START,
+                cutoff=CUTOFF,
+                users=list(range(1, sc.participants + 1)),
+                reps=flips,
+                seed=draw,
+            )
+        except ValueError:  # no participant has an ID: no test, no rejection, no interval
+            for arm in PRIMARY:
+                no_interval[arm] += 1
+            continue
         # Each list's pinned-count row: primary (H1, H2) or exploratory (H3, p_holm NaN).
         primary = result.loc[result["role"].ne("secondary")].set_index("arm")
-        omitted += sc.participants - int(primary["n_identifiers"].iloc[0])
         any_rejected += int(primary["p_holm"].lt(0.05).any())
         for arm in PRIMARY:
             raw[arm] += int(primary.loc[arm, "p"] < 0.05)
@@ -184,9 +189,7 @@ def diagnose(sc: Scenario, *, reps: int = 500, seed: int = 0, flips: int = 2000)
                 covered[arm] += int(lo <= 1.0 <= hi)
             difference = float(primary.loc[arm, "mean_diff"])
             differences[arm] += difference
-            enrolled_differences[arm] += (
-                difference * int(primary.loc[arm, "n_identifiers"]) / sc.participants
-            )
+            enrolled_differences[arm] += difference
             if arm == sc.effect_arm and sc.effect != 0:
                 expected_differences[arm] += (
                     sc.effect * events.attrs["attempts_per_arm"] / sc.participants
