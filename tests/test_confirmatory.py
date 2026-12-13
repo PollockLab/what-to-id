@@ -237,3 +237,15 @@ def test_no_counted_ids_raises():
 def test_single_identifier_warns():
     with pytest.warns(UserWarning, match="only 1 participant"):
         confirmatory.confirmatory(_one_id(1), SERVED, control="recency", reps=50, **KW)
+
+
+def test_at_risk_rows_are_secondary_and_outside_holm():
+    risk = SERVED.assign(at_risk=[1, 0, 1, 0, 1, 0, 1, 0])
+    res = confirmatory.at_risk_rows(_idents(), risk, control="recency", reps=200, **KW)
+    assert set(res["arm"]) == {"gap_first", "similarity", "novelty"}
+    assert (res["outcome"] == "at_risk").all() and (res["role"] == "secondary").all()
+    assert res["p_holm"].isna().all()
+    assert list(res.columns) == list(confirmatory.COLUMNS)
+    assert "at_risk" not in confirmatory.HOLM_FAMILY
+    with pytest.raises(ValueError, match="at_risk"):
+        confirmatory.at_risk_rows(_idents(), SERVED, control="recency", **KW)

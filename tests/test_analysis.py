@@ -232,6 +232,20 @@ def test_identifier_counts_weighted_by_cell_score():
     assert got.loc[10].tolist() == pytest.approx([0.5, 2.0])  # NaN cell_score treated as 0
 
 
+def test_identifier_counts_at_risk_counts_only_flagged_records():
+    served = pd.DataFrame(
+        {"id": [1, 2, 3, 4], "arm": ["c", "c", "t", "t"], "at_risk": [1, 0, 1, float("nan")]}
+    )
+    idents = _idents([(r, 10, "2026-11-01T12:00:00Z", "species") for r in (1, 2, 3, 4)])
+    kw = {"start": "2026-11-01", "cutoff": "2026-12-01", "weight": "at_risk"}
+    got = analysis.identifier_counts(idents, served, **kw)
+    assert got.loc[10].tolist() == [1.0, 1.0]  # unflagged and missing add nothing
+    totals = analysis.record_totals(idents, served, **kw)
+    assert totals.tolist() == [1.0, 0.0, 1.0, 0.0]
+    none = analysis.identifier_counts(idents, served.drop(columns="at_risk"), **kw)
+    assert none.loc[10].tolist() == [0.0, 0.0]  # no flags at all means not at risk
+
+
 def test_sign_test_p_known_cases():
     assert analysis.sign_test_p([1] * 8) == pytest.approx(2 * 0.5**8)
     assert analysis.sign_test_p([0, 0]) == 1.0
