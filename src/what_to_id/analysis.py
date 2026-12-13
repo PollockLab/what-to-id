@@ -63,10 +63,12 @@ import numpy as np
 import pandas as pd
 from scipy.stats import binomtest
 
+from what_to_id.taxon_status import at_risk_flags
+
 SPECIES_RANKS = frozenset({"species", "hybrid", "subspecies", "variety", "form", "infrahybrid"})
 IDENT_NEEDS = ("id", "user_id", "created_at", "taxon_rank", "observer_id")
 EXACT_MAX = 12
-WEIGHTS = ("none", "cell_score")
+WEIGHTS = ("none", "cell_score", "at_risk")
 ALTERNATIVES = ("two-sided", "greater")
 RESULT_COLUMNS = (
     "arm",
@@ -106,7 +108,7 @@ def served_arms(served: pd.DataFrame, label_map: Mapping[str, str] | None = None
     (a ``label`` column, mapped through ``label_map`` to arm names). Raises a clear ValueError
     if a label has no entry in ``label_map``, or if an id is served under two different arms.
     ``cell_score`` is the first non-null value seen for the id, NaN if none or the column is
-    absent.
+    absent. An ``at_risk`` 0/1 column, when the input has one, is kept the same way.
     """
     if "arm" in served.columns:
         pairs = served[["id", "arm"]]
@@ -131,6 +133,10 @@ def served_arms(served: pd.DataFrame, label_map: Mapping[str, str] | None = None
         score_of = pd.Series(dtype="float64")
     out = pd.DataFrame({"id": arm_of.index, "arm": arm_of.to_numpy()})
     out["cell_score"] = out["id"].map(score_of).astype("float64")
+    if "at_risk" in served.columns:
+        flagged = served[["id", "at_risk"]].dropna(subset=["at_risk"])
+        score = flagged.drop_duplicates("id").set_index("id")["at_risk"]
+        out["at_risk"] = out["id"].map(score).astype("float64")
     return out.reset_index(drop=True)
 
 
@@ -147,6 +153,13 @@ def _by_arm(pairs: pd.DataFrame, arm_of: pd.Series) -> pd.DataFrame:
     pairs = pairs.assign(arm=pairs["id"].map(arm_of))
     out = pairs.groupby(["user_id", "arm"]).size().unstack("arm", fill_value=0)
     return out.reindex(columns=arms, fill_value=0).astype("int64")
+
+
+def _score(lookup: pd.DataFrame, weight: str) -> pd.Series:
+    """The per-record weight: cell_score, or the 0/1 ``at_risk`` flag (all 0 when none given)."""
+    if weight == "at_risk" and "at_risk" not in lookup.columns:
+        return pd.Series(0.0, index=lookup.index)
+    return lookup[weight]
 
 
 def _by_arm_weighted(pairs: pd.DataFrame, arm_of: pd.Series, score_of: pd.Series) -> pd.DataFrame:
@@ -204,16 +217,18 @@ def identifier_counts(
     """Records given a species-level identification, per identifier (rows) and arm (columns).
 
     ``weight="cell_score"`` sums each distinct (user, record) pair's served cell_score (0 when
-    missing) instead of counting 1, so the counts are float; the default counts records. IDs
-    the observer made on their own record are left out.
+    missing) instead of counting 1, so the counts are float; the default counts records.
+    ``weight="at_risk"`` counts only records flagged 0/1 in served's ``at_risk`` column (missing
+    is 0), the species-level IDs on SARA-listed or BC S1-S3 taxa. IDs the observer made on their
+    own record are left out.
     """
     if weight is not None and weight not in WEIGHTS:
         raise ValueError(f"weight must be one of {WEIGHTS}, got {weight!r}")
     lookup = _served_lookup(served)
     arm_of = lookup["arm"]
     pairs = _counted_pairs(idents, arm_of.index, start=start, cutoff=cutoff, users=users)
-    if weight == "cell_score":
-        return _by_arm_weighted(pairs, arm_of, lookup["cell_score"])
+    if weight in ("cell_score", "at_risk"):
+        return _by_arm_weighted(pairs, arm_of, _score(lookup, weight))
     return _by_arm(pairs, arm_of)
 
 
@@ -287,8 +302,8 @@ def record_totals(
     ids = lookup.index
     pairs = _counted_pairs(idents, ids, start=start, cutoff=cutoff, users=users)
     per_id = pairs.groupby("id").size().astype("float64")
-    if weight == "cell_score":
-        per_id = per_id * lookup["cell_score"].reindex(per_id.index).fillna(0.0)
+    if weight in ("cell_score", "at_risk"):
+        per_id = per_id * _score(lookup, weight).reindex(per_id.index).fillna(0.0)
     return per_id.reindex(ids).fillna(0.0).astype("float64")
 
 
@@ -467,7 +482,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     ap.add_argument(
         "--weight",
-        choices=("primary", *WEIGHTS),
+        choices=("primary", "none", "cell_score"),
         default="primary",
         help="primary: each list on its pinned outcome, one-sided with Holm over gap_first and "
         "similarity, novelty exploratory; none or cell_score: "
@@ -478,12 +493,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--cutoff", required=True, help="count identifications made before this")
     ap.add_argument("--users", type=Path, help="participant iNaturalist user ids, one per line")
     ap.add_argument("--placebo-start", help="also test [placebo-start, start), e.g. the freeze")
+    ap.add_argument("--pool", type=Path, help="pool parquet (id, taxon_id); adds the at-risk rows")
+    ap.add_argument("--taxon-status", type=Path, help="state/taxon_status.parquet, with --pool")
     ap.add_argument("--obs", type=Path, help="read-back obs parquet; adds the exposure check")
     ap.add_argument("--reps", type=int, default=10000)
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args(argv)
     if a.weight == "primary" and a.users is None:
         ap.error("--weight primary counts participants only; give --users")
+    if (a.pool is None) != (a.taxon_status is None):
+        ap.error("--pool and --taxon-status go together")
     idents = pd.read_parquet(a.idents, engine="pyarrow")
     served_raw = pd.concat(
         [pd.read_parquet(p, engine="pyarrow") for p in a.served], ignore_index=True
@@ -502,10 +521,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"{label}: [{t0}, {t1})" + ("" if users is not None else ", all identifiers"))
         if a.weight == "primary":
             # Imported here: confirmatory builds on this module.
-            from what_to_id.confirmatory import confirmatory
+            from what_to_id.confirmatory import at_risk_rows, confirmatory
 
             # The record-level p is already the primary p here, so no p_record column.
             res = confirmatory(idents, served, control=a.control, reps=a.reps, seed=a.seed, **kw)
+            if a.pool:
+                flags = at_risk_flags(pd.read_parquet(a.pool), pd.read_parquet(a.taxon_status))
+                risk = served.assign(at_risk=served["id"].map(flags))
+                res = pd.concat(
+                    [
+                        res,
+                        at_risk_rows(
+                            idents, risk, control=a.control, reps=a.reps, seed=a.seed, **kw
+                        ),
+                    ],
+                    ignore_index=True,
+                )
         else:
             weight = None if a.weight == "none" else a.weight
             counts = identifier_counts(idents, served, weight=weight, **kw)

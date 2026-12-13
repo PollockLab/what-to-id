@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import re
 import time
 from collections.abc import Iterable
 from datetime import UTC, datetime
@@ -40,6 +41,24 @@ COLUMNS = [
 _RESTRICTIVENESS = {"open": 0, "obscured": 1, "private": 2}
 
 log = logging.getLogger("what_to_id")
+
+
+def at_risk_flags(pool: pd.DataFrame, status: pd.DataFrame) -> pd.Series:
+    """0/1 per pool record id: its taxon is SARA-listed or has a BC NatureServe rank of S1 to S3.
+
+    A taxon with no status row, or with neither value, is 0. A range rank such as S2S3 counts
+    when any end is S1 to S3; SH, SX and a rank with no digit do not.
+    """
+    ranks = status.set_index(status["taxon_id"].astype("int64"))
+    listed = ranks["sara_status"].notna()
+    low = (
+        ranks["natureserve_bc_srank"]
+        .fillna("")
+        .map(lambda r: any(int(d) <= 3 for d in re.findall(r"S(\d)", r)))
+    )
+    risk = (listed | low).astype("int64")
+    taxa = pool["taxon_id"].map(risk)
+    return taxa.fillna(0).astype("int64").set_axis(pool["id"].to_numpy())
 
 
 def _rows(statuses: list[dict], authority_ok, place_id=None) -> list[dict]:

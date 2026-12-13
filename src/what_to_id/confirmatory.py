@@ -190,3 +190,38 @@ def confirmatory(
         ]
         results[weight] = res.rename(columns={"p": "p_signflip"}).assign(p=record)
     return family(results)
+
+
+def at_risk_rows(
+    idents: pd.DataFrame,
+    served: pd.DataFrame,
+    *,
+    control: str,
+    start,
+    cutoff,
+    users: Sequence[int] | None,
+    reps: int = 10000,
+    seed: int = 0,
+) -> pd.DataFrame:
+    """The at-risk outcome beside the family: species-level IDs on SARA or BC S1-S3 records.
+
+    ``served`` carries the 0/1 ``at_risk`` column (``taxon_status.at_risk_flags``). A secondary,
+    descriptive outcome, not in ``HOLM_FAMILY``: two-sided record-level p per tested list,
+    ``p_holm`` NaN. Same inputs and checks as ``confirmatory``, for the tested lists only.
+    """
+    if users is None or len(users) == 0:
+        raise ValueError("at_risk_rows counts participants only; users must not be empty")
+    served = served_arms(served)
+    if "at_risk" not in served.columns:
+        raise ValueError("served has no at_risk column")
+    kw = {"start": start, "cutoff": cutoff, "users": users}
+    counts = identifier_counts(idents, served, weight="at_risk", **kw)
+    res = analyse(counts, control=control, reps=reps, seed=seed)
+    totals = record_totals(idents, served, weight="at_risk", **kw)
+    record = [
+        record_shuffle_p(totals, served, arm=arm, control=control, reps=reps, seed=seed)
+        for arm in res["arm"]
+    ]
+    res = res.rename(columns={"p": "p_signflip"}).assign(p=record, p_holm=np.nan)
+    res = res.assign(outcome="at_risk", role="secondary")
+    return res.reindex(columns=list(COLUMNS))

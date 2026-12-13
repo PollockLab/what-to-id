@@ -116,3 +116,18 @@ def test_table_names_no_arm(tmp_path):
     df = pd.read_parquet(path)
     cells = {str(v) for v in df.to_numpy().ravel()} | set(df.columns)
     assert not cells & set(ARMS)
+
+
+def test_at_risk_flags_sara_or_bc_s1_to_s3_and_missing_is_not():
+    status = pd.DataFrame(
+        {
+            "taxon_id": [1, 2, 3, 4, 5],
+            "natureserve_bc_srank": ["S4", "S2S3", None, "SH", "S3S4"],
+            "sara_status": [None, None, "threatened", None, None],
+        }
+    )
+    pool = pd.DataFrame({"id": [10, 11, 12, 13, 14, 15], "taxon_id": [1, 2, 3, 4, 99, 5]})
+    got = taxon_status.at_risk_flags(pool, status)
+    assert got.index.tolist() == [10, 11, 12, 13, 14, 15]
+    # S3S4 has an S3 end; taxon 99 has no status row
+    assert got.tolist() == [0, 1, 1, 0, 0, 1]
