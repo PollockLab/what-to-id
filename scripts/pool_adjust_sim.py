@@ -9,7 +9,9 @@ so each is exact:
   both  : adjust, on the reach records
 
 Usage: python scripts/pool_adjust_sim.py [runs per row] [seed]. Prints the share of runs with
-p <= 0.05. Planning values with no source, as in cap_size_sim.py.
+p <= 0.05. Planning values with no source, as in cap_size_sim.py. The pool here is 8 times the
+cap; in the real groups it is 250 to 600 times, where reach matters most and adjust does nothing
+(cap_null_real.py).
 """
 
 import sys
