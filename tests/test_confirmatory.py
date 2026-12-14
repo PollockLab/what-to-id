@@ -334,3 +334,41 @@ def test_obs_adds_ratio_exposure_without_changing_anything_else():
     # Every participant reviewed every served record, so equal exposure: ratio equals ratio.
     ok = with_obs["ratio_exposure"].notna() & with_obs["ratio"].notna()
     np.testing.assert_allclose(with_obs.loc[ok, "ratio_exposure"], with_obs.loc[ok, "ratio"])
+
+
+def _pool_kw():
+    return {"control": "recency", "reps": 200, "seed": 7, **KW}
+
+
+def test_p_pool_is_nan_without_a_pool_and_leaves_the_other_columns_alone():
+    base = confirmatory.confirmatory(_idents(), SERVED, **_pool_kw())
+    with_pool = confirmatory.confirmatory(_idents(), SERVED, pool=SERVED, **_pool_kw())
+    assert base["p_pool"].isna().all()
+    assert with_pool["p_pool"].between(0, 1).all()
+    pd.testing.assert_frame_equal(base.drop(columns="p_pool"), with_pool.drop(columns="p_pool"))
+
+
+def test_p_pool_counts_ids_on_unserved_pool_records_and_ignores_unidentified_ones():
+    # Records 9 to 30 are on the pool but were never served: 9 on the control, the rest unused.
+    extra = pd.DataFrame({"id": range(9, 31), "arm": "recency", "cell_score": 0.5})
+    pool = pd.concat([SERVED, extra], ignore_index=True)
+    same = confirmatory.confirmatory(_idents(), SERVED, pool=pool, **_pool_kw())
+    served_only = confirmatory.confirmatory(_idents(), SERVED, pool=SERVED, **_pool_kw())
+    pd.testing.assert_frame_equal(same, served_only)
+    on_nine = pd.DataFrame(
+        [(9, u, "2026-11-02T12:00:00Z", "species", 99) for u in USERS], columns=_idents().columns
+    )
+    idents = pd.concat([_idents(), on_nine], ignore_index=True)
+    moved = confirmatory.confirmatory(idents, SERVED, pool=pool, **_pool_kw())
+    # Six more IDs on the control's unserved record: the served-only p cannot see them.
+    assert moved["p"].equals(same["p"])
+    row = moved["arm"].eq("similarity") & moved["role"].eq("primary")
+    assert moved.loc[row, "p_pool"].item() > same.loc[row, "p_pool"].item()
+
+
+def test_a_served_record_missing_from_the_pool_or_on_another_list_stops():
+    with pytest.raises(ValueError, match="1 served ids missing from pool"):
+        confirmatory.confirmatory(_idents(), SERVED, pool=SERVED.iloc[1:], **_pool_kw())
+    other = SERVED.assign(arm=SERVED["arm"].where(SERVED["id"] != 3, "novelty"))
+    with pytest.raises(ValueError, match="on another list"):
+        confirmatory.confirmatory(_idents(), SERVED, pool=other, **_pool_kw())

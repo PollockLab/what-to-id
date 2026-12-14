@@ -58,6 +58,7 @@ COLUMNS = (
     "ratio_hi",
     "ratio_exposure",
     "p",
+    "p_pool",
     "p_signflip",
     "p_sign",
     "p_holm",
@@ -178,8 +179,16 @@ def confirmatory(
     reps: int = 10000,
     seed: int = 0,
     obs: pd.DataFrame | None = None,
+    pool: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Each tested list against ``control`` on its pinned outcome, Holm over H1 and H2.
+
+    ``pool`` (id, arm, cell_score for every pool record on the design's lists, served or not)
+    adds ``p_pool``: the same redraw over the whole pool, each record's identifications counted
+    whether or not it was served. ``p`` redraws only the served records, and under a binding cap
+    those are the top of each list's own order, so their lists are not exchangeable; the pool's
+    are, so ``p_pool`` is exact with or without the cap. It is NaN without ``pool``. ``idents``
+    must then hold the participants' identifications on unserved pool records too.
 
     ``obs`` (the read-back, with ``reviewed_by``) adds ``ratio_exposure``, the ratio per reviewed
     record; it is secondary, outside the Holm family, and NaN without ``obs``.
@@ -191,6 +200,12 @@ def confirmatory(
     if users is None or len(users) == 0:
         raise ValueError("confirmatory counts participants only; users must not be empty")
     served = served_arms(served)
+    if pool is not None:
+        pool = served_arms(pool)
+        on_pool = served["id"].map(pool.set_index("id")["arm"])
+        wrong = served.loc[on_pool.ne(served["arm"]), "id"].tolist()
+        if wrong:
+            raise ValueError(f"{len(wrong)} served ids missing from pool or on another list there")
     arms = sorted(served["arm"].unique())
     if control not in arms:
         raise ValueError(f"control arm {control!r} not in {arms}")
@@ -225,21 +240,30 @@ def confirmatory(
         if obs is not None:
             expo = exposure(obs, served, users=users)
             res["ratio_exposure"] = [exposure_ratio(counts, expo, a, control) for a in res["arm"]]
-        totals = record_totals(idents, served, weight=w, **kw)
-        record = [
-            record_shuffle_p(
-                totals,
-                served,
-                arm=arm,
-                control=control,
-                arms=design,
-                reps=reps,
-                seed=seed,
-                alternative=alternative(arm, weight),
-            )
-            for arm in res["arm"]
-        ]
-        results[weight] = res.rename(columns={"p": "p_signflip"}).assign(p=record)
+
+        def record_p(frame: pd.DataFrame, w=w, weight=weight, res=res) -> list[float]:
+            totals = record_totals(idents, frame, weight=w, **kw)
+            return [
+                record_shuffle_p(
+                    totals,
+                    frame,
+                    arm=arm,
+                    control=control,
+                    arms=design,
+                    reps=reps,
+                    seed=seed,
+                    alternative=alternative(arm, weight),
+                )
+                for arm in res["arm"]
+            ]
+
+        pool_p = np.nan
+        if pool is not None:
+            # A record nobody identified adds 0 under every redraw, so only the others are drawn.
+            ided = record_totals(idents, pool, weight=None, **kw)
+            pool_p = record_p(pool[pool["id"].isin(ided.index[ided > 0])])
+        res = res.rename(columns={"p": "p_signflip"})
+        results[weight] = res.assign(p=record_p(served), p_pool=pool_p)
     return family(results)
 
 
