@@ -49,6 +49,9 @@ split no longer matches the design.
 The CLI cannot check this: a batches frame or a served log holds only the served records, not
 the pool, and not the cap. Check the build record (every list and taxon group has fewer batches
 than ``max_batches``, or no cap) before reading it.
+With ``--pool-arms`` (the file ``what_to_id.pool_arms`` builds: list and map score of every pool
+record participants identified, not the ``--pool`` file of the at-risk rows) the confirmatory
+table adds ``p_pool``, the same test redrawn over the whole pool, which stays exact under the cap.
 """
 
 from __future__ import annotations
