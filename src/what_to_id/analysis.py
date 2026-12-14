@@ -95,7 +95,9 @@ PRIMARY_NOTE = (
     "the same ratio per served record the participant reviewed, over participants with reviews on "
     "both lists; secondary. "
     "Valid only if every record in a list is served (no "
-    "cap on batches binds); the served files cannot show this, so check the build record."
+    "cap on batches binds); the served files cannot show this, so check the build record. "
+    "p_pool (with --pool-arms): the same test redrawn over the whole pool, served or not; exact "
+    "with or without the cap."
 )
 
 
@@ -499,6 +501,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--pool", type=Path, help="pool parquet (id, taxon_id); adds the at-risk rows")
     ap.add_argument("--taxon-status", type=Path, help="state/taxon_status.parquet, with --pool")
     ap.add_argument("--obs", type=Path, help="read-back obs parquet; adds the exposure check")
+    ap.add_argument(
+        "--pool-arms",
+        type=Path,
+        nargs="+",
+        help="parquet files (id, arm, cell_score) of every pool record, served or not; adds "
+        "p_pool. --idents must then cover the participants' IDs on unserved pool records",
+    )
     ap.add_argument("--reps", type=int, default=10000)
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args(argv)
@@ -528,8 +537,20 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             # The record-level p is already the primary p here, so no p_record column.
             obs = pd.read_parquet(a.obs, engine="pyarrow") if a.obs else None
+            pool_arms = None
+            if a.pool_arms:
+                pool_arms = pd.concat(
+                    [pd.read_parquet(p, engine="pyarrow") for p in a.pool_arms], ignore_index=True
+                )
             res = confirmatory(
-                idents, served, control=a.control, reps=a.reps, seed=a.seed, obs=obs, **kw
+                idents,
+                served,
+                control=a.control,
+                reps=a.reps,
+                seed=a.seed,
+                obs=obs,
+                pool=pool_arms,
+                **kw,
             )
             if a.pool:
                 flags = at_risk_flags(pd.read_parquet(a.pool), pd.read_parquet(a.taxon_status))
