@@ -12,8 +12,15 @@ private like the key.
         --ids served_log.parquet blitz/identifications.parquet \\
         --arms "$ARMS" --webapp-dir "$WTB_DIR" --out pool_arms.parquet
 
-The file holds the served records too (they are in the served log), so a read-back with
-``what_to_id.readback --assign pool_arms.parquet`` gives the one idents file the analysis needs.
+The file holds the served records too (they are in the served log), so one read-back gives the
+idents file the analysis needs (``--pool`` is any one daily pool file; ``--out`` is required):
+
+    python -m what_to_id.readback --pool state/days/pool-DAY.parquet \\
+        --assign pool_arms.parquet --out readback.parquet
+
+Use only the ``_idents`` and ``_obs`` files of that run. Its printed table and ``readback.parquet``
+count every record of this file under ``n_served``, served or not. Then pass this file to
+``what_to_id.analysis --pool-arms``, with the served log still in ``--served``.
 """
 
 from __future__ import annotations
