@@ -54,6 +54,10 @@ def test_sign_flip_exact_and_monte_carlo():
     assert analysis.sign_flip_p([]) == 1.0
     assert analysis.sign_flip_p([1, 1, 1]) == pytest.approx(0.25)
     assert analysis.sign_flip_p([1, -1]) == 1.0
+    assert analysis.sign_flip_p([1, 1, 1], alternative="greater") == pytest.approx(0.125)
+    assert analysis.sign_flip_p([-1, -1, -1], alternative="greater") == 1.0
+    with pytest.raises(ValueError, match="alternative"):
+        analysis.sign_flip_p([1], alternative="less")
     big = np.full(40, 3.0)
     p = analysis.sign_flip_p(big, reps=2000, seed=1)
     assert p == pytest.approx(1 / 2001)

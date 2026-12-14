@@ -13,9 +13,9 @@ def test_p2_rounds_exact_thousandths_half_up():
 
 
 def test_power_at_gives_one_value_or_a_range_when_the_seeds_round_apart():
-    assert power_at(WEIGHTED, 1.0, 10) == "0.80 to 0.81"
-    assert power_at(WEIGHTED, 0.6, 20) == "0.31 to 0.38"
-    assert power_at(PLAIN, 0.2, 40) == "0.99"
+    assert power_at(WEIGHTED, 1.0, 10) == "0.94 to 0.95"
+    assert power_at(WEIGHTED, 0.6, 20) == "0.52 to 0.58"
+    assert power_at(PLAIN, 0.2, 40) == "1.00"
     with pytest.raises(ValueError):
         power_at(PLAIN, 0.2, 11)
 
