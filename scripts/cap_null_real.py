@@ -7,7 +7,8 @@ The lists are drawn after the IDs were made, so no list had any effect: a true n
 compared: newest first (A) and map score first (C). Groups under 240,000 records are skipped.
 
 Usage: PYTHONPATH=src python scripts/cap_null_real.py EARLIER.parquet LATER.parquet [runs] [seed]
-Prints the share of runs with p <= 0.05, one-sided each way.
+Prints the share of runs with p <= 0.05, one-sided each way, then how far the two rules of
+pool_adjust_sim.py cut the noise of the pool-wide plain count on these records.
 """
 
 import sys
@@ -18,6 +19,7 @@ import pandas as pd
 from what_to_id.cells import score_records
 
 CAP, REPS, ALPHA, HEAD = 2400, 299, 0.05, 30_000
+BINS = 20
 
 
 def events(earlier, later):
@@ -61,6 +63,25 @@ def group_rates(g, runs, rng):
     return rej / runs, float(np.mean(on_a))
 
 
+def noise_ratios(g):
+    """Null sd of the pool-wide plain count under each rule, over the sd with every record.
+
+    Each record's sign is a fair coin under the redraw, so the null variance is the sum of squares.
+    reach: top 5 * CAP of either order (4 lists, so a list's first CAP sit in about the top
+    4 * CAP).
+    adjust: the count minus its mean in a BINS by BINS grid of age rank and score rank.
+    """
+    n, y = len(g), g.ev.to_numpy()
+    arank = np.argsort(np.argsort(-g.t.to_numpy(), kind="stable"))
+    srank = np.argsort(np.argsort(-g.score.to_numpy(), kind="stable"))
+    reach = (arank < 5 * CAP) | (srank < 5 * CAP)
+    cell = (arank * BINS // n) * BINS + srank * BINS // n
+    size = np.maximum(np.bincount(cell, minlength=BINS * BINS), 1)
+    adj = y - (np.bincount(cell, y, BINS * BINS) / size)[cell]
+    base = (y**2).sum()
+    return reach.sum(), np.sqrt((y[reach] ** 2).sum() / base), np.sqrt((adj**2).sum() / base)
+
+
 if __name__ == "__main__":
     runs = int(sys.argv[3]) if len(sys.argv) > 3 else 300
     seed = int(sys.argv[4]) if len(sys.argv) > 4 else 0
@@ -77,3 +98,8 @@ if __name__ == "__main__":
                 f"   pool: C ahead {r[k, 2]:.3f}, A ahead {r[k, 3]:.3f}",
                 flush=True,
             )
+        n_reach, sd_reach, sd_adjust = noise_ratios(g)
+        print(
+            f"  noise sd over every record: reach ({n_reach} records) {sd_reach:.2f},"
+            f" adjust {sd_adjust:.2f}"
+        )
