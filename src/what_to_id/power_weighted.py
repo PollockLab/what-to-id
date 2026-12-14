@@ -31,9 +31,12 @@ Participants: a group drawn in proportion to ``group_counts``; effort and skill 
 start batch, whole batches in turn, records within a batch in random order (Identify shows a
 batch newest first, not in list order). Each reviewed record is identified with probability
 skill on the control and skill * id_factor on the data-poor list, capped at 1. The test is
-analysis.sign_flip_p on per-participant differences at Holm's first-step level,
-alpha / (n_arms - 1). A p below that level is always rejected by Holm, so this is a lower bound
-on Holm-adjusted power over the n_arms - 1 comparisons.
+analysis.sign_flip_p, one-sided with the data-poor list ahead, on per-participant differences at
+Holm's first-step level over the two confirmatory comparisons, alpha / 2
+(confirmatory.HOLM_FAMILY). A p below that level is always rejected by Holm, so this is a lower
+bound on Holm-adjusted power. It stands in for the pinned test, which re-randomises records
+(analysis.record_shuffle_p) and which this model cannot run, because it simulates counts and not
+records.
 """
 
 from __future__ import annotations
@@ -50,6 +53,7 @@ import pandas as pd
 
 from what_to_id.analysis import sign_flip_p
 from what_to_id.arms import GapFirst, Recency
+from what_to_id.confirmatory import HOLM_FAMILY
 from what_to_id.power import (
     BC_GROUP_COUNTS,
     BC_GROUPS,
@@ -198,7 +202,7 @@ def weighted_power(
     alpha: float = 0.05,
     flips: int = 1000,
 ) -> dict:
-    """Share of replicates where the data-poor list is ahead (or behind) at Holm's first step."""
+    """Share of replicates where the data-poor list is ahead at Holm's first step, one-sided."""
     if reps < 1 or flips < 1:
         raise ValueError("reps and flips must be >= 1")
     if not 0 < alpha < 1:
@@ -208,10 +212,10 @@ def weighted_power(
     base = sc.base()
     counts = np.asarray(sc.group_counts, dtype=np.float64)
     shares = counts / counts.sum()
-    level = alpha / (sc.n_arms - 1)
+    level = alpha / len(HOLM_FAMILY)
     rng = np.random.default_rng(seed)
     n = sc.n_identifiers
-    ahead = behind = 0
+    ahead = 0
     met = np.zeros((2, 2))  # rows: control, data-poor; columns: score sum, records reviewed
     totals = np.zeros(2)
     for _ in range(reps):
@@ -229,15 +233,12 @@ def weighted_power(
                 met[arm] += (seen.sum(), seen.size)
         diff = total[:, 1] - total[:, 0]
         totals += total.sum(axis=0)
-        p = sign_flip_p(diff, reps=flips, seed=int(rng.integers(2**32)))
-        if p < level:
-            ahead += diff.sum() > 0
-            behind += diff.sum() < 0
+        p = sign_flip_p(diff, reps=flips, seed=int(rng.integers(2**32)), alternative="greater")
+        ahead += p < level
     per = totals / (reps * n)
     return {
         "scenario": {k: v for k, v in asdict(sc).items() if k != "depths"},
         "power": ahead / reps,
-        "behind": behind / reps,
         "level": level,
         "score_met_control": float(met[0, 0] / max(met[0, 1], 1.0)),
         "score_met_data_poor": float(met[1, 0] / max(met[1, 1], 1.0)),
@@ -280,10 +281,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     idents = [int(x) for x in _floats(a.identifiers)]
     rows = []
     print(
-        "| exposure | ID-rate factor | participants | power (ahead) | power (behind) | "
+        "| exposure | ID-rate factor | participants | power (ahead) | "
         "score met, control | score met, data-poor |"
     )
-    print("|---|---|---|---|---|---|---|")
+    print("|---|---|---|---|---|---|")
     for exposure in (e.strip() for e in a.exposures.split(",") if e.strip()):
         for factor in _floats(a.factors):
             for n in idents:
@@ -293,7 +294,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 r = weighted_power(sc, pool, reps=a.reps, seed=a.seed)
                 rows.append({"outcome": "weighted", **r})
                 print(
-                    f"| {exposure} | {factor:.2f} | {n} | {r['power']:.2f} | {r['behind']:.2f} | "
+                    f"| {exposure} | {factor:.2f} | {n} | {r['power']:.2f} | "
                     f"{r['score_met_control']:.3f} | {r['score_met_data_poor']:.3f} |"
                 )
     print("\n| plain-count lift (planning value) | participants | power |")
@@ -301,7 +302,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     for lift in _floats(a.lifts):
         for n in idents:
             sc = Scenario(n, lift, "rotation", dealing="random-start", depths=depths)
-            pw = identifier_power(sc, reps=a.reps, seed=a.seed)
+            pw = identifier_power(
+                sc,
+                reps=a.reps,
+                seed=a.seed,
+                level=0.05 / len(HOLM_FAMILY),
+                alternative="greater",
+            )
             rows.append({"outcome": "plain", "lift": lift, "n_identifiers": n, "power": pw})
             print(f"| {lift:.2f} | {n} | {pw:.2f} |")
     if a.out:

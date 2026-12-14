@@ -40,8 +40,8 @@ def test_zero_effect_rejects_near_alpha(exposure):
     # Equal scores and ID rates: both lists are the same, so rejections are false positives.
     sc = WeightedScenario(15, 1.0, exposure, n_arms=2, **SMALL)
     r = weighted_power(sc, FLAT, reps=400, seed=1, alpha=0.2, flips=500)
-    assert r["level"] == 0.2
-    assert 0.12 <= r["power"] + r["behind"] <= 0.28
+    assert r["level"] == 0.1  # alpha / 2, Holm over the two confirmatory comparisons
+    assert 0.05 <= r["power"] <= 0.15
 
 
 def test_larger_id_factor_gives_more_power():
@@ -69,7 +69,7 @@ def test_a_binding_cap_gives_the_data_poor_list_higher_scores():
     )
     assert abs(prev["score_met_data_poor"] - prev["score_met_control"]) < 0.1
     assert blitz["score_met_data_poor"] > 0.85 > 0.6 > blitz["score_met_control"]
-    assert blitz["power"] > 0.9 > prev["power"] + prev["behind"]
+    assert blitz["power"] > 0.9 > prev["power"]
 
 
 def test_worked_starts_at_a_batch_and_wraps():

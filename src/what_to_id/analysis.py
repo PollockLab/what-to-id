@@ -266,21 +266,36 @@ def exposure_summary(expo: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def sign_flip_p(diff: Sequence[float], *, reps: int = 10000, seed: int = 0) -> float:
-    """Two-sided p of the summed paired differences; exact up to EXACT_MAX non-zero pairs."""
+def sign_flip_p(
+    diff: Sequence[float], *, reps: int = 10000, seed: int = 0, alternative: str = "two-sided"
+) -> float:
+    """p of the summed paired differences; exact up to EXACT_MAX non-zero pairs.
+
+    ``alternative`` "two-sided" counts sign flips whose absolute sum reaches the observed one;
+    "greater" counts flips whose sum reaches the observed signed sum, the one-sided test that the
+    differences lean positive.
+    """
+    if alternative not in ALTERNATIVES:
+        raise ValueError(f"alternative must be one of {ALTERNATIVES}, got {alternative!r}")
     d = np.asarray(diff, dtype=np.float64)
     d = d[d != 0]
     if d.size == 0:
         return 1.0
-    obs = abs(d.sum())
+    two_sided = alternative == "two-sided"
+    obs = abs(d.sum()) if two_sided else d.sum()
+
+    def stat(signs):
+        s = signs @ d
+        return np.abs(s) if two_sided else s
+
     if d.size <= EXACT_MAX:
         signs = np.array(list(product((-1.0, 1.0), repeat=d.size)))
-        return float((np.abs(signs @ d) >= obs - 1e-9).mean())
+        return float((stat(signs) >= obs - 1e-9).mean())
     if reps < 1:
         raise ValueError("reps must be >= 1")
     rng = np.random.default_rng(seed)
     signs = rng.choice((-1.0, 1.0), size=(reps, d.size))
-    return float((1 + (np.abs(signs @ d) >= obs - 1e-9).sum()) / (reps + 1))
+    return float((1 + (stat(signs) >= obs - 1e-9).sum()) / (reps + 1))
 
 
 def record_totals(
