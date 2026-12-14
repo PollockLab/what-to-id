@@ -107,6 +107,12 @@ python -c "import json; from what_to_id.manifest import blind_labels_keyed as b,
 python -m what_to_id.readback --pool state/pool.parquet --assign state/served.parquet --label-map labels.json --out out/outcomes.parquet
 python -m what_to_id.participants --project ID_OR_SLUG --out participants.txt      # or --logins signups.txt
 python -m what_to_id.analysis --idents out/outcomes_idents.parquet --served state/served.parquet --label-map labels.json --control recency --start <blitz-start> --cutoff <read-back-cutoff> --users participants.txt --placebo-start <placebo-start> --obs out/outcomes_obs.parquet
+
+# 6. Pool-wide test (p_pool): keep every state/days/pool-*.parquet and the key until this has run
+#    blitz/identifications.parquet is the participants' identifications from what_to_id.blitz_ids; --arms as in the daily build
+python -m what_to_id.pool_arms --pools state/days/pool-*.parquet --ids state/served.parquet blitz/identifications.parquet --arms recency,gap_first,similarity,novelty --webapp-dir "$WTB_DIR" --out out/pool_arms.parquet
+python -m what_to_id.readback --pool state/days/pool-YYYY-MM-DD.parquet --assign out/pool_arms.parquet --out out/pool.parquet   # use only its _idents and _obs files
+python -m what_to_id.analysis --idents out/pool_idents.parquet --served state/served.parquet --pool-arms out/pool_arms.parquet --label-map labels.json --control recency --start <blitz-start> --cutoff <read-back-cutoff> --users participants.txt --obs out/pool_obs.parquet
 ```
 
 The analysis holds each list to its pinned count, one-sided with Holm over `gap_first` and `similarity`, `novelty` exploratory, with a sign test beside each. Embedding preparation, bundle releases, replay guarantees and publishing are in [docs/operations.md](docs/operations.md).
