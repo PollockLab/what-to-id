@@ -6,8 +6,9 @@ map score. Each list serves the top CAP of its own order. Tests, all one-sided "
   pool   : labels flipped over the whole pool, statistic sums every pool record (intent to treat)
   rebuild: labels flipped over the whole pool, served sets rebuilt, statistic sums served only
 
-Usage: python scripts/cap_size_sim.py [runs per row] [scenario index]. Prints the share of runs
-with p <= 0.05. The planning values (pool size, ID volumes, score and recency shapes) have no
+Usage: python scripts/cap_size_sim.py [runs per row] [scenario index | share]. Prints the share
+of runs with p <= 0.05. "share" sweeps the background IDs under the lift 1.2 row, plain count.
+The planning values (pool size, ID volumes, score and recency shapes) have no
 source; the table shows how the tests behave, not what the blitz will give.
 """
 
@@ -65,6 +66,15 @@ if __name__ == "__main__":
     sims = int(sys.argv[1]) if len(sys.argv) > 1 else SIMS
     print(f"N={N} cap={CAP} reps={REPS} sims={sims} alpha={ALPHA} one-sided, C ahead of A")
     print(f"{'scenario':40s} {'count':8s} served  pool  rebuild")
+    if sys.argv[2:] == ["share"]:
+        page = CAP * 0.25 * (1 + 1.2)  # expected IDs made through the page
+        for bg in (0, 30, 100, 300, 1000, 3000):
+            rng = np.random.default_rng(0)
+            ps = np.array([one(rng, (bg, True, 0.25, 1.2), False) for _ in range(sims)])
+            r = (ps <= ALPHA).mean(0)
+            name = f"lift 1.2, off-page share {bg / (bg + page):.2f}"
+            print(f"{name:40s} {'plain':8s} {r[0]:.3f}  {r[1]:.3f}  {r[2]:.3f}", flush=True)
+        sys.exit()
     pick = slice(int(sys.argv[2]), int(sys.argv[2]) + 1) if len(sys.argv) > 2 else slice(None)
     for name, scen in list(SCEN.items())[pick]:
         for weighted in (False, True):
