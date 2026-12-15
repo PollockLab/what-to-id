@@ -1,0 +1,89 @@
+# The Food web study: what changed in December 2026 and why
+
+## Why it changed
+
+The Food web study asks annotators about photos of BC predators: is the predator there, is it
+eating, and what is it eating. Until now it showed 3,195 photos that a vision model flagged as
+possibly showing a meal. Those answers are useful on their own, but they cannot evaluate the
+photo-search method they were meant to help evaluate (Ekim et al., "Guided Search for
+Photographic Evidence of Predicted Species Interactions", in preparation). That paper is graded
+on a fixed, frozen set of photos, and the 3,195 overlapped it very little: 12 of its 1,093
+search photos, 253 of its 3,712 census photos and none of its 2,516 random-sample photos.
+
+So the study now shows the paper's own set, and each answer records what the paper needs to
+use it. Every answer an annotator gives now counts toward the paper.
+
+## What the annotator sees
+
+- **The photos.** 7,254 photos of 15 BC predators, one at a time, in a fixed predator order:
+  American Kestrel, Northern Pygmy-Owl, Coyote, Merlin, Common Garter Snake, Sharp-shinned Hawk,
+  Short-eared Owl, Barred Owl, Common Raven, Peregrine Falcon, Red-tailed Hawk, Red Fox, Great
+  Horned Owl, Black-billed Magpie, Northwestern Garter Snake. One predator is finished before the
+  next starts, so stopping early still leaves whole predators. Within a predator the order is
+  scrambled per annotator.
+- **The card is blind.** It names the predator, never which part of the set the photo came from,
+  which prey the search was looking for, or its weight. A photo is judged on its own, so the card
+  shows only that one photo (no flipping through the observation's other photos).
+- **Six answers.** Predator not here, Not eating, Cannot tell, Eating (then name the prey), Eggs,
+  Carrion. Eggs and Carrion are back: the paper's answers include them, and many of these
+  predators scavenge (ravens, magpies, coyotes, foxes), so without Carrion an animal eating
+  roadkill would be counted as predation.
+- **The shared set.** The 50 photos every annotator answers first, to measure agreement between
+  annotators, now come from the first predator, so they also count toward finishing it.
+
+## Where the photos come from
+
+The file `src/what_to_id/foodweb_bc15_manifest.csv` is the frozen set (`pools_fifteen_v7`,
+version in its `manifest_version` column). One row per photo, and for search photos one row per
+(photo, pair). It has three parts:
+
+| part | what it is | photos | weight |
+|---|---|---|---|
+| draw | the top ten photos the search returned for each predator's first ten predicted prey | 1,093 (1,500 rows) | 1 |
+| census | every photo of the predator in BC that a screening model scored above its cut | 3,712 | 1 |
+| sample | a random sample of the photos below that cut | 2,516 | the inverse of its chance of being sampled |
+
+The census and the weighted sample together give an unbiased count of how many photos of each
+predator show it eating, which is the denominator the search is measured against. The draw part
+measures what the search finds. All 7,254 photos are in the October 2024 search index and all
+have an open licence.
+
+`python -m what_to_id.foodweb_study` turns the manifest into `foodweb-study.json`, keyed by
+photo id. `foodweb_obs --ids` on the same CSV fetches the observations' details (taxon, date,
+place) from iNaturalist. The page builds one card per photo from the two.
+
+## What each answer records
+
+The Sheet row keeps everything it kept before, plus:
+
+| column | meaning |
+|---|---|
+| observation_id | the iNaturalist observation (as before) |
+| photo_id | the exact photo judged (an observation can have up to 20 photos) |
+| photo_position | where that photo sits in the observation |
+| slice | which part of the set: census, sample, draw, or a combination such as sample+draw |
+| weight | the sampling weight for the census and sample (1 for search photos) |
+| pairs | for search photos, the predicted prey and which draw and rank returned the photo |
+| in_index | 1 if the photo is in the search index |
+| manifest | the frozen set's version |
+
+With these, "wrong prey" (the annotator names a prey other than the one the search was asking
+about) and "nothing relevant found" (all ten photos of a draw are not eating) follow from the
+answers, so they need no extra buttons.
+
+## Still to do
+
+1. **The Sheet must keep the new columns.** The page sends them, but the Apps Script behind the
+   Sheet (`foodweb-sheet.gs`, not in this repository) decides which columns it writes. Its owner
+   needs to add the eight columns above.
+2. **The shared queue should be keyed by photo.** The script's "done" list holds observation ids.
+   Cards are now photos, so a photo another annotator already answered is not yet skipped for the
+   next annotator. Keying "done" and "more" on `photo_id` fixes this.
+3. **Four photos are missing.** Five draw rows name their observation by UUID, not number, and
+   cannot be fetched by id; their four photos are skipped until the manifest gives the numeric id.
+4. **Browser tests.** Several tests still check the earlier page (see the pull request).
+
+## Older study
+
+The 3,195 vision-model photos (`foodweb_vlm_bc.csv`, `foodweb-vlm.json`) are no longer shown. The
+files stay in the repository so earlier answers on them can still be read.
