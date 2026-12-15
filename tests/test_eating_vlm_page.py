@@ -24,6 +24,25 @@ def test_the_page_works_without_the_model_file(browser, tmp_path):
     assert page.errors == []
 
 
+def test_a_model_file_that_fails_to_load_leaves_the_field_and_text_cards_laid_out(
+    browser, tmp_path
+):
+    url = next(build_site(tmp_path, vlm=False))
+    page = browser.new_page()
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.route("**/foodweb-vlm.json", lambda r: r.fulfill(status=404))
+    page.add_init_script(foodweb_page.ALL_SOURCES)
+    page.goto(url + HASH)
+    page.wait_for_function("window.__food && window.__text")
+    assert "study" not in page.evaluate("document.body.className")
+    assert page.locator("#cards li").count() == 10
+    assert page.locator("#classes").evaluate("e => !!e.closest('.st1')")  # not moved to the list
+    assert page.locator(".st2").evaluate("e => e.parentElement.className") == "flow"
+    assert page.locator("#export").is_visible()  # by the photos, not in the hidden network panel
+    assert page.errors == []
+
+
 def test_pairs_the_field_already_names_come_after_the_model_studys_open_cards(
     browser, tmp_path, monkeypatch
 ):

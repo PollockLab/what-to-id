@@ -233,11 +233,12 @@ $('whole').onclick=$('backall').onclick=function(){go({});};
 var wide=matchMedia('(min-width:700px)');
 [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;f.addEventListener('toggle',function(){if(wide.matches&&!f.open&&!document.body.classList.contains('study'))f.open=true;});});
 // with the model's file the page is one labelling list: the class filter and an optional pick in the web sit above the photos
-function study(){var on=HAS;$('draw').parentNode.append($('export'));document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
+function study(){var on=HAS;document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
   document.body.classList.toggle('study',on);$('qf').open=true;
-  if(on){var st=document.querySelector('.st2'),f=st.querySelector('.fold');$('cand').before($('classes'),$('groups'),st,$('picked'));f.open=false;
-    $('s2').replaceChildren('Pick a predator or prey instead');$('s2sum').textContent='optional: label only the photos of one predator, one prey or one pair';}
-  else [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;});}
+  if(!on)[].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;});}
+// the move into the labelling list waits for the model's file: a failed fetch leaves the page as it was
+function arrange(){var st=document.querySelector('.st2'),f=st.querySelector('.fold');$('cand').before($('classes'),$('groups'),st,$('picked'));f.open=false;
+  $('s2').replaceChildren('Pick a predator or prey instead');$('s2sum').textContent='optional: label only the photos of one predator, one prey or one pair';}
 linked();study();ticked($('classes'),L.cls());ticked($('sources'),L.src());
 // the 1.4 MB food-word file loads after the first paint; the evidence stage fills in when it lands
 Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true),C.study?get(C.study,true):null]).then(function(d){
@@ -247,7 +248,7 @@ Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true),C.study?get(C.study,true)
   var tr=$('try');TRY.forEach(function(x){var h={};Object.keys(x[2]).forEach(function(k){h[k]=k==='q'?x[2][k]:E.find(x[2][k],ALL);});
     if(Object.keys(h).some(function(k){return !h[k];}))return;
     var b=el('button','chip');b.type='button';b.onclick=function(){go(h);};b.append(el('span',null,x[0]),el('em',null,x[1]));tr.append(b);$('tryw').hidden=false;});
-  study();
+  study();$('draw').parentNode.append($('export'));if(HAS)arrange();  // the export button sits by the photos, where the confirmed network's panel is hidden
   paint();window.__food=true;
   Promise.all([get(C.text,true),L.go()]).then(function(v){var t=v[0];FLOW.classList.remove('wait');if(t){E.init(d[0],d[1],t);M=E.M();ALL=E.all();L.reload();$('src').textContent=E.how(d[1],t);}
     paint();window.__text=true;});
