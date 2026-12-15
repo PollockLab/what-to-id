@@ -223,7 +223,7 @@ function again(){var h=resolve(hash());matrix(h);network(h);fold();}
 window.addEventListener('hashchange',paint);
 function get(u,soft){if(!u)return Promise.resolve(null);return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' '+r.status);return r.json();}).catch(function(e){if(soft)return null;throw e;});}
 // what needs no data is laid out before the data lands, so the page does not jump when it does: the rows of buttons, the folds, the study's layout
-var HAS=!!C.vlm,FLOW=document.querySelector('.flow');FLOW.inert=true;FLOW.classList.add('wait');  // nothing answers a click before the data; wait holds room for what the data fills
+var HAS=!!(C.vlm||C.study),FLOW=document.querySelector('.flow');FLOW.inert=true;FLOW.classList.add('wait');  // nothing answers a click before the data; wait holds room for what the data fills
 if(C.page){$('kind').hidden=false;seg($('kind'),[['food-web.html','Predation','Predation: who eats whom'],['pollination.html','Pollination','Pollination: who visits flowers of what']],function(u){location.href=u;},function(u){return u;});ticked($('kind'),C.page);}
 seg($('modes'),MODES,function(q){go(q?{q:q}:{});},function(q){return '#'+here(q?{q:q}:{},sc(L.src(),L.cls(),true));});
 // the predator's class limits the cards; ticked() on the click too, as the hash does not change
@@ -240,9 +240,9 @@ function study(){var on=HAS;$('draw').parentNode.append($('export'));document.bo
   else [].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;});}
 linked();study();ticked($('classes'),L.cls());ticked($('sources'),L.src());
 // the 1.4 MB food-word file loads after the first paint; the evidence stage fills in when it lands
-Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true)]).then(function(d){
-  E.init(d[0],d[1],null);M=E.M();ALL=E.all();L.hints(d[2]);L.init(E,again);$('exportnet').onclick=exportNet;$('src').textContent=E.how(d[1],null);
-  HAS=!!d[2];$('sources').hidden=true;FLOW.inert=false;  // the guess gives way to what loaded
+Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true),C.study?get(C.study,true):null]).then(function(d){
+  E.init(d[0],d[1],null);M=E.M();ALL=E.all();L.hints(d[2]);L.photos(d[3]);L.init(E,again);$('exportnet').onclick=exportNet;$('src').textContent=E.how(d[1],null);
+  HAS=!!(d[2]||d[3]);$('sources').hidden=true;FLOW.inert=false;  // the guess gives way to what loaded
   var fl=E.fields(d[1]),ft=$('flds');if(ft)ft.hidden=!fl.length;if(ft)ft.tBodies[0].replaceChildren.apply(ft.tBodies[0],fl.map(function(f){var tr=el('tr');tr.append(el('td',null,f[0]),el('td',null,E.ro(f[0])),el('td','num',f[1].toLocaleString('en-CA')));return tr;}));
   var tr=$('try');TRY.forEach(function(x){var h={};Object.keys(x[2]).forEach(function(k){h[k]=k==='q'?x[2][k]:E.find(x[2][k],ALL);});
     if(Object.keys(h).some(function(k){return !h[k];}))return;

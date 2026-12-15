@@ -209,7 +209,9 @@ def fetch_ids(ids: list[int], pause: float = 1.0) -> list[dict]:
 def read_ids(path: str) -> list[int]:
     """The obs_id column of a CSV, in order, without repeats."""
     with open(path, newline="") as f:
-        return list(dict.fromkeys(int(r["obs_id"]) for r in csv.DictReader(f)))
+        # an id that is not a number (a UUID in the study manifest) cannot be fetched by id: skipped
+        rows = csv.DictReader(f)
+        return list(dict.fromkeys(int(r["obs_id"]) for r in rows if r["obs_id"].strip().isdigit()))
 
 
 # "caught" and "prey" name the victim as often (caught in a web, Song Sparrow prey): the page keeps

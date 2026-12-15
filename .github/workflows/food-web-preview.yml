@@ -37,6 +37,18 @@ jobs:
           for f in foodweb-obs.json metaweb.json foodweb-text.json foodweb-vlm.json pollination-obs.json pollination-metaweb.json; do
             curl -fsSL --retry 3 "https://id.openbiodiversity.ca/$f" -o "out/preview/$f"
           done
+          # the study's photo list, and its observations fetched by id into the live observation file
+          python -m what_to_id.foodweb_study --out out/preview/foodweb-study.json
+          python - <<'PY'
+          import json
+          from what_to_id import foodweb_obs as fo
+          p = "out/preview/foodweb-obs.json"
+          d = json.load(open(p))
+          d["obs"] = [o for o in d["obs"] if o.get("k") != "model"]
+          d["obs"] += fo.fetch_ids(fo.read_ids("src/what_to_id/foodweb_bc15_manifest.csv"), pause=1.0)
+          json.dump(d, open(p, "w"), separators=(",", ":"))
+          print(sum(o.get("k") == "model" for o in d["obs"]), "study observations fetched")
+          PY
           PYTHONPATH=src python -c "from what_to_id import page_eating; print(page_eating.build('out/preview'))"
           rm out/preview/eating.html
           printf '<meta http-equiv="refresh" content="0;url=food-web.html">\n' > out/preview/index.html

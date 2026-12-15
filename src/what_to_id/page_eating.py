@@ -20,6 +20,9 @@ OLD_NAME = "eating.html"
 OBS_FILE = "foodweb-obs.json"
 TEXT_FILE = "foodweb-text.json"
 VLM_FILE = "foodweb-vlm.json"
+STUDY_FILE = (
+    "foodweb-study.json"  # the study's photo list (foodweb_study); the page uses it when present
+)
 METAWEB_FILE = "metaweb.json"
 POLLINATION_NAME = "pollination.html"
 POLLINATION_METAWEB = "pollination-metaweb.json"
@@ -115,7 +118,13 @@ def render(data_url: str = "", kind: str = "predation", toggle: bool = False) ->
     """The page; a `data_url` (the atlas index, as for search.html) adds "Search photos".
     kind "pollination" is the other page; `toggle` adds the link between the two."""
     html = (ASSETS / "food_web.html").read_text()
-    cfg = {"obs": OBS_FILE, "metaweb": METAWEB_FILE, "text": TEXT_FILE, "vlm": VLM_FILE}
+    cfg = {
+        "obs": OBS_FILE,
+        "metaweb": METAWEB_FILE,
+        "text": TEXT_FILE,
+        "vlm": VLM_FILE,
+        "study": STUDY_FILE,
+    }
     search = ""
     if kind == "pollination":
         cfg = {"obs": POLLINATION_OBS, "metaweb": POLLINATION_METAWEB, "words": WORDS}
