@@ -18,8 +18,7 @@ var CLASSES=[['','All classes'],['Mammalia','Mammals'],['Aves','Birds'],['Reptil
   OPTS=[['Not this predator',['no','unsure','unsure']],['Not eating',['yes','yes','no']],['Can’t tell',['unsure','unsure','unsure']],['Eating',['yes','yes','yes']]],
   // a model-study card's blind six options [label, definition, the three checks, saved label, short button text], [P] the predator's name; the button shows the short text, its title the label and definition; only eating prey asks which animal
   STUDY=[['no [P] in the photo','or the animal shown is a different species, or you cannot tell whether it is a [P]',['no','unsure','unsure'],'no_predator','Predator not here'],['[P] is not eating','it is there, but resting, hunting, feeding on plants, or near other animals without contact',['yes','yes','no'],'not_eating','Not eating'],
-    ['cannot tell','[P] is there, but the photo cannot show whether it is eating prey: too far, blurred, cropped or hidden, or the prey is only inferred (a bulge, a bloody mouth)',['unsure','unsure','unsure'],'cannot_tell','Cannot tell'],['[P] is eating prey','holding, carrying, killing or swallowing an animal; then name the prey',['yes','yes','yes'],'eating_prey','Eating'],
-    ['eggs','[P] is eating or handling eggs',['yes','unsure','no'],'eggs','Eggs'],['carrion','[P] is eating a dead animal it did not kill: a carcass, roadkill, scraps',['yes','unsure','no'],'carrion','Carrion']],
+    ['cannot tell','[P] is there, but the photo cannot show whether it is eating prey: too far, blurred, cropped or hidden, or the prey is only inferred (a bulge, a bloody mouth)',['unsure','unsure','unsure'],'cannot_tell','Cannot tell'],['[P] is eating prey','holding, carrying, killing or swallowing an animal, alive or dead, or eating eggs; then name the animal',['yes','yes','yes'],'eating_prey','Eating']],
   // SHEET: the study's Apps Script web app (foodweb-sheet.gs), one row per model-study answer; a GET returns only which photos are done or want another answer
   SHEET='https://script.google.com/macros/s/AKfycbx2YiInLT6cz0ja4k5KZxaq091f-AuaQbODLMmVfV02xA61o2KkvQ-QXP16ekD-OVrPGQ/exec',
   KEY='wtid-loop',SHARED=10,COMMON=50,FOOD=['eating','eats','ate','feeding','prey','caught','predation'],WEAK=['prey','caught'],OBS='https://www.inaturalist.org/observations/',API='https://api.inaturalist.org/v1/',TEN=10,W=(typeof EATING_CONFIG!=='undefined'&&EATING_CONFIG.words)||{},CAND=W.cand||'candidate observation',SHOW=8,$=function(id){return document.getElementById(id);};
@@ -526,7 +525,7 @@ function init(core,onChange){
     var t=e.target;if(e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||!deck.length||Z.c)return;
     var d=e.key==='j'||e.key==='ArrowRight'?1:e.key==='k'||e.key==='ArrowLeft'?-1:0;  // an arrow the option links took is theirs
     if(d&&!e.defaultPrevented){e.preventDefault();focus(Math.max(0,Math.min(deck.length-1,(cur<0?0:cur)+d)));return;}
-    var v=['1','2','3','4','5','6'].indexOf(e.key);if(v>=0&&!e.repeat&&cur>=0&&deck[cur].r.o.k!=='visit'&&(v<4||study(deck[cur]))){e.preventDefault();answer(deck[cur],v);}
+    var v=['1','2','3','4'].indexOf(e.key);if(v>=0&&!e.repeat&&cur>=0&&deck[cur].r.o.k!=='visit'){e.preventDefault();answer(deck[cur],v);}
   });
 }
 // the first draw waits for the queue's state (or its failure) so a done photo is not shown first
