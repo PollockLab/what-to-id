@@ -166,6 +166,18 @@ def sign(page, name="Tess"):
 OPTIONS = ["Not this predator", "Not eating", "Can’t tell", "Eating"]
 
 
+def show(card):
+    """Step to the card: only the current card of the list shows."""
+    cards = "[...document.querySelectorAll('#cards li')]"
+    want = card.evaluate(f"li => {cards}.indexOf(li)")
+    for _ in range(40):
+        here = card.page.evaluate(f"{cards}.findIndex(l => l.classList.contains('cur'))")
+        if here == want:
+            break
+        card.page.click("#nextb" if want > here else "#prev")
+    return card
+
+
 def answer(card, option):
     """Click one of the card's four options (keys 1-4)."""
-    card.locator(".mk button").nth(OPTIONS.index(option)).click()
+    show(card).locator(".mk button").nth(OPTIONS.index(option)).click()

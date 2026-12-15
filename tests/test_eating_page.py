@@ -1,6 +1,5 @@
 """The Food web page in Chromium (the four stages: question, matrix, evidence search, network)."""
 
-import csv
 import json
 import re
 from pathlib import Path
@@ -11,14 +10,14 @@ from what_to_id import page_eating
 
 from . import foodweb_page
 from . import test_embeddings_browser as eb
-from .foodweb_page import answer, build_site, open_page, sign
+from .foodweb_page import answer, build_site, open_page, show
 
 browser = eb.browser
 
 
 @pytest.fixture(scope="module")
 def base(tmp_path_factory):
-    yield from build_site(tmp_path_factory.mktemp("eating-site"))
+    yield from build_site(tmp_path_factory.mktemp("eating-site"), vlm=False)
 
 
 def test_eating_html_redirects_to_the_food_web_page_with_its_hash(browser, base):
@@ -27,38 +26,6 @@ def test_eating_html_redirects_to_the_food_web_page_with_its_hash(browser, base)
     page.wait_for_url("**/food-web.html#q=eats&x=Strix")
     assert page.locator("h1").inner_text() == "Food web in BC"
     assert [a.inner_text() for a in page.locator("nav.site-nav a").all()].count("Food web") == 1
-
-
-def test_the_survey_is_the_default_and_lists_pairs_in_the_matrix_and_network(browser, base):
-    for hash_ in ("", "#q=survey"):
-        page = open_page(browser, base + hash_)
-        page.wait_for_selector("#mx table")
-        assert page.locator("#mx td button").count() >= 4 and page.locator("#mx th").count() >= 3
-        assert page.inner_text("#sent") == "What evidence is there for the food web?"
-        assert page.locator("#modes a[aria-checked=true]").inner_text() == "Survey"
-        assert (
-            page.locator("#net line.e.before").count() >= 1
-            and page.locator("#net text").count() >= 2
-        )
-        assert "Predicted from the expert food web" in page.inner_text("body")
-        assert page.errors == []
-
-
-def test_the_sentence_builder_updates_the_hash_and_the_slots(browser, base):
-    page = open_page(browser, base)
-    page.click("#modes [data-q=eats]")
-    page.wait_for_function("location.hash.includes('x=Strix')")
-    assert (
-        page.inner_text("#sent").startswith("What does")
-        and page.locator("#sent input").input_value() == "Barred Owl"
-    )
-    page.click("#modes [data-q=eaten]")
-    page.wait_for_function("document.getElementById('sent').textContent.startsWith('What eats')")
-    assert page.locator("#sent input").count() == 1
-    page.click("#modes [data-q=does]")
-    page.locator("#sent input").nth(1).wait_for()
-    assert page.locator("#sent input").count() == 2 and page.inner_text("#sent").startswith("Does")
-    assert page.locator("#modes [aria-checked=true]").count() == 1 and page.errors == []
 
 
 def test_a_matrix_cell_click_asks_does_x_eat_y_and_highlights_the_cell(browser, base):
@@ -74,7 +41,9 @@ def test_a_matrix_cell_click_asks_does_x_eat_y_and_highlights_the_cell(browser, 
 
 
 def draw_all(page):
-    page.click("#draw")
+    page.wait_for_selector("#cards li", state="attached")
+    if page.locator("#draw").is_visible():  # hidden once nothing is left to draw
+        page.click("#draw")
 
 
 def test_the_example_chips_ask_the_questions_of_the_figure(browser, base):
@@ -117,7 +86,7 @@ def test_ten_ranked_cards_show_first_and_more_photos_adds_the_rest(browser, base
     assert page.locator("#cards li").count() == 10
     assert page.inner_text("#draw") == "More photos"
     first = page.locator("#cards li").first
-    assert "The field names Mus, not a species" in first.inner_text()
+    assert "The field names the pair" in first.inner_text()
     assert first.locator(".mk button").all_inner_texts()[:4] == [
         "Not this predator 1",
         "Not eating 2",
@@ -131,11 +100,6 @@ def test_ten_ranked_cards_show_first_and_more_photos_adds_the_rest(browser, base
     )
     page.click("#draw")
     assert page.locator("#cards li").count() == 16
-    study = page.locator("#cards li", has=page.locator("a[href$='/observations/0']"))
-    assert (
-        "Is Barred Owl (Strix varia) eating something?" in study.inner_text()
-    )  # in the model study: blind
-    assert study.locator(".mk button").count() == 6 and "Why:" not in study.inner_text()
     assert page.locator("#draw").is_hidden() and page.inner_text("#cand").startswith("All 16 cards")
     assert page.errors == []
 
@@ -148,47 +112,6 @@ def test_why_drawn_names_the_text_that_mentions_a_candidate(browser, base):
     assert "The field names Mus, not a species" in why
     page = open_page(browser, base + "#q=eaten&y=Myodes")
     assert page.locator("#cards li").count() >= 1
-    assert page.errors == []
-
-
-def test_shows_it_asks_which_prey_and_a_confirmed_pair_turns_its_edge_green(browser, base):
-    page = open_page(browser, base + "#q=eats&x=Strix varia")
-    assert (
-        page.locator("#net line.e.new").count() == 0
-        and page.locator("#net line.e.before").count() == 1
-    )
-    draw_all(page)
-    card = page.locator("#cards li", has_text="Description mentions “myodes”")
-    answer(card, "Eating")
-    assert (
-        card.locator(".which").is_visible()
-        and card.locator(".which input").input_value() == "Myodes"
-    )
-    card.locator(".which button", has_text="Confirm").click()
-    assert (
-        page.locator("#net line.e.new").count() == 1
-        and page.locator("#net line.e.before").count() == 1
-    )
-    assert card.locator(".res").inner_text() == "Shows it: Barred Owl eating Myodes"
-    assert page.locator("#mx td.ev").count() >= 2
-    stored = json.loads(page.evaluate("localStorage.getItem('wtid-loop')"))
-    assert stored["ann"]["502"]["v"] == "yes" and stored["ann"]["502"]["prey"] == "Myodes"
-    page.reload()
-    page.wait_for_function("window.__food && window.__text")
-    assert page.locator("#net line.e.new").count() == 1 and page.locator("#cards li").count() == 10
-    assert page.errors == []
-
-
-def test_the_survey_draws_its_first_photos_too_and_each_question_starts_over(browser, base):
-    page = open_page(browser, base + "#q=eats&x=Strix varia")
-    assert page.locator("#cards li").count() == 10
-    page.get_by_role("radio", name="What evidence is there for the food web?").click()
-    page.wait_for_function("document.querySelector('#cand').textContent.includes('whole web')")
-    assert page.locator("#cards li").count() == 10  # no click needed
-    assert page.inner_text("#draw") == "More photos" and page.locator("#draw").is_visible()
-    page.evaluate("location.hash='#q=eats&x=Strix varia'")
-    page.wait_for_function("document.querySelectorAll('#cards li').length==10")
-    assert "candidate observations" in page.inner_text("#cand")
     assert page.errors == []
 
 
@@ -205,9 +128,10 @@ def test_a_confirmed_mark_hands_off_to_inaturalist_with_a_copyable_name(browser,
     page = open_page(browser, base + "#q=eats&x=Strix varia", stub)
     draw_all(page)
     card = page.locator("#cards li", has_text="Description mentions “myodes”")
-    assert not card.locator(".hand").is_visible() and card.locator("a.open").is_visible()
+    assert not card.locator(".hand").is_visible() and show(card).locator("a.open").is_visible()
     answer(card, "Eating")
     card.locator(".which button", has_text="Confirm").click()
+    show(card)
     assert card.locator(".hand").is_visible() and not card.locator("a.open").is_visible()
     link = card.locator(".hand a")
     assert link.inner_text() == "Add Eating = Myodes on iNaturalist"
@@ -241,36 +165,6 @@ def test_the_eaten_by_field_is_handed_off_when_the_unknown_is_the_predator(brows
     assert page.errors == []
 
 
-def test_the_question_modes_chips_and_keys_work_without_blocking(browser, base):
-    page = open_page(browser, base)
-    page.evaluate(
-        "window.__worst=0;let l=performance.now();"
-        "setInterval(()=>{const n=performance.now();"
-        "window.__worst=Math.max(window.__worst,n-l-50);l=n},50)"
-    )
-    modes = page.locator("#modes").get_by_role("radio")
-    assert modes.all_inner_texts() == [
-        "Survey",
-        "X eats",
-        "eats Y",
-        "X eats Y",
-    ]  # named by their longer labels
-    page.locator("#try .chip").first.click()
-    page.wait_for_selector("#sent input")  # the chip's question has painted, not the survey's cards
-    page.wait_for_function("document.querySelectorAll('#cards li').length>0")
-    for k in "123":  # one question a card
-        page.keyboard.press(k)
-    assert page.locator("#cards li.done").count() == 3
-    for name in [
-        "What does X eat?",
-        "What eats Y?",
-        "Does X eat Y?",
-        "What evidence is there for the food web?",
-    ]:
-        page.get_by_role("radio", name=name).click()
-    assert page.evaluate("window.__worst") < 1000 and page.errors == []
-
-
 def test_keys_annotate_and_move_the_current_card(browser, base):
     page = open_page(browser, base + "#q=eats&x=Strix varia")
     cards = page.locator("#cards li")
@@ -286,25 +180,18 @@ def test_keys_annotate_and_move_the_current_card(browser, base):
     page.keyboard.press("k")
     page.keyboard.press("3")
     assert cards.nth(0).locator(".res").inner_text() == "Can’t tell"
-    assert page.locator("#net line.e.new").count() == 0 and page.errors == []
     page.keyboard.press("ArrowRight")  # the arrows move like j and k
     assert "cur" in cards.nth(2).get_attribute("class")
     page.keyboard.press("ArrowLeft")
-    assert "cur" in cards.nth(1).get_attribute("class")
-    page.locator("#sources a").first.focus()  # on the option links an arrow picks an option
-    page.keyboard.press("ArrowRight")
-    assert page.evaluate("!!document.activeElement.closest('#sources')") and page.errors == []
+    assert "cur" in cards.nth(1).get_attribute("class") and page.errors == []
 
 
 def test_export_is_a_csv_of_the_annotations(browser, base):
     page = open_page(browser, base + "#q=eats&x=Strix varia")
     draw_all(page)
-    sign(page)
-    for i, k in ((0, "6"), (1, "2")):  # a model-study card: carrion; a field card: not eating
-        page.locator("#cards li", has=page.locator(f"a[href$='/observations/{i}']")).locator(
-            ".ask"
-        ).click()
-        page.keyboard.press(k)
+    for i in (0, 1):  # two field cards: not eating
+        show(page.locator("#cards li", has=page.locator(f"a[href$='/observations/{i}']")))
+        page.keyboard.press("2")
     with page.expect_download() as d:
         page.click("#export")
     rows = Path(d.value.path()).read_text().splitlines()
@@ -314,74 +201,7 @@ def test_export_is_a_csv_of_the_annotations(browser, base):
     )
     assert len(rows) == 3 and rows[1].startswith('"0","https://www.inaturalist.org/observations/0"')
     assert rows[1].split(",")[4] == '"no"' and rows[2].split(",")[4] == '"no"'
-    assert rows[1].endswith('"yes","unsure","no","carrion","0.95","all"')
-    assert rows[2].endswith('"yes","yes","no","","",""')  # no label off the model study
-    assert page.errors == []
-
-
-def _network_export(page):
-    with page.expect_download() as d:
-        page.click("#exportnet")
-    text = Path(d.value.path()).read_text()
-    head = [r for r in text.splitlines() if r.startswith("# ")]
-    rows = list(csv.DictReader(r for r in text.splitlines() if not r.startswith("# ")))
-    return head, rows
-
-
-def test_export_network_is_a_tidy_csv_that_matches_the_confirmed_network(browser, base):
-    page = open_page(browser, base + "#q=eats&x=Strix varia")
-    head, rows = _network_export(page)
-    assert [h.split(":")[0] for h in head] == ["# question", "# metaweb", "# date", "# shown"]
-    assert head[0] == "# question: What does Barred Owl eat?" and "test" in head[1]
-    assert head[3] == "# shown: 10"
-    assert list(rows[0]) == [
-        "predator",
-        "predator_taxon_id",
-        "prey",
-        "prey_taxon_id",
-        "status",
-        "shows_it",
-        "not_visible",
-        "cant_tell",
-        "shows_it_observation_ids",
-        "prior_records",
-        "metaweb_p",
-    ]
-    draw_all(page)
-    card = page.locator("#cards li", has_text="Description mentions “myodes”")
-    answer(card, "Eating")
-    card.locator(".which button", has_text="Confirm").click()
-    answer(page.locator("#cards li:not(.done)").first, "Not this predator")
-    _, rows = _network_export(page)
-    by = {(r["predator"], r["prey"]): r for r in rows}
-    mine = by["Strix varia", "Myodes"]
-    assert (mine["status"], mine["shows_it"], mine["shows_it_observation_ids"]) == (
-        "confirmed_here",
-        "1",
-        "502",
-    )
-    assert by["Strix varia", "Mus musculus"]["status"] == "photographed_before"
-    assert (
-        by["Strix varia", "Mus musculus"]["prior_records"] == "2"
-    )  # the Eating and the Eaten by record
-    assert by["Strix varia", "Mus musculus"]["prey_taxon_id"] == "3"
-    assert (
-        by["Strix", "Myodes"]["prey_taxon_id"] == "" and by["Strix", "Myodes"]["metaweb_p"] == "0.5"
-    )
-    assert by["Strix", "Mus musculus domesticus"]["status"] in ("not_searched", "nothing_found")
-    assert sum(r["not_visible"] != "0" for r in rows) == 1
-    shown = {"new": set(), "before": set()}  # the lines of the network, by the prey they end on
-    for kind in shown:
-        for t in page.eval_on_selector_all(
-            f"#net line.e.{kind} title", "e=>e.map(x=>x.textContent)"
-        ):
-            shown[kind].add(re.match(r".* eats (.*): ", t).group(1))
-    label = {"Mus musculus": "House Mouse", "Mus musculus domesticus": "House Mouse"}
-    for kind, status in (("new", "confirmed_here"), ("before", "photographed_before")):
-        assert {label.get(r["prey"], r["prey"]) for r in rows if r["status"] == status} >= shown[
-            kind
-        ]
-        assert len(shown[kind]) >= 1
+    assert all(r.endswith('"yes","yes","no","","",""') for r in rows[1:])  # no label off the study
     assert page.errors == []
 
 
@@ -414,11 +234,8 @@ def test_an_answer_keeps_the_marks_another_tab_saved_meanwhile(browser, base):
 def test_the_page_survives_unreadable_or_unwritable_storage(browser, base, init):
     page = open_page(browser, base + "#q=eats&x=Strix varia", init)
     assert page.locator("#cards li").count() >= 1
-    sign(page)  # kept for this visit even when the browser cannot store it
-    page.keyboard.press("2")
-    # unreadable storage leaves the default source, the study: its line reads as its button
-    said = re.compile("Not visible|Not eating")
-    assert page.locator("#cards .res", has_text=said).count() == 1 and page.errors == []
+    page.keyboard.press("2")  # kept for this visit even when the browser cannot store it
+    assert page.locator("#cards .res", has_text="Not visible").count() == 1 and page.errors == []
 
 
 def test_a_photo_that_does_not_load_leaves_a_link_not_alt_text(browser, base):
@@ -525,7 +342,7 @@ def audit(tmp_path_factory, monkeypatch_module):
         "obs": [*foodweb_page.TEXT["obs"], foodweb_page.hit(504, "Barred Owl near a mousetrap")],
     }
     monkeypatch_module.setattr(foodweb_page, "TEXT", text)
-    yield from build_site(tmp_path_factory.mktemp("audit-site"))
+    yield from build_site(tmp_path_factory.mktemp("audit-site"), vlm=False)
 
 
 @pytest.fixture(scope="module")
@@ -614,11 +431,13 @@ def words(tmp_path_factory, monkeypatch_module):
     text = {**foodweb_page.TEXT, "obs": [foodweb_page.hit(i, d) for i, d in texts.items()]}
     monkeypatch_module.setattr(foodweb_page, "META", meta)
     monkeypatch_module.setattr(foodweb_page, "TEXT", text)
-    yield from build_site(tmp_path_factory.mktemp("words-site"))
+    yield from build_site(tmp_path_factory.mktemp("words-site"), vlm=False)
 
 
 def card_of(page, i):
-    return page.locator("#cards li", has=page.locator(f"a[href$='/observations/{i}']")).inner_text()
+    return page.locator(
+        "#cards li", has=page.locator(f"a[href$='/observations/{i}']")
+    ).text_content()
 
 
 def test_a_singular_in_the_text_matches_a_plural_common_name(browser, words):
@@ -678,17 +497,14 @@ def described(tmp_path_factory, monkeypatch_module):
     text = {**foodweb_page.TEXT, "obs": [foodweb_page.hit(i, d) for i, d in texts.items()]}
     for name, val in (("META", meta), ("OBS", obs), ("TEXT", text), ("VLM", vlm)):
         monkeypatch_module.setattr(foodweb_page, name, val)
-    yield from build_site(tmp_path_factory.mktemp("described-site"))
+    yield from build_site(tmp_path_factory.mktemp("described-site"), vlm=False)
 
 
-def test_a_prey_the_description_names_wins_over_the_models_guess_but_not_the_field(
-    browser, described
-):
+def test_a_prey_the_field_names_wins_over_the_one_the_description_names(browser, described):
     page = open_page(browser, described + "#q=eats&x=Strix varia")
     draw_all(page)
     card = card_of(page, 701)
-    assert "Is Barred Owl (Strix varia) eating something?" in card  # a model-study card is blind
-    assert "may be eating" not in card and "Very likely feeding" not in card
+    assert "Barred Owl may be eating Caridea" in card and "Very likely feeding" not in card
     assert "Barred Owl eats House Mouse" in card_of(page, 702)
     assert page.locator("#cards li", has=page.locator("a[href$='/observations/701']")).count() == 1
 

@@ -66,13 +66,16 @@ def test_a_storage_event_for_an_id_not_in_flight_replaces_the_local_copy(
         dispatchEvent(new StorageEvent('storage', {key: 'wtid-loop', newValue: JSON.stringify(v)}));
     }"""
     )
-    page.keyboard.press("6")  # this tab saves again
+    page.keyboard.press("1")  # this tab saves again
     stored = "Object.values(JSON.parse(localStorage.getItem('wtid-loop')).ann)"
     page.wait_for_function(f"{stored}.length === 3 && {stored}.every(a => !a.out)")
     page.reload()
     page.wait_for_selector("#cards li")
     page.wait_for_load_state("networkidle")
-    assert [r["label"] for r in page.rows] == ["not_eating", "carrion"]  # no second row for the 3
+    assert [r["label"] for r in page.rows] == [
+        "not_eating",
+        "no_predator",
+    ]  # no second row for the 3
     assert page.errors == []
 
 
@@ -118,8 +121,6 @@ def test_the_prey_list_of_a_study_card_is_not_cut_off_by_the_card(browser, tmp_p
 def test_the_study_says_how_to_go_back_and_change_an_answer(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
     assert page.locator(".back").inner_text() == "k or ← goes back. A number changes the answer."
-    page.locator("#sources a", has_text="All sources").click()
-    assert page.locator(".back").is_hidden()
 
 
 @pytest.mark.parametrize("name", ["Ada", ""])

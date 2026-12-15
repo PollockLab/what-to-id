@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from . import test_embeddings_browser as eb
-from .foodweb_page import answer, build_site, open_page
+from .foodweb_page import answer, build_site, open_page, show
 
 browser = eb.browser
 GIF = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
@@ -16,7 +16,7 @@ PICS = "https://static.inaturalist.org/photos/{}/square.jpg"
 
 @pytest.fixture(scope="module")
 def base(tmp_path_factory):
-    yield from build_site(tmp_path_factory.mktemp("foodweb-photos"))
+    yield from build_site(tmp_path_factory.mktemp("foodweb-photos"), vlm=False)
 
 
 def stub_inat(page, calls):
@@ -107,7 +107,7 @@ def test_cards_flip_through_the_observation_photos_fetched_on_demand(browser, ba
     card = page.locator("#cards li", has_text="Description mentions “myodes”")  # np=2
     assert card.locator(".pn").inner_text() == "1 / 2" and calls == []
     assert page.locator("#cards li").first.locator(".pv").count() == 0  # one photo, no arrows
-    card.get_by_role("button", name="Next photo").click()
+    show(card).get_by_role("button", name="Next photo").click()
     page.wait_for_function(
         "document.querySelector('#cards li:has(.pv) .ph img').src.endsWith('/2/medium.jpg')"
     )
@@ -126,7 +126,7 @@ def test_the_zoom_view_shows_a_large_photo_and_keeps_the_keys(browser, base):
         stub_inat(page, [])
         page.click("#draw")
         card = page.locator("#cards li", has_text="Description mentions “myodes”")
-        card.get_by_role("button", name="Zoom photo").click()
+        show(card).get_by_role("button", name="Zoom photo").click()
         img = page.locator("dialog.zoom img")
         page.wait_for_function(
             "document.querySelector('dialog.zoom img').src.endsWith('/1/large.jpg')"
@@ -147,7 +147,7 @@ def test_the_zoom_view_shows_a_large_photo_and_keeps_the_keys(browser, base):
         page.keyboard.press("Escape")
         assert not page.locator("dialog.zoom").is_visible()
         assert card.locator(".zb").evaluate("e=>e===document.activeElement")
-        page.locator("#cards li").first.get_by_role("button", name="Zoom photo").click()
+        show(page.locator("#cards li").first).get_by_role("button", name="Zoom photo").click()
         zoomed = page.locator("dialog.zoom")  # one photo: Close only, as the card has no arrows
         assert zoomed.get_by_role("button").all_inner_texts() == ["Close"]
         page.keyboard.press("Escape")
