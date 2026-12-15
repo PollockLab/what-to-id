@@ -15,6 +15,9 @@ button{font:inherit;color:var(--ink)}
 @media(min-width:700px){.fold>summary{pointer-events:none;list-style:none}.fold>summary::-webkit-details-marker{display:none}.one{display:none}}
 @media(min-width:720px){.flow{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"q m" "e e"}.st1{grid-area:q}.st2{grid-area:m}.st3{grid-area:e}.st4{grid-area:n}}
 @media(min-width:1180px){.flow{grid-template-columns:minmax(360px,1fr) minmax(440px,1.8fr);grid-template-areas:"q e" "m e";grid-template-rows:auto 1fr}}
+/* the pollination page keeps the network panel (the n area) */
+@media(min-width:720px){.flow.pollen{grid-template-areas:"q m" "e e" "n n"}}
+@media(min-width:1180px){.flow.pollen{grid-template-columns:minmax(320px,1fr) minmax(440px,1.6fr) minmax(320px,1fr);grid-template-areas:"q e n" "m e n"}.pollen .st4{position:sticky;top:var(--s2)}}
 .seg{display:flex;margin:0 0 var(--s3)}
 .seg a{display:flex;align-items:center;justify-content:center;color:var(--ink);text-decoration:none;flex:1 1 0;min-height:32px;padding:2px var(--s2);background:var(--chip);border:1px solid var(--line);margin-left:-1px;cursor:pointer;white-space:nowrap}
 #kind{max-width:24em}
@@ -190,7 +193,7 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 @media(max-width:600px){.legend ol{grid-template-columns:minmax(0,1fr)}.legend li{grid-template-columns:auto minmax(0,1fr)}.legend span{grid-column:2}}
 .keys{display:none}
 /* the question's kind (survey, X eats, eats Y, X eats Y) is set from the matrix, and the confirmed network is gone from the page */
-#modes,.st4{display:none}
+.flow:not(.pollen) #modes,.flow:not(.pollen) .st4{display:none}
 .mxnow{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);font-size:13px;margin:var(--s2) 0}
 .srcsay{font-size:12px;margin:calc(-1*var(--s2)) 0 var(--s3);max-width:60ch}.study .srcsay{flex:1 1 100%;margin:0}
 /* the labelling list (model's file present): no question box, the class filter, the optional pick and then the photos */
