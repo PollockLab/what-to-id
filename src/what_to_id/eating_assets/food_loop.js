@@ -12,8 +12,6 @@ var FoodLoop=(function(){
 'use strict';
 // the predator classes the filter offers: [iNaturalist class, button]; '' is all
 var CLASSES=[['','All classes'],['Mammalia','Mammals'],['Aves','Birds'],['Reptilia','Reptiles'],['Amphibia','Amphibians'],['Insecta','Insects']],ANS=['yes','no','unsure'],
-  // where a card comes from, the filter's buttons [key, button, title]; the model study (foodweb-vlm.json) wins over the other two
-  SOURCES=[['study','Model study','Photos of fifteen BC predators, chosen for a study of how well photo search finds predation. These are the ones to label.'],['','All sources','All photos from the three sources together, model study first.'],['field','iNaturalist field','Photos whose observer named the other animal in a feeding field on iNaturalist (Eating, Preyed on and the like).'],['text','Description or tags','Photos whose description or tags mention eating or prey, found by a text search.']],
   // FOOD: the words foodweb_obs.SEARCHES looked for; the four options of a card's question and the three checks each one saves; only eating shows it (and asks which animal when the field did not name it)
   OPTS=[['Not this predator',['no','unsure','unsure']],['Not eating',['yes','yes','no']],['Can’t tell',['unsure','unsure','unsure']],['Eating',['yes','yes','yes']]],
   // a model-study card's blind six options [label, definition, the three checks, saved label, short button text], [P] the predator's name; the button shows the short text, its title the label and definition; only eating prey asks which animal
@@ -479,7 +477,6 @@ function searched(pred,prey){
   var m=function(p){return p&&p[0]===pred&&p[1]===prey;};
   return deck.some(function(c){return c.e.pred===pred&&c.e.prey===prey;})||marks().some(function(a){return m(a.ask);});
 }
-function setSource(c){if(SOURCES.some(function(k){return k[0]===c;})){S.src=c;save();if(E)ask(Q);}}
 function setClass(c){if(CLASSES.some(function(k){return k[0]===c;})){S.cls=c;S.grp='';save();if(E)ask(Q);}}
 function setGroup(g){S.grp=g||'';if(E)ask(Q);}
 function shown(){return deck.length;}
@@ -536,5 +533,5 @@ function go(){if(S.part)ready=true;else return queue().then(function(){ready=tru
 function hints(v){H=v&&v.obs?v:null;}
 function setPhotos(v){ST=v&&v.photos?v:null;}
 load();  // the stored source and class, before the data: the page lays itself out for them
-return {likely:likely,hints:hints,photos:setPhotos,init:init,reload:reload,go:go,ask:ask,state:state,pairs:pairs,marks:marks,searched:searched,shown:shown,csv:csv,best:best,left:function(){return ranked().map(function(c){return c.r.o.id;});},CLASSES:CLASSES,SOURCES:SOURCES,src:function(){return S.src;},setSource:setSource,cls:function(){return S.cls;},setClass:setClass,steps:steps,verdict:verdict,entries:entries,S:S};
+return {likely:likely,hints:hints,photos:setPhotos,init:init,reload:reload,go:go,ask:ask,state:state,pairs:pairs,marks:marks,searched:searched,shown:shown,csv:csv,best:best,left:function(){return ranked().map(function(c){return c.r.o.id;});},CLASSES:CLASSES,cls:function(){return S.cls;},setClass:setClass,steps:steps,verdict:verdict,entries:entries,S:S};
 })();

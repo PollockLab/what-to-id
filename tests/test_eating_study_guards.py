@@ -271,3 +271,13 @@ def test_the_legend_aligns_its_descriptions_and_folds_away_on_a_phone(
             assert not got["open"] and got["top"] < 600  # the photo clears the fold (844)
             page.click("#legend summary")
             assert page.evaluate("legend.open") and page.errors == []
+
+
+def test_how_this_is_made_does_not_describe_the_hidden_network_export(
+    browser, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"1": {"p": 0.99, "prey": []}}})
+    page = open_page(browser, next(build_site(tmp_path)))
+    text = page.text_content(".how")
+    assert "Export network" not in text and "confirmed network" not in text
+    assert "Export annotations: one row per mark" in text and page.errors == []

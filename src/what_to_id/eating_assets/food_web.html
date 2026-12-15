@@ -26,7 +26,6 @@ __SITE_NAV__
 <div class="seg" id="modes" role="radiogroup" aria-label="Kind of question"></div>
 <div class="seg cls" id="classes" role="radiogroup" aria-label="Predator class"></div>
 <div class="seg cls grp" id="groups" role="radiogroup" aria-label="Predator order" hidden></div>
-<div class="seg cls" id="sources" role="radiogroup" aria-label="Source of the photos" hidden></div>
 <p class="sent" id="sent" aria-live="polite"></p>
 <div class="try" id="tryw" hidden><p id="tryh">For example</p><div id="try" role="group" aria-labelledby="tryh"></div></div></details></section>
 <section class="st2" aria-labelledby="s2"><details class="fold" open><summary><h2 id="s2"><span>2</span>Predicted web</h2><span class="one" id="s2sum"></span></summary>
@@ -37,7 +36,6 @@ __SITE_NAV__
 <section class="st3" aria-labelledby="s3"><h2 id="s3"><span>3</span><b class="nost">Evidence search</b><b class="lab">Photos to label</b></h2>
 <p class="picked" id="picked" hidden><span id="pickedt"></span> <button type="button" class="btn quiet" id="backall">Back to the full list</button></p>
 <p id="cand" aria-live="polite">Loading.</p>
-<p class="keys muted"><kbd>1</kbd> not this predator <kbd>2</kbd> not eating <kbd>3</kbd> can’t tell <kbd>4</kbd> eating, <kbd>j</kbd> <kbd>k</kbd> or <kbd>→</kbd> <kbd>←</kbd> move. Saved in this browser.</p>
 <p class="back muted"><kbd>k</kbd> or <kbd>←</kbd> goes back. A number changes the answer.</p>
 <p class="nav"><button type="button" class="btn quiet" id="prev" disabled>&larr; Previous</button> <span id="pos" aria-live="polite"></span> <button type="button" class="btn quiet" id="nextb">Next &rarr;</button></p>
 <ul class="cards" id="cards"></ul>
@@ -55,8 +53,8 @@ __SITE_NAV__
 <p>The fields are the ones <a href="https://github.com/globalbioticinteractions/inaturalist" target="_blank" rel="noopener">GloBI’s iNaturalist mapping</a> reads as eats, preys on, eaten by or preyed on by. A pair written into one of them on iNaturalist reaches GloBI through iNaturalist’s export, so this page adds no second copy.</p>
 <p>A card’s rank is the pair’s p in the metaweb times the evidence: the field names the pair, the field names a coarse ancestor of one animal, the description, tags or field text mention a candidate prey, or they only talk about food. Cards link out to iNaturalist; add the prey as the Eating field there if the photo shows it and no field names it yet.</p>
 <p>Class filter: limits the cards to predators of one class (birds, mammals, reptiles, amphibians or insects), read from the ancestors in the metaweb. A predator whose class the metaweb does not know is left out while a class is chosen.</p>
-<p>One question per card, is the predator eating the prey, with four options: not this predator, not eating, can’t tell, eating. A card counts as shows it, in the confirmed network and the exports, only for eating. The annotations export keeps the three checks per mark (predator, prey, eating): not this predator saves no, can’t tell, can’t tell; not eating saves yes, yes, no; can’t tell saves can’t tell three times; eating saves yes three times. Marks saved earlier load as they were.</p>
-<p>Export network: a CSV for an ecology pipeline, with <code># key: value</code> header lines (question, metaweb, date, shown, the photos shown; read it with comment="#"), then one row per predator-prey pair of the question. Columns: <code>predator</code>, <code>predator_taxon_id</code>, <code>prey</code>, <code>prey_taxon_id</code> (blank when no observation names the taxon), <code>status</code> (<code>confirmed_here</code> first photograph, <code>photographed_before</code>, <code>nothing_found</code> searched without a confirmed mark, <code>not_searched</code>), <code>shows_it</code>, <code>not_visible</code>, <code>cant_tell</code> (marks for the pair), <code>shows_it_observation_ids</code> (separated by ;), <code>prior_records</code> (observations whose field names the pair), <code>metaweb_p</code>. Export annotations: one row per mark, <code>observation_id</code>, <code>url</code>, <code>predator</code>, <code>prey</code>, <code>answer</code>, <code>date</code>, then <code>is_predator</code>, <code>is_prey</code>, <code>is_eating</code> (the three checks), <code>label</code>, <code>model_p</code>, <code>shared</code> (1 when a second annotator gets the photo too).</p></details>
+<p>One question per card, is the predator eating the prey, with four options: not this predator, not eating, can’t tell, eating. A card counts as shows it, in the exports, only for eating. The annotations export keeps the three checks per mark (predator, prey, eating): not this predator saves no, can’t tell, can’t tell; not eating saves yes, yes, no; can’t tell saves can’t tell three times; eating saves yes three times. Marks saved earlier load as they were.</p>
+<p>Export annotations: one row per mark, <code>observation_id</code>, <code>url</code>, <code>predator</code>, <code>prey</code>, <code>answer</code>, <code>date</code>, then <code>is_predator</code>, <code>is_prey</code>, <code>is_eating</code> (the three checks), <code>label</code>, <code>model_p</code>, <code>shared</code> (1 when a second annotator gets the photo too).</p></details>
 </main>
 <script>var EATING_CONFIG=__CONFIG__;</script>
 <script>__MAP_GROUPS__</script>
