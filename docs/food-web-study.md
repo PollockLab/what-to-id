@@ -24,10 +24,12 @@ use it. Every answer an annotator gives now counts toward the paper.
 - **The card is blind.** It names the predator, never which part of the set the photo came from,
   which prey the search was looking for, or its weight. A photo is judged on its own, so the card
   shows only that one photo (no flipping through the observation's other photos).
-- **Six answers.** Predator not here, Not eating, Cannot tell, Eating (then name the prey), Eggs,
-  Carrion. Eggs and Carrion are back: the paper's answers include them, and many of these
-  predators scavenge (ravens, magpies, coyotes, foxes), so without Carrion an animal eating
-  roadkill would be counted as predation.
+- **Four answers.** Predator not here, Not eating, Cannot tell, Eating (then name the animal).
+  Eating covers an animal alive or dead, and eggs: whether a predator killed its food or found it
+  dead usually cannot be seen in a photo, and eggs are too rare for their own answer (an egg
+  names its bird as the prey). So a confirmation means "the photo shows X eating Y", which is
+  what a food web records. Four of the fifteen predators scavenge often (Common Raven,
+  Black-billed Magpie, Coyote, Red Fox); results can be reported with and without them.
 - **The shared set.** The 50 photos every annotator answers first, to measure agreement between
   annotators, now come from the first predator, so they also count toward finishing it.
 
