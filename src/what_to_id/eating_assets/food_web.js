@@ -4,7 +4,7 @@
 // no line is nothing found. Link out only; annotations stay in localStorage.
 (function(){
 'use strict';
-var E=EatingCore,L=FoodLoop,C=EATING_CONFIG,W=Object.assign({eat:'eat',eats:'eats',ing:'eating',pred:'Predator',preds:'predators',prey:'Prey',web:'the food web',kin:'animal',
+var E=EatingCore,seg=E.seg,ticked=E.ticked,L=FoodLoop,C=EATING_CONFIG,W=Object.assign({eat:'eat',eats:'eats',ing:'eating',pred:'Predator',preds:'predators',prey:'Prey',web:'the food web',kin:'animal',
   drop:'a plant, a fungus or not known to be an animal',none:'No pair has a photograph yet. Mark what you see in the cards and it appears here.'},C.words),$=function(id){return document.getElementById(id);},el=E.el,label=E.label,M=null,ALL=null,NS='http://www.w3.org/2000/svg';
 // the verb control: a short label, and the question it asks in full
 var MODES=[['','Survey','What evidence is there for '+W.web+'?'],['eats','X '+(W.lab||W.eats),'What does X '+W.eat+'?'],['eaten',(W.lab||W.eats)+' Y','What '+W.eats+' Y?'],['does','X '+(W.lab||W.eats)+' Y','Does X '+W.eat+' Y?']];
@@ -196,13 +196,6 @@ function sentence(h){
   if(h.q==='eaten')b.append('What '+W.eats+' ',pk('y',W.prey,h.y,yn,'prey',W.prey),'?');
   if(h.q==='does')b.append('Does ',pk('x',W.pred,h.x,pn,'pred',W.pred),' '+W.eat+' ',pk('y',W.prey,h.y,yn,'prey',W.prey),'?');
 }
-// a radiogroup of links [value, text, full question] (to(value) the address of each, for a new tab or a copied link) in the box: arrows move and pick, one tab stop, ticked() marks the current value
-function seg(box,items,pick,to){
-  items.forEach(function(x,i){var b=el('a',null,x[1]);b.href='#';b.to=function(){return to(x[0]);};b.setAttribute('role','radio');b.dataset.q=x[0];b.setAttribute('aria-label',x[2]);b.title=x[2];
-    b.onclick=function(e){if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();pick(x[0]);};b.onkeydown=function(e){if(e.key===' '){e.preventDefault();b.click();}var j=e.key==='ArrowRight'||e.key==='ArrowDown'?1:e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:0;
-      if(j){e.preventDefault();var k=i,n;do{k=(k+j+items.length)%items.length;n=box.children[k];}while(n.hidden);n.focus();n.click();}};box.append(b);});
-}
-function ticked(box,v){[].forEach.call(box.children,function(b){b.setAttribute('aria-checked',String(b.dataset.q===v));b.tabIndex=b.dataset.q===v?0:-1;});}
 function paint(){
   linked();study();
   var h=resolve(hash()),now=here(h);

@@ -192,3 +192,31 @@ def test_answering_the_last_photo_of_a_chosen_order_falls_back_to_the_whole_clas
     assert page.inner_text("#cand") == "2 photos left here."  # not "Pick All classes to widen it"
     assert page.locator("#groups [aria-checked=true]").get_attribute("data-q") == ""
     assert page.errors == []
+
+
+def test_the_order_chips_are_a_keyboard_radiogroup_that_keeps_focus(browser, tmp_path, monkeypatch):
+    obs = json.loads(json.dumps(foodweb_page.OBS))
+    owl = {k: v for k, v in obs["obs"][0].items() if k != "f"}
+    hawk = {**owl, "t": ["Buteo jamaicensis", 1, "Red-tailed Hawk"]}
+    obs["obs"] = [{**o, "id": i, "k": "model"} for i, o in enumerate([owl, owl, hawk], 1)]
+    monkeypatch.setattr(foodweb_page, "OBS", obs)
+    monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
+    monkeypatch.setattr(
+        foodweb_page,
+        "VLM",
+        {"model": "t", "obs": {str(i): {"p": 0.9, "prey": []} for i in (1, 2, 3)}},
+    )
+    page = open_page(browser, next(build_site(tmp_path)), study=True)
+    page.click("#classes [data-q=Aves]")
+    page.wait_for_selector("#groups:not([hidden])")
+    pick = "document.querySelector('#groups [aria-checked=true]').dataset.q"
+    on = f"document.activeElement.dataset.q + '|' + {pick}"
+    assert page.locator("#groups [tabindex='0']").count() == 1  # one tab stop, not every chip
+    page.focus("#groups [aria-checked=true]")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowRight")
+    assert page.evaluate(on) == "Accipitriformes|Accipitriformes"  # moved, picked, focus kept
+    page.focus("#groups [data-q='']")
+    page.keyboard.press("Space")
+    assert page.evaluate(on) == "|"
+    assert page.locator("#groups [tabindex='0']").count() == 1 and page.errors == []
