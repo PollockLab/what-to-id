@@ -215,7 +215,7 @@ function ranked(){
   ITEMS.forEach(function(it){
     if(seen.has(it.r.o.id)||!mine(it.r.o.id)||retired(it.r.o.id)||H&&S.src&&source(it.r)!==S.src)return;
     var b=null;it.es.forEach(function(e){if(ok(e)&&(!b||score(e,it.r.o.id)>score(b,it.r.o.id)))b=e;});
-    if(b&&!(H&&b.tier===4&&it.r.o.k!=='visit'))out.push({r:it.r,e:b,s:score(b,it.r.o.id)});});
+    if(b)out.push({r:it.r,e:b,s:score(b,it.r.o.id)});});
   var one=new Set();  // an observation with both fields is two records: its best one only
   // with the model's file: a pair the field already names comes last (iNaturalist has it), the model study's observations before the text search's
   // insect cards: narrow, then confirm, then the already identified
@@ -290,7 +290,7 @@ function pairText(e){return E.label(e.pred)+(e.tier===4?' eats ':' may be eating
 function counts(){
   var m={},seen={};CLASSES.forEach(function(k){m[k[0]]=0;});
   ITEMS.forEach(function(it){var id=it.r.o.id;if(seen[id]||!mine(id)||H&&S.src&&source(it.r)!==S.src)return;
-    var es=it.es.filter(function(e){return !(H&&e.tier===4&&it.r.o.k!=='visit')&&(e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y));});if(!es.length)return;seen[id]=1;m['']++;
+    var es=it.es.filter(function(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y));});if(!es.length)return;seen[id]=1;m['']++;
     CLASSES.forEach(function(k){if(k[0]&&es.some(function(e){return E.inClass(e.pred,k[0]);}))m[k[0]]++;});});
   return m;
 }
@@ -298,7 +298,7 @@ function counts(){
 function groups(c){
   var m={},seen={};c=c||S.cls;if(!c)return m;
   ITEMS.forEach(function(it){var id=it.r.o.id;if(seen[id]||!mine(id)||H&&S.src&&source(it.r)!==S.src)return;
-    var es=it.es.filter(function(e){return !(H&&e.tier===4&&it.r.o.k!=='visit')&&(e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&E.inClass(e.pred,c);});if(!es.length)return;seen[id]=1;
+    var es=it.es.filter(function(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&E.inClass(e.pred,c);});if(!es.length)return;seen[id]=1;
     var o={};es.forEach(function(e){var g=E.below(e.pred,c);if(g)o[g]=1;});Object.keys(o).forEach(function(g){m[g]=(m[g]||0)+1;});});
   return m;
 }
