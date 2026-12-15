@@ -15,8 +15,8 @@ function hash(){var h={};location.hash.slice(1).split('&').forEach(function(kv){
 function sc(src,cls,all){var t=[];if(HAS&&(all||src!=='study'))t.push('src='+(src||'all'));if(all||cls)t.push('class='+(cls||'all'));return t;}
 function here(h,t){return Object.keys(h).filter(function(k){return h[k];}).map(function(k){return k+'='+encodeURIComponent(h[k]);}).concat(t||sc(L.src(),L.cls())).join('&');}
 function go(h){location.hash=here(h);}
-// a link's src and class win over the stored ones
-function linked(){var h=hash(),s=h.src==='all'?'':h.src,c=h['class']==='all'?'':h['class'];if(HAS&&s!=null&&s!==L.src())L.setSource(s);if(c!=null&&c!==L.cls())L.setClass(c);}
+// a link's class wins over the stored one; the source is always the model study's when its file is there
+function linked(){var h=hash(),c=h['class']==='all'?'':h['class'];if(c!=null&&c!==L.cls())L.setClass(c);}
 // a class or source click shows in the address without a new history entry, and every option's link follows
 function links(){[].forEach.call($('classes').children,function(b){b.hidden=b.getAttribute('aria-checked')!=='true'&&!L.has(b.dataset.q);});  // a class the source has no photo of is not offered
   [].forEach.call(document.querySelectorAll('.seg a'),function(a){if(a.to)a.href=a.to();});}

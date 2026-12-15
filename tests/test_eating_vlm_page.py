@@ -68,6 +68,22 @@ def test_the_source_filter_keeps_one_source(browser, tmp_path, monkeypatch):
     assert ids == ["200"] and page.errors == []
 
 
+def test_a_link_to_all_sources_still_answers_only_study_photos(browser, tmp_path, monkeypatch):
+    obs = json.loads(json.dumps(foodweb_page.OBS))
+    model = {**obs["obs"][0], "id": 200, "k": "model"}
+    del model["f"]
+    obs["obs"] = [obs["obs"][1], model]  # id 1 is a field photo, id 200 a model study photo
+    monkeypatch.setattr(foodweb_page, "OBS", obs)
+    monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"200": {"p": 0.9, "prey": []}}})
+    page = open_page(browser, next(build_site(tmp_path)) + HASH + "&src=all", study=True)
+    ids = page.locator("#cards li > figure > a").evaluate_all("a => a.map(x => x.dataset.id)")
+    assert ids == ["200"]
+    page.keyboard.press("2")
+    page.wait_for_function("document.querySelector('#cards li .sum').textContent.endsWith('Sent')")
+    assert [r["observation_id"] for r in page.rows] == [200] and page.errors == []
+
+
 def _study_page(browser, tmp_path, monkeypatch):
     monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"1": {"p": 0.99, "prey": []}}})
     return open_page(browser, next(build_site(tmp_path)) + HASH, study=True)
