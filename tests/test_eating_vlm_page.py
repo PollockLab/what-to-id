@@ -89,7 +89,7 @@ def _study_page(browser, tmp_path, monkeypatch):
     return open_page(browser, next(build_site(tmp_path)) + HASH, study=True)
 
 
-def test_a_study_card_is_blind_and_shows_the_six_options(browser, tmp_path, monkeypatch):
+def test_a_study_card_is_blind_and_shows_the_four_options(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
     card = page.locator("#cards li").first
     assert (
@@ -97,16 +97,9 @@ def test_a_study_card_is_blind_and_shows_the_six_options(browser, tmp_path, monk
     )  # the observation page shows the prey
     assert card.locator(".who0").inner_text().split("\n")[0].startswith("Barred Owl")
     assert card.locator(".ask").inner_text() == "Is Barred Owl (Strix varia) eating something?"
-    assert card.locator(".mk button .opt").all_inner_texts() == [
-        "no Barred Owl in the photo",
-        "Barred Owl is not eating",
-        "cannot tell",
-        "Barred Owl is eating prey",
-        "eggs",
-        "carrion",
-    ]
-    third = card.locator(".mk button").nth(2)
-    assert "cannot show whether it is eating prey" in third.locator(".def").inner_text()
+    buttons = [t.replace("\n", " ") for t in card.locator(".mk button").all_inner_texts()]
+    assert buttons == ["1 Predator not here", "2 Not eating", "3 Cannot tell", "4 Eating"]
+    assert "alive or dead, or eating eggs" in card.locator(".mk button").nth(3).get_attribute("title")
     text = card.inner_text()
     assert "may be eating" not in text and "Why:" not in text
     assert card.locator(".vlm, .pbox, .pair").count() == 0 and page.errors == []
