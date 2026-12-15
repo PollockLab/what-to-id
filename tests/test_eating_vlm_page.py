@@ -367,7 +367,13 @@ def test_a_class_filter_counts_the_shown_photos_as_left_to_answer(browser, tmp_p
     page.locator("#classes a", has_text="Birds").click()
     page.wait_for_selector("#cards li")
     left = len(page.evaluate("FoodLoop.left()")) + page.locator("#cards li").count()
-    assert left == 399 and page.inner_text("#cand") == "399 photos left to answer."
+    assert left == 399 and page.inner_text("#cand") == "399 photos left here."
+    assert page.inner_text("#classes a[aria-checked=true]") == "Birds (399)"  # the answered one is not counted
+    page.queue = {"done": page.evaluate("FoodLoop.left()")[-2:], "more": []}  # two the Sheet retired
+    page.reload()
+    page.wait_for_selector("#cards li")
+    left = len(page.evaluate("FoodLoop.left()")) + page.locator("#cards li").count()
+    assert left == 397 and page.inner_text("#classes a[aria-checked=true]") == "Birds (397)"
     assert page.errors == []
 
 

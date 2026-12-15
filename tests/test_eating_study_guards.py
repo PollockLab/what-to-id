@@ -1,5 +1,7 @@
 """The model study's guards in Chromium: no stray or duplicate answers, a blind photo."""
 
+import json
+
 import pytest
 
 from . import foodweb_page
@@ -164,3 +166,28 @@ def test_a_signed_in_annotator_is_named_by_their_inaturalist_login(browser, tmp_
     page.reload()
     page.wait_for_selector("#cards li")
     assert page.input_value("#who") == "ada_inat"
+
+
+def test_answering_the_last_photo_of_a_chosen_order_falls_back_to_the_whole_class(
+    browser, tmp_path, monkeypatch
+):
+    obs = json.loads(json.dumps(foodweb_page.OBS))
+    owl = {k: v for k, v in obs["obs"][0].items() if k != "f"}
+    hawk = {**owl, "t": ["Buteo jamaicensis", 1, "Red-tailed Hawk"]}
+    obs["obs"] = [{**o, "id": i, "k": "model"} for i, o in enumerate([owl, owl, hawk], 1)]
+    monkeypatch.setattr(foodweb_page, "OBS", obs)
+    monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
+    monkeypatch.setattr(
+        foodweb_page,
+        "VLM",
+        {"model": "t", "obs": {str(i): {"p": 0.9, "prey": []} for i in (1, 2, 3)}},
+    )
+    page = open_page(browser, next(build_site(tmp_path)), study=True)
+    page.click("#classes [data-q=Aves]")
+    page.click("#groups [data-q=Accipitriformes]")  # the hawk is the one photo of its order
+    page.wait_for_function("document.querySelectorAll('#cards li').length === 1")
+    page.keyboard.press("2")
+    page.wait_for_function(f"{ANSWERED} === 1")
+    assert page.inner_text("#cand") == "2 photos left here."  # not "Pick All classes to widen it"
+    assert page.locator("#groups [aria-checked=true]").get_attribute("data-q") == ""
+    assert page.errors == []

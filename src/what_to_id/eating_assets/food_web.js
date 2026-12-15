@@ -18,8 +18,7 @@ function go(h){location.hash=here(h);}
 // a link's class wins over the stored one; the source is always the model study's when its file is there
 function linked(){var h=hash(),c=h['class']==='all'?'':h['class'];if(c!=null&&c!==L.cls())L.setClass(c);}
 // a class or source click shows in the address without a new history entry, and every option's link follows
-function links(){[].forEach.call($('classes').children,function(b){b.hidden=b.getAttribute('aria-checked')!=='true'&&!L.has(b.dataset.q);});  // a class the source has no photo of is not offered
-  [].forEach.call(document.querySelectorAll('.seg a'),function(a){if(a.to)a.href=a.to();});}
+function links(){[].forEach.call(document.querySelectorAll('.seg a'),function(a){if(a.to)a.href=a.to();});}
 function sync(){history.replaceState(null,'','#'+here(resolve(hash())));links();}
 function inMeta(n,side){return M.pairs.some(function(q){return E.cov(n,q[side==='pred'?0:1]);});}
 // the species most often photographed on that side with a metaweb pair, else the one in most pairs: a default for a blank slot

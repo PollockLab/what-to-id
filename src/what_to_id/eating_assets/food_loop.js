@@ -286,10 +286,10 @@ function best(x,side){var q=Q,c={},r;side=side||(x?'prey':'pred');Q={x:x};r=rank
 // the model study photos of this reader's share already answered
 function done(){return Object.keys(S.ann).filter(function(i){return H.obs[i]&&mine(+i);}).length;}
 function pairText(e){return E.label(e.pred)+(e.tier===4?' eats ':' may be eating ')+(e.prey?E.label(e.prey):'something');}
-// photos per predator class for the chosen source and question (answered ones too), one per observation
+// photos per predator class for the chosen source and question, not counting answered or retired ones (as ranked() does), one per observation
 function counts(){
   var m={},seen={};CLASSES.forEach(function(k){m[k[0]]=0;});
-  ITEMS.forEach(function(it){var id=it.r.o.id;if(seen[id]||!mine(id)||H&&S.src&&source(it.r)!==S.src)return;
+  ITEMS.forEach(function(it){var id=it.r.o.id;if(seen[id]||S.ann[id]||!mine(id)||retired(id)||H&&S.src&&source(it.r)!==S.src)return;
     var es=it.es.filter(function(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y));});if(!es.length)return;seen[id]=1;m['']++;
     CLASSES.forEach(function(k){if(k[0]&&es.some(function(e){return E.inClass(e.pred,k[0]);}))m[k[0]]++;});});
   return m;
@@ -297,7 +297,7 @@ function counts(){
 // photos per order within the chosen class (or per group within clade c), one per observation, for the second row of chips
 function groups(c){
   var m={},seen={};c=c||S.cls;if(!c)return m;
-  ITEMS.forEach(function(it){var id=it.r.o.id;if(seen[id]||!mine(id)||H&&S.src&&source(it.r)!==S.src)return;
+  ITEMS.forEach(function(it){var id=it.r.o.id;if(seen[id]||S.ann[id]||!mine(id)||retired(id)||H&&S.src&&source(it.r)!==S.src)return;
     var es=it.es.filter(function(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&E.inClass(e.pred,c);});if(!es.length)return;seen[id]=1;
     var o={};es.forEach(function(e){var g=E.below(e.pred,c);if(g)o[g]=1;});Object.keys(o).forEach(function(g){m[g]=(m[g]||0)+1;});});
   return m;
@@ -305,6 +305,7 @@ function groups(c){
 function gtally(){
   var box=$('groups');if(!box)return;var m=groups(),ks=Object.keys(m);
   for(var d=0;ks.length===1&&d<3;d++){var m2=groups(ks[0]),k2=Object.keys(m2);if(!k2.length)break;m=m2;ks=k2;}  // one order (all reptiles are lizards and snakes, say): its groups instead
+  if(S.grp&&!m[S.grp])S.grp='';  // a chosen group with no photo left falls back to the whole class
   ks.sort(function(a,b){return m[b]-m[a]||E.label(a).localeCompare(E.label(b));});
   box.hidden=!S.cls||!ks.length;if(box.hidden){box.replaceChildren();return;}
   var all=CLASSES.filter(function(k){return k[0]===S.cls;})[0][1];
@@ -475,8 +476,6 @@ function searched(pred,prey){
   return deck.some(function(c){return c.e.pred===pred&&c.e.prey===prey;})||marks().some(function(a){return m(a.ask);});
 }
 function setSource(c){if(SOURCES.some(function(k){return k[0]===c;})){S.src=c;save();if(E)ask(Q);}}
-// whether the source in view holds a photo of a predator in the class, answered or not (true until the photos are in)
-function has(c){return !c||!ITEMS.length||ITEMS.some(function(it){return !(H&&S.src&&source(it.r)!==S.src)&&it.es.some(function(e){return E.inClass(e.pred,c);});});}
 function setClass(c){if(CLASSES.some(function(k){return k[0]===c;})){S.cls=c;S.grp='';save();if(E)ask(Q);}}
 function setGroup(g){S.grp=g||'';if(E)ask(Q);}
 function shown(){return deck.length;}
@@ -533,5 +532,5 @@ function go(){if(S.part)ready=true;else return queue().then(function(){ready=tru
 function hints(v){H=v&&v.obs?v:null;}
 function setPhotos(v){ST=v&&v.photos?v:null;}
 load();  // the stored source and class, before the data: the page lays itself out for them
-return {likely:likely,hints:hints,photos:setPhotos,init:init,reload:reload,go:go,ask:ask,state:state,pairs:pairs,marks:marks,searched:searched,shown:shown,csv:csv,best:best,left:function(){return ranked().map(function(c){return c.r.o.id;});},CLASSES:CLASSES,SOURCES:SOURCES,src:function(){return S.src;},setSource:setSource,cls:function(){return S.cls;},setClass:setClass,has:has,steps:steps,verdict:verdict,entries:entries,S:S};
+return {likely:likely,hints:hints,photos:setPhotos,init:init,reload:reload,go:go,ask:ask,state:state,pairs:pairs,marks:marks,searched:searched,shown:shown,csv:csv,best:best,left:function(){return ranked().map(function(c){return c.r.o.id;});},CLASSES:CLASSES,SOURCES:SOURCES,src:function(){return S.src;},setSource:setSource,cls:function(){return S.cls;},setClass:setClass,steps:steps,verdict:verdict,entries:entries,S:S};
 })();
