@@ -1,5 +1,6 @@
 """The model study's guards in Chromium: no stray or duplicate answers, a blind photo."""
 
+import base64
 import json
 
 import pytest
@@ -220,3 +221,53 @@ def test_the_order_chips_are_a_keyboard_radiogroup_that_keeps_focus(browser, tmp
     page.keyboard.press("Space")
     assert page.evaluate(on) == "|"
     assert page.locator("#groups [tabindex='0']").count() == 1 and page.errors == []
+
+
+def test_the_next_photo_is_requested_while_the_current_one_shows(browser, tmp_path, monkeypatch):
+    obs = json.loads(json.dumps(foodweb_page.OBS))
+    obs["obs"] = [{**o, "k": "model", "ph": f"p{o['id']}.gif"} for o in obs["obs"][:6]]
+    for o in obs["obs"]:
+        (tmp_path / o["ph"]).write_bytes(base64.b64decode(foodweb_page.PH.split(",")[1]))
+    monkeypatch.setattr(foodweb_page, "OBS", obs)
+    monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
+    vlm = {str(o["id"]): {"p": 0.9, "prey": []} for o in obs["obs"]}
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": vlm})
+    page = open_page(browser, next(build_site(tmp_path)), study=True)
+    page.wait_for_selector("#cards li")
+    page.wait_for_timeout(500)  # lazy images of the hidden cards load only when asked to
+    got = (
+        "performance.getEntriesByType('resource').filter(e => /\\/p\\d+\\.gif/.test(e.name)).length"
+    )
+    assert page.evaluate(got) == 2 and page.errors == []  # this photo and the next, no more
+
+
+def test_previous_is_off_on_the_first_photo_and_k_stops_there(browser, tmp_path, monkeypatch):
+    page = _served(browser, tmp_path, monkeypatch)[2]  # one answered, on the second photo
+    assert page.locator("#prev").is_enabled() and page.inner_text("#pos") == "Photo 2"
+    page.keyboard.press("k")
+    page.keyboard.press("k")  # nothing before the first photo
+    assert page.locator("#prev").is_disabled() and page.inner_text("#pos") == "Photo 1"
+    assert page.errors == []
+
+
+def test_the_legend_aligns_its_descriptions_and_folds_away_on_a_phone(
+    browser, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"1": {"p": 0.99, "prey": []}}})
+    page = open_page(browser, next(build_site(tmp_path)) + "#q=eats&x=Strix varia")
+    for size in ({"width": 1400, "height": 900}, {"width": 390, "height": 844}):
+        page.set_viewport_size(size)
+        page.reload()
+        page.wait_for_selector("#cards li.cur")
+        got = page.evaluate(
+            """() => ({open: legend.open,
+              gap: [...document.querySelectorAll('#legend li')].map(
+                li => li.lastChild.getBoundingClientRect().x - li.getBoundingClientRect().x),
+              top: document.querySelector('.cards .cur').getBoundingClientRect().top + scrollY})"""
+        )
+        if size["width"] > 700:
+            assert got["open"] and len(set(got["gap"])) == 1  # descriptions start at one x
+        else:
+            assert not got["open"] and got["top"] < 600  # the photo clears the fold (844)
+            page.click("#legend summary")
+            assert page.evaluate("legend.open") and page.errors == []

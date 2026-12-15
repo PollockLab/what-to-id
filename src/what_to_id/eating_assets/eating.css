@@ -175,12 +175,14 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 .study .which .ev,.study .which .cp,.study .which .cs,.study .sum{display:none}
 .study #draw{display:none}
 /* touch: every control on a card is at least 44px tall, as in the shared header */
-@media (pointer:coarse){.mk button,.which button,.cards .post,.which button.lnk,.cards button.lnk,.seg a,.chip,.btn,.hand .cp,.ph button,.cb input,.about summary,dialog.zoom button{min-height:44px}.cards a.open{display:inline-flex;align-items:center;min-height:44px}.cards a.open[hidden]{display:none}dialog.zoom button{min-width:44px}.cards .wshare{min-width:44px;min-height:44px}.ph button{min-width:44px}.ph .pv+.pv{left:60px}.mx td,.mx td button{width:44px;height:44px}}
+@media (pointer:coarse){.mk button,.which button,.cards .post,.which button.lnk,.cards button.lnk,.seg a,.chip,.btn,.hand .cp,.ph button,.cb input,.about summary,.fold>summary,dialog.zoom button{min-height:44px}.cards a.open{display:inline-flex;align-items:center;min-height:44px}.cards a.open[hidden]{display:none}dialog.zoom button{min-width:44px}.cards .wshare{min-width:44px;min-height:44px}.ph button{min-width:44px}.ph .pv+.pv{left:60px}.mx td,.mx td button{width:44px;height:44px}}
 /* phone: the prey list sits in the card's flow at full width instead of hanging off its right edge */
 @media(max-width:480px){.cards .pk,.cards .cb{padding-left:0;padding-right:0}.cards .cbp{position:static;width:100%;box-shadow:none}}
 
 /* the top row: the kind of web and the photo question on the left, What these photos are for on the right */
-.top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:var(--s2) var(--s5)}.top>.who{margin:var(--s1) 0;white-space:nowrap}.top .about{justify-self:end}
+.top{display:grid;grid-template-columns:minmax(0,2fr) auto auto;align-items:start;gap:var(--s2) var(--s5);margin-top:var(--s2)}.top>.who{margin:var(--s1) 0;white-space:nowrap}.top .about{justify-self:end}
+/* the name error wraps under the box at the box's width, so showing it does not move the columns */
+.top>.who .err:not([hidden]){display:block;width:0;min-width:100%;white-space:normal}
 @media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.top .about{justify-self:start}}
 .study .top .about{max-width:34em;margin:0}.top .about:not([open]){width:max-content}
 .seg.cls button[hidden]{display:none}
@@ -188,8 +190,8 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 .cards .who0{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--s2);margin:0;font-size:15px}.cards .who0 i{color:var(--muted)}.cards .who0 span{color:var(--muted);font-size:12px}
 .study .mk.six{flex-direction:row;align-items:center}.study .mk.six button{text-align:center}
 .legend{margin:var(--s2) 0 var(--s3);max-width:62em}.legend ol{list-style:none;margin:0;padding:0;display:grid;gap:var(--s1) var(--s4);grid-template-columns:repeat(auto-fill,minmax(26em,1fr))}
-.legend li{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:var(--s2);align-items:baseline;font-size:13px}.legend b{white-space:nowrap}.legend span{color:var(--muted)}
-@media(max-width:600px){.legend ol{grid-template-columns:minmax(0,1fr)}.legend li{grid-template-columns:auto minmax(0,1fr)}.legend span{grid-column:2}}
+.legend li{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--s2);align-items:baseline;align-content:start;font-size:13px}.legend>summary{cursor:pointer;font-size:13px;font-weight:600}.legend b{white-space:nowrap}.legend span{grid-column:2;color:var(--muted)}
+@media(max-width:600px){.legend ol{grid-template-columns:minmax(0,1fr)}}
 .keys{display:none}
 /* the question's kind (survey, X eats, eats Y, X eats Y) is set from the matrix, and the confirmed network is gone from the page */
 .flow:not(.pollen) #modes,.flow:not(.pollen) .st4{display:none}
@@ -206,6 +208,6 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 .study #s2sum{display:none}
 
 /* one photo at a time: only the current card shows */
-.flow:not(.pollen) .cards{grid-template-columns:minmax(0,720px)}.flow:not(.pollen) .cards>li:not(.cur){display:none}.flow:not(.pollen) .cards>li.cur{box-shadow:none;border-color:var(--line)}
+.flow:not(.pollen) .cards{grid-template-columns:minmax(0,1100px)}.flow:not(.pollen) .cards>li:not(.cur){display:none}.flow:not(.pollen) .cards>li.cur{box-shadow:none;border-color:var(--line)}
 .pollen .nav{display:none}.nav{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) 0 0}.nav span{color:var(--muted)}
 .seg.grp{margin-top:calc(-1*var(--s2))}.seg.grp[hidden]{display:none}

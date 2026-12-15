@@ -356,7 +356,9 @@ function status(c){
 }
 function next(){for(var k=1;k<=deck.length;k++){var i=(cur+k)%deck.length;if(!S.ann[deck[i].r.o.id]){focus(i);return;}}draw();}
 function focus(i,quiet){
-  cur=i;deck.forEach(function(c,j){c.li.classList.toggle('cur',j===i);});if($('pos'))$('pos').textContent=deck[i]?'Photo '+(i+1)+' of '+deck.length:'';if(deck[i])deck[i].t0=deck[i].t0||Date.now();
+  cur=i;deck.forEach(function(c,j){c.li.classList.toggle('cur',j===i);});if($('pos'))$('pos').textContent=deck[i]?'Photo '+(i+1):'';if(deck[i])deck[i].t0=deck[i].t0||Date.now();
+  if($('prev'))$('prev').disabled=i<1;  // nothing before the first photo; the k and left-arrow keys stop there too
+  var nx=deck.slice(i+1).filter(function(c){return !S.ann[c.r.o.id];})[0],im=nx&&nx.li.querySelector('.ph img');if(im)im.loading='eager';  // the next photo loads now, not when Next shows it
   if(deck[i]&&!quiet)deck[i].li.scrollIntoView({block:study(deck[i])?'start':'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 }
 function put(c,t,pred,prey){
@@ -508,7 +510,7 @@ function legend(){
   var box=$('legend');if(!box||W.cards===false)return;var ol=E.el('ol');
   STUDY.forEach(function(x,i){var g=function(t){return t.replace(/^no \[P\]/,'no predator').replace(/a \[P\]/g,'that predator').replace(/\[P\]/g,'the predator');},li=E.el('li');
     li.append(E.el('kbd',null,i+1),E.el('b',null,g(x[0])),E.el('span',null,g(x[1])));ol.append(li);});
-  box.replaceChildren(ol);box.hidden=false;
+  box.append(ol);box.open=!matchMedia('(max-width:700px)').matches;box.hidden=false;  // open on a wide screen, closed on a phone so the first photo is not below the fold; set once, the reader's toggle wins
 }
 function init(core,onChange){
   E=core;change=onChange;load();legend();
