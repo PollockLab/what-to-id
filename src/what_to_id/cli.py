@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from what_to_id.arms import Arm, build_arm, load_embeddings
+from what_to_id.arms import Arm, _EmbeddingStore, build_arm, load_embeddings
 from what_to_id.artifacts import build_inputs, resolve_embeddings, validate_coverage
 from what_to_id.assign import assign, assign_keyed
 from what_to_id.batches import build_batches, identify_url
@@ -63,17 +63,18 @@ def _make_arms(
     names: list[str], batch_size: int, emb: dict[str, Path], ref: dict[str, Path]
 ) -> dict[str, Arm]:
     arms: dict[str, Arm] = {}
+    store = _EmbeddingStore(emb)  # one loaded copy of a group for every list that reads vectors
     for n in names:
         if n == "similarity":
             if not emb:
                 raise SystemExit("--embeddings is required for the similarity arm")
-            arms[n] = build_arm(n, embeddings=emb, batch_size=batch_size)
+            arms[n] = build_arm(n, embeddings=store, batch_size=batch_size)
         elif n == "novelty":
             if not emb or not ref:
                 raise SystemExit(
                     "--embeddings and --reference-embeddings are required for the novelty arm"
                 )
-            arms[n] = build_arm(n, embeddings=emb, reference=ref)
+            arms[n] = build_arm(n, embeddings=store, reference=ref)
         else:
             arms[n] = build_arm(n)
     return arms

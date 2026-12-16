@@ -24,6 +24,15 @@ def test_store_releases_previous_file(tmp_path):
     np.testing.assert_array_equal(store.lookup("Aves")[1], np.eye(2))
 
 
+def test_build_lists_share_one_loaded_copy(tmp_path):
+    from what_to_id.cli import _make_arms
+
+    path = tmp_path / "Aves.npz"
+    np.savez(path, ids=[1, 2], E=np.eye(2))
+    arms = _make_arms(["similarity", "novelty", "recency"], 2, {"Aves": path}, {"Aves": path})
+    assert arms["similarity"]._lookup("Aves")[1] is arms["novelty"]._pool.lookup("Aves")[1]
+
+
 @pytest.mark.parametrize("bad_value", [None, np.nan, 2.0])
 def test_validation_bounds_workspace_and_checks_last_chunk(tmp_path, monkeypatch, bad_value):
     E = np.zeros((8193, 2), dtype=np.float32)
