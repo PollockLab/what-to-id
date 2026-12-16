@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from what_to_id.inat import SLEEP, TIMEOUT, make_session
+from what_to_id.inat import PLACE_ID, SLEEP, TIMEOUT, make_session
 from what_to_id.taxonomy import TAXA_API
 
 PER_REQUEST = 30  # the path endpoint answers 422 "Too many IDs" above this
@@ -89,7 +89,7 @@ def fetch_status(ids: Iterable[int], *, session=None) -> dict[int, dict]:
         raise ValueError(f"at most {PER_REQUEST} ids a request, got {len(ids)}")
     session = session or make_session()
     url = f"{TAXA_API}/{','.join(map(str, ids))}"
-    r = session.get(url, params={"preferred_place_id": BC}, timeout=TIMEOUT)
+    r = session.get(url, params={"preferred_place_id": PLACE_ID}, timeout=TIMEOUT)
     r.raise_for_status()
     out: dict[int, dict] = {}
     for t in r.json()["results"]:

@@ -11,8 +11,8 @@ import pandas as pd
 import requests
 
 from what_to_id.inat import (
-    BC_PLACE_ID,
     PER_PAGE,
+    PLACE,
     SLEEP,
     _check_created_d1,
     _check_date,
@@ -44,7 +44,7 @@ def changed_since(
     deleted from iNaturalist, moved out of BC or redated before ``d1`` is not returned.
     """
     params = {
-        "place_id": BC_PLACE_ID,
+        **PLACE,
         "quality_grade": "needs_id,research,casual",
         "d1": _check_date("d1", d1),
         "updated_since": _check_created_d1(since),

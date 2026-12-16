@@ -15,10 +15,10 @@ import numpy as np
 import pandas as pd
 
 from what_to_id.arms import Arm
+from what_to_id.inat import PLACE
 
 IDENTIFY_URL = "https://www.inaturalist.ca/observations/identify"
 EXPLORE_URL = "https://www.inaturalist.ca/observations"
-BC_PLACE_ID = "7085"
 MAX_URL_LEN = 8000
 UNKNOWN_GROUP = "Unknown"
 
@@ -33,7 +33,8 @@ def cut_batches(ordered_ids: Sequence[int], size: int) -> list[list[int]]:
 def identify_url(ids: Sequence[int], *, extra: Mapping[str, str] | None = None) -> str:
     if len(ids) == 0:
         raise ValueError("identify_url needs at least one id")
-    params: dict[str, str] = {"id": ",".join(str(int(i)) for i in ids), "place_id": BC_PLACE_ID}
+    params: dict[str, str] = {"id": ",".join(str(int(i)) for i in ids)}
+    params.update({k: str(v) for k, v in PLACE.items()})
     if extra:
         params.update({str(k): str(v) for k, v in extra.items()})
     url = f"{IDENTIFY_URL}?{urlencode(params, safe=',')}"

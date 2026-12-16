@@ -24,7 +24,12 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 INAT = "https://api.inaturalist.org/v1/observations"
-BC_PLACE_ID = 7085
+# The region whose records this deployment owns: BC by default, Canada outside BC with
+# WHAT_TO_ID_PLACE_ID=6712 WHAT_TO_ID_NOT_IN_PLACE=7085, so no record has two owners.
+PLACE_ID = int(os.environ.get("WHAT_TO_ID_PLACE_ID", "7085"))
+NOT_IN_PLACE = os.environ.get("WHAT_TO_ID_NOT_IN_PLACE")
+PLACE = {"place_id": PLACE_ID} | ({"not_in_place": int(NOT_IN_PLACE)} if NOT_IN_PLACE else {})
+BC_PLACE_ID = PLACE_ID  # the name the BC-only pages import
 PER_PAGE = 200
 SLEEP = 0.5
 TIMEOUT = 60
@@ -149,7 +154,7 @@ def pool_params(
     if quality not in QUALITY_GRADES:
         raise ValueError(f"quality must be one of {QUALITY_GRADES}, got {quality!r}")
     params = {
-        "place_id": BC_PLACE_ID,
+        **PLACE,
         "quality_grade": quality,
         "photos": "true",
         "d1": _check_date("d1", d1),
@@ -440,7 +445,7 @@ def still_open(ids: Sequence[int], *, session: requests.Session | None = None) -
             "per_page": PER_PAGE,
             "quality_grade": "needs_id",
             "photos": "true",
-            "place_id": BC_PLACE_ID,
+            **PLACE,
         }
         open_ids.update(int(o["id"]) for o in _results(session, params))
         if start + PER_PAGE < len(cleaned):

@@ -72,7 +72,7 @@ def _fetcher() -> Fetch:
 
 def _query(since: pd.Timestamp) -> dict:
     return {
-        "place_id": inat.BC_PLACE_ID,
+        **inat.PLACE,
         "quality_grade": "research",
         "photos": "true",
         "photo_license": OPEN_LICENSES,

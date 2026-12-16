@@ -5,14 +5,14 @@
 // suggestion not yet looked up until its answer lands. A lookup that fails (429) stays unknown and is asked again after a growing wait;
 // while any is pending body[data-checking] holds how many (the result line says "Checking N species…").
 // score(i) is At risk's order on level 3, not its filter: the expected at-risk value over the suggestion and its runner-up (why(i), optional).
-// IdentifyWWW(ctx), ctx {look(i), why(i) [name, margin in thousandths, 255 none] or null, taxa(), value (META.value), invasive (META.invasive, optional), redraw()}.
+// IdentifyWWW(ctx), ctx {look(i), why(i) [name, margin in thousandths, 255 none] or null, taxa(), value (META.value), place (META.place_id), invasive (META.invasive, optional), redraw()}.
 var IdentifyWWW=(function(){
 'use strict';
 var LS='wtid-status',WEEK=7*864e5,RISK=1,INV=2,TEMP=0.024;  // TEMP: the cosine margin of a softmax over the two matches, fitted by scripts/narrow_temp.py (a margin of 0.04, a clear one, leaves the runner-up 16%)
 function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
-function invasive(t){var m=t.establishment_means||{};
-  return /introduced|invasive/.test(m.establishment_means||'')&&(!m.place||m.place.id===7085)?INV:0;}
+function invasive(t,place){var m=t.establishment_means||{};
+  return /introduced|invasive/.test(m.establishment_means||'')&&(!m.place||m.place.id===place)?INV:0;}
 return function(ctx){
   var api=inatGate({gap:1000}),ids=new Map(),cache={},want=new Set(),busy=new Set(),T=0,out=0,nn=0,fails=0,RT=0,need=0,tier=new Map((ctx.value||[]).map(function(r){return [r[0],r[1]];})),risk=new Set(tier.keys()),bc=ctx.invasive?new Set(ctx.invasive):null;
   try{var c=JSON.parse(localStorage.getItem(LS))||{};if(Date.now()-c.at<WEEK)cache=c.f||{};}catch(e){}
@@ -24,8 +24,8 @@ return function(ctx){
   function ask(){
     var todo=[...want].filter(function(id){return !busy.has(id)&&!(id in cache);});want.clear();
     for(var k=0;k<todo.length;k+=30)(function(b){var bad=0;b.forEach(function(id){busy.add(id);});out++;show();
-      api('taxa/'+b.join(',')+'?preferred_place_id=7085').then(function(j){
-        b.forEach(function(id){cache[id]=0;});(j.results||[]).forEach(function(t){cache[t.id]=invasive(t);});save();fails=0;
+      api('taxa/'+b.join(',')+'?preferred_place_id='+ctx.place).then(function(j){
+        b.forEach(function(id){cache[id]=0;});(j.results||[]).forEach(function(t){cache[t.id]=invasive(t,ctx.place);});save();fails=0;
       }).catch(function(){bad=1;}).then(function(){
         b.forEach(function(id){busy.delete(id);if(bad)want.add(id);});out--;
         if(bad){clearTimeout(RT);RT=setTimeout(ask,Math.min(2e3*Math.pow(2,fails++),6e4));}  // asked again, 2 s, 4 s, 8 s… up to a minute
