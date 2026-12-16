@@ -15,6 +15,7 @@
 # shard starts from the same one:
 #
 #   scripts/daily.sh update    pull the records created since the pool's newest, once, before the shards
+#   scripts/daily.sh publish-pool   upload the updated pool, so every shard fetches the same one
 #   scripts/daily.sh combine   join the shards in SHARD_DIRS (each a shard's $OUT/shard) into the
 #                              one build's state and study.json, for save
 #
@@ -222,6 +223,9 @@ build() {
     rm -rf "$OUT/shard"
     mkdir -p "$OUT/shard"
     echo "$SHARD_GROUPS" >"$OUT/shard/groups"
+    # Which state pool this shard started from: combine refuses shards that did not share one.
+    $PY -c 'import sys; from what_to_id.manifest import sha256_file; print(sha256_file(sys.argv[1]))' \
+      "$STATE/pool.parquet" >"$OUT/shard/start-pool.sha256"
     shard_pool "$STATE/pool.parquet" "$STATE/shard-pool.parquet" || return 0
   fi
   embedding_args
@@ -333,9 +337,10 @@ case "${1:-}" in
   pull) pull ;;
   fetch) fetch ;;
   update) update_pool ;;
+  publish-pool) upload_state "$STATE/pool.parquet" ;;
   fetch-embeddings) fetch_embeddings ;;
   build) build ;;
   combine) combine ;;
   save) save ;;
-  *) die "usage: scripts/daily.sh pull|fetch|update|fetch-embeddings|build|combine|save" ;;
+  *) die "usage: scripts/daily.sh pull|fetch|update|publish-pool|fetch-embeddings|build|combine|save" ;;
 esac

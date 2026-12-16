@@ -14,7 +14,7 @@ import pytest
 
 from what_to_id import shards
 from what_to_id.cli import main as build
-from what_to_id.manifest import WHERE_TO_BLITZ_REF
+from what_to_id.manifest import WHERE_TO_BLITZ_REF, sha256_file
 
 from .conftest import make_pool
 
@@ -84,14 +84,23 @@ def build_shards(inputs, webapp_dir, tmp_path):
     return dirs
 
 
+def start_state(pool_path, dirs, tmp_path):
+    """The state pool every shard started from; the shards' build left its hash in their dirs."""
+    state = tmp_path / "state"
+    state.mkdir()
+    pd.read_parquet(pool_path).to_parquet(state / "pool.parquet", index=False)
+    for d in dirs:
+        if (d / "build.json").exists():
+            (d / "start-pool.sha256").write_text(sha256_file(state / "pool.parquet") + "\n")
+    return state
+
+
 def test_shards_combine_to_the_single_build(inputs, webapp_dir, tmp_path):
     single = tmp_path / "single"
     run_build(inputs[0], single, tmp_path / "served.parquet", inputs, webapp_dir)
     dirs = build_shards(inputs, webapp_dir, tmp_path)
     assert not (dirs[2] / "build.json").exists()  # the empty shard built nothing
-    state = tmp_path / "state"
-    state.mkdir()
-    pd.read_parquet(inputs[0]).to_parquet(state / "pool.parquet", index=False)
+    state = start_state(inputs[0], dirs, tmp_path)
 
     m = shards.combine(dirs, state, tmp_path / "site", DAY, KEY)
 
@@ -115,9 +124,7 @@ def test_shards_combine_to_the_single_build(inputs, webapp_dir, tmp_path):
 def test_combine_drops_the_records_each_shard_closed(inputs, webapp_dir, tmp_path):
     dirs = build_shards(inputs, webapp_dir, tmp_path)
     pool = pd.read_parquet(inputs[0])
-    state = tmp_path / "state"
-    state.mkdir()
-    pool.to_parquet(state / "pool.parquet", index=False)
+    state = start_state(inputs[0], dirs, tmp_path)
     insecta = pool[pool["iconic_taxon"] == "Insecta"]
     insecta.iloc[1:].to_parquet(dirs[1] / "state-pool.parquet", index=False)
     shards.combine(dirs, state, tmp_path / "site", DAY, KEY)
@@ -127,14 +134,20 @@ def test_combine_drops_the_records_each_shard_closed(inputs, webapp_dir, tmp_pat
 
 def test_combine_refuses_shards_that_do_not_fit(inputs, webapp_dir, tmp_path, monkeypatch):
     dirs = build_shards(inputs, webapp_dir, tmp_path)
-    state = tmp_path / "state"
-    state.mkdir()
+    state = start_state(inputs[0], dirs, tmp_path)
     with pytest.raises(ValueError, match="no shard built anything"):
         shards.combine(dirs[2:], state, tmp_path / "site", DAY, KEY)
     with pytest.raises(ValueError, match="not the one"):
         shards.combine(dirs, state, tmp_path / "site", DAY, bytes(32))
     (dirs[2] / "groups").write_text("Insecta\n")
     with pytest.raises(ValueError, match="more than one shard"):
+        shards.combine(dirs, state, tmp_path / "site", DAY, KEY)
+    (dirs[2] / "groups").write_text("Fungi\n")
+    (dirs[1] / "start-pool.sha256").write_text("0" * 64 + "\n")
+    with pytest.raises(ValueError, match="shard1 was not built from the state pool"):
+        shards.combine(dirs, state, tmp_path / "site", DAY, KEY)
+    (dirs[1] / "start-pool.sha256").unlink()  # a shard from before the hash was recorded
+    with pytest.raises(ValueError, match="shard1 was not built from the state pool"):
         shards.combine(dirs, state, tmp_path / "site", DAY, KEY)
     assert not (state / "served.parquet").exists()
 
