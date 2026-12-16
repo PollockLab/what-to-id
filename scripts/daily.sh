@@ -9,6 +9,15 @@
 #                            keep the day's pool and build record, check for leaks, replay
 #   scripts/daily.sh save    upload the state and study.json back to the release
 #
+# A pool too large for one runner builds in shards. SHARD_GROUPS (a comma list of taxon groups,
+# e.g. Plantae or Aves,Mammalia) restricts fetch-embeddings and build to those groups' records and
+# leaves the shard's public files in $OUT/shard; a shard does not update the pool, so every
+# shard starts from the same one:
+#
+#   scripts/daily.sh update    pull the records created since the pool's newest, once, before the shards
+#   scripts/daily.sh combine   join the shards in SHARD_DIRS (each a shard's $OUT/shard) into the
+#                              one build's state and study.json, for save
+#
 # build needs WHAT_TO_ID_KEY (the private list key) and WTB_DIR (where-to-blitz's
 # cluster_results/ca, checked out at the commit in what_to_id.manifest.WHERE_TO_BLITZ_REF).
 # OFFLINE=1 skips the two iNaturalist calls, to rehearse the rest on a saved pool.
@@ -111,16 +120,50 @@ fetch_embeddings() {
   reference=${REFERENCE_EMBEDDINGS:-$reference}
   [ ! -e "$downloads" ] || die "embedding download destination exists; use a fresh path"
   mkdir -p "$STATE" "$downloads/base" "$downloads/deltas" "$downloads/reference" "$downloads/open"
-  update_pool
-  gh release download "$EMBEDDING_RELEASE" --repo "$source_repo" -D "$downloads/base" -p 'base_*'
-  gh release download "$EMBEDDING_RELEASE" --repo "$source_repo" -D "$downloads/reference" -p 'emb_*_bioclip25.npz'
-  gh release download atlas-state --repo "$atlas_repo" -D "$downloads/deltas" -p 'raw-delta-*.npz'
-  gh release download map-state --repo "$atlas_repo" -D "$downloads/open" -p pool.parquet
-  $PY -m what_to_id.assemble_bundle --pool "$STATE/pool.parquet" \
+  local pool="$STATE/pool.parquet" base=(-p 'base_*') references=(-p 'emb_*_bioclip25.npz')
+  if [ -n "${SHARD_GROUPS:-}" ]; then
+    pool="$downloads/pool.parquet"
+    if ! shard_pool "$STATE/pool.parquet" "$pool"; then
+      rm -rf "$downloads"
+      return
+    fi
+    base=(-p base_manifest.json)
+    references=()
+    local group
+    for group in ${SHARD_GROUPS//,/ }; do
+      base+=(-p "base_$group.*") # base_Plantae.npz, or its parts base_Plantae.0.npz, ...
+      references+=(-p "emb_${group}_bioclip25.npz")
+    done
+  else
+    update_pool
+  fi
+  gh release download "$EMBEDDING_RELEASE" --repo "$source_repo" -D "$downloads/base" "${base[@]}"
+  gh release download "$EMBEDDING_RELEASE" --repo "$source_repo" -D "$downloads/reference" "${references[@]}"
+  gh release download "${ATLAS_TAG:-atlas-state}" --repo "$atlas_repo" -D "$downloads/deltas" -p 'raw-delta-*.npz'
+  gh release download "${MAP_TAG:-map-state}" --repo "$atlas_repo" -D "$downloads/open" -p pool.parquet
+  $PY -m what_to_id.assemble_bundle --pool "$pool" \
     --base "$downloads/base" --deltas "$downloads/deltas" \
     --reference-embeddings "$reference" \
     --out "$EMBEDDING_BUNDLE" --open-pool "$downloads/open/pool.parquet"
   rm -rf "$downloads" # Keep runner disk for the build.
+}
+
+# The rows of SHARD_GROUPS in pool $1, written to $2. False, with a notice, when there are none.
+shard_pool() {
+  [ -s "$1" ] || die "SHARD_GROUPS needs the pool $1; fetch it (and update it) first"
+  local status=0
+  $PY -m what_to_id.shards pool --pool "$1" --groups "$SHARD_GROUPS" --out "$2" || status=$?
+  [ "$status" != 3 ] || echo "daily: no pool records in $SHARD_GROUPS, nothing to build for this shard"
+  [ "$status" = 0 ] || [ "$status" = 3 ] || exit "$status"
+  return "$status"
+}
+
+taxon_status() {
+  if [ "${OFFLINE:-}" != 1 ]; then
+    # A sidecar for the read-back: a failed fill must not stop the build, and the next run resumes it.
+    $PY -m what_to_id.taxon_status --pool "$STATE/pool.parquet" --out "$STATE/taxon_status.parquet" \
+      || echo "::warning::taxon status fill failed; the next run resumes it"
+  fi
 }
 
 prepare_build_pool() {
@@ -175,6 +218,12 @@ build() {
   [ -n "${WHAT_TO_ID_KEY:-}" ] || die "WHAT_TO_ID_KEY is not set"
   : "${BLITZ_D1:?set BLITZ_D1, the blitz start date (YYYY-MM-DD)}"
   check_wtb
+  if [ -n "${SHARD_GROUPS:-}" ]; then
+    rm -rf "$OUT/shard"
+    mkdir -p "$OUT/shard"
+    echo "$SHARD_GROUPS" >"$OUT/shard/groups"
+    shard_pool "$STATE/pool.parquet" "$STATE/shard-pool.parquet" || return 0
+  fi
   embedding_args
 
   mkdir -p "$STATE/days"
@@ -187,16 +236,18 @@ build() {
     eligibility_args=(--eligibility "$STATE/bundle-eligibility.json")
     pool="$STATE/build-pool.parquet"
     prepare_build_pool
-  else
+  elif [ -z "${SHARD_GROUPS:-}" ]; then
     update_pool
   fi
-  if [ "${OFFLINE:-}" != 1 ]; then
-    # A sidecar for the read-back: a failed fill must not stop the build, and the next run resumes it.
-    $PY -m what_to_id.taxon_status --pool "$STATE/pool.parquet" --out "$STATE/taxon_status.parquet" \
-      || echo "::warning::taxon status fill failed; the next run resumes it"
+  local build_pool="$pool"
+  if [ -n "${SHARD_GROUPS:-}" ]; then
+    build_pool="$STATE/shard-pool.parquet"
+    shard_pool "$pool" "$build_pool" || return 0
+  else
+    taxon_status
   fi
 
-  local common=(--pool "$pool" --freeze "$TODAY" --d1 "$BLITZ_D1"
+  local common=(--pool "$build_pool" --freeze "$TODAY" --d1 "$BLITZ_D1"
     --arms "$ARMS" --design rotation --max-batches "$MAX_BATCHES" --key-env WHAT_TO_ID_KEY
     --webapp-dir "$WTB_DIR" "${EMBEDDING_ARGS[@]}")
   rm -rf "$OUT/draft" "$OUT/final" "$OUT/ordering-cache"
@@ -207,15 +258,39 @@ build() {
     $PY -m what_to_id.pool_state refresh --pool "$STATE/pool.parquet" --ids "$OUT/draft/batches.parquet" "${eligibility_args[@]}"
     [ "$pool" = "$STATE/pool.parquet" ] || prepare_build_pool # drop the records just closed
   fi
+  if [ -n "${SHARD_GROUPS:-}" ]; then
+    # This shard's rows of the state pool, less the records just closed: combine drops those.
+    shard_pool "$STATE/pool.parquet" "$OUT/shard/state-pool.parquet" || return 0
+    shard_pool "$pool" "$build_pool" || return 0
+  fi
   $PY -m what_to_id.cli build "${common[@]}" --out "$OUT/final" --ordering-cache "$OUT/ordering-cache" --served-log "$STATE/served.parquet"
 
   # The day's exact inputs, kept so this build can be rerun later.
-  cp "$pool" "$STATE/days/pool-$TODAY.parquet"
+  cp "$build_pool" "$STATE/days/pool-$TODAY.parquet"
   cp "$OUT/final/build_record.json" "$STATE/days/build-$TODAY.json"
   check_leaks
   $PY -m what_to_id.replay --pool "$STATE/days/pool-$TODAY.parquet" \
     --record "$STATE/days/build-$TODAY.json" --served-log "$STATE/served.parquet" \
     --webapp-dir "$WTB_DIR" --key-env WHAT_TO_ID_KEY "${EMBEDDING_ARGS[@]}"
+  if [ -n "${SHARD_GROUPS:-}" ]; then
+    # What combine reads. Nothing here names a list: the manifest and the batches stay behind.
+    cp "$STATE/days/pool-$TODAY.parquet" "$OUT/shard/pool.parquet"
+    cp "$STATE/days/build-$TODAY.json" "$OUT/shard/build.json"
+    cp "$STATE/served.parquet" "$OUT/shard/served.parquet"
+  fi
+}
+
+# The state pool here must be the one the shards started from: fetch (and update) it the same way.
+combine() {
+  [ -n "${WHAT_TO_ID_KEY:-}" ] || die "WHAT_TO_ID_KEY is not set"
+  : "${SHARD_DIRS:?set SHARD_DIRS to the out/shard directory of each shard build}"
+  local dirs
+  read -r -a dirs <<<"$SHARD_DIRS"
+  rm -rf "$OUT/final"
+  $PY -m what_to_id.shards combine --state "$STATE" --site "$OUT/final/site" --freeze "$TODAY" \
+    --key-env WHAT_TO_ID_KEY "${dirs[@]}"
+  taxon_status
+  check_leaks
 }
 
 save() {
@@ -257,8 +332,10 @@ upload_state() {
 case "${1:-}" in
   pull) pull ;;
   fetch) fetch ;;
+  update) update_pool ;;
   fetch-embeddings) fetch_embeddings ;;
   build) build ;;
+  combine) combine ;;
   save) save ;;
-  *) die "usage: scripts/daily.sh pull|fetch|fetch-embeddings|build|save" ;;
+  *) die "usage: scripts/daily.sh pull|fetch|update|fetch-embeddings|build|combine|save" ;;
 esac
