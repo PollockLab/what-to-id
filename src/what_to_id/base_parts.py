@@ -9,6 +9,9 @@ the pool ids a group still lacks.
 
     python -m what_to_id.base_parts --pool POOL.parquet --src completed --out BASE \
       [--max-bytes 1.2e9] [--source TEXT] [--pool-filter TEXT] [--reference TEXT]
+
+With --emb the sources are a reference sample instead: each group is written whole as the
+float32 `emb_{group}_bioclip25.npz` that `embed` writes, with the pool's coordinates.
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ import numpy as np
 import pandas as pd
 
 from what_to_id.assemble_bundle import BACKBONE
+from what_to_id.embed import emb_cache_path, save_embeddings
 from what_to_id.manifest import sha256_file
 
 NPZ_OVERHEAD = 4096  # zip headers and array headers around the payload
@@ -104,6 +108,35 @@ def build(
     return manifest
 
 
+def reference_files(pool_path: Path, sources: list[Path], out: Path) -> dict[str, int]:
+    """Write one `emb_{group}_bioclip25.npz` per pool group under `out`; return rows per group."""
+    pool = pd.read_parquet(pool_path, columns=["id", "iconic_taxon", "lat", "lon"])
+    pool = pool.dropna(subset=["iconic_taxon"]).set_index("id")
+    rows: dict[str, int] = {}
+    for src in sources:
+        ids, E = _load(src)
+        for group, members in pool.groupby("iconic_taxon"):
+            keep = np.flatnonzero(np.isin(ids, members.index))
+            keep = keep[np.argsort(ids[keep])]
+            if str(group) in rows and len(keep):
+                raise ValueError(f"{group} is in more than one source")
+            if not len(keep):
+                continue
+            at = members.loc[ids[keep]]
+            save_embeddings(
+                emb_cache_path(out, group, BACKBONE),
+                ids=ids[keep],
+                E=E[keep],
+                lat=at["lat"].to_numpy(),
+                lon=at["lon"].to_numpy(),
+                backbone=BACKBONE,
+                emb_device="cuda",
+                failed_ids=sorted(set(members.index) - set(ids[keep].tolist())),
+            )
+            rows[str(group)] = len(keep)
+    return rows
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--pool", type=Path, required=True)
@@ -112,8 +145,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-bytes", type=float, default=1.2e9)
     for flag in ("source", "pool-filter", "reference"):
         ap.add_argument("--" + flag, default="")
+    ap.add_argument("--emb", action="store_true", help="write reference emb_ files instead")
     a = ap.parse_args(argv)
     try:
+        if a.emb:
+            print(json.dumps(reference_files(a.pool, a.src, a.out)))
+            return 0
         build(a.pool, a.src, a.out, a.max_bytes, a.source, a.pool_filter, a.reference)
     except (OSError, ValueError, KeyError) as exc:
         ap.exit(1, f"base_parts: {exc}\n")
