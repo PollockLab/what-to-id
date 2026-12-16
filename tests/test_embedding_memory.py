@@ -33,6 +33,17 @@ def test_build_lists_share_one_loaded_copy(tmp_path):
     assert arms["similarity"]._lookup("Aves")[1] is arms["novelty"]._pool.lookup("Aves")[1]
 
 
+def test_store_keeps_only_the_asked_rows(tmp_path):
+    path = tmp_path / "Aves.npz"
+    np.savez(path, ids=[5, 3, 9, 1], E=np.eye(4))
+    ids, E = _EmbeddingStore({"Aves": path}, keep=np.array([9, 5, 7])).lookup("Aves")
+    np.testing.assert_array_equal(ids, [5, 9])
+    np.testing.assert_array_equal(E, np.eye(4, dtype=np.float32)[[0, 2]])
+    assert _EmbeddingStore({"Aves": path}, keep=np.array([], dtype=np.int64)).lookup("Aves")[
+        1
+    ].shape == (0, 4)
+
+
 @pytest.mark.parametrize("bad_value", [None, np.nan, 2.0])
 def test_validation_bounds_workspace_and_checks_last_chunk(tmp_path, monkeypatch, bad_value):
     E = np.zeros((8193, 2), dtype=np.float32)

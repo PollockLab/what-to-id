@@ -12,6 +12,7 @@ from datetime import UTC, date, datetime, timedelta
 from importlib import metadata
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from what_to_id.arms import Arm, _EmbeddingStore, build_arm, load_embeddings
@@ -60,10 +61,15 @@ def _iso_utc(s: str) -> str:
 
 
 def _make_arms(
-    names: list[str], batch_size: int, emb: dict[str, Path], ref: dict[str, Path]
+    names: list[str],
+    batch_size: int,
+    emb: dict[str, Path],
+    ref: dict[str, Path],
+    keep: np.ndarray | None = None,
 ) -> dict[str, Arm]:
     arms: dict[str, Arm] = {}
-    store = _EmbeddingStore(emb)  # one loaded copy of a group for every list that reads vectors
+    # One loaded copy of a group for every list that reads vectors, cut to the rows they read.
+    store = _EmbeddingStore(emb, keep)
     for n in names:
         if n == "similarity":
             if not emb:
@@ -167,7 +173,10 @@ def build(args: argparse.Namespace) -> Path:
             },
             sort_keys=True,
         )
-    arms = _make_arms(arm_names, args.batch_size, emb, ref)
+    # A list orders only its own records, so the store keeps only the two vector lists' rows.
+    reads_vectors = assign_df["arm"].isin(["similarity", "novelty"])
+    keep = assign_df.loc[reads_vectors, "id"].to_numpy(dtype=np.int64)
+    arms = _make_arms(arm_names, args.batch_size, emb, ref, keep)
     batches_df = build_batches(
         pool,
         assign_df,
