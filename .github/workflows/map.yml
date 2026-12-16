@@ -287,7 +287,7 @@ jobs:
               curl -fsS --retry 2 -o "_site/$f" "${live%/}/$f" || kept=false
             done
             # the study's cards come only from a fetch with --ids: the live file must hold the manifest's observations
-            first="$(awk -F, 'NR==2{print $2}' src/what_to_id/foodweb_bc15_manifest.csv)"
+            first="$(awk -F, 'NR==2{print $2}' study/foodweb_bc15_manifest.csv)"
             jq -e --argjson i "$first" '[.obs[]|select(.k=="model" and .id==$i)]|length>0' _site/foodweb-obs.json >/dev/null || kept=false
           fi
           if [ "$kept" != true ]; then
@@ -295,7 +295,7 @@ jobs:
             python -m what_to_id.metaweb --foodweb _site/foodweb.json --meta _site/map-meta.json \
               --taxa "_site/$(jq -r .taxa _site/map-meta.json)" --out _site/metaweb.json
             python -m what_to_id.foodweb_obs --out _site/foodweb-obs.json --metaweb _site/metaweb.json \
-              --ids src/what_to_id/foodweb_bc15_manifest.csv
+              --ids study/foodweb_bc15_manifest.csv
           fi
           # the study's photo list: the fifteen BC predators' frozen set the discovery-loop paper is graded on
           python -m what_to_id.foodweb_study --out _site/foodweb-study.json

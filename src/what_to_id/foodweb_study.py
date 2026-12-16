@@ -2,7 +2,7 @@
 
     python -m what_to_id.foodweb_study --out SITE_DIR/foodweb-study.json [--csv MANIFEST.csv]
 
-The manifest (src/what_to_id/foodweb_bc15_manifest.csv) is the frozen set the discovery-loop
+The manifest (study/foodweb_bc15_manifest.csv) is the frozen set the discovery-loop
 paper is graded on: fifteen BC predators, one row per photo to label and, for search photos, per
 (photo, pair). Built in burakekim/searchin-ecology-paper (pools_fifteen_v7 and its draw sets).
 Three slices:
@@ -27,7 +27,7 @@ import json
 import sys
 from pathlib import Path
 
-MANIFEST = Path(__file__).with_name("foodweb_bc15_manifest.csv")
+MANIFEST = Path(__file__).resolve().parents[2] / "study" / "foodweb_bc15_manifest.csv"
 
 
 def build(rows) -> dict:

@@ -35,7 +35,7 @@ use it. Every answer an annotator gives now counts toward the paper.
 
 ## Where the photos come from
 
-The file `src/what_to_id/foodweb_bc15_manifest.csv` is the frozen set (`pools_fifteen_v7`,
+The file `study/foodweb_bc15_manifest.csv` is the frozen set (`pools_fifteen_v7`,
 version in its `manifest_version` column). One row per photo, and for search photos one row per
 (photo, pair). It has three parts:
 
