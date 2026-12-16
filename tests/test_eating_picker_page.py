@@ -10,7 +10,7 @@ browser = eb.browser
 
 @pytest.fixture(scope="module")
 def base(tmp_path_factory):
-    yield from build_site(tmp_path_factory.mktemp("picker-site"))
+    yield from build_site(tmp_path_factory.mktemp("picker-site"), vlm=False)
 
 
 def rows(page):

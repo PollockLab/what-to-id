@@ -71,6 +71,13 @@ function fields(file){return Object.entries(file.n.fields||{});}
 // the page's "How this is made" note
 function how(file,text){return 'Pairs: '+M.source+'. '+M.rule+'. Photographed before: '+pl(file.n.obs,'observation')+(file.field||!Object.keys(G).length?' with the '+(file.field||'Eating or Eaten by')+' field':' of an animal with one of the '+Object.keys(G).length+' observation fields GloBI reads as feeding')+' (fetched '+file.fetched+'), '+file.n.named+' name a taxon in the field.'+
   (text?' Searched for food: '+pl(text.n,'observation')+' of a metaweb predator whose description or tags say eating, eats, ate, feeding, prey or caught, or are tagged predation, eating or feeding. Comments cannot be searched through the iNaturalist API, so they are not read.':file.field?'':' The description and tag search was not available.');}
-return {init:init,taxonId:taxonId,add:add,el:el,pl:pl,label:label,find:find,hit:hit,cov:cov,within:within,inClass:inClass,below:below,open:open,p:p,seen:seen,preys:preys,preds:preds,words:words,how:how,ro:ro,fields:fields,
+// a radiogroup of links [value, text, full question] (to(value) the address of each, for a new tab or a copied link) in the box: arrows move and pick, one tab stop, ticked() marks the current value
+function seg(box,items,pick,to){
+  items.forEach(function(x,i){var b=el('a',null,x[1]);b.href='#';b.to=function(){return to(x[0]);};b.setAttribute('role','radio');b.dataset.q=x[0];b.setAttribute('aria-label',x[2]);b.title=x[2];
+    b.onclick=function(e){if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();pick(x[0]);};b.onkeydown=function(e){if(e.key===' '){e.preventDefault();b.click();}var j=e.key==='ArrowRight'||e.key==='ArrowDown'?1:e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:0;
+      if(j){e.preventDefault();var k=i,n;do{k=(k+j+items.length)%items.length;n=box.children[k];}while(n.hidden);n.focus();n.click();}};box.append(b);});
+}
+function ticked(box,v){[].forEach.call(box.children,function(b){b.setAttribute('aria-checked',String(b.dataset.q===v));b.tabIndex=b.dataset.q===v?0:-1;});}
+return {init:init,seg:seg,ticked:ticked,taxonId:taxonId,add:add,el:el,pl:pl,label:label,find:find,hit:hit,cov:cov,within:within,inClass:inClass,below:below,open:open,p:p,seen:seen,preys:preys,preds:preds,words:words,how:how,ro:ro,fields:fields,
   R:R,M:function(){return M;},all:function(){return ALL;}};
 })();
