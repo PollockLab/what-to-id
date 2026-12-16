@@ -142,6 +142,7 @@ class _EmbeddingStore:
     ``paths`` is either one npz path (used for every group) or a mapping group -> npz path with
     an optional ``"*"`` fallback. Groups with no file resolve to empty arrays.
     Only the active file is retained, so visiting groups does not accumulate their matrices.
+    Lists handed the same store share its one loaded copy of a group.
     """
 
     def __init__(self, paths: Mapping[str, Path] | Path | str):
@@ -168,6 +169,10 @@ class _EmbeddingStore:
             self._models[key] = backbone
         self.backbones[group] = self._models.get(key, "")
         return self._cache[key]
+
+
+def _store(embeddings: Mapping[str, Path] | Path | str | _EmbeddingStore) -> _EmbeddingStore:
+    return embeddings if isinstance(embeddings, _EmbeddingStore) else _EmbeddingStore(embeddings)
 
 
 def _pool_group(pool: pd.DataFrame) -> str | None:
@@ -202,11 +207,13 @@ class Similarity:
 
     name = "similarity"
 
-    def __init__(self, embeddings: Mapping[str, Path] | Path | str, batch_size: int):
+    def __init__(
+        self, embeddings: Mapping[str, Path] | Path | str | _EmbeddingStore, batch_size: int
+    ):
         if batch_size < 1:
             raise ValueError("batch_size must be >= 1")
         self.batch_size = int(batch_size)
-        self._store = _EmbeddingStore(embeddings)
+        self._store = _store(embeddings)
 
     def _lookup(self, group: str | None) -> tuple[np.ndarray, np.ndarray]:
         return self._store.lookup(group)
@@ -336,13 +343,13 @@ class Novelty:
 
     def __init__(
         self,
-        embeddings: Mapping[str, Path] | Path | str,
+        embeddings: Mapping[str, Path] | Path | str | _EmbeddingStore,
         reference: Mapping[str, Path] | Path | str,
         chunk: int = 4096,
     ):
         if chunk < 1:
             raise ValueError("chunk must be >= 1")
-        self._pool = _EmbeddingStore(embeddings)
+        self._pool = _store(embeddings)
         self._ref = _EmbeddingStore(reference)
         self.chunk = int(chunk)
 
