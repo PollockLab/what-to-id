@@ -1,6 +1,8 @@
 """The Pollination page in Chromium: the Food web template on pollination data, with insect cards"""
 
+import csv
 import json
+from pathlib import Path
 
 import pytest
 
@@ -153,3 +155,37 @@ def test_research_records_are_read_only_evidence_and_nothing_hides_the_button(br
     page.wait_for_function("document.getElementById('cand').textContent.startsWith('No photo')")
     assert page.inner_text("#cand") == "No photo of this pair yet."
     assert not page.is_visible("#draw")
+
+
+def test_the_question_modes_change_the_sentence_and_its_name_boxes(browser, sites):
+    page = open_page(browser, sites[0])
+    assert page.locator("#modes a[aria-checked=true]").inner_text() == "Survey"
+    page.click("#modes [data-q=eats]")
+    page.wait_for_function("document.getElementById('sent').textContent.startsWith('What does')")
+    assert page.locator("#sent input").count() == 1
+    page.click("#modes [data-q=does]")
+    page.wait_for_function("document.getElementById('sent').textContent.startsWith('Does')")
+    assert page.locator("#sent input").count() == 2
+    assert page.locator("#modes [aria-checked=true]").count() == 1 and page.errors == []
+
+
+def test_export_network_is_a_tidy_csv_of_the_pollination_web(browser, sites):
+    page = open_page(browser, sites[0])
+    page.wait_for_selector("#net line.e.before", state="attached")
+    assert page.is_visible("#exportnet")
+    with page.expect_download() as d:
+        page.click("#exportnet")
+    assert d.value.suggested_filename == "pollination-network.csv"
+    text = Path(d.value.path()).read_text()
+    head = [r for r in text.splitlines() if r.startswith("# ")]
+    rows = list(csv.DictReader(r for r in text.splitlines() if not r.startswith("# ")))
+    assert [h.split(":")[0] for h in head] == ["# question", "# metaweb", "# date", "# shown"]
+    assert head[0] == "# question: What evidence is there for the pollination web?"
+    by = {(r["predator"], r["prey"]): r for r in rows}
+    apis = by["Apis mellifera", "Trifolium repens"]
+    assert (apis["status"], apis["prior_records"], apis["metaweb_p"]) == (
+        "photographed_before",
+        "1",
+        "0.9",
+    )
+    assert page.errors == []

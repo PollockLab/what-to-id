@@ -1,5 +1,8 @@
 """The model study's guards in Chromium: no stray or duplicate answers, a blind photo."""
 
+import base64
+import json
+
 import pytest
 
 from . import foodweb_page
@@ -64,13 +67,16 @@ def test_a_storage_event_for_an_id_not_in_flight_replaces_the_local_copy(
         dispatchEvent(new StorageEvent('storage', {key: 'wtid-loop', newValue: JSON.stringify(v)}));
     }"""
     )
-    page.keyboard.press("6")  # this tab saves again
+    page.keyboard.press("1")  # this tab saves again
     stored = "Object.values(JSON.parse(localStorage.getItem('wtid-loop')).ann)"
     page.wait_for_function(f"{stored}.length === 3 && {stored}.every(a => !a.out)")
     page.reload()
     page.wait_for_selector("#cards li")
     page.wait_for_load_state("networkidle")
-    assert [r["label"] for r in page.rows] == ["not_eating", "carrion"]  # no second row for the 3
+    assert [r["label"] for r in page.rows] == [
+        "not_eating",
+        "no_predator",
+    ]  # no second row for the 3
     assert page.errors == []
 
 
@@ -116,8 +122,6 @@ def test_the_prey_list_of_a_study_card_is_not_cut_off_by_the_card(browser, tmp_p
 def test_the_study_says_how_to_go_back_and_change_an_answer(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
     assert page.locator(".back").inner_text() == "k or ← goes back. A number changes the answer."
-    page.locator("#sources a", has_text="All sources").click()
-    assert page.locator(".back").is_hidden()
 
 
 @pytest.mark.parametrize("name", ["Ada", ""])
@@ -164,3 +168,116 @@ def test_a_signed_in_annotator_is_named_by_their_inaturalist_login(browser, tmp_
     page.reload()
     page.wait_for_selector("#cards li")
     assert page.input_value("#who") == "ada_inat"
+
+
+def test_answering_the_last_photo_of_a_chosen_order_falls_back_to_the_whole_class(
+    browser, tmp_path, monkeypatch
+):
+    obs = json.loads(json.dumps(foodweb_page.OBS))
+    owl = {k: v for k, v in obs["obs"][0].items() if k != "f"}
+    hawk = {**owl, "t": ["Buteo jamaicensis", 1, "Red-tailed Hawk"]}
+    obs["obs"] = [{**o, "id": i, "k": "model"} for i, o in enumerate([owl, owl, hawk], 1)]
+    monkeypatch.setattr(foodweb_page, "OBS", obs)
+    monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
+    monkeypatch.setattr(
+        foodweb_page,
+        "VLM",
+        {"model": "t", "obs": {str(i): {"p": 0.9, "prey": []} for i in (1, 2, 3)}},
+    )
+    page = open_page(browser, next(build_site(tmp_path)), study=True)
+    page.click("#classes [data-q=Aves]")
+    page.click("#groups [data-q=Accipitriformes]")  # the hawk is the one photo of its order
+    page.wait_for_function("document.querySelectorAll('#cards li').length === 1")
+    page.keyboard.press("2")
+    page.wait_for_function(f"{ANSWERED} === 1")
+    assert page.inner_text("#cand") == "2 photos left here."  # not "Pick All classes to widen it"
+    assert page.locator("#groups [aria-checked=true]").get_attribute("data-q") == ""
+    assert page.errors == []
+
+
+def test_the_order_chips_are_a_keyboard_radiogroup_that_keeps_focus(browser, tmp_path, monkeypatch):
+    obs = json.loads(json.dumps(foodweb_page.OBS))
+    owl = {k: v for k, v in obs["obs"][0].items() if k != "f"}
+    hawk = {**owl, "t": ["Buteo jamaicensis", 1, "Red-tailed Hawk"]}
+    obs["obs"] = [{**o, "id": i, "k": "model"} for i, o in enumerate([owl, owl, hawk], 1)]
+    monkeypatch.setattr(foodweb_page, "OBS", obs)
+    monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
+    monkeypatch.setattr(
+        foodweb_page,
+        "VLM",
+        {"model": "t", "obs": {str(i): {"p": 0.9, "prey": []} for i in (1, 2, 3)}},
+    )
+    page = open_page(browser, next(build_site(tmp_path)), study=True)
+    page.click("#classes [data-q=Aves]")
+    page.wait_for_selector("#groups:not([hidden])")
+    pick = "document.querySelector('#groups [aria-checked=true]').dataset.q"
+    on = f"document.activeElement.dataset.q + '|' + {pick}"
+    assert page.locator("#groups [tabindex='0']").count() == 1  # one tab stop, not every chip
+    page.focus("#groups [aria-checked=true]")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowRight")
+    assert page.evaluate(on) == "Accipitriformes|Accipitriformes"  # moved, picked, focus kept
+    page.focus("#groups [data-q='']")
+    page.keyboard.press("Space")
+    assert page.evaluate(on) == "|"
+    assert page.locator("#groups [tabindex='0']").count() == 1 and page.errors == []
+
+
+def test_the_next_photo_is_requested_while_the_current_one_shows(browser, tmp_path, monkeypatch):
+    obs = json.loads(json.dumps(foodweb_page.OBS))
+    obs["obs"] = [{**o, "k": "model", "ph": f"p{o['id']}.gif"} for o in obs["obs"][:6]]
+    for o in obs["obs"]:
+        (tmp_path / o["ph"]).write_bytes(base64.b64decode(foodweb_page.PH.split(",")[1]))
+    monkeypatch.setattr(foodweb_page, "OBS", obs)
+    monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
+    vlm = {str(o["id"]): {"p": 0.9, "prey": []} for o in obs["obs"]}
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": vlm})
+    page = open_page(browser, next(build_site(tmp_path)), study=True)
+    page.wait_for_selector("#cards li")
+    page.wait_for_timeout(500)  # lazy images of the hidden cards load only when asked to
+    got = (
+        "performance.getEntriesByType('resource').filter(e => /\\/p\\d+\\.gif/.test(e.name)).length"
+    )
+    assert page.evaluate(got) == 2 and page.errors == []  # this photo and the next, no more
+
+
+def test_previous_is_off_on_the_first_photo_and_k_stops_there(browser, tmp_path, monkeypatch):
+    page = _served(browser, tmp_path, monkeypatch)[2]  # one answered, on the second photo
+    assert page.locator("#prev").is_enabled() and page.inner_text("#pos") == "Photo 2"
+    page.keyboard.press("k")
+    page.keyboard.press("k")  # nothing before the first photo
+    assert page.locator("#prev").is_disabled() and page.inner_text("#pos") == "Photo 1"
+    assert page.errors == []
+
+
+def test_the_legend_aligns_its_descriptions_and_folds_away_on_a_phone(
+    browser, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"1": {"p": 0.99, "prey": []}}})
+    page = open_page(browser, next(build_site(tmp_path)) + "#q=eats&x=Strix varia")
+    for size in ({"width": 1400, "height": 900}, {"width": 390, "height": 844}):
+        page.set_viewport_size(size)
+        page.reload()
+        page.wait_for_selector("#cards li.cur")
+        got = page.evaluate(
+            """() => ({open: legend.open,
+              gap: [...document.querySelectorAll('#legend li')].map(
+                li => li.lastChild.getBoundingClientRect().x - li.getBoundingClientRect().x),
+              top: document.querySelector('.cards .cur').getBoundingClientRect().top + scrollY})"""
+        )
+        if size["width"] > 700:
+            assert got["open"] and len(set(got["gap"])) == 1  # descriptions start at one x
+        else:
+            assert not got["open"] and got["top"] < 600  # the photo clears the fold (844)
+            page.click("#legend summary")
+            assert page.evaluate("legend.open") and page.errors == []
+
+
+def test_how_this_is_made_does_not_describe_the_hidden_network_export(
+    browser, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"1": {"p": 0.99, "prey": []}}})
+    page = open_page(browser, next(build_site(tmp_path)))
+    text = page.text_content(".how")
+    assert "Export network" not in text and "confirmed network" not in text
+    assert "Export annotations: one row per mark" in text and page.errors == []

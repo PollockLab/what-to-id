@@ -58,7 +58,7 @@ def test_a_linked_plant_is_no_prey(monkeypatch):
     assert "lk" not in rec  # "Feeding on: <tansy>" is a flower visit
 
 
-def site(tmp, hits, vlm):
+def site(tmp, hits, vlm, model=True):
     meta = {
         **foodweb_page.META,
         "parent": {**foodweb_page.META["parent"], "Pandalus danae": "Caridea"},
@@ -67,7 +67,7 @@ def site(tmp, hits, vlm):
         m.setattr(foodweb_page, "META", meta)
         m.setattr(foodweb_page, "TEXT", {**foodweb_page.TEXT, "obs": hits})
         m.setattr(foodweb_page, "VLM", vlm)
-        yield from build_site(tmp)
+        yield from build_site(tmp, vlm=model)
 
 
 @pytest.fixture(scope="module")
@@ -89,9 +89,7 @@ def caught(tmp_path_factory):
         foodweb_page.hit(811, "Caught on trail camera, a shrimp nearby"),
         foodweb_page.hit(812, "Feeding on coyote scat, a shrimp on it"),
     ]
-    guess = {"p": 0.95, "prey": [["Mus musculus", 0.6]]}
-    vlm = {**foodweb_page.VLM, "obs": {"801": guess, "805": guess}}
-    yield from site(tmp_path_factory.mktemp("caught-site"), hits, vlm)
+    yield from site(tmp_path_factory.mktemp("caught-site"), hits, foodweb_page.VLM, model=False)
 
 
 @pytest.fixture(scope="module")
@@ -114,16 +112,16 @@ def negated(tmp_path_factory):
             822, "Eating a feral rock pigeon/dove. Bird was calm with me a few feet away."
         ),
     ]
-    yield from site(tmp_path_factory.mktemp("negated-site"), hits, foodweb_page.VLM)
+    yield from site(tmp_path_factory.mktemp("negated-site"), hits, foodweb_page.VLM, model=False)
 
 
 def test_caught_or_prey_names_a_prey_or_draws_no_card(browser, caught):
     page = open_page(browser, caught + "#q=eats&x=Strix varia")
     draw_all(page)
-    assert "may be eating" not in card_of(page, 801)  # a model-study card is blind
+    assert "Barred Owl may be eating Caridea" in card_of(page, 801)
     assert "Barred Owl may be eating Pricklebacks" in card_of(page, 804)
     assert "links the prey’s observation" in card_of(page, 804)
-    assert "may be eating" not in card_of(page, 805)
+    assert "may be eating something" in card_of(page, 805)
     assert "Barred Owl may be eating Caridea" in card_of(page, 808)
     assert "may be eating something" in card_of(page, 810)  # the mobbers are no prey
     assert page.locator("#cards .vlm").count() == 0

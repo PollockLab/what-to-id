@@ -13,12 +13,15 @@ button{font:inherit;color:var(--ink)}
 .fold>summary{cursor:pointer}.fold>summary h2{display:inline-flex}.fold[open]>summary .one{display:none}
 .one{display:block;margin:var(--s1) 0 0;font-size:12px;color:var(--muted)}
 @media(min-width:700px){.fold>summary{pointer-events:none;list-style:none}.fold>summary::-webkit-details-marker{display:none}.one{display:none}}
-@media(min-width:720px){.flow{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"q m" "e e" "n n"}.st1{grid-area:q}.st2{grid-area:m}.st3{grid-area:e}.st4{grid-area:n}}
-@media(min-width:1180px){.flow{grid-template-columns:minmax(320px,1fr) minmax(440px,1.6fr) minmax(320px,1fr);grid-template-areas:"q e n" "m e n";grid-template-rows:auto 1fr}.st4{position:sticky;top:var(--s2)}}
+@media(min-width:720px){.flow{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"q m" "e e"}.st1{grid-area:q}.st2{grid-area:m}.st3{grid-area:e}.st4{grid-area:n}}
+@media(min-width:1180px){.flow{grid-template-columns:minmax(360px,1fr) minmax(440px,1.8fr);grid-template-areas:"q e" "m e";grid-template-rows:auto 1fr}}
+/* the pollination page keeps the network panel (the n area) */
+@media(min-width:720px){.flow.pollen{grid-template-areas:"q m" "e e" "n n"}}
+@media(min-width:1180px){.flow.pollen{grid-template-columns:minmax(320px,1fr) minmax(440px,1.6fr) minmax(320px,1fr);grid-template-areas:"q e n" "m e n"}.pollen .st4{position:sticky;top:var(--s2)}}
 .seg{display:flex;margin:0 0 var(--s3)}
 .seg a{display:flex;align-items:center;justify-content:center;color:var(--ink);text-decoration:none;flex:1 1 0;min-height:32px;padding:2px var(--s2);background:var(--chip);border:1px solid var(--line);margin-left:-1px;cursor:pointer;white-space:nowrap}
 #kind{max-width:24em}
-.pollen #export,.pollen #classes,.pollen .keys{display:none}
+.pollen #export,.pollen #classes{display:none}
 .seg.cls{flex-wrap:wrap}.seg.cls a{flex:0 1 auto}
 @media(max-width:480px){.seg.cls{gap:var(--s1)}.seg.cls a,.seg.cls a:first-child,.seg.cls a:last-child{border-radius:20px;margin-left:0}}
 .seg a[hidden]{display:none}@media(min-width:481px){.seg a:not(:has(~a:not([hidden]))){border-radius:0 20px 20px 0}}.seg a:hover{border-color:var(--muted)}
@@ -52,7 +55,6 @@ button{font:inherit;color:var(--ink)}
 .btn:hover:not(:disabled){opacity:.88}
 .btn:disabled{opacity:.5;cursor:default}
 .btn.quiet{background:none;border:1px solid var(--line);color:var(--ink);font-weight:400}
-.keys{font-size:12px;margin:var(--s2) 0}
 #cand.err,.who .err{color:var(--warn);background:var(--warnbg);padding:var(--s2) var(--s3);border-radius:6px}
 .cards{list-style:none;margin:var(--s3) 0 0;padding:0;display:grid;gap:var(--s3);grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
 .cards>li{border:1px solid var(--line);border-radius:12px;overflow:clip;font-size:13px;background:var(--bg);display:flex;flex-direction:column}
@@ -153,7 +155,7 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 .flow.wait .cards:empty{min-height:100vh}body:not(.study) .flow.wait .st1{min-height:286px}.study .cards img{aspect-ratio:auto 4/3;max-height:75vh;object-fit:contain}
 .study .mk{flex-direction:column;align-items:stretch}.study .mk button{text-align:left}.study .mk kbd{margin-right:var(--s1)}
 @media(max-width:699px){.study .cards>li{flex-direction:column}.study .mk{flex-direction:row}}
-.study .keys,.back{display:none}.study .back{display:block}@media (pointer:coarse){.study .back{display:none}}
+.back{display:none}.study .back{display:block}@media (pointer:coarse){.study .back{display:none}}
 .study #cand{position:sticky;top:0;z-index:2;margin:0;padding:var(--s2) 0;background:var(--bg)}.study #cand.err{padding:var(--s2) var(--s3)}.study .cards>li{scroll-margin-top:3.5rem}
 /* the study card clips what hangs out of it, so its prey list sits in the card's flow at every width */
 .study .cards .cbp{position:static;width:100%;box-shadow:none}
@@ -172,6 +174,36 @@ kbd{font:11px ui-monospace,monospace;border:1px solid currentColor;border-radius
 .study .which .ev,.study .which .cp,.study .which .cs,.study .sum{display:none}
 .study #draw{display:none}
 /* touch: every control on a card is at least 44px tall, as in the shared header */
-@media (pointer:coarse){.mk button,.which button,.cards .post,.which button.lnk,.cards button.lnk,.seg a,.chip,.btn,.hand .cp,.ph button,.cb input,.about summary,dialog.zoom button{min-height:44px}.cards a.open{display:inline-flex;align-items:center;min-height:44px}.cards a.open[hidden]{display:none}dialog.zoom button{min-width:44px}.cards .wshare{min-width:44px;min-height:44px}.ph button{min-width:44px}.ph .pv+.pv{left:60px}.mx td,.mx td button{width:44px;height:44px}}
+@media (pointer:coarse){.mk button,.which button,.cards .post,.which button.lnk,.cards button.lnk,.seg a,.chip,.btn,.hand .cp,.ph button,.cb input,.about summary,.fold>summary,dialog.zoom button{min-height:44px}.cards a.open{display:inline-flex;align-items:center;min-height:44px}.cards a.open[hidden]{display:none}dialog.zoom button{min-width:44px}.cards .wshare{min-width:44px;min-height:44px}.ph button{min-width:44px}.ph .pv+.pv{left:60px}.mx td,.mx td button{width:44px;height:44px}}
 /* phone: the prey list sits in the card's flow at full width instead of hanging off its right edge */
 @media(max-width:480px){.cards .pk,.cards .cb{padding-left:0;padding-right:0}.cards .cbp{position:static;width:100%;box-shadow:none}}
+
+/* the top row: the kind of web and the photo question on the left, What these photos are for on the right */
+.top{display:grid;grid-template-columns:minmax(0,2fr) auto auto;align-items:start;gap:var(--s2) var(--s5);margin-top:var(--s2)}.top>.who{margin:var(--s1) 0;white-space:nowrap}.top .about{justify-self:end}
+/* the name error wraps under the box at the box's width, so showing it does not move the columns */
+.top>.who .err:not([hidden]){display:block;width:0;min-width:100%;white-space:normal}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.top .about{justify-self:start}}
+.study .top .about{max-width:34em;margin:0}.top .about:not([open]){width:max-content}
+/* a study card's head (predator, Latin name, date) and its four options */
+.cards .who0{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--s2);margin:0;font-size:15px}.cards .who0 i{color:var(--muted)}.cards .who0 span{color:var(--muted);font-size:12px}
+.study .mk.six{flex-direction:row;align-items:center}.study .mk.six button{text-align:center}
+.legend{margin:var(--s2) 0 var(--s3);max-width:62em}.legend ol{list-style:none;margin:0;padding:0;display:grid;gap:var(--s1) var(--s4);grid-template-columns:repeat(auto-fill,minmax(26em,1fr))}
+.legend li{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--s2);align-items:baseline;align-content:start;font-size:13px}.legend>summary{cursor:pointer;font-size:13px;font-weight:600}.legend b{white-space:nowrap}.legend span{grid-column:2;color:var(--muted)}
+@media(max-width:600px){.legend ol{grid-template-columns:minmax(0,1fr)}}
+/* the question's kind (survey, X eats, eats Y, X eats Y) is set from the matrix, and the confirmed network is gone from the page */
+.flow:not(.pollen) #modes,.flow:not(.pollen) .st4{display:none}
+.mxnow{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);font-size:13px;margin:var(--s2) 0}
+/* the labelling list (model's file present): no question box, the class filter, the optional pick and then the photos */
+.study .st1{display:none}
+.study .st3 #classes{margin:0 0 var(--s2)}
+.study .st3 .st2{display:block;margin:0 0 var(--s2);padding:var(--s2) var(--s3);border:1px solid var(--line);border-radius:12px;background:none;box-shadow:none}
+.study .st2 .fold>summary h2{font-size:15px;display:inline;margin:0}.study .st2 .fold>summary .one{display:inline;margin-left:var(--s2);font-size:12px;color:var(--muted)}
+.study .st2 .mxnow{display:none}
+.picked{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin:0 0 var(--s2);padding:var(--s1) var(--s3);border-radius:12px;background:var(--chip);color:var(--ink);font-weight:600}
+.picked[hidden]{display:none}
+.study #s2sum{display:none}
+
+/* one photo at a time: only the current card shows */
+.flow:not(.pollen) .cards{grid-template-columns:minmax(0,1100px)}.flow:not(.pollen) .cards>li:not(.cur){display:none}.flow:not(.pollen) .cards>li.cur{box-shadow:none;border-color:var(--line)}
+.pollen .nav{display:none}.nav{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) 0 0}.nav span{color:var(--muted)}
+.seg.grp{margin-top:calc(-1*var(--s2))}.seg.grp[hidden]{display:none}

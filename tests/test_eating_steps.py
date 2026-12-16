@@ -44,18 +44,22 @@ def checked(page):
 
 def test_the_class_filter_narrows_the_candidates_and_the_drawn_cards(browser, base):
     page = open_page(browser, base)
-    assert checked(page) == "Predators of any class"
+    assert checked(page) == "Predators of any class, 19 photos"
     group = page.get_by_role("radiogroup", name="Predator class")  # only the classes with a photo
-    assert group.get_by_role("radio").all_inner_texts() == ["All classes", "Birds", "Mammals"]
-    page.get_by_role("radio", name="Predators of any class").click()
+    assert group.get_by_role("radio").all_inner_texts() == [
+        "All classes (19)",
+        "Mammals (3)",
+        "Birds (16)",
+    ]
+    page.get_by_role("radio", name="Predators of any class, 19 photos").click()
     assert page.inner_text("#cand").startswith("9 candidate observations")  # 19, ten already drawn
-    page.get_by_role("radio", name="Mammals (Mammalia)").click()
+    page.get_by_role("radio", name="Mammals (Mammalia), 3 photos").click()
     page.wait_for_function(
         "document.querySelectorAll('#cards li').length==3"
     )  # drawn without a click
     cards = page.locator("#cards li .pair").all_inner_texts()
     assert len(cards) == 3 and all(c.startswith("Red Fox") for c in cards)
-    page.get_by_role("radio", name="Birds (Aves)").click()
+    page.get_by_role("radio", name="Birds (Aves), 16 photos").click()
     page.wait_for_function("document.querySelectorAll('#cards li').length==10")
     assert page.inner_text("#cand").startswith("6 candidate observations")  # 16, ten already drawn
     page.click("#draw")
@@ -69,17 +73,14 @@ def test_the_class_filter_narrows_the_candidates_and_the_drawn_cards(browser, ba
 
 
 def test_the_class_filter_is_a_keyboard_radiogroup_and_is_remembered(browser, base):
-    page = open_page(browser, base + "#q=eats&x=Strix varia")
-    page.get_by_role("radio", name="Predators of any class").focus()
+    page = open_page(browser, base)
+    page.get_by_role("radio", name="Predators of any class, 19 photos").focus()
     page.keyboard.press("ArrowRight")
-    page.keyboard.press("ArrowRight")
-    assert checked(page) == "Mammals (Mammalia)"
-    # the owl is no mammal: the question moves to the mammal with the most photos, not an empty page
-    page.wait_for_function("location.hash.includes('Vulpes')")
-    assert page.locator("#cards li").count() == 3
+    assert checked(page) == "Mammals (Mammalia), 3 photos"
+    page.wait_for_function("document.querySelectorAll('#cards li').length==3")
     page.reload()
     page.wait_for_function("window.__food && window.__text")
-    assert checked(page) == "Mammals (Mammalia)"
+    assert checked(page) == "Mammals (Mammalia), 3 photos"
     assert page.locator("#classes [tabindex='0']").count() == 1 and page.errors == []
 
 

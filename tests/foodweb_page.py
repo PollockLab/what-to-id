@@ -109,13 +109,15 @@ def serve(root, name):
     server.shutdown()
 
 
-def build_site(root, vlm=True, data_url=""):
+def build_site(root, vlm=True, data_url="", study=None):
     (root / page_eating.OBS_FILE).write_text(json.dumps(OBS))
     assert page_eating.build(root / "none") is None  # no data files, no page
     (root / page_eating.METAWEB_FILE).write_text(json.dumps(META))
     (root / page_eating.TEXT_FILE).write_text(json.dumps(TEXT))
     if vlm:
         (root / page_eating.VLM_FILE).write_text(json.dumps(VLM))
+    if study:  # the frozen photo list, as foodweb_study.build writes it
+        (root / page_eating.STUDY_FILE).write_text(json.dumps(study))
     assert page_eating.build(root, data_url).name == "food-web.html"
     return serve(root, "food-web.html")
 
@@ -166,6 +168,18 @@ def sign(page, name="Tess"):
 OPTIONS = ["Not this predator", "Not eating", "Can’t tell", "Eating"]
 
 
+def show(card):
+    """Step to the card: only the current card of the list shows."""
+    cards = "[...document.querySelectorAll('#cards li')]"
+    want = card.evaluate(f"li => {cards}.indexOf(li)")
+    for _ in range(40):
+        here = card.page.evaluate(f"{cards}.findIndex(l => l.classList.contains('cur'))")
+        if here == want:
+            break
+        card.page.click("#nextb" if want > here else "#prev")
+    return card
+
+
 def answer(card, option):
     """Click one of the card's four options (keys 1-4)."""
-    card.locator(".mk button").nth(OPTIONS.index(option)).click()
+    show(card).locator(".mk button").nth(OPTIONS.index(option)).click()
