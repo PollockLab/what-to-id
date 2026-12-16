@@ -82,7 +82,9 @@ def test_a_study_card_is_blind_and_shows_the_four_options(browser, tmp_path, mon
     assert card.locator(".ask").inner_text() == "Is Barred Owl (Strix varia) eating something?"
     buttons = [t.replace("\n", " ") for t in card.locator(".mk button").all_inner_texts()]
     assert buttons == ["1 Predator not here", "2 Not eating", "3 Cannot tell", "4 Eating"]
-    assert "alive or dead, or eating eggs" in card.locator(".mk button").nth(3).get_attribute("title")
+    assert "alive or dead, or eating eggs" in card.locator(".mk button").nth(3).get_attribute(
+        "title"
+    )
     text = card.inner_text()
     assert "may be eating" not in text and "Why:" not in text
     assert card.locator(".vlm, .pbox, .pair").count() == 0 and page.errors == []
@@ -129,6 +131,37 @@ def test_a_study_answer_posts_its_row_to_the_sheet_and_the_card_says_sent(
     assert [row["is_predator"], row["is_prey"], row["is_eating"]] == ["no", "unsure", "unsure"]
     assert isinstance(row["seconds"], int) and row["version"] and row["saved_at"]
     assert page.errors == []
+
+
+def test_a_study_answer_carries_the_photo_and_its_manifest_row_and_a_done_photo_is_not_shown(
+    browser, tmp_path, monkeypatch
+):
+    obs = json.loads(json.dumps(foodweb_page.OBS))
+    model = {k: v for k, v in obs["obs"][0].items() if k != "f"}
+    obs["obs"] = [{**model, "id": i, "k": "model"} for i in (300, 301)]
+    monkeypatch.setattr(foodweb_page, "OBS", obs)
+    monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
+    photos = {  # photo ids differ from the observations': 9001 and 9002 are photos of 300 and 301
+        "9001": {"o": 300, "u": foodweb_page.PH, "i": 2, "r": 1, "x": 1,
+                 "s": [["draw", 1, 3, 2, "Mus musculus"], ["sample", 12.5]]},
+        "9002": {"o": 301, "u": foodweb_page.PH, "i": 0, "r": 2, "x": 0, "s": [["census", 1]]},
+    }  # fmt: skip
+    study = {"version": "v-test", "photos": photos}
+    url = next(build_site(tmp_path, vlm=False, study=study))
+    page = open_page(browser, url + HASH, study=True)
+    page.queue = {"done": [9002], "more": []}  # the Sheet has this photo answered already
+    page.reload()
+    page.wait_for_selector("#cards li")
+    shown = "a => a.map(x => +x.dataset.id)"
+    assert page.locator("#cards li > figure > a").evaluate_all(shown) == [9001]
+    assert page.evaluate("FoodLoop.left()") == []
+    page.keyboard.press("2")
+    page.wait_for_function("document.querySelector('#cards li .sum').textContent.endsWith('Sent')")
+    (row,) = page.rows
+    assert (row["photo_id"], row["observation_id"]) == (9001, 300)
+    assert (row["photo_position"], row["in_index"], row["manifest"]) == (2, 1, "v-test")
+    assert (row["slice"], row["weight"], row["pairs"]) == ("draw+sample", 12.5, "Mus musculus@3.2")
+    assert row["label"] == "not_eating" and page.errors == []
 
 
 def test_an_unsent_answer_says_so_and_is_sent_on_the_next_visit(browser, tmp_path, monkeypatch):

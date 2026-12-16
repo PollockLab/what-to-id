@@ -82,9 +82,8 @@ against a stand-in Sheet.
 
 ## Still to do
 
-1. **Four photos are missing.** Five draw rows name their observation by UUID, not number, and
-   cannot be fetched by id; their four photos are skipped until the manifest gives the numeric id.
-2. **Browser tests.** Several tests still check the earlier page (see the pull request).
+**Four photos are missing.** Five draw rows name their observation by UUID, not number, and
+cannot be fetched by id; their four photos are skipped until the manifest gives the numeric id.
 
 ## Older study
 
