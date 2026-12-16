@@ -73,17 +73,18 @@ With these, "wrong prey" (the annotator names a prey other than the one the sear
 about) and "nothing relevant found" (all ten photos of a draw are not eating) follow from the
 answers, so they need no extra buttons.
 
+The Apps Script behind the Sheet is `scripts/foodweb-sheet.gs`. It writes these columns and keys
+the shared "done" and "more" queue on `photo_id`; until the first row with a photo id arrives it
+keeps the queue of the earlier page, keyed on `observation_id`. A change to the script reaches the
+Sheet only when an editor of the Sheet pastes it into the bound project and deploys a new version
+of the existing web app. `node scripts/foodweb-sheet.check.js scripts/foodweb-sheet.gs` runs it
+against a stand-in Sheet.
+
 ## Still to do
 
-1. **The Sheet must keep the new columns.** The page sends them, but the Apps Script behind the
-   Sheet (`foodweb-sheet.gs`, not in this repository) decides which columns it writes. Its owner
-   needs to add the eight columns above.
-2. **The shared queue should be keyed by photo.** The script's "done" list holds observation ids.
-   Cards are now photos, so a photo another annotator already answered is not yet skipped for the
-   next annotator. Keying "done" and "more" on `photo_id` fixes this.
-3. **Four photos are missing.** Five draw rows name their observation by UUID, not number, and
+1. **Four photos are missing.** Five draw rows name their observation by UUID, not number, and
    cannot be fetched by id; their four photos are skipped until the manifest gives the numeric id.
-4. **Browser tests.** Several tests still check the earlier page (see the pull request).
+2. **Browser tests.** Several tests still check the earlier page (see the pull request).
 
 ## Older study
 
