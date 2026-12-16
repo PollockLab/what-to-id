@@ -1,7 +1,8 @@
 """Assemble the day's embedding bundle from a base release and the atlas raw deltas.
 
-The base release holds float16 `base_{group}.npz` files (keys `ids`, `E`) and
-`base_manifest.json`; the atlas job's `raw-delta-*.npz` files (same keys, no group) add the
+The base release holds float16 `base_{group}.npz` files (keys `ids`, `E`), or a group split in
+parts `base_{group}.0.npz`, `base_{group}.1.npz`, and `base_manifest.json`; the atlas job's
+`raw-delta-*.npz` files (same keys, no group) add the
 records embedded since. For each group in the pool the vectors of its ids are taken from the base,
 then from the deltas in name order (a later file wins over an earlier one and over the base),
 cast to float32 and renormalised, and packed with the frozen reference by `artifacts.pack_bundle`.
@@ -103,15 +104,18 @@ def assemble(
         for group, rows in pool.dropna(subset=["iconic_taxon"]).groupby("iconic_taxon"):
             rows = rows.sort_values("id")
             pool_ids = rows["id"].to_numpy(dtype=np.int64)
-            base_file = base / f"base_{group}.npz"
-            base_ids, base_E = _load_vectors(base_file) if base_file.exists() else (None, None)
-            dim = (base_E if base_E is not None else delta_E).shape[1]
-            vectors = np.zeros((len(rows), dim), dtype=np.float32)
+            base_files = [
+                *base.glob(f"base_{group}.npz"),
+                *sorted(base.glob(f"base_{group}.*.npz")),
+            ]
+            vectors = None
             have = np.zeros(len(rows), dtype=bool)
-            if base_ids is not None:
-                _fill(vectors, have, pool_ids, base_ids, base_E, base_file)
-            del base_ids, base_E
-            _fill(vectors, have, pool_ids, delta_ids, delta_E, "raw deltas")
+            for source in (*base_files, None):  # one base part in memory at a time; deltas last
+                ids, E = _load_vectors(source) if source else (delta_ids, delta_E)
+                if vectors is None:
+                    vectors = np.zeros((len(rows), E.shape[1]), dtype=np.float32)
+                _fill(vectors, have, pool_ids, ids, E, source or "raw deltas")
+                del ids, E
             uncovered[group] = pool_ids[~have].tolist()
             if not have.any():
                 continue

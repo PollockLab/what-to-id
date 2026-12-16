@@ -176,7 +176,21 @@ def test_cli_exits_nonzero_on_failure(inputs, capsys):
     assert main([*argv, "--max-uncovered-share", "0.5"]) == 0
 
 
-def test_daily_fetch_embeddings_assembles_from_release_assets(inputs, tmp_path):
+def test_base_split_in_parts_assembles_like_the_single_file(inputs, tmp_path):
+    run(inputs, max_uncovered_share=0.5)
+    whole = load_embeddings(load_bundle(inputs["out"])[0]["Aves"])
+    with np.load(inputs["base"] / "base_Aves.npz") as z:
+        ids, E = z["ids"], z["E"]
+    (inputs["base"] / "base_Aves.npz").unlink()
+    for n, part in enumerate((slice(0, 5), slice(5, None))):
+        np.savez(inputs["base"] / f"base_Aves.{n}.npz", ids=ids[part], E=E[part])
+    inputs["out"] = tmp_path / "parts" / "bundle"
+    run(inputs, max_uncovered_share=0.5)
+    parts = load_embeddings(load_bundle(inputs["out"])[0]["Aves"])
+    assert np.array_equal(parts[0], whole[0]) and np.array_equal(parts[1], whole[1])
+
+
+def fetch_embeddings(inputs, tmp_path, **extra):
     import os
     import shutil
     import subprocess
@@ -195,10 +209,11 @@ def test_daily_fetch_embeddings_assembles_from_release_assets(inputs, tmp_path):
         "import fnmatch, os, shutil, sys\nfrom pathlib import Path\n"
         "assert sys.argv[1:3] == ['release', 'download']\n"
         "destination = Path(sys.argv[sys.argv.index('-D') + 1])\n"
-        "pattern = sys.argv[sys.argv.index('-p') + 1]\n"
+        "patterns = [v for flag, v in zip(sys.argv, sys.argv[1:]) if flag == '-p']\n"
+        "print(sys.argv[3], *patterns, file=open(os.environ['TEST_GH_LOG'], 'a'))\n"
         "for directory in os.environ['TEST_ASSET_DIRS'].split(os.pathsep):\n"
         "    for source in Path(directory).iterdir():\n"
-        "        if fnmatch.fnmatch(source.name, pattern):\n"
+        "        if any(fnmatch.fnmatch(source.name, p) for p in patterns):\n"
         "            shutil.copyfile(source, destination / source.name)\n"
     )
     gh.chmod(0o755)
@@ -211,6 +226,7 @@ def test_daily_fetch_embeddings_assembles_from_release_assets(inputs, tmp_path):
         "STATE_DIR": str(state),
         "EMBEDDING_RELEASE": "test-release",
         "EMBEDDING_BUNDLE": str(bundle),
+        "TEST_GH_LOG": str(tmp_path / "gh.log"),
         "TEST_ASSET_DIRS": os.pathsep.join(
             str(d)
             for d in (
@@ -220,6 +236,7 @@ def test_daily_fetch_embeddings_assembles_from_release_assets(inputs, tmp_path):
                 inputs["pool"].parent,  # the map pool
             )
         ),
+        **extra,
     }
     env.pop("REFERENCE_EMBEDDINGS", None)
     result = subprocess.run(
@@ -231,5 +248,28 @@ def test_daily_fetch_embeddings_assembles_from_release_assets(inputs, tmp_path):
         timeout=60,
     )
     assert result.returncode == 0, result.stderr
+    log = tmp_path / "gh.log"
+    return bundle, log.read_text() if log.exists() else "", result.stdout
+
+
+def test_daily_fetch_embeddings_assembles_from_release_assets(inputs, tmp_path):
+    bundle, log, _ = fetch_embeddings(inputs, tmp_path)
+    assert "atlas-state raw-delta-*.npz\nmap-state pool.parquet\n" in log
     candidates, _ = load_bundle(bundle)
     assert set(candidates) == {"Aves", "Insecta"}
+
+
+def test_daily_fetch_embeddings_for_a_shard_takes_only_its_groups(inputs, tmp_path):
+    bundle, log, _ = fetch_embeddings(
+        inputs, tmp_path, SHARD_GROUPS="Aves", ATLAS_TAG="ca-atlas", MAP_TAG="ca-map"
+    )
+    assert "test-release base_manifest.json base_Aves.*\n" in log and "Insecta" not in log
+    assert "ca-atlas raw-delta-*.npz\nca-map pool.parquet\n" in log
+    candidates, _ = load_bundle(bundle)
+    assert set(candidates) == {"Aves"}
+    assert set(pd.read_parquet(bundle / "pool.parquet")["iconic_taxon"]) == {"Aves"}
+
+
+def test_daily_fetch_embeddings_for_an_empty_shard_assembles_nothing(inputs, tmp_path):
+    bundle, log, out = fetch_embeddings(inputs, tmp_path, SHARD_GROUPS="Fungi")
+    assert "nothing to build for this shard" in out and not log and not bundle.exists()
