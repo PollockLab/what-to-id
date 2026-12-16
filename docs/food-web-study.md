@@ -89,3 +89,10 @@ cannot be fetched by id; their four photos are skipped until the manifest gives 
 
 The 3,195 vision-model photos (`foodweb_vlm_bc.csv`, `foodweb-vlm.json`) are no longer shown. The
 files stay in the repository so earlier answers on them can still be read.
+
+## Which Sheet rows count
+
+Only rows with a `photo_id` belong to this study. Rows without one come from the old page and the
+3,195 vision-model photos (in December 2026 these were test clicks, some marked DISCARD in the
+name). They stay in the Sheet but are left out of every count for the paper, as are their Eggs and
+Carrion answers.
