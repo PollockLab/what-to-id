@@ -3,6 +3,7 @@
 import json
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from what_to_id.arms import load_embeddings
@@ -81,3 +82,31 @@ def test_rejects_duplicate_ids_and_tiny_max_bytes(setup):
         build(tmp / "pool.parquet", [done, done], tmp / "o")
     with pytest.raises(ValueError, match="max-bytes"):
         build(tmp / "pool.parquet", [done], tmp / "o", max_bytes=100)
+
+
+def test_emb_writes_the_reference_files_embed_writes(setup):
+    tmp, _ = setup
+    assert (
+        main(
+            [
+                "--pool",
+                str(tmp / "pool.parquet"),
+                "--src",
+                str(tmp / "done"),
+                "--out",
+                str(tmp / "emb"),
+                "--emb",
+            ]
+        )
+        == 0
+    )
+    pool = pd.read_parquet(tmp / "pool.parquet").set_index("id")
+    done = np.load(tmp / "done" / "ids.npy")
+    seen = 0
+    for group in ("Aves", "Insecta"):
+        with np.load(tmp / "emb" / f"emb_{group}_bioclip25.npz") as z:
+            assert z["E"].dtype == np.float32 and list(z["ids"]) == sorted(z["ids"])
+            assert set(pool.loc[z["ids"], "iconic_taxon"]) == {group}
+            assert np.array_equal(z["lat"], pool.loc[z["ids"], "lat"].to_numpy())
+            seen += len(z["ids"])
+    assert seen == len(done)
