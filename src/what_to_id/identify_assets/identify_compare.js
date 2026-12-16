@@ -1,6 +1,6 @@
 // Reference photos on the cards that name a look-alike: the label's and the look-alike's iNaturalist default photo side by
 // side under the record's photo, so the call is made against examples rather than a name alone.
-// IdentifyCompare(ctx), ctx {taxa (the TAXA table), tax (each record's taxa row), look(i), why(i) (level 3's runner-up
+// IdentifyCompare(ctx), ctx {taxa (the TAXA table), place (META.place_id), tax (each record's taxa row), look(i), why(i) (level 3's runner-up
 // [name, margin], or null), obs(id) (the observation, once fetched), more()}. fill(lis) adds them to the cards just drawn, 30 taxa to a request. Each photo links to its taxon page
 // on iNaturalist and names its photographer and licence on hover, as the licences ask. Needs map_user.js (inatGate).
 // open(li) shows the side panel: the observation's photos large and zoomable on the left, on the right the species the card
@@ -10,7 +10,7 @@
 // ctx.range() is the IdentifyRanges once loaded, else null; ctx.explain(i,lv) the data of "Why this card?" (identify_why.js). Strings: identify_compare_text.js. Needs identify_zoom.js, identify_refs.js.
 var IdentifyCompare=(function(){
 'use strict';
-var AO=null,AHEAD=3,MAX=30,ROWS=4,NOTAX=65535,PLACE=7085,TAXON='https://www.inaturalist.org/taxa/',TXT=IdentifyText;  // AHEAD: cards whose references load while the user is in iNat
+var AO=null,AHEAD=3,MAX=30,ROWS=4,NOTAX=65535,TAXON='https://www.inaturalist.org/taxa/',TXT=IdentifyText;  // AHEAD: cards whose references load while the user is in iNat
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function ic(d){return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';}
 function size(u,s){return String(u).replace(/\/(square|small|medium)\./,'/'+s+'.');}
@@ -40,7 +40,7 @@ return function(ctx){
   var pend=new Map();
   function taxa(ids,q){
     var want=ids.filter(function(id,k){return !photo.has(id)&&(q||!pend.has(id))&&ids.indexOf(id)===k;});
-    for(var k=0;k<want.length;k+=MAX){var part=want.slice(k,k+MAX),ask=(q||api)('taxa/'+part.join(',')+'?preferred_place_id='+PLACE).then(function(j){
+    for(var k=0;k<want.length;k+=MAX){var part=want.slice(k,k+MAX),ask=(q||api)('taxa/'+part.join(',')+'?preferred_place_id='+ctx.place).then(function(j){
       (j.results||[]).forEach(function(t){var d=t.default_photo;full.set(t.id,t);
         photo.set(t.id,d&&d.square_url?{url:size(d.square_url,'small'),by:d.attribution||''}:null);});}).catch(function(){});
       part.forEach(function(id){pend.set(id,ask);});}

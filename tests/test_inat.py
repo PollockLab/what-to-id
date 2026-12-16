@@ -1,3 +1,7 @@
+import os
+import subprocess
+import sys
+
 import pandas as pd
 import pytest
 
@@ -630,3 +634,15 @@ def test_reconcile_partial_keeps_what_it_found_at_the_cap():
     assert (gone, missing, used) == ({50500}, set(), 20)
     full, _, _, _ = _reconcile(ids, api, partial=True)
     assert full == {1500, 50500}
+
+
+def test_region_from_env():
+    env = {**os.environ, "WHAT_TO_ID_PLACE_ID": "6712", "WHAT_TO_ID_NOT_IN_PLACE": "7085"}
+    code = (
+        "from what_to_id import inat, batches;"
+        "p = inat.pool_params('Aves', d1='2025-01-01', freeze='2026-09-11');"
+        "assert (p['place_id'], p['not_in_place']) == (6712, 7085), p;"
+        "assert 'place_id=6712&not_in_place=7085' in batches.identify_url([1])"
+    )
+    subprocess.run([sys.executable, "-c", code], env=env, check=True)
+    assert "not_in_place" not in inat.pool_params("Aves", d1="2025-01-01", freeze="2026-09-11")
