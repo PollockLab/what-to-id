@@ -98,6 +98,12 @@ def combine(shards: list[Path], state: Path, site: Path, freeze: str, key: bytes
         raise ValueError(f"shards must be keyed builds of {freeze}")
     if key_fingerprint(key) != first["key_fingerprint"]:
         raise ValueError("the key is not the one the shards were built with")
+    # Each shard hashed the state pool it started from; that must be the pool combine starts from.
+    want = sha256_file(state / "pool.parquet")
+    for d in built:
+        recorded = d / "start-pool.sha256"
+        if not recorded.exists() or recorded.read_text().strip() != want:
+            raise ValueError(f"{d} was not built from the state pool combine starts from")
 
     # The state pool is sorted by id (pool_state.merge_new), so the one build's pool is too.
     pool = pd.concat([pd.read_parquet(d / "pool.parquet") for d in built], ignore_index=True)
