@@ -143,10 +143,12 @@ class _EmbeddingStore:
     an optional ``"*"`` fallback. Groups with no file resolve to empty arrays.
     Only the active file is retained, so visiting groups does not accumulate their matrices.
     Lists handed the same store share its one loaded copy of a group.
+    ``keep`` limits the retained rows to those ids, for a caller that reads no other row.
     """
 
-    def __init__(self, paths: Mapping[str, Path] | Path | str):
+    def __init__(self, paths: Mapping[str, Path] | Path | str, keep: np.ndarray | None = None):
         self._paths = paths
+        self._keep = keep
         self._cache: dict[str, tuple[np.ndarray, np.ndarray]] = {}
         self._models: dict[str, str] = {}
         self.backbones: dict[str | None, str] = {}
@@ -165,6 +167,9 @@ class _EmbeddingStore:
             self._cache.clear()
             self._models.clear()
             ids, E, backbone = load_embeddings(Path(path))
+            if self._keep is not None:
+                kept = np.isin(ids, self._keep)
+                ids, E = ids[kept], E[kept]
             self._cache[key] = (ids, E)
             self._models[key] = backbone
         self.backbones[group] = self._models.get(key, "")
