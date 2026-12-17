@@ -10,7 +10,8 @@ var LK='wtid-lang',NK='wtid-names',ATTR=['aria-label','title','placeholder','alt
   D=typeof I18N_FR==='undefined'?{words:{},rules:[]}:I18N_FR,ORIG=new WeakMap(),CM=new Map(),own=Object.prototype.hasOwnProperty;
 function get(k){try{return localStorage.getItem(k);}catch(e){return null;}}
 function put(k,v){try{localStorage.setItem(k,v);}catch(e){}}
-var lang=get(LK),names=get(NK);
+var q=/[?&]lang=(en|fr)(?:&|$)/.exec(location.search),lang=q?q[1]:get(LK),names=get(NK);
+if(q)put(LK,lang);  // an embedding page (openbiodiversity.ca) passes its language; set() rewrites it so the EN/FR switch still works
 if(lang!=='en'&&lang!=='fr')lang=/^fr/i.test(navigator.language||'')?'fr':'en';
 if(names!=='latin'&&names!=='common')names='both';
 var loc=lang==='fr'?'fr-CA':'en-CA';
@@ -70,6 +71,7 @@ function nm(la,com){
   var c=names==='common'&&(com||CM.get(la)),e=document.createElement(c?'span':'i');
   e.className=c?'cn':'';e.textContent=c||la;e.dataset.la=la;return e;
 }
-function set(k,v){put(k==='lang'?LK:NK,v);try{sessionStorage.setItem('wtid-set',k==='lang'?'lang':'1');}catch(e){}location.reload();}
+function set(k,v){put(k==='lang'?LK:NK,v);try{sessionStorage.setItem('wtid-set',k==='lang'?'lang':'1');}catch(e){}
+  if(q&&k==='lang'){var u=new URL(location.href);u.searchParams.set('lang',v);location.replace(u.href);}else location.reload();}
 return {lang:lang,loc:loc,names:names,nf:new Intl.NumberFormat(loc),cf:new Intl.NumberFormat(loc,{notation:'compact',maximumSignificantDigits:3}),tr:tr,raw:raw,api:api,taxa:taxa,nm:nm,set:set};
 })();
