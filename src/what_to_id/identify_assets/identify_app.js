@@ -500,7 +500,7 @@ function start(){
     // Batches only when the link names them (#lvl=b), never as the default
     if(!/(?:^|&)record=/.test(location.hash.slice(1))&&(!CFG.map||/(?:^|&)lvl=b(?:&|$)/.test(location.hash.slice(1)))){mode(true);paint();}
   }
-  if(!CFG.map){document.body.classList.add('nomap');status(CFG.study?'Look-alike and level lists arrive when photo vectors are built.':'No records to show yet.');return;}  // no map or levels built: Batches alone, from the study and the iNaturalist API
+  if(!CFG.map){document.body.classList.add('nomap');$('snomap').hidden=!CFG.study;status(CFG.study?'Look-alike and level lists arrive when photo vectors are built.':'No records to show yet.');return;}  // no map or levels built: Batches alone, from the study and the iNaturalist API
   load().catch(function(e){status('Could not load the records: '+e.message,1);});
 }
 if(IN.on&&/[?&](code|error)=/.test(location.search))IN.finish().then(function(left){if(!left)start();});else start();
