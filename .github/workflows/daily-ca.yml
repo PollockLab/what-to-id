@@ -111,7 +111,9 @@ jobs:
       SHARD_GROUPS: ${{ matrix.groups }}
       BLITZ_D1: ${{ vars.BLITZ_D1_CA || '2026-11-01' }}
       WTB_DIR: wtb/cluster_results/ca
-      ARMS: recency,gap_first,similarity,novelty
+      # ARMS_CA=recency,gap_first runs a pilot with no vectors until the embedding base exists. Changing the
+      # number of lists reassigns every record, so rotate WHAT_TO_ID_KEY_CA when going back to four.
+      ARMS: ${{ vars.ARMS_CA || 'recency,gap_first,similarity,novelty' }}
       EMBEDDING_REPO: ${{ vars.EMBEDDING_REPO || github.repository }}
       EMBEDDING_BUNDLE: data/embedding-bundle
       TIME: "%C took %e s, peak %M KB" # format for /usr/bin/time on each daily.sh step
@@ -147,6 +149,7 @@ jobs:
           fi
       - run: /usr/bin/time scripts/daily.sh fetch
       - name: Assemble the shard's embedding bundle from the base release and the atlas deltas
+        if: contains(env.ARMS, 'similarity') || contains(env.ARMS, 'novelty')
         run: /usr/bin/time scripts/daily.sh fetch-embeddings
       - name: Build, check for leaks, replay
         env:
