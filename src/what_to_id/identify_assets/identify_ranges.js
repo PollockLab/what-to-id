@@ -103,7 +103,7 @@ return function(buf,ctx){
   // What the map says about the record's point, as words (caption and aria-label).
   function mapText(i,lv){
     var a=ctx.name(i),b=two(i,lv),t=!!b;
-    if(OKM[i]===NONE)return{aria:'Range map of '+a+(t?' and '+b:'')+' in British Columbia',cap:''};
+    if(OKM[i]===NONE)return{aria:'Range map of '+a+(t?' and '+b:'')+' in __REGION_LONG__',cap:''};
     var la=OKM[i]===0,lb=t&&has(bits(b),cellAt(i)),f=far(i),cap=[];
     if(f)cap.push('About '+kmText(i)+" km outside the label's usual range.");
     else if(t&&!la&&!lb)cap.push(NEITHER);
@@ -245,10 +245,10 @@ return function(buf,ctx){
     history.replaceState(null,'','#'+t.join('&'));
   }
   var OPTS=[[0,'All'],[-1,'Hide far outside'],[1,'Only far outside']],SEG=null,SEGNOTE=null,
-    FAR_NOTE='Far outside: '+OUT_KM+" km or more from the labelled species' known range in BC. Records with no range map count as in range.",
+    FAR_NOTE='Far outside: '+OUT_KM+" km or more from the labelled species' known range in __REGION__. Records with no range map count as in range.",
     // level 3's labels and note, in OPTS order
     FIT_OPTS=['All','Suggestion in range','Suggestion not in range'],
-    FIT_NOTE="In range: the record's grid cell is in the suggested species' known range in BC. Records with no range map for the suggestion count as not in range.";
+    FIT_NOTE="In range: the record's grid cell is in the suggested species' known range in __REGION__. Records with no range map for the suggestion count as not in range.";
   function seg(){
     var g=$('rout');
     if(!g)return null;

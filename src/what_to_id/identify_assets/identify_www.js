@@ -16,7 +16,7 @@ function invasive(t,place){var m=t.establishment_means||{};
 return function(ctx){
   var api=inatGate({gap:1000}),ids=new Map(),cache={},want=new Set(),busy=new Set(),T=0,out=0,nn=0,fails=0,RT=0,need=0,tier=new Map((ctx.value||[]).map(function(r){return [r[0],r[1]];})),risk=new Set(tier.keys()),bc=ctx.invasive?new Set(ctx.invasive):null;
   try{var c=JSON.parse(localStorage.getItem(LS))||{};if(Date.now()-c.at<WEEK)cache=c.f||{};}catch(e){}
-  function on(k){return new RegExp('(^|&)'+k+'=1(&|$)').test(location.hash.slice(1));}
+  function on(k){return (k==='run'||IDENTIFY_CONFIG.bc)&&new RegExp('(^|&)'+k+'=1(&|$)').test(location.hash.slice(1));}
   function keep(k,v){var t=location.hash.slice(1).split('&').filter(function(x){return x&&x.indexOf(k+'=')!==0;});if(v)t.push(k+'=1');
     history.replaceState(null,'','#'+t.join('&'));}
   function save(){try{localStorage.setItem(LS,JSON.stringify({at:Date.now(),f:cache}));}catch(e){}}
@@ -75,7 +75,8 @@ return function(ctx){
   function sync(){need=(on('risk')?RISK:0)|(on('inv')?INV:0);if(risk_){risk_.firstChild.checked=!!(need&RISK);inv_.firstChild.checked=!!(need&INV);}show();}
   // At risk and Introduced are one-tap chips under the search bar; the grouping toggle sits with Sort
   var risk_=toggle('risk','At risk'),inv_=toggle('inv','Introduced');risk_.className=inv_.className='tog qchip';inv_.title='Introduced to BC, per iNaturalist';
-  $('qchips').append(risk_,inv_);$('frun').append(toggle('run','Group by suggested species'));$('frun').firstChild.className='swt';
+  if(IDENTIFY_CONFIG.bc)$('qchips').append(risk_,inv_);  // BC-only lists (S-ranks, introduced in BC)
+  $('frun').append(toggle('run','Group by suggested species'));$('frun').firstChild.className='swt';
   sync();
   return {pass:pass,flag:flag,score:score,maybe:maybe,sync:sync,need:function(){return need;},active:function(){return on('risk')||on('inv');}};
 };

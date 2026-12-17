@@ -228,6 +228,8 @@ jobs:
       # Skipped, not failed, while that release (or its study.json) does not exist yet.
       - name: Add the Canada Identify page
         continue-on-error: true
+        env:
+          WHAT_TO_ID_PLACE_ID: "6712" # the page_identify region words: Canada outside BC
         run: |
           set -euo pipefail
           if ! gh release view pool-state-ca >/dev/null 2>&1; then echo "no pool-state-ca release; no Canada Identify page"; exit 0; fi

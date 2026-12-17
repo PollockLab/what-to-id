@@ -159,7 +159,7 @@ function near(){
   },function(e){msg.where=e&&e.code===1?T.denied:T.unavailable;draw();},{timeout:12000,maximumAge:60000});
 }
 function parks(){
-  if(PS||o.embedded)return;
+  if(PS||o.embedded||!IDENTIFY_CONFIG.bc)return;  // the park list is BC's
   PS=1;
   o.get(META.parks).then(function(buf){
     var j=JSON.parse(new TextDecoder().decode(buf)),P=o.P(),i,c={},cell={},n=P.n;
