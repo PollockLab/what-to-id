@@ -2,7 +2,10 @@
 them in turn, each served batch and posted ID lands in the browser's trace, and #record=
 opens the levels."""
 
+import functools
+import http.server
 import json
+import threading
 
 import numpy as np
 import pytest
@@ -512,3 +515,43 @@ def test_a_copy_on_another_site_does_not_send_the_viewer_away_to_sign_in(browser
     page.wait_for_selector("#acct .acctn")
     said = "Sign in works on id.openbiodiversity.ca only. This is a preview copy."
     assert page.inner_text("#acct .acctn") == said and page.url == here and page.errors == []
+
+
+@pytest.fixture(scope="module")
+def nomap_site(tmp_path_factory, monkeypatch_module):
+    """The Canada build: a study and the page, no map, pool shards or levels."""
+    root = tmp_path_factory.mktemp("nomap-site")
+    study = {"build": "b1", "day": "2026-09-01", "names": {"Aves": "Birds"}}
+    study["lists"] = {"A": {"Aves": [[11, 12], [13]]}}
+    (root / "study.json").write_text(json.dumps(study))
+    monkeypatch_module.setattr(page_identify, "PLACE_ID", 6712)
+    page_identify.build(root, study=root / "study.json")
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
+@pytest.fixture(scope="module")
+def monkeypatch_module():
+    with pytest.MonkeyPatch.context() as mp:
+        yield mp
+
+
+def test_without_a_map_the_page_opens_on_batches_with_no_level_tabs(browser, nomap_site):
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    eb.stub_inat(page, None)
+    page.goto(f"{nomap_site}/identify.html")
+    page.wait_for_function("document.querySelectorAll('#sgroup option').length>1")
+    assert page.evaluate("document.body.classList.contains('bt')")
+    assert page.is_visible("#study") and not page.is_visible("#tabs")
+    assert "photo vectors are built" in page.inner_text("#status")
+    assert "Could not" not in page.inner_text("#status")
+    page.select_option("#sgroup", "Aves")
+    page.wait_for_function("document.querySelectorAll('#sgrid .card').length>0")
+    assert page.evaluate("Object.keys(localStorage).some(k=>k==='what-to-id-rotation-ca')")
+    assert not page.evaluate("localStorage.getItem('what-to-id-rotation')")
+    assert errors == []
