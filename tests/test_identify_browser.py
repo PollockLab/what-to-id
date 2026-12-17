@@ -299,6 +299,12 @@ def wrapped(browser, base, hash_=""):
     return page, frame
 
 
+def test_french_keys_have_no_edge_blanks_since_lookup_trims_the_text():
+    fr = (page_identify.ASSETS / "identify_fr.js").read_text()
+    keys = re.findall(r'[{,]\s*"((?:[^"\\]|\\.)*)":', fr)
+    assert keys and [k for k in keys if k != k.strip()] == []
+
+
 def test_a_viewport_narrows_the_ids_and_the_status_count_and_empty_restores_them(browser, site):
     base, pts = site
     page = open_identify(browser, base)
