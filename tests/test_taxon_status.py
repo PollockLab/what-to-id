@@ -131,3 +131,11 @@ def test_at_risk_flags_sara_or_bc_s1_to_s3_and_missing_is_not():
     assert got.index.tolist() == [10, 11, 12, 13, 14, 15]
     # S3S4 has an S3 end; taxon 99 has no status row
     assert got.tolist() == [0, 1, 1, 0, 0, 1]
+
+
+def test_update_status_stops_at_the_budget_and_the_next_run_resumes(tmp_path, monkeypatch):
+    monkeypatch.setattr(taxon_status, "PER_REQUEST", 1)
+    path, s = tmp_path / "s.parquet", FakeSession()
+    assert update_status(path, [1, 2, 3], session=s, sleep=0, budget=-1) == 0
+    assert s.calls == [] and pd.read_parquet(path).empty
+    assert update_status(path, [1, 2, 3], session=s, sleep=0, budget=60) == 3

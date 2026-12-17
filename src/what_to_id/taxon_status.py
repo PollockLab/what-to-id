@@ -116,10 +116,12 @@ def update_status(
     session=None,
     sleep: float = SLEEP,
     today: str | None = None,
+    budget: float | None = None,
 ) -> int:
     """Add the taxa in ``taxon_ids`` the table at ``path`` lacks. Returns how many it added.
 
     The table is written even when a request fails midway, so the next run asks only for the rest.
+    ``budget`` caps the seconds spent asking; the rest waits for the next run the same way.
     """
     path = Path(path)
     old = pd.read_parquet(path) if path.exists() else pd.DataFrame(columns=COLUMNS)
@@ -127,8 +129,11 @@ def update_status(
     today = today or datetime.now(UTC).date().isoformat()
     session = session or make_session()
     new: list[dict] = []
+    stop = None if budget is None else time.monotonic() + budget
     try:
         for start in range(0, len(need), PER_REQUEST):
+            if stop is not None and time.monotonic() > stop:
+                break
             if sleep and start:
                 time.sleep(sleep)
             got = fetch_status(need[start : start + PER_REQUEST], session=session)
@@ -147,10 +152,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Fill the taxon status table for a pool's taxa.")
     ap.add_argument("--pool", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path, help="parquet, created if missing")
+    ap.add_argument("--budget", type=float, default=None, help="seconds to spend asking, then stop")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     ids = pd.read_parquet(a.pool, columns=["taxon_id"])["taxon_id"].dropna().astype(int).unique()
-    added = update_status(a.out, ids)
+    added = update_status(a.out, ids, budget=a.budget)
     log.info("taxon status: %d new of %d pool taxa", added, len(ids))
     return 0
 

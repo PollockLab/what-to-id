@@ -163,6 +163,7 @@ taxon_status() {
   if [ "${OFFLINE:-}" != 1 ]; then
     # A sidecar for the read-back: a failed fill must not stop the build, and the next run resumes it.
     $PY -m what_to_id.taxon_status --pool "$STATE/pool.parquet" --out "$STATE/taxon_status.parquet" \
+      --budget "${TAXON_STATUS_BUDGET:-1500}" \
       || echo "::warning::taxon status fill failed; the next run resumes it"
   fi
 }
