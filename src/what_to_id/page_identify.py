@@ -36,6 +36,13 @@ REGIONS = {
 }
 TOKENS = ("__REGION__", "__REGION_LONG__", "__FR__", "__IN_FR__", "__OF_FR__")
 
+
+def fill_region(text: str, bc: bool) -> str:
+    for key, value in zip(TOKENS, REGIONS[bc], strict=True):
+        text = text.replace(key, value)
+    return text
+
+
 HERE = Path(__file__).parent
 ASSETS = HERE / "identify_assets"
 PAGE_NAME = "identify.html"
@@ -240,9 +247,7 @@ def render(
         html = html.replace(key, value)
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
-    for key, value in zip(TOKENS, REGIONS[bc], strict=True):  # last: scripts and French carry them
-        html = html.replace(key, value)
-    return html
+    return fill_region(html, bc)  # last: scripts and French carry the tokens
 
 
 def snapshot(first: Path, fetch: Callable[[list[int]], list[dict]]) -> list[dict]:
