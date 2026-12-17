@@ -4,7 +4,8 @@
 // random batch and wraps around. The page knows lists only by letter. The pure functions come first, for node.
 var IdentifyStudy=(function(){
 'use strict';
-var SKEY='what-to-id-rotation',GKEY='what-to-id-rotation-group',LOG='wtid-study-log',KEEP=500;
+// keys: '' on BC, '-ca' on the Canada page, so two pages on one origin keep their own place and trace
+var KS=typeof IDENTIFY_CONFIG!=='undefined'&&IDENTIFY_CONFIG.keys||'',SKEY='what-to-id-rotation'+KS,GKEY='what-to-id-rotation-group'+KS,LOG='wtid-study-log'+KS,KEEP=500;
 // state {perm, progress[group] {step, pointers, served}, offsets[label][group], build, cur[group] {label, index}}
 function nextBatch(state,data,group){
   var perm=state.perm,K=perm.length,progress=state.progress||{};

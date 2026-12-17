@@ -379,3 +379,15 @@ def test_identify_names_one_hashed_study_file_without_the_fold_and_refuses_a_lea
     leaked.write_text(path.read_text().replace('"day"', '"novelty"'))
     with pytest.raises(ValueError, match="novelty"):
         page_identify.build(tmp_path, study=leaked)
+
+
+def test_canada_page_has_no_map_and_its_own_storage_keys_and_bc_is_unchanged(monkeypatch, tmp_path):
+    from what_to_id import page_identify
+
+    cfg = _config(page_identify.render())
+    assert cfg["map"] is True and cfg["keys"] == ""  # BC: the keys are unchanged
+    monkeypatch.setattr(page_identify, "PLACE_ID", 6712)
+    cfg = _config(page_identify.render(has_map=False))
+    assert cfg["map"] is False and cfg["keys"] == "-ca"
+    path = write_study(tmp_path, _manifest())
+    assert _config(page_identify.build(tmp_path, study=path).read_text())["map"] is False

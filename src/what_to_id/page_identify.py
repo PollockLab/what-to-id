@@ -181,11 +181,13 @@ def render(
     goatcounter: str | None = None,
     study: str | None = None,
     snap: list[dict] | None = None,
+    has_map: bool = True,
 ) -> str:
     """The page; `dates` is `pool_levels.scoring_dates` output, for the About; `first` the URL of
     the first cards beside the map, None without them; `goatcounter` a GoatCounter site code,
     None for no counting; `study` the URL of the study file, None for no Batches tab; `snap` the
-    default list's first observations as `snapshot` returns them."""
+    default list's first observations as `snapshot` returns them; `has_map` False for a site
+    with no map or levels (Batches only)."""
     bc = PLACE_ID == 7085
     photos, scored = _day((dates or {}).get("photos")), _day((dates or {}).get("scored"))
     when = f"Photos downloaded on {photos}" if photos else ""
@@ -228,6 +230,8 @@ def render(
         "__IDENTIFY_SUGGEST_CSS__": (ASSETS / "identify_suggest.css").read_text().rstrip(),
         "__CONFIG__": json.dumps(
             {
+                "map": has_map,
+                "keys": "" if bc else "-ca",  # Batches storage key suffix
                 "bc": bc,  # off: the BC-only lists (at risk, introduced, parks) are hidden
                 "mapUrl": map_url,
                 "levels": (*LEVELS, ALL_TAB),
@@ -326,6 +330,7 @@ def build(
         goatcounter,
         name,
         snapshot(first, fetch) if first and fetch else None,
+        (out / site_files.MAP_NAME).exists(),
     )
     target.write_text(html)
     return target
