@@ -24,7 +24,24 @@ from pathlib import Path
 from urllib.parse import urljoin
 
 from what_to_id import page_nav, site_files
+from what_to_id.inat import PLACE_ID
 from what_to_id.page_rotation import read_study
+
+# The page's region words, for WHAT_TO_ID_PLACE_ID as the pool was built (7085 is BC, else Canada
+# outside BC): English, long English, French bare / "in" / "of". The assets carry them as TOKENS.
+REGIONS = {
+    True: ("BC", "British Columbia", "C.-B.", "en C.-B.", "de la C.-B."),
+    False: ("Canada outside BC",) * 2
+    + ("Canada hors C.-B.", "au Canada hors C.-B.", "du Canada hors C.-B."),
+}
+TOKENS = ("__REGION__", "__REGION_LONG__", "__FR__", "__IN_FR__", "__OF_FR__")
+
+
+def fill_region(text: str, bc: bool) -> str:
+    for key, value in zip(TOKENS, REGIONS[bc], strict=True):
+        text = text.replace(key, value)
+    return text
+
 
 HERE = Path(__file__).parent
 ASSETS = HERE / "identify_assets"
@@ -169,6 +186,7 @@ def render(
     the first cards beside the map, None without them; `goatcounter` a GoatCounter site code,
     None for no counting; `study` the URL of the study file, None for no Batches tab; `snap` the
     default list's first observations as `snapshot` returns them."""
+    bc = PLACE_ID == 7085
     photos, scored = _day((dates or {}).get("photos")), _day((dates or {}).get("scored"))
     when = f"Photos downloaded on {photos}" if photos else ""
     if scored:
@@ -199,7 +217,7 @@ def render(
     for key, value in {
         "__PRELOADS__": preload,
         "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}",
-        "__SITE_NAV__": page_nav.help_bar(),
+        "__SITE_NAV__": page_nav.help_bar().replace("· BC<", "· __REGION__<"),
         "__IDENTIFY_RANGES_CSS__": (ASSETS / "identify_ranges.css").read_text().rstrip(),
         "__MAP_AREA_CSS__": (HERE / "map_assets" / "map_area.css").read_text().rstrip(),
         "__MAP_PANELS_CSS__": (HERE / "map_assets" / "map_panels.css").read_text().rstrip(),
@@ -210,6 +228,7 @@ def render(
         "__IDENTIFY_SUGGEST_CSS__": (ASSETS / "identify_suggest.css").read_text().rstrip(),
         "__CONFIG__": json.dumps(
             {
+                "bc": bc,  # off: the BC-only lists (at risk, introduced, parks) are hidden
                 "mapUrl": map_url,
                 "levels": (*LEVELS, ALL_TAB),
                 "merge": MERGE,
@@ -228,7 +247,7 @@ def render(
         html = html.replace(key, value)
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
-    return html
+    return fill_region(html, bc)  # last: scripts and French carry the tokens
 
 
 def snapshot(first: Path, fetch: Callable[[list[int]], list[dict]]) -> list[dict]:

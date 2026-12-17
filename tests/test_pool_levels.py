@@ -364,7 +364,7 @@ def test_the_scoring_dates_fall_back_to_the_model_source_and_skip_what_is_not_a_
     daily_about = page_identify.render(dates={**daily_dates, "updated": "2026-11-15"})
     assert "has no score yet" in daily_about and "photo download (most" not in daily_about
     html = page_identify.render(dates=None).replace(
-        (page_identify.ASSETS / "identify_fr.js").read_text(), ""
+        page_identify.fill_region((page_identify.ASSETS / "identify_fr.js").read_text(), True), ""
     )
     assert "Photos downloaded" not in html and "last photo download" in html
     assert "__" not in html.split("<details", 1)[1].split("</details>", 1)[0]
