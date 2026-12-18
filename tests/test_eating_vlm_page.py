@@ -165,7 +165,7 @@ def test_a_study_answer_carries_the_photo_and_its_manifest_row_and_a_done_photo_
     assert row["label"] == "not_eating" and page.errors == []
 
 
-def test_the_grid_has_a_row_for_every_study_predator_and_a_fox_the_metaweb_lacks_gets_its_order(
+def test_the_grid_skips_study_predators_without_pairs_and_a_fox_the_metaweb_lacks_gets_its_order(
     browser, tmp_path, monkeypatch
 ):
     obs = json.loads(json.dumps(foodweb_page.OBS))
@@ -188,7 +188,7 @@ def test_the_grid_has_a_row_for_every_study_predator_and_a_fox_the_metaweb_lacks
         "9002": {"o": 301, "u": foodweb_page.PH, "i": 0, "r": 2, "x": 1, "c": "Mammalia",
                  "od": "Carnivora", "s": [["census", 1]]},
         "9003": {"o": 302, "u": foodweb_page.PH, "i": 0, "r": 3, "x": 1, "c": "Mammalia",
-                 "od": "Rodentia", "s": [["census", 1]]},
+                 "od": "Carnivora", "s": [["census", 1]]},
     }  # fmt: skip
     study = {"version": "v-test", "photos": photos}
     page = open_page(browser, next(build_site(tmp_path, vlm=False, study=study)) + "#", study=True)
@@ -199,11 +199,29 @@ def test_the_grid_has_a_row_for_every_study_predator_and_a_fox_the_metaweb_lacks
         "Myodes gapperi",
     ]
     rows = page.locator("#mx tr + tr > th button").evaluate_all("b => b.map(x => x.title)")
-    # the fox has no metaweb pair: an empty row, still a row
-    assert len(rows) == 3 and "Red Fox" in rows[1]
+    # the fox and the vole have no metaweb pair: no row, the caption says so
+    assert len(rows) == 1 and "Red Fox" not in rows[0]
+    assert "1 of the study’s 3" in page.locator("#mxnow").text_content()
     page.evaluate("FoodLoop.setClass('Mammalia')")
     page.locator("#groups a", has_text="Carnivora").wait_for()
-    assert page.locator("#groups a", has_text="Carnivora").inner_text().endswith("(1)")
+    chips = page.locator("#groups a").evaluate_all("b => b.map(x => x.textContent)")
+    assert [c for c in chips if "Carnivora" in c][0].endswith("(2)")
+    assert not any("Vulpes" in c for c in chips)  # the orders, not a species drilled out of one
+    assert page.locator("#classes a", has_text="Mammals").inner_text().endswith("(2)")
+    assert page.errors == []
+
+
+def test_study_photos_without_a_class_or_order_still_load(browser, tmp_path, monkeypatch):
+    photos = {
+        "9001": {"o": 300, "u": foodweb_page.PH, "i": 0, "r": 1, "x": 1, "s": [["census", 1]]}
+    }
+    obs = json.loads(json.dumps(foodweb_page.OBS))
+    obs["obs"] = [{**{k: v for k, v in obs["obs"][0].items() if k != "f"}, "id": 300, "k": "model"}]
+    monkeypatch.setattr(foodweb_page, "OBS", obs)
+    monkeypatch.setattr(foodweb_page, "TEXT", {"fetched": "2026-11-13", "n": 0, "obs": []})
+    study = {"version": "v-test", "photos": photos}
+    page = open_page(browser, next(build_site(tmp_path, vlm=False, study=study)) + "#", study=True)
+    page.wait_for_selector("#cards li")
     assert page.errors == []
 
 
