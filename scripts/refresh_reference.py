@@ -3,6 +3,8 @@
 Usage: uv run python scripts/refresh_reference.py [SUMMARY.md] [--force]
 The summary (for a PR body) goes to SUMMARY.md, else stdout; fetcher output goes to stderr.
 
+Each list is fetched at 1 request per REFERENCE_PAUSE seconds (default 1; the workflow sets 5).
+
 Not covered: challenge_taxa.json (a pinned commit of where-to-blitz, filtered by hand) and
 map_assets/bc_parks.json.gz (BC Data Catalogue GeoPackage, scripts/bc_park_places.py).
 """
@@ -18,7 +20,13 @@ from pathlib import Path
 
 import reference_common as rc
 
-LISTS = ["invasive_bc_taxa", "at_risk_bc_taxa"]
+# (list file, fetcher script, place): the fetchers read the place from WHAT_TO_ID_PLACE_ID
+LISTS = [
+    ("invasive_bc_taxa", "invasive_bc_taxa", 7085),
+    ("at_risk_bc_taxa", "at_risk_bc_taxa", 7085),
+    ("invasive_ca_taxa", "invasive_bc_taxa", 6712),
+    ("at_risk_ca_taxa", "at_risk_bc_taxa", 6712),
+]
 CAP = 50
 
 
@@ -66,11 +74,14 @@ def main():
     force = ["--force"] if "--force" in argv else []
     dest = next((a for a in argv if a != "--force"), None)
     parts, changed = [], False
-    for name in LISTS:
+    for name, fetcher, place in LISTS:
         path = rc.DATA / f"{name}.json"
         old = members(path)
-        script = Path(__file__).with_name(f"{name}.py")
-        subprocess.run([sys.executable, str(script), *force], check=True, stdout=sys.stderr)
+        script = Path(__file__).with_name(f"{fetcher}.py")
+        env = {**os.environ, "WHAT_TO_ID_PLACE_ID": str(place)}
+        subprocess.run(
+            [sys.executable, str(script), *force], check=True, stdout=sys.stderr, env=env
+        )
         new = members(path)
         changed |= old != new
         parts.append(section(name, old, new))

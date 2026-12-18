@@ -1,6 +1,6 @@
 name: reference
 
-# Refetches the reference lists in src/what_to_id (invasive and at-risk BC taxa) from iNaturalist
+# Refetches the reference lists in src/what_to_id (invasive and at-risk taxa, BC and Canada) from iNaturalist
 # every week and, when they changed, opens or updates one pull request for review. Never merges.
 # challenge_taxa.json and the BC parks index are not refreshed here: see scripts/refresh_reference.py.
 on:
@@ -20,6 +20,7 @@ permissions:
 
 env:
   WHAT_TO_ID_USER_AGENT: what-to-id reference refresh (https://github.com/PollockLab/what-to-id)
+  REFERENCE_PAUSE: "5" # seconds between iNaturalist requests
   BRANCH: chore/reference-refresh
 
 jobs:
@@ -45,7 +46,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add src/what_to_id/invasive_bc_taxa.json src/what_to_id/at_risk_bc_taxa.json
+          git add src/what_to_id/invasive_bc_taxa.json src/what_to_id/at_risk_bc_taxa.json \
+            src/what_to_id/invasive_ca_taxa.json src/what_to_id/at_risk_ca_taxa.json
           git commit -m "chore(data): refresh reference lists"
           git push --force origin "$BRANCH"
           gh workflow run ci.yml --ref "$BRANCH"
