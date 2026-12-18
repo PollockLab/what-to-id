@@ -1,8 +1,10 @@
 import gzip
 import json
+import os
 import re
 import shutil
 import subprocess
+import sys
 from urllib.parse import parse_qs, urlparse
 
 import numpy as np
@@ -243,6 +245,17 @@ def test_national_map_menu_leads_to_the_bc_pages_one_up():
     assert 'href="explore.html"' not in html
     assert html.count("Records that need an ID in Canada") == 2  # the title and the heading
     assert "Records that need an ID in BC" in render_map(meta, freeze=None)
+
+
+def test_the_national_build_env_still_titles_the_map_for_canada(tmp_path):
+    pool = tmp_path / "pool.parquet"
+    make_pool(5).to_parquet(pool)
+    env = {**os.environ, "WHAT_TO_ID_PLACE_ID": "6712"}  # as map.yml's national build sets it
+    cmd = [sys.executable, "-m", "what_to_id.page_map", "--pool", str(pool)]
+    subprocess.run([*cmd, "--out", str(tmp_path / "o"), "--place-id", "6712"], env=env, check=True)
+    html = (tmp_path / "o" / "map.html").read_text()
+    assert html.count("Records that need an ID in Canada") == 2
+    assert 'href="../explore.html"' in html
 
 
 def test_write_map_and_cli(tmp_path):
