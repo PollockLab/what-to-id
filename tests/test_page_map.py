@@ -235,6 +235,14 @@ def test_meta_cannot_close_the_script():
     assert "</script><b>" not in render_map(meta, freeze=None)
 
 
+def test_national_map_menu_leads_to_the_bc_pages_one_up():
+    _, meta = encode_points(make_pool(3))
+    assert 'href="explore.html"' in render_map(meta, freeze=None)
+    html = render_map(meta, freeze=None, place_id=6712)
+    assert 'href="../explore.html"' in html and 'href="../terms.html"' in html
+    assert 'href="explore.html"' not in html
+
+
 def test_write_map_and_cli(tmp_path):
     pool = make_pool(40)
     paths = write_map(tmp_path / "a", pool)

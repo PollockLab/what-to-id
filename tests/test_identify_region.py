@@ -1,6 +1,7 @@
 """Identify's copy names its region: BC unchanged, Canada with no BC wording."""
 
 import re
+from pathlib import Path
 
 from what_to_id import page_identify
 
@@ -25,6 +26,32 @@ def test_canada_has_no_bc_copy(monkeypatch):
     assert '"bc": false' in html and not re.search(TOKEN, html)
     # the shared map pieces (user box, glossary) still say "in BC"; this page's own copy does not
     assert not re.search(r"\bBC records|· BC\b", html)
-    assert (
-        "look-alike lists for Canada are not built yet" in html and "construites au Canada." in html
-    )
+    assert "not built yet" not in html  # no developer note on canada/
+    assert 'class="lede"' in html and 'href="../identify.html"' in html
+
+
+def test_bc_has_no_canada_top(monkeypatch):
+    html = render(monkeypatch, 7085)
+    assert 'class="lede"' not in html
+    assert '<a class="rgnl" href="canada/identify.html"' in html and "Canada (preview)" in html
+
+
+def test_root_stays_the_approved_bc_page(monkeypatch):
+    """W approved this BC root first screen; fail if a piece of it goes or the root stops being BC."""
+    html = render(monkeypatch, 7085)
+    assert '"bc": true' in html and "BC records with photos need an ID" in html
+    for el in ("cats", "mix", "bar", "bwhat", "bwhen", "bwhere", "bwho", "tabs", "sortb", "setb", "batch", "grid"):
+        assert f'id="{el}"' in html, el
+    assert "risk:['At risk'" in html and "inv:['Introduced'" in html  # the two toggles beside the tabs
+
+
+def test_deploy_builds_the_root_from_bc():
+    steps = Path(__file__).parents[1].joinpath(".github/workflows/map.yml").read_text().split("\n      - ")
+    root = [s for s in steps if re.search(r"page_identify --out _site(?!/)", s)]
+    assert root, "no step builds the root identify.html"
+    assert not [s for s in root if "WHAT_TO_ID_PLACE_ID" in s], "the root identify.html must be the BC build"
+
+
+def test_phones_find_the_region_link_in_the_menu(monkeypatch):
+    html = render(monkeypatch, 7085)
+    assert '<ul id="hmenu" hidden><li class="rgnm"><a href="canada/identify.html"' in html
