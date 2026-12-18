@@ -165,7 +165,7 @@ jobs:
           if [ -n "$ATLAS_HF_REPO_CA" ]; then
             python -m what_to_id.pool_levels --out out/national --data-url "https://huggingface.co/datasets/${ATLAS_HF_REPO_CA}/resolve/main/"
           else
-            python -c "import pandas as pd; pd.DataFrame({'id': pd.Series([], 'int64'), 'taxon_id': pd.Series([], 'int64'), 'level': pd.Series([], 'int8'), 'score': pd.Series([], 'float32'), 'looks_like': pd.Series([], object)}).to_parquet('state-ca/no-levels.parquet')"
+            python -c "import pandas as pd; pd.DataFrame({'id': pd.Series([], dtype='int64'), 'taxon_id': pd.Series([], dtype='int64'), 'level': pd.Series([], dtype='int8'), 'score': pd.Series([], dtype='float32'), 'looks_like': pd.Series([], dtype=object)}).to_parquet('state-ca/no-levels.parquet')"
             python -m what_to_id.pool_levels --out out/national --parquet state-ca/no-levels.parquet
           fi
           study=()
