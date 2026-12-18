@@ -387,10 +387,12 @@ def test_canada_page_has_no_map_and_its_own_storage_keys_and_bc_is_unchanged(mon
     cfg = _config(page_identify.render())
     assert cfg["map"] is True and cfg["keys"] == ""  # BC: the keys are unchanged
     assert 'href="../terms.html' not in page_identify.render()
+    assert 'class="site-ca"' not in page_identify.render()
     monkeypatch.setattr(page_identify, "PLACE_ID", 6712)
     html = page_identify.render(has_map=False)
     cfg = _config(html)
     assert cfg["map"] is False and cfg["keys"] == "-ca"
     assert 'href="terms.html' not in html and 'href="../terms.html' in html
+    assert 'class="site-ca"' in html  # a phone keeps "· Canada"
     path = write_study(tmp_path, _manifest())
     assert _config(page_identify.build(tmp_path, study=path).read_text())["map"] is False
