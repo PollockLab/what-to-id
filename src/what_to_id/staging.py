@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import signal
 import subprocess
@@ -25,6 +26,9 @@ from what_to_id.manifest import sha256_file
 KINDS = ("candidate", "reference")
 MAX_UNFETCHABLE_FRACTION = 0.001
 LIMITS = {"candidate": MAX_UNFETCHABLE_FRACTION, "reference": 0.0}
+# A host refusing (403/429) more than this share of a group is rate limiting, not gone photos.
+MAX_REFUSED_FRACTION = 0.01
+_REFUSED = re.compile(r"\b(?:403|429)(?: for | Client Error)")
 
 
 class Preempted(Exception):
@@ -105,12 +109,19 @@ def stage_group(
         _archive(cache, archive)
         raise
     _archive(cache, archive)
+    shutil.rmtree(cache)
+    refused = sum(bool(_REFUSED.search(err)) for _, err in failed)
+    if refused > MAX_REFUSED_FRACTION * len(rows):
+        # No status, so a rerun resumes this group and fetches only the photos still missing.
+        raise RuntimeError(
+            f"{group}: {refused} of {len(rows)} photos were refused with 403/429, which looks "
+            f"like rate limiting; lower the array concurrency and rerun to resume"
+        )
     status.write_text(
         json.dumps(
             {"expected": len(rows), "rows_sha256": staged_rows_digest(rows), "failures": failed}
         )
     )
-    shutil.rmtree(cache)
     if not within_limit(len(failed), len(rows), fraction):
         raise RuntimeError(
             f"{group}: {len(failed)} of {len(rows)} photos failed, above the "

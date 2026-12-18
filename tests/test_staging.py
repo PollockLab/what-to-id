@@ -38,15 +38,17 @@ def fetched(monkeypatch):
     """Serve a valid JPEG for every URL except those listed in ``fetched.broken``."""
     calls = []
     broken = set()
+    codes = {}
 
     class _Resp:
         def __init__(self, url):
-            self.status_code = 500 if url in broken else 200
+            self.url = url
+            self.status_code = codes.get(url, 500 if url in broken else 200)
             self.content = _jpeg()
 
         def raise_for_status(self):
             if self.status_code >= 400:
-                raise RuntimeError(f"http {self.status_code}")
+                raise RuntimeError(f"{self.status_code} Client Error: for url: {self.url}")
 
     def get(url, timeout=None, headers=None):
         calls.append(url)
@@ -55,7 +57,7 @@ def fetched(monkeypatch):
     monkeypatch.setattr(embed.requests, "get", get)
     monkeypatch.setattr(embed.time, "sleep", lambda _: None)
     monkeypatch.setenv("COPYFILE_DISABLE", "1")  # no AppleDouble members from macOS tar
-    get.calls, get.broken = calls, broken
+    get.calls, get.broken, get.codes = calls, broken, codes
     return get
 
 
@@ -255,3 +257,50 @@ def test_time_limit_warning_archives_progress_without_completing(
     )
     assert fetched.calls == ["https://example.test/2.jpg", "https://example.test/5.jpg"]
     assert staging.check(run, {"candidate": pool, "reference": reference}) == pool
+
+
+def _refuse(fetched, rows, count, code):
+    for i in rows["id"][:count]:
+        fetched.codes[f"https://example.test/{i}.jpg"] = code
+
+
+@pytest.mark.parametrize("count, passes", [(0, True), (1, True), (2, False), (15, False)])
+def test_refused_share_over_threshold_leaves_no_status(tmp_path, fetched, count, passes):
+    rows = _pool(range(1, 101))  # 1% is one photo; the limit is exceeded, not met
+    _refuse(fetched, rows, count, 403)
+    out = tmp_path / "photos"
+    out.mkdir()
+    if passes:
+        staging.stage_group(out, "Aves", rows, tmp_path / "cache", fraction=1.0)
+        assert (out / "Aves.json").exists()
+        return
+    with pytest.raises(RuntimeError, match="rate limiting"):
+        staging.stage_group(out, "Aves", rows, tmp_path / "cache", fraction=1.0)
+    assert not (out / "Aves.json").exists()
+    # the rerun resumes the archive and fetches only the refused photos
+    fetched.codes.clear()
+    fetched.calls.clear()
+    staging.stage_group(out, "Aves", rows, tmp_path / "cache", fraction=1.0)
+    assert sorted(fetched.calls) == sorted(
+        f"https://example.test/{i}.jpg" for i in range(1, count + 1)
+    )
+    assert staging.staged_failures(out, "Aves", rows, 1.0) == []
+
+
+def test_429_counts_as_refused(tmp_path, fetched):
+    rows = _pool(range(1, 11))
+    _refuse(fetched, rows, 5, 429)
+    with pytest.raises(RuntimeError, match="rate limiting"):
+        staging.stage_group(tmp_path, "Aves", rows, tmp_path / "cache", fraction=1.0)
+
+
+def test_true_404s_still_count_as_staged(tmp_path, fetched):
+    rows = _pool(range(1, 21))
+    _refuse(fetched, rows, 5, 404)
+    staging.stage_group(tmp_path, "Aves", rows, tmp_path / "cache", fraction=1.0)
+    assert staging.staged_failures(tmp_path, "Aves", rows, 1.0) == [1, 2, 3, 4, 5]
+
+
+def test_empty_group_stages_without_refusal_check_error(tmp_path, fetched):
+    staging.stage_group(tmp_path, "Aves", _pool([]), tmp_path / "cache", fraction=1.0)
+    assert staging.staged_failures(tmp_path, "Aves", _pool([]), 1.0) == []
