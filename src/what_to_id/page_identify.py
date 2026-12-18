@@ -251,6 +251,8 @@ def render(
         html = html.replace(key, value)
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
+    if not bc:  # the Canada page lives in /canada/, the terms page only at the site root
+        html = html.replace('href="terms.html', 'href="../terms.html')
     return fill_region(html, bc)  # last: scripts and French carry the tokens
 
 
