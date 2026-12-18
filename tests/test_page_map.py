@@ -241,6 +241,8 @@ def test_national_map_menu_leads_to_the_bc_pages_one_up():
     html = render_map(meta, freeze=None, place_id=6712)
     assert 'href="../explore.html"' in html and 'href="../terms.html"' in html
     assert 'href="explore.html"' not in html
+    assert html.count("Records that need an ID in Canada") == 2  # the title and the heading
+    assert "Records that need an ID in BC" in render_map(meta, freeze=None)
 
 
 def test_write_map_and_cli(tmp_path):
