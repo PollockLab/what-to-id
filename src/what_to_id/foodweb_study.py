@@ -31,10 +31,14 @@ from pathlib import Path
 MANIFEST = Path(__file__).with_name("foodweb_bc15_manifest.csv")
 
 
-def build(rows) -> dict:
+def build(rows, name: str = MANIFEST.name) -> dict:
     photos: dict[str, dict] = {}
     version = ""
     for row in rows:
+        if not photos:  # the header, once
+            for col in ("predator_class", "predator_order"):
+                if col not in row:
+                    raise ValueError(f"{name}: no {col} column, rebuild the manifest with it")
         pid = str(int(row["photo_id"]))
         p = photos.setdefault(
             pid,
@@ -66,7 +70,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--csv", default=str(MANIFEST))
     a = ap.parse_args(argv)
     with open(a.csv, newline="") as f:
-        out = build(csv.DictReader(f))
+        try:
+            out = build(csv.DictReader(f), a.csv)
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            return 1
     if not out["photos"]:
         print("no manifest rows read", file=sys.stderr)
         return 1
