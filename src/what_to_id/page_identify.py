@@ -27,18 +27,13 @@ from what_to_id import page_nav, site_files
 from what_to_id.inat import PLACE_ID
 from what_to_id.page_rotation import read_study
 
-# The page's region words, for WHAT_TO_ID_PLACE_ID as the pool was built (7085 is BC, else Canada
-# outside BC): English, long English, French bare / "in" / "of". The assets carry them as TOKENS.
+# The page's region words, for WHAT_TO_ID_PLACE_ID as the pool was built (7085 is BC, else Canada):
+# English, long English, French bare / "in" / "of". The assets carry them as TOKENS.
 REGIONS = {
     True: ("BC", "British Columbia", "C.-B.", "en C.-B.", "de la C.-B."),
-    False: ("Canada outside BC",) * 2
-    + ("Canada hors C.-B.", "au Canada hors C.-B.", "du Canada hors C.-B."),
+    False: ("Canada",) * 2 + ("Canada", "au Canada", "du Canada"),
 }
 TOKENS = ("__REGION__", "__REGION_LONG__", "__FR__", "__IN_FR__", "__OF_FR__")
-
-
-# a phone hides the long region name (.site-bc), so Canada keeps a short one there
-SHORT = '· __REGION__</span><span class="site-ca">\u00a0· Canada<'
 
 
 def fill_region(text: str, bc: bool) -> str:
@@ -223,7 +218,12 @@ def render(
     for key, value in {
         "__PRELOADS__": preload,
         "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}",
-        "__SITE_NAV__": page_nav.help_bar().replace("· BC<", "· __REGION__<" if bc else SHORT),
+        "__SITE_NAV__": page_nav.help_bar().replace(
+            "· BC<"
+            if bc
+            else '<span class="site-bc">\u00a0· BC</span>',  # Canada shows on a phone too
+            "· __REGION__<" if bc else "\u00a0· __REGION__",
+        ),
         "__IDENTIFY_RANGES_CSS__": (ASSETS / "identify_ranges.css").read_text().rstrip(),
         "__MAP_AREA_CSS__": (HERE / "map_assets" / "map_area.css").read_text().rstrip(),
         "__MAP_PANELS_CSS__": (HERE / "map_assets" / "map_panels.css").read_text().rstrip(),

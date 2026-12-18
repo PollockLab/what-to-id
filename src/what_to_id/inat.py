@@ -22,8 +22,9 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 INAT = "https://api.inaturalist.org/v1/observations"
-# The region whose records this deployment owns: BC by default, Canada outside BC with
-# WHAT_TO_ID_PLACE_ID=6712 WHAT_TO_ID_NOT_IN_PLACE=7085, so no record has two owners.
+# The region this deployment pulls: BC by default, all Canada with WHAT_TO_ID_PLACE_ID=6712. BC
+# records then appear on both the BC page and the national page, as separate studies.
+# WHAT_TO_ID_NOT_IN_PLACE optionally leaves a sub-place out.
 PLACE_ID = int(os.environ.get("WHAT_TO_ID_PLACE_ID", "7085"))
 NOT_IN_PLACE = os.environ.get("WHAT_TO_ID_NOT_IN_PLACE")
 PLACE = {"place_id": PLACE_ID} | ({"not_in_place": int(NOT_IN_PLACE)} if NOT_IN_PLACE else {})
