@@ -95,7 +95,8 @@ INAT_REDIRECT = "https://id.openbiodiversity.ca/identify.html"
 INAT_PROJECT: dict = {"id": 319905, "title": "ID the Gap"}
 
 
-# The Canada page (canada/): one line on what it is for. BC stays the root and links to it as a preview.
+# The Canada page (canada/): one line on what it is for.
+# BC stays the root and links to it as a preview.
 LEDE = (
     '<p class="lede">Photos from across Canada that still need a name on iNaturalist. Pick a '
     "group, name what you see, and your IDs count when you sign in.</p>\n"
@@ -114,9 +115,9 @@ def region_link(bc: bool) -> str:
         region_a(bc, 'class="rgnl" ')
         + "<style>.rgnl{font-size:12px;color:var(--muted);display:inline-block;padding:11px 2px}"
         "@media (pointer:coarse){.rgnl{padding:14px 6px;min-width:44px;text-align:center}}"
-        # phones: the header has no room for it, so it moves into the Menu and the BC first screen does not move
-        "@media (max-width:480px){.rgnl{display:none}}@media (min-width:481px){.rgnm{display:none}}.lede{margin:12px 0 8px;font-size:15px;"
-        "max-width:60ch;text-wrap:pretty}</style>"
+        # phones: no room in the header, so it moves into the Menu and the BC first screen stays put
+        "@media (max-width:480px){.rgnl{display:none}}@media (min-width:481px){.rgnm{display:none}}"
+        ".lede{margin:12px 0 8px;font-size:15px;max-width:60ch;text-wrap:pretty}</style>"
     )
 
 

@@ -37,19 +37,42 @@ def test_bc_has_no_canada_top(monkeypatch):
 
 
 def test_root_stays_the_approved_bc_page(monkeypatch):
-    """W approved this BC root first screen; fail if a piece of it goes or the root stops being BC."""
+    """The approved BC root first screen: fail if a piece of it goes or the root stops being BC."""
     html = render(monkeypatch, 7085)
     assert '"bc": true' in html and "BC records with photos need an ID" in html
-    for el in ("cats", "mix", "bar", "bwhat", "bwhen", "bwhere", "bwho", "tabs", "sortb", "setb", "batch", "grid"):
+    for el in (
+        "cats",
+        "mix",
+        "bar",
+        "bwhat",
+        "bwhen",
+        "bwhere",
+        "bwho",
+        "tabs",
+        "sortb",
+        "setb",
+        "batch",
+        "grid",
+    ):
         assert f'id="{el}"' in html, el
-    assert "risk:['At risk'" in html and "inv:['Introduced'" in html  # the two toggles beside the tabs
+    assert (
+        "risk:['At risk'" in html and "inv:['Introduced'" in html
+    )  # the two toggles beside the tabs
 
 
 def test_deploy_builds_the_root_from_bc():
-    steps = Path(__file__).parents[1].joinpath(".github/workflows/map.yml").read_text().split("\n      - ")
+    steps = (
+        Path(__file__)
+        .parents[1]
+        .joinpath(".github/workflows/map.yml")
+        .read_text()
+        .split("\n      - ")
+    )
     root = [s for s in steps if re.search(r"page_identify --out _site(?!/)", s)]
     assert root, "no step builds the root identify.html"
-    assert not [s for s in root if "WHAT_TO_ID_PLACE_ID" in s], "the root identify.html must be the BC build"
+    assert not [s for s in root if "WHAT_TO_ID_PLACE_ID" in s], (
+        "the root identify.html must be the BC build"
+    )
 
 
 def test_phones_find_the_region_link_in_the_menu(monkeypatch):
