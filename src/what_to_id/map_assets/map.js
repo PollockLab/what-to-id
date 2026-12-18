@@ -148,7 +148,7 @@ function fitTo(keep){
 // a new taxon or group, from any box, brings its records into view, unless the viewer has moved the map: a button offers it then
 function fitNew(){var tk=taxaKey();if(TK0!==null&&tk!==TK0){ZB.hidden=!tk||!MOVED;if(tk&&!MOVED)fitTo(shows());}TK0=tk;}
 // kept records dated in S.lo..S.hi like CUM and inside the viewport, null for the world or with ALL (the switch on
-// All of BC); g counts them per group and VM marks them with the group filter left out, for the groups list
+// All records); g counts them per group and VM marks them with the group filter left out, for the groups list
 var VC=null,ALL=false;
 function inView(){
   var n=P.n,b=map.getBounds(),w=b.getWest(),e=b.getEast(),s=b.getSouth(),t=b.getNorth(),key=[w,e,s,t,S.lo,S.hi,S.up,n,ALL].join();
@@ -458,7 +458,7 @@ function view(){if(parent===window)return;var b=map.getBounds(),w=b.getWest(),e=
   w=c(w,180);e=c(e,180);
   parent.postMessage({type:'wtid-view',area:ALL||b.getEast()-b.getWest()>=360?'':MapArea.encode([[w,s,e,s,e,n,w,n]])},location.origin);}
 map.once('load',view);
-// In view or All of BC, for the count, the groups' shares and the other panes; moving the map keeps it, nothing keeps it longer.
+// In view or All records, for the count, the groups' shares and the other panes; moving the map keeps it, nothing keeps it longer.
 [].forEach.call($('scope').children,function(x,k,bs){x.onclick=function(){ALL=!!k;[].forEach.call(bs,function(y){y.setAttribute('aria-pressed',String(y===x));});view();render();};});
 map.on('moveend',function(){if(THIN){THIN=false;layers();}link();writeHash();view();if(P.n&&CUM)render();});
 map.getContainer().addEventListener('pointerleave',function(){ptip.hidden=true;});
