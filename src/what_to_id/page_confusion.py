@@ -40,6 +40,7 @@ import pandas as pd
 
 from what_to_id import page_nav
 from what_to_id.confusion import RECORD_COLUMNS
+from what_to_id.inat import PLACE_ID
 from what_to_id.page import group_name
 from what_to_id.page_lookalike import _fetch
 
@@ -173,7 +174,7 @@ def render(data_url: str, built_at: str = "", has_records: bool = True) -> str:
         html = html.replace(key, value)
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
-    return html
+    return html.replace("__PLACE__", str(PLACE_ID))  # last: the app script carries the token
 
 
 def build(

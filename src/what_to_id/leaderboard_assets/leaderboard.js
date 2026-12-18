@@ -227,7 +227,7 @@ function show(fresh){
     var rows=j.rows.slice().sort(function(a,b){return b.count-a.count;});
     if(id!==N)return;
     s.textContent=rows.length?'':'No improving IDs in this period.';
-    $('cap').textContent='Top '+TOP+(j.total>rows.length?' of '+NF.format(j.total):'')+' identifiers in British Columbia, '+when()+(S.g?', '+name():'')+(S.b?', on records that waited '+WAIT+' days or more':'')+', by improving IDs';
+    $('cap').textContent='Top '+TOP+(j.total>rows.length?' of '+NF.format(j.total):'')+' identifiers in __REGION_LONG__, '+when()+(S.g?', '+name():'')+(S.b?', on records that waited '+WAIT+' days or more':'')+', by improving IDs';
     if(rows.length)$('cap').append(el('span','hint','Open a top '+HELP+' row, or look anyone up, for who they helped and the taxa they know best.'));
     $('tw').hidden=!rows.length;build(rows);fill(rows,x);net();seek(rows,id,fresh,x);
     return mine(rows,id,fresh).then(function(){

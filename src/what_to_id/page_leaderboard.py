@@ -1,4 +1,4 @@
-"""The Leaderboard page: BC's iNaturalist identifiers, ranked by improving IDs.
+"""The Leaderboard page: the build's place (BC or Canada), identifiers ranked by improving IDs.
 
     python -m what_to_id.page_leaderboard OUT_DIR
 
@@ -14,12 +14,12 @@ from html import escape
 from pathlib import Path
 
 from what_to_id import page_identify, page_nav
+from what_to_id.inat import PLACE_ID
 from what_to_id.page import GROUP_NAMES
 from what_to_id.taxonomy import GROUP_TAXA, PLANT_GROUPS
 
 ASSETS = Path(__file__).parent / "leaderboard_assets"
 PAGE_NAME = "leaderboard.html"
-BC_PLACE = 7085  # iNaturalist's place id for British Columbia
 # the groups the other pages use, as iNaturalist taxon ids (the split plant groups stay Plantae)
 GROUPS = [[GROUP_NAMES.get(g, g), t] for g, t in GROUP_TAXA.items() if g not in PLANT_GROUPS]
 
@@ -39,7 +39,7 @@ def project_note() -> str:
 
 def render(gap: int = 1000) -> str:
     """The page. `gap` is the least wait in ms between two requests to iNaturalist."""
-    cfg = {"place": BC_PLACE, "gap": gap, "groups": sorted(GROUPS)}
+    cfg = {"place": PLACE_ID, "gap": gap, "groups": sorted(GROUPS)}
     cfg["oauth"] = page_identify.oauth()
     html = (ASSETS / "leaderboard.html").read_text()
     for key, value in {
@@ -52,7 +52,7 @@ def render(gap: int = 1000) -> str:
         "__LB_JS__": (ASSETS / "leaderboard.js").read_text(),
     }.items():
         html = html.replace(key, value)
-    return html
+    return page_identify.fill_region(html, PLACE_ID == 7085)
 
 
 def build(out_dir: str | Path) -> Path:
