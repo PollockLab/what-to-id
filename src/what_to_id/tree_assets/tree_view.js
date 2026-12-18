@@ -197,10 +197,10 @@ function el(tag,attrs,kids){var e=document.createElement(tag);for(var k in attrs
 // ---- identifiers: how many people identify the card's taxon in BC (total_results only, never who) and the backlog each carries
 var API=inatGate({say:function(t){IDB=t;if(IDL)IDL.textContent=t;}}),IDL=null,IDB='',REACH={genus:1,family:1};
 function idents(p,id,tot){
-  IDL=p;p.textContent=IDB||'Counting identifiers in BC…';
+  IDL=p;p.textContent=IDB||'Counting identifiers in __REGION__…';
   API('observations/identifiers?place_id='+META.place_id+'&taxon_id='+id+'&per_page=0',function(){return !!$('card').querySelector('[data-idents="'+id+'"]');}).then(function(j){
     IDB='';var n=+j.total_results||0;if(!p.isConnected)return;
-    p.textContent=n?nf.format(n)+(n===1?' identifier':' identifiers')+' in BC · '+nf.format(Math.round(tot/n))+' needs-ID per identifier':'no identifiers in BC yet';})
+    p.textContent=n?nf.format(n)+(n===1?' identifier':' identifiers')+' in __REGION__ · '+nf.format(Math.round(tot/n))+' needs-ID per identifier':'no identifiers in __REGION__ yet';})
   .catch(function(e){IDB='';if(e!==0&&p.isConnected)p.textContent='Identifier count unavailable.';});}
 // ---- reach: how often a genus or family's BC records get to species Research Grade, over records old enough to have resolved
 function reach(p,id,name){
@@ -209,7 +209,7 @@ function reach(p,id,name){
     live=function(){return !!$('card').querySelector('[data-reach="'+id+'"]');};
   API(base,live).then(function(a){var den=+a.total_results||0;if(den<50)throw 0;  // hrank=species is species and below
     return API(base+'&quality_grade=research&hrank=species',live).then(function(b){return [+b.total_results||0,den];});})
-  .then(function(r){if(!p.isConnected)return;p.hidden=false;p.textContent='In BC, '+Math.round(100*r[0]/r[1])+'% of '+name+' records reach species';
+  .then(function(r){if(!p.isConnected)return;p.hidden=false;p.textContent='In __REGION__, '+Math.round(100*r[0]/r[1])+'% of '+name+' records reach species';
     p.title=nf.format(r[0])+' of '+nf.format(r[1])+' records with photos, wild and verifiable, added before '+d+', are Research Grade at species or below';})
   .catch(function(){p.hidden=true;p.textContent='';});}
 function card(){

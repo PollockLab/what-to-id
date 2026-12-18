@@ -68,16 +68,20 @@ def build(out_dir: str | Path, map_url: str = "map.html") -> Path:
     config = json.dumps({"meta": meta, "mapUrl": map_url}).replace("<", "\\u003c")
     html = (ASSETS / PAGE_NAME).read_text()
     day = pool_date(out)
+    region = (
+        "BC" if meta.get("place_id") == 7085 else "Canada"
+    )  # literal: BC_PLACE_ID follows the env
     for key, value in {
         "__POOL_DATE__": f"The pool is as of {escape(day)}. " if day else "",
         "__TREE_CONFIG__": config,
         "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}",
         "__SELECT_CSS__": (HERE / "map_assets" / "map_select.css").read_text(),
-        "__SITE_NAV__": page_nav.nav(PAGE_NAME, menu=True),
+        "__SITE_NAV__": page_nav.nav(PAGE_NAME, menu=True, region=region),
     }.items():
         html = html.replace(key, value)
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
+    html = html.replace("__REGION__", region)  # after the scripts, which carry it too
     target = out / PAGE_NAME
     target.write_text(html)
     return target

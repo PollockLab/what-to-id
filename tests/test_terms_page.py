@@ -72,7 +72,10 @@ def test_the_copied_explanations_equal_their_sources():
         ("space", r'<p class="note" id="honest">(.*?)</p>'),
     ):
         copied = (
-            re.search(pattern, sources[src], re.S).group(1).replace('<span id="fid"></span> ', "")
+            re.search(pattern, sources[src], re.S)
+            .group(1)
+            .replace('<span id="fid"></span> ', "")
+            .replace("__REGION__", "BC")
         )
         assert copied.strip() in html, src
     assert "__" not in html.split("</style>")[1]

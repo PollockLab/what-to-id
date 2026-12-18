@@ -14,11 +14,11 @@ from what_to_id.page_map import render_map
 from .embeddings_fixture import TREE, pool_frame
 
 
-def write_site(root, tree=TREE, pool=None):
+def write_site(root, tree=TREE, pool=None, place_id=7085):
     blobs, meta = encode_points(pool_frame(np.arange(1, 301)) if pool is None else pool, tree)
     for name, blob in blobs.items():
         (root / name).write_bytes(blob)
-    (root / "map.html").write_text(render_map(meta, freeze=None))
+    (root / "map.html").write_text(render_map(meta, freeze=None, place_id=place_id))
     return meta
 
 
@@ -33,6 +33,16 @@ def test_build_inlines_everything_and_copies_the_map_meta(tmp_path):
     cfg = json.loads(re.search(r"var CFG=(.*?);</script>", html).group(1))
     assert cfg["meta"]["taxa"] == meta["taxa"] and cfg["mapUrl"] == "map.html"
     assert cfg["meta"]["group_ids"] == meta["group_ids"]
+
+
+def test_the_national_tree_names_canada_where_the_bc_tree_names_bc(tmp_path):
+    for name, place in (("bc", 7085), ("ca", 6712)):
+        (tmp_path / name).mkdir()
+        write_site(tmp_path / name, place_id=place)
+    bc, ca = (tree_page.build(tmp_path / d).read_text() for d in ("bc", "ca"))
+    assert "Every observation in BC that" in bc and "\u00a0· BC</span>" in bc
+    assert "Every observation in Canada that" in ca and "\u00a0· Canada</span>" in ca
+    assert "identifiers in Canada" in ca and "identifiers in BC" not in ca
 
 
 def test_without_the_map_it_says_to_build_the_map_first(tmp_path):
