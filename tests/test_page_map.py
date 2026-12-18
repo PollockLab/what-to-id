@@ -256,6 +256,9 @@ def test_the_national_build_env_still_titles_the_map_for_canada(tmp_path):
     html = (tmp_path / "o" / "map.html").read_text()
     assert html.count("Records that need an ID in Canada") == 2
     assert 'href="../explore.html"' in html
+    assert "\u00a0· Canada</span>" in html and "All of Canada" in html
+    assert "Counts every record in Canada" in html and "Counts every record in BC" not in html
+    assert "Species at risk, listed in Canada or BC S1-S3" in html  # BC's list stays BC's
 
 
 def test_write_map_and_cli(tmp_path):

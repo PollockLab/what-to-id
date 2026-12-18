@@ -250,8 +250,10 @@ def render_map(
     bc = (
         place_id == 7085
     )  # BC_PLACE_ID follows WHAT_TO_ID_PLACE_ID, which the national build sets to 6712
+    region = "BC" if bc else "Canada"
     fill = {
-        "TITLE": f"Records that need an ID in {'BC' if bc else 'Canada'}",
+        "REGION": region,
+        "TITLE": f"Records that need an ID in {region}",
         "WHEN": when,
         "PLACE_ID": str(place_id),
         "MAPLIBRE_CSS": MAPLIBRE_CSS,
@@ -261,7 +263,7 @@ def render_map(
             (page_nav.CSS, page_nav.HELP_CSS, _assets(MAP_CSS), _assets(SHARED_CSS, _PKG))
         ),
         # the national map lives in canada/, beside no page of the menu: they are BC's, one up
-        "NAV": page_nav.nav("map.html", menu=True, base="" if bc else "../"),
+        "NAV": page_nav.nav("map.html", menu=True, base="" if bc else "../", region=region),
         "META": dump(page_meta),
         "BASEMAPS": json.dumps(BASEMAPS, sort_keys=True),
         "JS": _assets(SHARED_JS, _PKG) + "\n" + _assets(MAP_JS),

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from datetime import UTC, datetime
 from html import escape
@@ -267,9 +268,23 @@ def footer() -> str:
     return f'<footer class="site-prov">What to ID, build{code} {day}</footer>\n'
 
 
-def explain() -> str:
-    """The toggletips' style, the glossary as JSON and the script, for the end of the header."""
-    linked = {k: (d, u, MORE_LINKS.get(k, f"terms.html#{k}")) for k, (d, u) in GLOSSARY.items()}
+# Entries about BC itself (its lists), which stay BC's on the national pages.
+BC_ONLY = {"introduced", "threatened"}
+
+
+def explain(region: str = "BC") -> str:
+    """The toggletips' style, the glossary as JSON and the script, for the end of the header.
+
+    `region` names the pool's place where an entry says BC (the national pages pass Canada).
+    """
+    linked = {
+        k: (
+            d if k in BC_ONLY else re.sub(r"\bBC\b", region, d),
+            u,
+            MORE_LINKS.get(k, f"terms.html#{k}"),
+        )
+        for k, (d, u) in GLOSSARY.items()
+    }
     data = json.dumps(linked, separators=(",", ":")).replace("<", "\\u003c")
     return (
         f"<style>{(_EXPLAIN / 'explain.css').read_text().strip()}</style>\n"
@@ -293,6 +308,7 @@ def nav(
     extra: str = "",
     menu: bool = False,
     account: bool = False,
+    region: str = "BC",
 ) -> str:
     """Skip link, brand and switcher with `current` marked. `available` lists the built pages.
 
@@ -301,15 +317,16 @@ def nav(
     `extra` is html placed at the end of the header row (the split page's view switch and counts).
     `menu` swaps the switcher for Identify's page links (without `current`), so every header reads
     as Identify's. `account` adds the slot for the iNaturalist account control (identify_inat.js).
+    `region` is the place the brand and the glossary name (BC, or Canada on the national pages).
     """
     if menu:
         skip = {current} | (OPTIONAL - (available or OPTIONAL))
         return (
             f'<a class="site-skip" href="#main-content" {_SKIP}>Skip to content</a>\n'
             f'<div class="site-shell"><a class="site-brand" href="{escape(base)}index.html">'
-            f'What to ID<span class="site-bc">\u00a0· BC</span></a>{extra}'
+            f'What to ID<span class="site-bc">\u00a0· {region}</span></a>{extra}'
             f"{_help_menu(base, skip)}</div>\n"
-            f"<script>{CARRY}\n{HELP_JS}</script>\n" + explain()
+            f"<script>{CARRY}\n{HELP_JS}</script>\n" + explain(region)
         )
     links = []
     here = EXPLORE if current in _EXPLORE_OF else current
@@ -340,11 +357,11 @@ def nav(
     return (
         f'<a class="site-skip" href="#main-content" {_SKIP}>Skip to content</a>\n'
         f'<div class="site-shell"><a class="site-brand" href="{escape(base)}index.html">'
-        'What to ID<span class="site-bc">\u00a0· BC</span></a>'
+        f'What to ID<span class="site-bc">\u00a0· {region}</span></a>'
         f'<nav class="site-nav" aria-label="Views"{flags}>{"".join(links)}</nav>{extra}'
         f"{ACCOUNT if account else ''}"
         "</div>\n"
-        f"<script>{CARRY}\n{JS}</script>\n" + explain()
+        f"<script>{CARRY}\n{JS}</script>\n" + explain(region)
     )
 
 
