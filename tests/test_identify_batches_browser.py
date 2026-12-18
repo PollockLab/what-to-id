@@ -521,7 +521,7 @@ def test_a_copy_on_another_site_does_not_send_the_viewer_away_to_sign_in(browser
 def nomap_site(tmp_path_factory, monkeypatch_module):
     """The Canada build: a study and the page, no map, pool shards or levels."""
     root = tmp_path_factory.mktemp("nomap-site")
-    study = {"build": "b1", "day": "2026-09-01", "names": {"Aves": "Birds"}}
+    study = {"build": "b1", "day": "2026-09-01", "names": {"Aves": "Birds (Aves)"}}
     study["lists"] = {"A": {"Aves": [[11, 12], [13]]}}
     (root / "study.json").write_text(json.dumps(study))
     monkeypatch_module.setattr(page_identify, "PLACE_ID", 6712)
@@ -555,3 +555,21 @@ def test_without_a_map_the_page_opens_on_batches_with_no_level_tabs(browser, nom
     assert page.evaluate("Object.keys(localStorage).some(k=>k==='what-to-id-rotation-ca')")
     assert not page.evaluate("localStorage.getItem('what-to-id-rotation')")
     assert errors == []
+
+
+def test_empty_batches_screen_hints_and_the_group_list_follows_the_language(browser, nomap_site):
+    page = browser.new_page()
+    eb.stub_inat(page, None)
+    page.goto(f"{nomap_site}/identify.html?lang=en")
+    page.wait_for_function("document.querySelectorAll('#sgroup option').length>1")
+    assert page.is_visible("#spick") and "Pick a group to get a batch" in page.inner_text("#spick")
+    assert page.inner_text("#sgroup option >> nth=0") == "Pick a group"
+    page.select_option("#sgroup", "Aves")
+    assert not page.is_visible("#spick")
+    page.goto(f"{nomap_site}/identify.html?lang=fr")
+    page.wait_for_function("document.querySelectorAll('#sgroup option').length>1")
+    assert page.eval_on_selector_all("#sgroup option", "o=>o.map(x=>x.textContent)") == [
+        "Choisir un groupe",
+        "Oiseaux (Aves)",
+    ]
+    assert "Choisissez un groupe" in page.inner_text("#spick")
