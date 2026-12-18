@@ -68,11 +68,14 @@ function queue(){
     if(d&&Array.isArray(d.board))board(d.board);
   },function(){});
 }
-// the mini leaderboard from the Sheet's GET: [name, photos answered], top 10; textContent only, the names are typed by anyone
+// the mini leaderboard from the Sheet's GET: [name, photos answered], top 10; one line (top 3 and your place), opens to all 10; textContent only, the names are typed by anyone
 function board(l){
   var ol=$('boardl');if(!ol)return;ol.textContent='';
-  l.slice(0,10).forEach(function(x){var li=document.createElement('li');li.textContent=String(x[0]).slice(0,80)+': '+(+x[1]||0)+' photos';ol.appendChild(li);});
-  $('board').hidden=!ol.children.length;
+  l=l.slice(0,10).map(function(x){return [String(x[0]).slice(0,80),+x[1]||0];});
+  l.forEach(function(x){var li=document.createElement('li');li.textContent=x[0]+': '+x[1]+' photos';ol.appendChild(li);});
+  var me=l.findIndex(function(x){return S.name&&lc(x[0])===lc(S.name.trim());});
+  $('boardt').textContent='Food web top annotators: '+l.slice(0,3).map(function(x){return x[0]+' '+x[1];}).join(', ')+(me>=0?' · you: #'+(me+1):'');
+  $('board').hidden=!l.length;
 }
 function retired(id){return !S.part&&QD.done.has(id)&&!common(id);}
 function lc(s){return String(s||'').toLowerCase();}

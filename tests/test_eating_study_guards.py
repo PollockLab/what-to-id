@@ -289,6 +289,12 @@ def test_the_leaderboard_shows_the_sheets_top_names_as_text(browser, tmp_path):
     page.queue = {"done": [], "more": [], "board": [["<b>Ann</b>", 12], ["Bea", 3]]}
     page.reload()
     page.wait_for_function("document.querySelectorAll('#boardl li').length === 2")
+    assert page.inner_text("#boardt") == "Food web top annotators: <b>Ann</b> 12, Bea 3"
+    page.click("#boardt")
     rows = page.locator("#boardl li").all_inner_texts()
     assert rows == ["<b>Ann</b>: 12 photos", "Bea: 3 photos"]
     assert page.locator("#boardl b").count() == 0 and page.errors == []
+    page.fill("#who", "bea ")
+    page.press("#who", "Enter")
+    page.reload()
+    page.wait_for_function("document.getElementById('boardt').textContent.endsWith('you: #2')")
