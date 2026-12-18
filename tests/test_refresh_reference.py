@@ -4,7 +4,12 @@ from pathlib import Path
 import pytest
 import refresh_reference as rr
 
-OLD = {"invasive_bc_taxa": [1, 2], "at_risk_bc_taxa": [[10, 1, 5], [11, 3, 0]]}
+OLD = {
+    "invasive_bc_taxa": [1, 2],
+    "at_risk_bc_taxa": [[10, 1, 5], [11, 3, 0]],
+    "invasive_ca_taxa": [1, 2, 3],
+    "at_risk_ca_taxa": [[10, 1, 5], [12, 2, 0]],
+}
 
 
 def _write(path, rows, fetched):
@@ -25,7 +30,9 @@ def run(tmp_path, monkeypatch):
             _write(tmp_path / f"{name}.json", rows, "2026-01-01")
 
         def fetch(cmd, **kw):
-            name = Path(cmd[1]).stem
+            name = Path(cmd[1]).stem.replace(
+                "_bc_", "_ca_" if kw["env"]["WHAT_TO_ID_PLACE_ID"] == "6712" else "_bc_"
+            )
             _write(tmp_path / f"{name}.json", new[name], "2026-02-02")
 
         monkeypatch.setattr(rr.subprocess, "run", fetch)
@@ -47,3 +54,8 @@ def test_a_tier_change_opens_a_pr(run):
 
 def test_an_added_taxon_opens_a_pr(run):
     assert run({**OLD, "invasive_bc_taxa": [1, 2, 3]})[0] == "changed=true"
+
+
+def test_a_national_list_change_opens_a_pr_and_the_fetchers_get_their_place(run):
+    flag, md = run({**OLD, "at_risk_ca_taxa": [[10, 1, 5]]})
+    assert flag == "changed=true" and "at_risk_ca_taxa" in md and "### invasive_ca_taxa" in md

@@ -14,6 +14,8 @@ from pathlib import Path
 API = "https://api.inaturalist.org/v1"
 USER_AGENT = os.environ.get("WHAT_TO_ID_USER_AGENT", "what-to-id")
 DATA = Path(__file__).parents[1] / "src/what_to_id"
+# seconds between requests; the reference workflow sets 5
+PAUSE = float(os.environ.get("REFERENCE_PAUSE", "1"))
 MAX_DROP = 0.10  # a list that shrinks more than this is likelier a broken fetch than a real change
 
 
@@ -38,7 +40,7 @@ def species_counts(query):
         if page * 500 >= j["total_results"]:
             break
         page += 1
-        time.sleep(1)  # be polite to the API
+        time.sleep(PAUSE)  # be polite to the API
     assert len({r["taxon"]["id"] for r in out}) == j["total_results"], (
         len(out),
         j["total_results"],

@@ -47,7 +47,7 @@ def main():
         for t in rc.get(url)["results"]:
             if n := tier(t.get("conservation_statuses") or []):
                 tiers[t["id"]] = n
-        time.sleep(1)
+        time.sleep(rc.PAUSE)
     rg = {
         r["taxon"]["id"]: r["count"]
         for r in rc.species_counts(f"place_id={PLACE}&quality_grade=research")
