@@ -58,17 +58,20 @@ function close(refocus){
   if(refocus)cur.focus();
   cur=null;
 }
-document.addEventListener('mouseover',function(e){
+// mousemove, not mouseover: a layout shift under a resting pointer fires mouseover and would cover what was just clicked
+var armed=null;
+document.addEventListener('mousemove',function(e){
   if(!hover())return;
   var x=trig(e);
-  if(pop.contains(e.target)||x&&x===cur){clearTimeout(t);return;}
-  if(x){clearTimeout(t);t=setTimeout(function(){open(x,false,false);},300);}
+  if(pop.contains(e.target)||x&&x===cur){clearTimeout(t);armed=null;return;}
+  if(x&&x!==armed){clearTimeout(t);armed=x;t=setTimeout(function(){armed=null;open(x,false,false);},300);}
+  else if(!x)armed=null;
 });
 document.addEventListener('mouseout',function(e){
   var x=trig(e),r=e.relatedTarget,o=x||cur;
   if(!x&&!pop.contains(e.target))return;
   if(r&&(pop.contains(r)||o&&o.contains(r)))return;
-  clearTimeout(t);
+  clearTimeout(t);armed=null;
   if(cur&&!pin)t=setTimeout(function(){close(false);},200);
 });
 document.addEventListener('click',function(e){
