@@ -565,6 +565,8 @@ def test_without_a_map_a_card_opens_the_panel_and_a_record_link_opens_its_card(b
     page.select_option("#sgroup", "Aves")
     page.wait_for_selector("#sgrid .card .ph img")
     assert page.get_attribute("#sgrid .card .wshare", "title") == "Copier le lien"
+    label = page.get_attribute("#sgrid .card .wshare", "aria-label")
+    assert label == "Copier un lien vers cette observation"
     page.focus("#sgrid .card")
     page.keyboard.press("Enter")
     page.wait_for_selector("#cpanel:not([hidden]) #cpobs img")

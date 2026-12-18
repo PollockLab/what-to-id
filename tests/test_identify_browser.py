@@ -531,6 +531,15 @@ def test_without_the_range_file_the_cards_have_no_range_chips(browser, site):
     assert page.locator(".rchip, .card .range").count() == 0 and page.locator("#rout").is_hidden()
 
 
+def test_touch_targets_on_a_phone_are_at_least_44px(browser, site):
+    base, _ = site
+    page = open_identify(browser, base, "#lvl=1", size=(390, 844), touch=True)
+    page.wait_for_selector("#grid .card .sp", state="attached")
+    for sel in ("#grid .card .wshare", "#grid .card .sp", "#firstx"):
+        box = page.locator(sel).first.bounding_box()
+        assert box["width"] >= 44 and box["height"] >= 44, (sel, box)
+
+
 def test_a_cut_species_offers_its_other_records_and_picking_it_shows_them_all(browser, site):
     base, pts = site
     page = open_identify(browser, base, "#lvl=1")
