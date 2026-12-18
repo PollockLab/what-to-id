@@ -1,7 +1,7 @@
 name: daily-ca
 
-# The Canada study's daily build: the same steps as daily.yml for the needs-ID pool of Canada outside BC
-# (place 6712 less place 7085), cut into taxon group shards because one runner cannot hold it. It keeps
+# The Canada study's daily build: the same steps as daily.yml for the needs-ID pool of all Canada, BC
+# included (place 6712), cut into taxon group shards because one runner cannot hold it. It keeps
 # its own state on the pool-state-ca release and its own list key (secret WHAT_TO_ID_KEY_CA), and shares
 # nothing with the BC build but the code. It does not deploy: map.yml builds study.json into /canada/.
 #
@@ -40,7 +40,6 @@ env:
   MAP_TAG: pool-state-ca # the pool the atlas job embeds: every row of it must be covered
   EMBEDDING_RELEASE: ${{ vars.EMBEDDING_RELEASE_CA }}
   WHAT_TO_ID_PLACE_ID: "6712" # Canada
-  WHAT_TO_ID_NOT_IN_PLACE: "7085" # less BC, which the BC build owns
   WHAT_TO_ID_USER_AGENT: what-to-id daily build, Canada (https://github.com/PollockLab/what-to-id)
 
 jobs:

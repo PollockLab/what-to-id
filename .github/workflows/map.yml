@@ -229,7 +229,7 @@ jobs:
       - name: Add the Canada Identify page
         continue-on-error: true
         env:
-          WHAT_TO_ID_PLACE_ID: "6712" # the page_identify region words: Canada outside BC
+          WHAT_TO_ID_PLACE_ID: "6712" # the page_identify region words: Canada
         run: |
           set -euo pipefail
           if ! gh release view pool-state-ca >/dev/null 2>&1; then echo "no pool-state-ca release; no Canada Identify page"; exit 0; fi
