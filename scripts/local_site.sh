@@ -7,8 +7,7 @@
 # Mirrors map.yml's "Build the site" and later steps with the repo's own commands. Differences from the deploy:
 # it needs `gh` (public release downloads) and network; it does not sync iNaturalist, reconcile, update the taxon
 # tree, update project lists, or upload anything, so it uses the live release state as it is (no secrets needed).
-# The layout is the deploy's: the Canada-wide page at DIR, the BC site at DIR/bc. Existing data files in DIR are kept;
-# each page and data file is overwritten by the build.
+# Existing files in DIR are kept; each page and data file is overwritten by the build.
 set -euo pipefail
 
 dir="${1:?usage: local_site.sh DIR}"
@@ -22,8 +21,6 @@ sdm="https://object-arbutus.alliancecan.ca/swift/v1/4903c6264e0c4191a74a54c93b6f
 state="${LOCAL_SITE_STATE:-$root/out/local-site-state}"
 mkdir -p "$dir" "$state"
 dir="$(cd "$dir" && pwd)"
-site="$dir" dir="$dir/bc"  # the BC site builds under bc/, the Canada-wide page at the root (scripts/site_flip.sh)
-mkdir -p "$dir"
 
 # the deploy's pool, tree, projects and daily batches, from the public releases
 for f in pool.parquet taxonomy.json projects.bin resolved.parquet; do
@@ -67,15 +64,5 @@ printf '#!/usr/bin/env bash\nexec uv run --no-project --quiet --with-requirement
 chmod +x "$wrap"
 PYTHON="$wrap" scripts/atlas_page.sh "$dir"
 for p in identify explore map; do if [ -f "$dir/$p.html" ]; then cp "$dir/$p.html" "$dir/index.html"; break; fi; done
-# the Canada-wide Identify page; the last run's root pages go first, or page_identify reads the map.html redirect as a map
-rm -f "$site"/*.html
-mkdir -p "$state/ca"
-if gh release download pool-state-ca --repo "$repo" -D "$state/ca" -p study.json --clobber; then
-  WHAT_TO_ID_PLACE_ID=6712 py what_to_id.page_identify --out "$site" --study "$state/ca/study.json"
-  cp "$site/identify.html" "$site/index.html"
-else
-  echo "local_site: no study.json on pool-state-ca, the root redirects to bc/"
-fi
-scripts/site_flip.sh redirects "$site"
-PYTHON="$wrap" scripts/site_flip.sh keep "$site" "$live" || echo "local_site: could not copy the live data files"
-echo "local_site: built $site"
+py what_to_id.site_files keep --site "$dir" --url "$live" || echo "local_site: could not copy the live data files"
+echo "local_site: built $dir"
