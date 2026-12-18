@@ -299,8 +299,8 @@ function stored(){
   return v;
 }
 function saved(){var v=stored();v=v==='all'?6:+v;return CFG.levels.some(function(l){return l[0]===v;})?v:0;}
-// With no saved level: Easy confirms, else Might be wrong, else the first level that has records.
-function first(){return (CFG.levels.filter(function(l){return l[0]<6&&S.total[l[0]];})[0]||CFG.levels[1])[0];}
+// With no saved level: Easy confirms, else Might be wrong, else the first level that has records (All needing ID when it is the only tab).
+function first(){return (CFG.levels.filter(function(l){return l[0]<6&&S.total[l[0]];})[0]||CFG.levels[1]||CFG.levels[0])[0];}  // levels[0]: All needing ID alone, before any level
 // each level tab explains itself from the glossary, by level number
 var XK=[0,'level-clear-matches','level-close-calls','level-narrow-it-down','level-odd-shots','level-might-be-wrong'],
   KX=[0,0,'level-close-calls',0,'level-odd-shots','level-might-be-mislabelled'];  // a kind's own entry

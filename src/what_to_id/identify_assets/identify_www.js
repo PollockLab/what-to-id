@@ -8,15 +8,16 @@
 // IdentifyWWW(ctx), ctx {look(i), why(i) [name, margin in thousandths, 255 none] or null, taxa(), value (META.value), place (META.place_id), invasive (META.invasive, optional), redraw()}.
 var IdentifyWWW=(function(){
 'use strict';
-var LS='wtid-status',WEEK=7*864e5,RISK=1,INV=2,TEMP=0.024;  // TEMP: the cosine margin of a softmax over the two matches, fitted by scripts/narrow_temp.py (a margin of 0.04, a clear one, leaves the runner-up 16%)
+var LISTS=0,LS='wtid-status',WEEK=7*864e5,RISK=1,INV=2,TEMP=0.024;  // TEMP: the cosine margin of a softmax over the two matches, fitted by scripts/narrow_temp.py (a margin of 0.04, a clear one, leaves the runner-up 16%)
 function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function invasive(t,place){var m=t.establishment_means||{};
   return /introduced|invasive/.test(m.establishment_means||'')&&(!m.place||m.place.id===place)?INV:0;}
 return function(ctx){
+  LISTS=!!(ctx.value&&ctx.value.length);  // the map's at-risk list (BC's, or Canada's on the national map): without it no chips
   var api=inatGate({gap:1000}),ids=new Map(),cache={},want=new Set(),busy=new Set(),T=0,out=0,nn=0,fails=0,RT=0,need=0,tier=new Map((ctx.value||[]).map(function(r){return [r[0],r[1]];})),risk=new Set(tier.keys()),bc=ctx.invasive?new Set(ctx.invasive):null;
   try{var c=JSON.parse(localStorage.getItem(LS))||{};if(Date.now()-c.at<WEEK)cache=c.f||{};}catch(e){}
-  function on(k){return (k==='run'||IDENTIFY_CONFIG.bc)&&new RegExp('(^|&)'+k+'=1(&|$)').test(location.hash.slice(1));}
+  function on(k){return (k==='run'||LISTS)&&new RegExp('(^|&)'+k+'=1(&|$)').test(location.hash.slice(1));}
   function keep(k,v){var t=location.hash.slice(1).split('&').filter(function(x){return x&&x.indexOf(k+'=')!==0;});if(v)t.push(k+'=1');
     history.replaceState(null,'','#'+t.join('&'));}
   function save(){try{localStorage.setItem(LS,JSON.stringify({at:Date.now(),f:cache}));}catch(e){}}
@@ -74,8 +75,8 @@ return function(ctx){
   }
   function sync(){need=(on('risk')?RISK:0)|(on('inv')?INV:0);if(risk_){risk_.firstChild.checked=!!(need&RISK);inv_.firstChild.checked=!!(need&INV);}show();}
   // At risk and Introduced are one-tap chips under the search bar; the grouping toggle sits with Sort
-  var risk_=toggle('risk','At risk'),inv_=toggle('inv','Introduced');risk_.className=inv_.className='tog qchip';inv_.title='Introduced to BC, per iNaturalist';
-  if(IDENTIFY_CONFIG.bc)$('qchips').append(risk_,inv_);  // BC-only lists (S-ranks, introduced in BC)
+  var risk_=toggle('risk','At risk'),inv_=toggle('inv','Introduced');risk_.className=inv_.className='tog qchip';inv_.title='Introduced to __REGION__, per iNaturalist';
+  if(LISTS)$('qchips').append(risk_,inv_);  // the region's lists (S- or N-ranks, introduced there) from the map
   $('frun').append(toggle('run','Group by suggested species'));$('frun').firstChild.className='swt';
   sync();
   return {pass:pass,flag:flag,score:score,maybe:maybe,sync:sync,need:function(){return need;},active:function(){return on('risk')||on('inv');}};
