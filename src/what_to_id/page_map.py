@@ -248,7 +248,7 @@ def render_map(
         **({"data_url": data_url} if data_url else {}),
     }
     fill = {
-        "TITLE": "Records that need an ID in BC",
+        "TITLE": f"Records that need an ID in {'BC' if place_id == BC_PLACE_ID else 'Canada'}",
         "WHEN": when,
         "PLACE_ID": str(place_id),
         "MAPLIBRE_CSS": MAPLIBRE_CSS,
