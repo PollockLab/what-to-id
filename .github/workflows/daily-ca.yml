@@ -15,6 +15,8 @@ name: daily-ca
 # letters to lists. The manifest, batches.parquet and assign.parquet stay in out/ and are never uploaded.
 # Set the repository variable EMBEDDING_RELEASE_CA to the embedding-base-ca-<date> release tag, and
 # DAILY_CA_ENABLED to "true" to turn the schedule on. Optional: BLITZ_D1_CA, CODE_REF_CA.
+# That release holds base_<group>.npz (or .N.npz parts), base_manifest.json and the Research Grade reference
+# sample emb_<group>_bioclip25.npz that the novelty list needs, for the Canada pool.
 on:
   schedule:
     - cron: "47 0 * * *" # after the Canada atlas job (17:27 UTC, about 3 h) and the BC daily build (22:17)

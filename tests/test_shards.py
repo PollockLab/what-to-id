@@ -244,3 +244,34 @@ def test_daily_shards_and_combine_match_the_single_daily_build(inputs, webapp_di
         for n in ("combined", "single")
     ]
     assert all(studies[0][k] == studies[1][k] for k in ("day", "names", "lists"))
+
+
+def test_four_lists_build_from_an_assembled_base(inputs, webapp_dir, tmp_path):
+    """The Canada cutover: a float16 base and references, assembled, built with all four lists."""
+    from what_to_id.assemble_bundle import assemble
+
+    pool, candidates, references = inputs
+    base, deltas, refs = tmp_path / "base", tmp_path / "deltas", tmp_path / "refs"
+    for d in (base, deltas, refs):
+        d.mkdir()
+    (base / "base_manifest.json").write_text('{"files": {}}')
+    for group in ("Aves", "Insecta"):
+        with np.load(candidates / f"emb_{group}.npz") as z:
+            np.savez(base / f"base_{group}.npz", ids=z["ids"], E=z["E"].astype("float16"))
+        with np.load(references / f"emb_{group}.npz") as z:
+            np.savez(
+                refs / f"emb_{group}_bioclip25.npz", ids=z["ids"], E=z["E"], backbone="bioclip25"
+            )
+    cut = tmp_path / "cut.parquet"
+    assert shards.shard_pool(pool, ["Aves", "Insecta"], cut)
+    bundle = tmp_path / "work" / "bundle"
+    assemble(cut, base, deltas, str(refs / "emb_{group}_bioclip25.npz"), bundle)
+    out = tmp_path / "out"
+    args = f"build --pool {bundle / 'pool.parquet'} --freeze {DAY} --d1 2026-11-01 --arms {ARMS}"
+    args += f" --design rotation --embedding-bundle {bundle} --webapp-dir {webapp_dir}"
+    args += " --batch-size 6 --max-batches 2 --key-env WHAT_TO_ID_KEY"
+    args += " --created-at 2026-09-28T12:00:00+00:00"
+    args += f" --served-log {tmp_path / 'served.parquet'} --out {out}"
+    assert build(args.split()) == 0
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert {b["arm"] for b in manifest["batches"].values()} == set(ARMS.split(","))

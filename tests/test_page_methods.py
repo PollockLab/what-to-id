@@ -3,7 +3,7 @@ import re
 import pytest
 
 from what_to_id import assign as assign_mod
-from what_to_id import page_methods_analysis
+from what_to_id import page_methods_analysis, page_methods_setup
 from what_to_id.manifest import Manifest
 from what_to_id.page_doc import Doc
 from what_to_id.page_figures import (
@@ -469,3 +469,8 @@ def test_outsider_check_is_stated_where_the_checks_are(full):
     assert "count as a non-participant" not in full
     assert 'href="#methods-outsider"' in rows["Other identifiers"]
     assert 'href="#methods-outsider"' in rows["Outsider share"]
+
+
+def test_novelty_reference_text_names_both_regions():
+    text_ = page_methods_setup.ORDER_PARAMS["novelty"](Doc())
+    assert "BC (place 7085) for the BC study and Canada (place 6712) for the Canada study" in text_
