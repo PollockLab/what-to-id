@@ -140,8 +140,11 @@ def _plant_params(g: str, groups: list[str]) -> dict:
     return {}
 
 
-def fetch_totals(groups: list[str], *, on: str, session=None, sleep: float = SLEEP) -> dict:
-    """Monthly counts of every BC record with a photo that needs an ID or is Research Grade.
+def fetch_totals(
+    groups: list[str], *, on: str, session=None, sleep: float = SLEEP, place_id: int = BC_PLACE_ID
+) -> dict:
+    """Monthly counts of every ``place_id`` (BC by default) record with a photo that needs an ID or
+    is Research Grade.
 
     One histogram request per group and date field, each covering every month on record, then
     the same again under each status filter in TOTAL_ONLY. The pool's "Unknown" group is
@@ -155,7 +158,7 @@ def fetch_totals(groups: list[str], *, on: str, session=None, sleep: float = SLE
             out[key] = {}
             for g in groups:
                 params = {
-                    "place_id": BC_PLACE_ID,
+                    "place_id": place_id,
                     "quality_grade": TOTAL_GRADES,
                     "photos": "true",
                     "d1": DAY_FLOOR.strftime("%Y-%m-%d"),
@@ -225,7 +228,9 @@ def over_totals(pool: pd.DataFrame, meta: dict) -> int:
     return over
 
 
-def render_map(meta: dict, *, freeze: str | None, data_url: str | None = None) -> str:
+def render_map(
+    meta: dict, *, freeze: str | None, data_url: str | None = None, place_id: int = BC_PLACE_ID
+) -> str:
     """The map page. META goes inline; the points and names come from the files at load.
 
     ``data_url`` is the atlas index the record card's closest matches come from; without it the
@@ -237,7 +242,7 @@ def render_map(meta: dict, *, freeze: str | None, data_url: str | None = None) -
     page_meta = {
         "files": {},  # the files written after the map, see site_files.publish
         **meta,
-        "place_id": BC_PLACE_ID,
+        "place_id": place_id,
         "max_url": MAX_URL_LEN,
         "parks": f"{PARKS_NAME}?v={parks_version(parks_blob())}",
         **({"data_url": data_url} if data_url else {}),
@@ -245,7 +250,7 @@ def render_map(meta: dict, *, freeze: str | None, data_url: str | None = None) -
     fill = {
         "TITLE": "Records that need an ID in BC",
         "WHEN": when,
-        "PLACE_ID": str(BC_PLACE_ID),
+        "PLACE_ID": str(place_id),
         "MAPLIBRE_CSS": MAPLIBRE_CSS,
         "MAPLIBRE_JS": MAPLIBRE_JS,
         "DECK_JS": DECK_JS,
@@ -277,6 +282,7 @@ def write_map(
     projects: Path | None = None,
     data_url: str | None = None,
     sdm_manifest: str | Path | None = None,
+    place_id: int = BC_PLACE_ID,
 ) -> list[Path]:
     """Write map.html and its data; totals from fetch_totals, projects from map_projects, the
     habitat models of the range popover (META.sdm) from sdm_manifest."""
@@ -305,7 +311,7 @@ def write_map(
             meta["sdm"] = sdm_meta(sdm_manifest, [t[0] for t in taxa])
         except (OSError, requests.RequestException, KeyError, ValueError) as e:
             _warn(f"no habitat models, the range popover goes without: {e}")  # the build goes on
-    html = render_map(meta, freeze=freeze, data_url=data_url)
+    html = render_map(meta, freeze=freeze, data_url=data_url, place_id=place_id)
     low = html.lower()
     for w in ARM_WORDS:
         if w in low:
@@ -344,6 +350,12 @@ def main(argv: list[str] | None = None) -> int:
         help="fetch all-record totals from iNaturalist (about 112 requests); on failure the map "
         "is built without them",
     )
+    ap.add_argument(
+        "--place-id",
+        type=int,
+        default=BC_PLACE_ID,
+        help="iNaturalist place of the pool, for the totals and links (BC 7085, Canada 6712)",
+    )
     ap.add_argument("--tree", type=Path, help="taxon tree cache from what_to_id.taxonomy")
     ap.add_argument("--projects", type=Path, help="pool-projects.bin, from map_projects")
     ap.add_argument(
@@ -365,7 +377,7 @@ def main(argv: list[str] | None = None) -> int:
         groups = sorted(pool["iconic_taxon"].fillna("Unknown").astype(str).unique())
         on = a.freeze or pd.Timestamp.now("UTC").strftime("%Y-%m-%d")
         try:
-            totals = fetch_totals(groups, on=on)
+            totals = fetch_totals(groups, on=on, place_id=a.place_id)
         except (requests.RequestException, KeyError, ValueError) as e:
             _warn(f"could not fetch the all-record totals, building the map without them: {e}")
     for path in write_map(
@@ -377,6 +389,7 @@ def main(argv: list[str] | None = None) -> int:
         projects=a.projects,
         data_url=a.data_url,
         sdm_manifest=a.sdm_manifest,
+        place_id=a.place_id,
     ):
         logging.getLogger("what_to_id").info("wrote %s (%d bytes)", path, path.stat().st_size)
     return 0

@@ -307,6 +307,17 @@ def test_page_passes_the_place_and_url_limit_and_has_the_identify_link():
     assert "place_id=7085" not in re.search(r"<script>var META.*", html, re.S).group(0)
 
 
+def test_a_national_map_asks_for_its_place_in_the_page_and_the_totals():
+    _, meta = encode_points(make_pool(20))
+    html = render_map(meta, freeze=None, place_id=6712)
+    page_meta = json.loads(re.search(r"var META=(\{.*?\});var BASEMAPS", html).group(1))
+    assert page_meta["place_id"] == 6712
+    assert "place_id=6712" in html
+    s = _Hist({})
+    fetch_totals(["Aves"], on="2026-09-30", session=s, sleep=0, place_id=6712)
+    assert {p["place_id"] for _, p in s.calls} == {6712}
+
+
 def test_page_carries_the_update_date_for_the_age_check():
     _, meta = encode_points(make_pool(20))
     html = render_map(meta, freeze="2026-09-30")
