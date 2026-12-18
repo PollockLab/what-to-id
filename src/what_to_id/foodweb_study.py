@@ -14,7 +14,8 @@ Three slices:
 The page shows each photo once, blind (no slice, pair or weight on the card), so a photo in two
 slices or for two pairs gets one answer that counts for all its rows. The file keeps per photo
 {"o": observation id, "u": the photo's URL, "i": its position in the observation, "r": predator
-order of completion, "x": in the search index (1/0), "s": [[slice, weight, draw, rank, prey], ...]}
+order of completion, "x": in the search index (1/0), "c" and "od": the predator's class and
+order, "s": [[slice, weight, draw, rank, prey], ...]}
 under "photos", keyed by photo id, plus the manifest version. Observation details (taxon, date,
 place) come from foodweb-obs.json, fetched by id with `foodweb_obs --ids` on the same CSV.
 """
@@ -44,6 +45,9 @@ def build(rows) -> dict:
                 "i": int(row["photo_position"] or 0),
                 "r": int(row["predator_rank_d64"]),
                 "x": int(str(row["in_index"]).lower() == "true"),
+                # the predator's class and order, from the manifest: no taxon table needed
+                "c": row["predator_class"],
+                "od": row["predator_order"],
                 "s": [],
             },
         )

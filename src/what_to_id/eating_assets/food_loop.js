@@ -206,7 +206,10 @@ function insect(c,li,f,d){
 }
 // the model's P(feeding) for the observation scales the rank (0.5, the neutral, when it has no hint)
 function score(e,id){var h=H&&!ST&&H.obs[id];return Math.max(E.p(e.pred,e.prey),0.1)*e.tier*(h?Math.max(h.p,0.1):0.5);}
-function ok(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&(!S.cls||E.inClass(e.pred,S.cls))&&(!S.grp||E.inClass(e.pred,S.grp));}
+// a study entry carries its predator's class and order from the manifest; others are placed by the metaweb's taxon table
+function inCls(e,c){if(!e.cls)return E.inClass(e.pred,c);return e.cls===c||e.ord===c||E.within(c,e.ord)&&E.inClass(e.pred,c);}  // a group below the order, by the taxon table
+function under(e,c){return e.cls===c?e.ord:E.below(e.pred,c);}
+function ok(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&(!S.cls||inCls(e,S.cls))&&(!S.grp||inCls(e,S.grp));}
 // the records for the question not yet drawn or answered, best first, each with its best pair
 function ranked(){
   var seen=new Set(deck.map(function(c){return c.r.o.id;}).concat(Object.keys(S.ann).map(Number))),out=[];
@@ -289,15 +292,15 @@ function counts(){
   var m={},seen={};CLASSES.forEach(function(k){m[k[0]]=0;});
   ITEMS.forEach(function(it){var id=it.r.o.id;if(seen[id]||S.ann[id]||!mine(id)||retired(id)||H&&S.src&&source(it.r)!==S.src)return;
     var es=it.es.filter(function(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y));});if(!es.length)return;seen[id]=1;m['']++;
-    CLASSES.forEach(function(k){if(k[0]&&es.some(function(e){return E.inClass(e.pred,k[0]);}))m[k[0]]++;});});
+    CLASSES.forEach(function(k){if(k[0]&&es.some(function(e){return inCls(e,k[0]);}))m[k[0]]++;});});
   return m;
 }
 // photos per order within the chosen class (or per group within clade c), one per observation, for the second row of chips
 function groups(c){
   var m={},seen={};c=c||S.cls;if(!c)return m;
   ITEMS.forEach(function(it){var id=it.r.o.id;if(seen[id]||S.ann[id]||!mine(id)||retired(id)||H&&S.src&&source(it.r)!==S.src)return;
-    var es=it.es.filter(function(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&E.inClass(e.pred,c);});if(!es.length)return;seen[id]=1;
-    var o={};es.forEach(function(e){var g=E.below(e.pred,c);if(g)o[g]=1;});Object.keys(o).forEach(function(g){m[g]=(m[g]||0)+1;});});
+    var es=it.es.filter(function(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&inCls(e,c);});if(!es.length)return;seen[id]=1;
+    var o={};es.forEach(function(e){var g=under(e,c);if(g)o[g]=1;});Object.keys(o).forEach(function(g){m[g]=(m[g]||0)+1;});});
   return m;
 }
 function gtally(){
@@ -500,7 +503,8 @@ function reload(){
   if(ST){H={obs:{}};base=E.R.all.filter(function(r){return r.o.k!=='model';});
     Object.keys(ST.photos).forEach(function(pid){var p=ST.photos[pid],m=mod.get(p.o);if(!m)return;  // an observation iNaturalist no longer returns has no card
       H.obs[pid]={p:1};base.push(Object.assign({},m,{st:p,o:Object.assign({},m.o,{id:+pid,obs:m.o.id,ph:p.u,np:1,sd:1})}));});}
-  ITEMS=base.concat(E.R.text.filter(function(r){return !ids.has(r.o.id);})).map(function(r){return {r:r,es:merged.get(r)||entries(r)};}).filter(function(it){return it.es.length;});
+  ITEMS=base.concat(E.R.text.filter(function(r){return !ids.has(r.o.id);})).map(function(r){var es=merged.get(r)||entries(r);
+    if(r.st)es.forEach(function(e){e.cls=r.st.c;e.ord=r.st.od;});return {r:r,es:es};}).filter(function(it){return it.es.length;});
 }
 // the six answers in full, once above the photos: each card keeps only its number and short label
 function legend(){
@@ -533,5 +537,8 @@ function go(){if(S.part)ready=true;else return queue().then(function(){ready=tru
 function hints(v){H=v&&v.obs?v:null;}
 function setPhotos(v){ST=v&&v.photos?v:null;}
 load();  // the stored source and class, before the data: the page lays itself out for them
-return {likely:likely,hints:hints,photos:setPhotos,init:init,reload:reload,go:go,ask:ask,state:state,pairs:pairs,marks:marks,searched:searched,shown:shown,csv:csv,best:best,left:function(){return ranked().map(function(c){return c.r.o.id;});},CLASSES:CLASSES,cls:function(){return S.cls;},setClass:setClass,steps:steps,verdict:verdict,entries:entries,S:S};
+// the study's predators, in the manifest's order: the grid shows them, not the metaweb's most recorded
+function studyPreds(){if(!ST)return [];var r={};ITEMS.forEach(function(it){if(it.r.st)r[it.r.pred]=Math.min(r[it.r.pred]||99,it.r.st.r);});
+  return Object.keys(r).sort(function(a,b){return r[a]-r[b];});}
+return {likely:likely,hints:hints,photos:setPhotos,studyPreds:studyPreds,init:init,reload:reload,go:go,ask:ask,state:state,pairs:pairs,marks:marks,searched:searched,shown:shown,csv:csv,best:best,left:function(){return ranked().map(function(c){return c.r.o.id;});},CLASSES:CLASSES,cls:function(){return S.cls;},setClass:setClass,steps:steps,verdict:verdict,entries:entries,S:S};
 })();
