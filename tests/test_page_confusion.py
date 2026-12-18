@@ -111,6 +111,14 @@ def test_full_build_round_trips_pairs_and_records(tmp_path):
     assert json.loads((out / "confusion-taxa.json").read_text()) == [1, 7]
 
 
+def test_identify_links_take_the_builds_place(monkeypatch):
+    assert "&place_id=7085&quality_grade=needs_id" in page_confusion.render("d.bin")
+    monkeypatch.setattr(page_confusion, "PLACE_ID", 6712)
+    html = page_confusion.render("d.bin")
+    assert "&place_id=6712&quality_grade=needs_id" in html and "7085" not in html
+    assert "__PLACE__" not in html
+
+
 def test_pairs_only_build_writes_the_pairs_and_the_note(tmp_path):
     out = write(tmp_path, records=False)
     head, cols = decode((out / "confusion-data.bin").read_bytes())
