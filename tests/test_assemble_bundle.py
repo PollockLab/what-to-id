@@ -197,7 +197,8 @@ def fetch_embeddings(inputs, tmp_path, **extra):
     import sys
     from pathlib import Path
 
-    save(inputs["deltas"] / "raw-delta-20261003.npz", [inputs["ids"]["missing"]], [10_006])
+    if extra.pop("last_delta", True):
+        save(inputs["deltas"] / "raw-delta-20261003.npz", [inputs["ids"]["missing"]], [10_006])
     state = tmp_path / "state"
     state.mkdir()
     shutil.copyfile(inputs["pool"], state / "pool.parquet")
@@ -207,14 +208,26 @@ def fetch_embeddings(inputs, tmp_path, **extra):
     gh.write_text(
         f"#!{sys.executable}\n"
         "import fnmatch, os, shutil, sys\nfrom pathlib import Path\n"
+        "tag = sys.argv[3]\n"
+        "if tag in os.environ.get('TEST_FAIL_TAGS', '').split():\n"
+        "    sys.exit('error connecting to api.github.com')\n"
+        "if tag in os.environ.get('TEST_MISSING_TAGS', '').split():\n"
+        "    sys.exit('release not found')\n"
+        "if sys.argv[2] == 'view':  # the asset names, as gh --json assets --jq prints them\n"
+        "    for d in os.environ['TEST_ASSET_DIRS'].split(os.pathsep):\n"
+        "        print(*(f.name for f in Path(d).iterdir()), sep='\\n')\n"
+        "    sys.exit(0)\n"
         "assert sys.argv[1:3] == ['release', 'download']\n"
         "destination = Path(sys.argv[sys.argv.index('-D') + 1])\n"
         "patterns = [v for flag, v in zip(sys.argv, sys.argv[1:]) if flag == '-p']\n"
         "print(sys.argv[3], *patterns, file=open(os.environ['TEST_GH_LOG'], 'a'))\n"
+        "found = False\n"
         "for directory in os.environ['TEST_ASSET_DIRS'].split(os.pathsep):\n"
         "    for source in Path(directory).iterdir():\n"
         "        if any(fnmatch.fnmatch(source.name, p) for p in patterns):\n"
         "            shutil.copyfile(source, destination / source.name)\n"
+        "            found = True\n"
+        "sys.exit(0 if found else 1)  # like gh: no matching asset is an error\n"
     )
     gh.chmod(0o755)
     bundle = tmp_path / "bundle"
@@ -273,3 +286,44 @@ def test_daily_fetch_embeddings_for_a_shard_takes_only_its_groups(inputs, tmp_pa
 def test_daily_fetch_embeddings_for_an_empty_shard_assembles_nothing(inputs, tmp_path):
     bundle, log, out = fetch_embeddings(inputs, tmp_path, SHARD_GROUPS="Fungi")
     assert "nothing to build for this shard" in out and not log and not bundle.exists()
+
+
+def test_daily_fetch_embeddings_before_the_first_delta_uses_the_base_alone(inputs, tmp_path):
+    save(inputs["base"] / "base_Aves.npz", inputs["ids"]["aves"], inputs["ids"]["aves"])
+    for delta in inputs["deltas"].glob("raw-delta-*.npz"):
+        delta.unlink()
+    bundle, _, out = fetch_embeddings(
+        inputs,
+        tmp_path,
+        last_delta=False,
+        SHARD_GROUPS="Aves",
+        ATLAS_TAG="atlas-state-ca",
+        MAP_TAG="pool-state-ca",
+        TEST_MISSING_TAGS="atlas-state-ca",
+    )
+    assert "no raw deltas on atlas-state-ca" in out
+    assert set(load_bundle(bundle)[0]) == {"Aves"}
+
+
+def test_daily_fetch_embeddings_before_the_first_delta_fails_if_the_base_leaves_gaps(
+    inputs, tmp_path
+):
+    for delta in inputs["deltas"].glob("raw-delta-*.npz"):
+        delta.unlink()
+    with pytest.raises(AssertionError, match="atlas is behind"):
+        fetch_embeddings(
+            inputs, tmp_path, last_delta=False, SHARD_GROUPS="Aves", ATLAS_TAG="atlas-state-ca"
+        )
+
+
+def test_daily_fetch_embeddings_without_a_delta_asset_uses_the_base_alone(inputs, tmp_path):
+    save(inputs["base"] / "base_Aves.npz", inputs["ids"]["aves"], inputs["ids"]["aves"])
+    for delta in inputs["deltas"].glob("raw-delta-*.npz"):
+        delta.unlink()
+    _, _, out = fetch_embeddings(inputs, tmp_path, last_delta=False, SHARD_GROUPS="Aves")
+    assert "no raw deltas on atlas-state" in out
+
+
+def test_daily_fetch_embeddings_stops_when_the_delta_release_cannot_be_read(inputs, tmp_path):
+    with pytest.raises(AssertionError, match="cannot read .* release atlas-state"):
+        fetch_embeddings(inputs, tmp_path, SHARD_GROUPS="Aves", TEST_FAIL_TAGS="atlas-state")

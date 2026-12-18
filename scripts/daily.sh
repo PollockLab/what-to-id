@@ -140,13 +140,29 @@ fetch_embeddings() {
   fi
   gh release download "$EMBEDDING_RELEASE" --repo "$source_repo" -D "$downloads/base" "${base[@]}"
   gh release download "$EMBEDDING_RELEASE" --repo "$source_repo" -D "$downloads/reference" "${references[@]}"
-  gh release download "${ATLAS_TAG:-atlas-state}" --repo "$atlas_repo" -D "$downloads/deltas" -p 'raw-delta-*.npz'
+  # A new atlas release has no raw deltas yet: the base alone must then cover the pool, which
+  # assemble_bundle checks. Any other failure to read the release stops the build.
+  if raw_deltas_exist "${ATLAS_TAG:-atlas-state}" "$atlas_repo"; then
+    gh release download "${ATLAS_TAG:-atlas-state}" --repo "$atlas_repo" -D "$downloads/deltas" -p 'raw-delta-*.npz'
+  else
+    echo "::warning::no raw deltas on ${ATLAS_TAG:-atlas-state}; the base must cover the pool"
+  fi
   gh release download "${MAP_TAG:-map-state}" --repo "$atlas_repo" -D "$downloads/open" -p pool.parquet
   $PY -m what_to_id.assemble_bundle --pool "$pool" \
     --base "$downloads/base" --deltas "$downloads/deltas" \
     --reference-embeddings "$reference" \
     --out "$EMBEDDING_BUNDLE" --open-pool "$downloads/open/pool.parquet"
   rm -rf "$downloads" # Keep runner disk for the build.
+}
+
+# True when release $1 of repo $2 holds raw-delta-*.npz; false when it is missing or holds none.
+raw_deltas_exist() {
+  local assets
+  if ! assets=$(gh release view "$1" --repo "$2" --json assets --jq '.assets[].name' 2>&1); then
+    grep -q 'release not found' <<<"$assets" || die "cannot read $2 release $1: $assets"
+    return 1
+  fi
+  grep -Eq '^raw-delta-.*\.npz$' <<<"$assets"
 }
 
 # The rows of SHARD_GROUPS in pool $1, written to $2. False, with a notice, when there are none.
