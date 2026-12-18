@@ -506,7 +506,7 @@ function start(){
   if(!CFG.map){document.body.classList.add('nomap');
     // the panel without the pool: the record's photos and the way to iNaturalist; #record=<id> (a shared link) opens on its card
     CMP=IdentifyCompare({inat:IN,taxa:[],tax:[],look:function(){return null;},obs:function(id){return CACHE.get(id);},lend:CARD.lend});if(rec)WANT=+rec[1];
-    $('snomap').hidden=!CFG.study;status(CFG.study?'Batches only for now: the map and the look-alike lists for __REGION__ are not built yet.':'No records to show yet.');return;}  // no map or levels built: Batches alone, from the study and the iNaturalist API
+    status(CFG.study?'':'No records to show yet.');return;}  // no map or levels built: Batches alone, from the study and the iNaturalist API
   load().catch(function(e){status('Could not load the records: '+e.message,1);});
 }
 if(IN.on&&/[?&](code|error)=/.test(location.search))IN.finish().then(function(left){if(!left)start();});else start();

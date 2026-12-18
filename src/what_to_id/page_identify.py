@@ -95,6 +95,32 @@ INAT_REDIRECT = "https://id.openbiodiversity.ca/identify.html"
 INAT_PROJECT: dict = {"id": 319905, "title": "ID the Gap"}
 
 
+# The Canada page (canada/): one line on what it is for.
+# BC stays the root and links to it as a preview.
+LEDE = (
+    '<p class="lede">Photos from across Canada that still need a name on iNaturalist. Pick a '
+    "group, name what you see, and your IDs count when you sign in.</p>\n"
+)
+LANGS = '<a lang="en" href="#en">English</a></span>'
+
+
+def region_a(bc: bool, attrs: str = "") -> str:
+    href, label = ("canada/identify.html", "Canada (preview)") if bc else ("../identify.html", "BC")
+    return f'<a {attrs}href="{href}" onclick="this.hash=location.hash">{label}</a>'
+
+
+def region_link(bc: bool) -> str:
+    """The header link to the other region's Identify page; the hash (level, record) goes along."""
+    return (
+        region_a(bc, 'class="rgnl" ')
+        + "<style>.rgnl{font-size:12px;color:var(--muted);display:inline-block;padding:11px 2px}"
+        "@media (pointer:coarse){.rgnl{padding:14px 6px;min-width:44px;text-align:center}}"
+        # phones: no room in the header, so it moves into the Menu and the BC first screen stays put
+        "@media (max-width:480px){.rgnl{display:none}}@media (min-width:481px){.rgnm{display:none}}"
+        ".lede{margin:12px 0 8px;font-size:15px;max-width:60ch;text-wrap:pretty}</style>"
+    )
+
+
 def oauth() -> dict:
     """The sign-in config of every page that posts IDs (read at build, so tests can patch it)."""
     return {"client": INAT_CLIENT_ID, "redirect": INAT_REDIRECT, "project": INAT_PROJECT}
@@ -260,6 +286,12 @@ def render(
     if not bc:  # the Canada page lives in /canada/, these pages only at the site root
         for page in ("terms", "explore", "confusion", "food-web", "leaderboard"):
             html = html.replace(f'href="{page}.html', f'href="../{page}.html')
+    html = html.replace(LANGS, LANGS + region_link(bc), 1)
+    menu = '<ul id="hmenu" hidden>'
+    html = html.replace(menu, f'{menu}<li class="rgnm">{region_a(bc)}</li>', 1)
+    if not bc:
+        h1 = '<h1 class="site-vh">Identify</h1>\n'
+        html = html.replace(h1, h1 + LEDE, 1)
     return fill_region(html, bc)  # last: scripts and French carry the tokens
 
 
