@@ -291,15 +291,23 @@ def _with_ancestors(rows: list[list], tree: dict[int, list]) -> tuple[list[list]
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Fill the taxon tree cache for a pool's taxa.")
-    ap.add_argument("--pool", required=True, type=Path)
+    ap.add_argument(
+        "--pool",
+        required=True,
+        type=Path,
+        action="append",
+        help="parquet with taxon_id; repeatable",
+    )
     ap.add_argument("--tree", required=True, type=Path, help="JSON cache, created if missing")
+    ap.add_argument("--sleep", type=float, default=SLEEP, help="seconds between requests")
     ap.add_argument("--fr", type=Path, help="JSON cache of French common names, created if missing")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    ids = pd.read_parquet(a.pool, columns=["taxon_id"])["taxon_id"].dropna().astype(int)
+    ids = pd.concat([pd.read_parquet(p, columns=["taxon_id"])["taxon_id"] for p in a.pool])
+    ids = ids.dropna().astype(int)
     tree = load_tree(a.tree)
     try:
-        added = update_tree(tree, ids.unique())
+        added = update_tree(tree, ids.unique(), sleep=a.sleep)
     finally:
         save_tree(tree, a.tree)
     lacking = len(set(ids) - set(tree)) + len(missing_ancestors(tree))

@@ -203,6 +203,16 @@ def test_taxonomy_cli_fills_the_cache(tmp_path, monkeypatch):
     assert load_tree(path) == TREE
 
 
+def test_taxonomy_cli_reads_the_taxa_of_every_pool_given(tmp_path, monkeypatch):
+    _pool([5]).to_parquet(tmp_path / "a.parquet")
+    _pool([6]).to_parquet(tmp_path / "b.parquet")
+    monkeypatch.setattr(taxonomy, "make_session", lambda: FakeSession(TREE))
+    path = tmp_path / "tree.json"
+    args = ["--pool", str(tmp_path / "a.parquet"), "--pool", str(tmp_path / "b.parquet")]
+    assert taxonomy.main([*args, "--tree", str(path), "--sleep", "0"]) == 0
+    assert {5, 6} <= set(load_tree(path))
+
+
 class FrSession(FakeSession):
     """FakeSession whose taxa carry French names when asked with locale=fr, as iNaturalist's do."""
 

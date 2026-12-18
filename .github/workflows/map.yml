@@ -46,6 +46,17 @@ name: map
 # Seed once: upload pool.parquet and sync.json to a release tagged map-state (sync.json holds the
 # since cursor, so the repository variable MAP_SINCE is only needed when there is no sync.json),
 # then set the repository variable MAP_DAILY_ENABLED to "true".
+#
+# The national map (all-time, Canada: the export's needs-ID records beside the BC and since-2025 pools,
+# see scripts/seed_map_pool.py) builds in its own job, canada-map, in parallel with refresh, so the deploy
+# job's hour does not grow. canada-map uploads its site folder as the canada-map artifact; refresh waits
+# for it just before the Pages upload and unpacks it into the site root. If it fails or times out, refresh
+# deploys without it (a warning): the root map.html then redirects to the BC map in bc/. It runs
+# only while the repository variable CANADA_MAP_ENABLED is "true" and needs a release tagged export-ca
+# holding export-needs-id.parquet: the 8 December iNaturalist Canada export's needs-ID rows observed
+# before 2025 outside BC, with the columns of seed_map_pool.EXPORT_COLS and quality_grade. The taxon
+# tree for it lives in the Actions cache (canada-tree-*), filled at one request per 5 s; the first run
+# takes about 25 minutes of it, later runs only ask for new taxa.
 on:
   schedule:
     - cron: "47 13 * * *" # morning refresh of the map; the study's batches follow each daily run through workflow_run below
@@ -74,6 +85,78 @@ env:
   WHAT_TO_ID_USER_AGENT: what-to-id map refresh (https://github.com/PollockLab/what-to-id)
 
 jobs:
+  canada-map:
+    if: >-
+      vars.CANADA_MAP_ENABLED == 'true' && (
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && vars.DAILY_ENABLED == 'true') ||
+      (github.event_name == 'schedule' && vars.MAP_DAILY_ENABLED == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONPATH: src
+      WHAT_TO_ID_USER_AGENT: what-to-id national map (https://github.com/PollockLab/what-to-id)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - run: pip install --require-hashes -r requirements.lock
+      - name: Fetch the three pools
+        run: |
+          set -euo pipefail
+          mkdir -p state-ca/bc state-ca/ca state-ca/export
+          gh release download "$STATE_TAG" -D state-ca/bc -p pool.parquet --clobber
+          gh release download pool-state-ca -D state-ca/ca -p pool.parquet --clobber
+          gh release download export-ca -D state-ca/export -p export-needs-id.parquet --clobber
+      - name: Restore the taxon tree
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: state-ca/taxonomy.json
+          key: canada-tree-${{ github.run_id }}
+          restore-keys: canada-tree-
+      - name: Start the tree from the BC tree on the first run
+        run: |
+          [ -s state-ca/taxonomy.json ] || gh release download "$STATE_TAG" -D state-ca -p taxonomy.json --clobber
+      # one request per 5 s, as from any non-CI machine; the tree is saved even if this step is cut short
+      - name: Add the national taxa to the taxon tree
+        timeout-minutes: 40
+        run: |
+          python -m what_to_id.taxonomy --sleep 5 --tree state-ca/taxonomy.json \
+            --pool state-ca/bc/pool.parquet --pool state-ca/ca/pool.parquet --pool state-ca/export/export-needs-id.parquet
+      - name: Save the taxon tree
+        if: always()
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: state-ca/taxonomy.json
+          key: canada-tree-${{ github.run_id }}
+      - name: Seed the national pool
+        run: |
+          python scripts/seed_map_pool.py --export state-ca/export/export-needs-id.parquet \
+            --fresh state-ca/bc/pool.parquet --fresh state-ca/ca/pool.parquet \
+            --tree state-ca/taxonomy.json --out state-ca/pool.parquet
+      - name: Build the national map and tree
+        run: |
+          set -euo pipefail
+          python -m what_to_id.page_map --pool state-ca/pool.parquet --out out/national --totals --place-id 6712 \
+            --freeze "$(date -u +%F)" --tree state-ca/taxonomy.json
+          python -m what_to_id.tree_page --out out/national
+          if find out/national -type f ! -name '*.html' ! -name 'pool*.bin' ! -name bc-parks.bin ! -name map-meta.json | grep -q .; then
+            echo "::error::the national map must hold only HTML pages, pool*.bin files, bc-parks.bin and map-meta.json"; exit 1
+          fi
+          if grep -ril -E 'recency|gap_first|gap first|similarity|novelty|surprise' out/national; then
+            echo "::error::a list name leaked into the national map"; exit 1
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: canada-map
+          path: out/national
+          retention-days: 1
+          compression-level: 0 # the data files are gzipped already
+
   refresh:
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -82,6 +165,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
+      actions: read
       contents: write
       pages: write
       id-token: write
@@ -336,6 +420,23 @@ jobs:
             { echo "::warning::no study.json on pool-state-ca; no Canada Identify page"; exit 0; }
           python -m what_to_id.page_identify --out _site --study state-ca/study.json
           cp _site/identify.html _site/index.html
+      # The national map from the canada-map job, which runs beside this one; wait for it only now, after the BC site has moved under bc/ and before the redirects, which leave alone a root page that exists, so its
+      # time counts against this job only when it is the slower of the two.
+      - name: Add the national map
+        if: vars.CANADA_MAP_ENABLED == 'true'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          state=running
+          for _ in $(seq 160); do
+            state="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" -q '[.jobs[]|select(.name=="canada-map")|.conclusion // "running"][0] // "running"')"
+            [ "$state" = running ] || break
+            sleep 15
+          done
+          if [ "$state" != success ]; then
+            echo "::warning::no national map: the canada-map job is $state"; exit 1
+          fi
+          gh run download "$GITHUB_RUN_ID" -n canada-map -D _site
       # Each BC page with no national version keeps its old root address as a redirect into bc/, and canada/ leads to the root.
       - name: Redirect the old addresses
         run: scripts/site_flip.sh redirects _site
@@ -347,6 +448,10 @@ jobs:
         run: |
           scripts/site_flip.sh keep _site "${{ steps.pages.outputs.base_url }}" ||
             echo "::warning::could not keep the live site's data files; a page cached from the last deploy may miss them"
+          if [ -f _site/map-meta.json ]; then
+            python -m what_to_id.site_files keep --site _site --url "${{ steps.pages.outputs.base_url }}" ||
+              echo "::warning::could not keep the live national map's data files"
+          fi
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: _site
