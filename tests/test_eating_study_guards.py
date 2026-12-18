@@ -281,3 +281,14 @@ def test_how_this_is_made_does_not_describe_the_hidden_network_export(
     text = page.text_content(".how")
     assert "Export network" not in text and "confirmed network" not in text
     assert "Export annotations: one row per mark" in text and page.errors == []
+
+
+def test_the_leaderboard_shows_the_sheets_top_names_as_text(browser, tmp_path):
+    page = open_page(browser, next(build_site(tmp_path)), study=True)
+    assert page.locator("#board").is_hidden()  # no board in the GET: nothing shows
+    page.queue = {"done": [], "more": [], "board": [["<b>Ann</b>", 12], ["Bea", 3]]}
+    page.reload()
+    page.wait_for_function("document.querySelectorAll('#boardl li').length === 2")
+    rows = page.locator("#boardl li").all_inner_texts()
+    assert rows == ["<b>Ann</b>: 12 photos", "Bea: 3 photos"]
+    assert page.locator("#boardl b").count() == 0 and page.errors == []

@@ -65,7 +65,14 @@ addEventListener('storage',function(e){if(e.key!==KEY)return;try{var v=JSON.pars
 function queue(){
   return fetch(SHEET).then(function(r){return r.json();}).then(function(d){
     if(d&&Array.isArray(d.done)&&Array.isArray(d.more))QD={done:new Set(d.done.map(Number)),more:new Set(d.more.map(Number))};
+    if(d&&Array.isArray(d.board))board(d.board);
   },function(){});
+}
+// the mini leaderboard from the Sheet's GET: [name, photos answered], top 10; textContent only, the names are typed by anyone
+function board(l){
+  var ol=$('boardl');if(!ol)return;ol.textContent='';
+  l.slice(0,10).forEach(function(x){var li=document.createElement('li');li.textContent=String(x[0]).slice(0,80)+': '+(+x[1]||0)+' photos';ol.appendChild(li);});
+  $('board').hidden=!ol.children.length;
 }
 function retired(id){return !S.part&&QD.done.has(id)&&!common(id);}
 function lc(s){return String(s||'').toLowerCase();}
@@ -529,7 +536,7 @@ function init(core,onChange){
   });
 }
 // the first draw waits for the queue's state (or its failure) so a done photo is not shown first
-function go(){if(S.part)ready=true;else return queue().then(function(){ready=true;});}
+function go(){if(S.part){ready=true;queue();}else return queue().then(function(){ready=true;});}
 function hints(v){H=v&&v.obs?v:null;}
 function setPhotos(v){ST=v&&v.photos?v:null;}
 load();  // the stored source and class, before the data: the page lays itself out for them

@@ -33,11 +33,11 @@ function doPost(e) {
   return out('ok');
 }
 
-// {done: photo ids that need no more answers, more: photo ids answered but wanting another}
+// {done: photo ids that need no more answers, more: photo ids answered but wanting another, board: the top 10 [name, photos answered]}
 function doGet() {
   var sh = book().getSheets()[0], n = sh.getLastRow();
   var rows = n > 1 ? sh.getRange(2, 1, n - 1, COLUMNS.length).getValues() : [];
-  return ContentService.createTextOutput(JSON.stringify(need(rows))).setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(JSON.stringify(Object.assign(need(rows), { board: board(rows) }))).setMimeType(ContentService.MimeType.JSON);
 }
 
 // retirement: one clear answer is enough; an unclear one asks for a second; two that differ ask for a third; three is the cap.
@@ -60,6 +60,19 @@ function need(rows) {
     (ok ? done : more).push(+id);
   });
   return { done: done, more: more };
+}
+
+// the mini leaderboard: distinct photos (else observations) answered per typed name, case-insensitive, top 10; names only, never answers
+function board(rows) {
+  var N = COLUMNS.indexOf('name'), F = COLUMNS.indexOf('photo_id'), O = COLUMNS.indexOf('observation_id'), by = {};
+  rows.forEach(function (r) {
+    var name = String(r[N]).replace(/^'/, '').trim(), k = name.toLowerCase(), id = String(r[F] || 'o' + r[O]);
+    if (!name) return;
+    var b = by[k] = by[k] || { name: name, ids: {} };
+    b.ids[id] = 1;
+  });
+  return Object.keys(by).map(function (k) { return [by[k].name, Object.keys(by[k].ids).length]; })
+    .sort(function (a, b) { return b[1] - a[1] || (a[0] < b[0] ? -1 : 1); }).slice(0, 10);
 }
 
 // The Sheet the script is bound to, else one it made on its first run (a standalone project).
