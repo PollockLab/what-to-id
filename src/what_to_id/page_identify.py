@@ -37,6 +37,10 @@ REGIONS = {
 TOKENS = ("__REGION__", "__REGION_LONG__", "__FR__", "__IN_FR__", "__OF_FR__")
 
 
+# a phone hides the long region name (.site-bc), so Canada keeps a short one there
+SHORT = '· __REGION__</span><span class="site-ca">\u00a0· Canada<'
+
+
 def fill_region(text: str, bc: bool) -> str:
     for key, value in zip(TOKENS, REGIONS[bc], strict=True):
         text = text.replace(key, value)
@@ -219,7 +223,7 @@ def render(
     for key, value in {
         "__PRELOADS__": preload,
         "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}",
-        "__SITE_NAV__": page_nav.help_bar().replace("· BC<", "· __REGION__<"),
+        "__SITE_NAV__": page_nav.help_bar().replace("· BC<", "· __REGION__<" if bc else SHORT),
         "__IDENTIFY_RANGES_CSS__": (ASSETS / "identify_ranges.css").read_text().rstrip(),
         "__MAP_AREA_CSS__": (HERE / "map_assets" / "map_area.css").read_text().rstrip(),
         "__MAP_PANELS_CSS__": (HERE / "map_assets" / "map_panels.css").read_text().rstrip(),
