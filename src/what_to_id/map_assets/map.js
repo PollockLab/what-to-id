@@ -172,7 +172,7 @@ function render(){
       nf.format(shown)+' of '+nf.format(META.n)+' records':'Loading';
   var all=P.n&&!$('more').textContent?FB.total(S.lo,S.hi):null;
   $('share').textContent=all&&!AREA.invalid()?nf.format(Math.min(shown,all))+' of '+nf.format(all)+
-    ' BC records with photos '+(full()&&!S.months&&!CH.any(S.groups)&&!CH.any(S.only)&&!S.acc?
+    ' '+usrPlace()+' records with photos '+(full()&&!S.months&&!CH.any(S.groups)&&!CH.any(S.only)&&!S.acc?
     '':'matching these filters ')+'still need an ID ('+
     FB.pct(shown,all)+'). All-record counts from '+TOT.on+'.':'';
   $('hint').textContent=TC?HINT_TOT:HINT;
@@ -464,7 +464,7 @@ map.on('moveend',function(){if(THIN){THIN=false;layers();}link();writeHash();vie
 map.getContainer().addEventListener('pointerleave',function(){ptip.hidden=true;});
 addEventListener('resize',function(){FB.draw();place();});
 var HINT=$('hint').textContent,HINT_TOT='Top: records still needing an ID per year, on a log scale; the line is the '+
-  'share of all BC records with photos that still need one. Click or drag across years to zoom in. Bottom: '+
+  'share of all '+usrPlace()+' records with photos that still need one. Click or drag across years to zoom in. Bottom: '+
   'the period in view, faint bars all records, solid bars those still needing an ID. Drag to pick a period, '+
   'click a bar to zoom into it, double-click for all dates.';
 render();
