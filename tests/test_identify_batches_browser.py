@@ -548,13 +548,43 @@ def test_without_a_map_the_page_opens_on_batches_with_no_level_tabs(browser, nom
     page.wait_for_function("document.querySelectorAll('#sgroup option').length>1")
     assert page.evaluate("document.body.classList.contains('bt')")
     assert page.is_visible("#study") and not page.is_visible("#tabs")
-    assert "photo vectors are built" in page.inner_text("#snomap") and page.is_visible("#snomap")
+    assert "Batches only for now" in page.inner_text("#snomap") and page.is_visible("#snomap")
     assert "Could not" not in page.inner_text("#status")
     page.select_option("#sgroup", "Aves")
     page.wait_for_function("document.querySelectorAll('#sgrid .card').length>0")
     assert page.evaluate("Object.keys(localStorage).some(k=>k==='what-to-id-rotation-ca')")
     assert not page.evaluate("localStorage.getItem('what-to-id-rotation')")
     assert errors == []
+
+
+def test_without_a_map_a_card_opens_the_panel_and_a_record_link_opens_its_card(browser, nomap_site):
+    page = browser.new_page()
+    eb.stub_inat(page, None)
+    page.goto(f"{nomap_site}/identify.html?lang=fr")
+    page.wait_for_function("document.querySelectorAll('#sgroup option').length>1")
+    page.select_option("#sgroup", "Aves")
+    page.wait_for_selector("#sgrid .card .ph img")
+    assert page.get_attribute("#sgrid .card .wshare", "title") == "Copier le lien"
+    page.focus("#sgrid .card")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#cpanel:not([hidden]) #cpobs img")
+    # the way to iNaturalist, and nothing that needs the map's files or the photo search
+    assert (
+        page.is_visible("#cpo") and not page.is_visible(".cpr") and not page.is_visible(".cplike")
+    )
+    assert page.inner_text("#cphead").startswith("Taxon 1")
+    # the address keeps the open record (#record=<id>): a reload opens on it, in its batch
+    head, n = page.inner_text("#cphead"), page.locator("#sgrid .card").count()
+    page.reload()
+    page.wait_for_selector("#cpanel:not([hidden]) #cpobs img")
+    assert page.inner_text("#cphead") == head and page.locator("#sgrid .card").count() == n
+    # and a copied link opens a record no batch of that browser holds
+    other = browser.new_page()
+    eb.stub_inat(other, None)
+    other.goto(f"{nomap_site}/identify.html?lang=en#record=99")
+    other.wait_for_selector("#cpanel:not([hidden]) #cpobs img")
+    assert other.inner_text("#cphead") == "Taxon 99"
+    assert other.locator("#sgrid .card").count() == 1 and other.is_visible("#sgroup")
 
 
 def test_empty_batches_screen_hints_and_the_group_list_follows_the_language(browser, nomap_site):

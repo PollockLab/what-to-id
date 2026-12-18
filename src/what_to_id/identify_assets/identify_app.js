@@ -186,12 +186,14 @@ IN.account(document.getElementById('acct'));
 // the batch or what a card can show (the pool, the look-alikes, the ranges, the sign in) changed.
 function find(id){var lo=0,hi=P.n-1,m,v;while(lo<=hi){m=(lo+hi)>>1;v=P.id[BYID[m]];if(v===id)return BYID[m];if(v<id)lo=m+1;else hi=m-1;}return -1;}
 function drawIds(ids){
+  if(!CFG.map&&WANT&&ids.indexOf(WANT)<0)ids=[WANT].concat(ids);  // a shared record no batch here holds: its card joins them
   var k=ids.join()+[!!BYID,!!LOOKS,!!R,!!IN.user()].join();if(k===SK)return;SK=k;
   if(AB)AB.abort();AB=new AbortController();
   var ol=$('sgrid'),lis=IdentifyLinks.order(ids).map(function(id){var i=BYID?find(id):-1;return i>=0?card(i,LEVEL[i]):card(-1,0,id);});
   ol.replaceChildren.apply(ol,lis);
   if(CMP)CMP.ring(lis);
   if(lis.length){photos(lis);if(CMP&&LOOKS){CMP.fill(lis);lis.forEach(CARD.paint);}}
+  var wl=!CFG.map&&WANT&&ol.querySelector('.card[data-id="'+WANT+'"]');if(wl){WANT=null;CMP.open(wl);}
 }
 function mode(b){BT=b;document.body.classList.toggle('bt',b);if(!b)SK='';}  // leaving aborts the batch's photos
 // Where the user's genera end in the list, under My taxa first: after n cards, or before the first when none are theirs.
@@ -496,11 +498,15 @@ var KD=/(?:^|&)kind=(\d)/.exec(location.hash.slice(1));KF=KD&&TAB[+KD[1]]?+KD[1]
 function start(){
   tabs();inbox();IdentifyProgress($('prog'),$('today'));IdentifyFlow.keys({level:function(){return BT?0:LV;},more:function(){shown+=LIMIT;more();}});
   signin();
+  var rec=/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1));
   if(CFG.study){
     // Batches only when the link names them (#lvl=b), never as the default
-    if(!/(?:^|&)record=/.test(location.hash.slice(1))&&(!CFG.map||/(?:^|&)lvl=b(?:&|$)/.test(location.hash.slice(1)))){mode(true);paint();}
+    if(!CFG.map||!rec&&/(?:^|&)lvl=b(?:&|$)/.test(location.hash.slice(1))){mode(true);paint();}
   }
-  if(!CFG.map){document.body.classList.add('nomap');$('snomap').hidden=!CFG.study;status(CFG.study?'Look-alike and level lists arrive when photo vectors are built.':'No records to show yet.');return;}  // no map or levels built: Batches alone, from the study and the iNaturalist API
+  if(!CFG.map){document.body.classList.add('nomap');
+    // the panel without the pool: the record's photos and the way to iNaturalist; #record=<id> (a shared link) opens on its card
+    CMP=IdentifyCompare({inat:IN,taxa:[],tax:[],look:function(){return null;},obs:function(id){return CACHE.get(id);},lend:CARD.lend});if(rec)WANT=+rec[1];
+    $('snomap').hidden=!CFG.study;status(CFG.study?'Batches only for now: the map and the look-alike lists for __REGION__ are not built yet.':'No records to show yet.');return;}  // no map or levels built: Batches alone, from the study and the iNaturalist API
   load().catch(function(e){status('Could not load the records: '+e.message,1);});
 }
 if(IN.on&&/[?&](code|error)=/.test(location.search))IN.finish().then(function(left){if(!left)start();});else start();
