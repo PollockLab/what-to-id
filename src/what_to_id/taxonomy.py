@@ -68,7 +68,7 @@ _LISTS = "bc" if PLACE_ID == 7085 else "ca"
 AT_RISK = json.loads((Path(__file__).with_name(f"at_risk_{_LISTS}_taxa.json")).read_text())["taxa"]
 # invasive_bc_taxa.json holds the taxa iNaturalist counts as introduced in BC (place 7085), for
 # Identify's Invasive toggle; scripts/invasive_bc_taxa.py writes it, refreshed weekly too.
-INVASIVE = json.loads((Path(__file__).with_name(f"invasive_{_LISTS}_taxa.json")).read_text())["taxa"]
+INVASIVE = json.loads(Path(__file__).with_name(f"invasive_{_LISTS}_taxa.json").read_text())["taxa"]
 # The iNaturalist taxon behind each iconic group the map shows as a chip, so Identify can add the
 # chosen groups to the picked taxa in one taxon_id. Animalia (animals in no other group) and
 # Unknown have no single taxon.
