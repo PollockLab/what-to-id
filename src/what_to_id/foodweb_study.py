@@ -34,11 +34,11 @@ MANIFEST = Path(__file__).with_name("foodweb_bc15_manifest.csv")
 def build(rows, name: str = MANIFEST.name) -> dict:
     photos: dict[str, dict] = {}
     version = ""
+    rows = list(rows)
+    for col in ("predator_class", "predator_order"):
+        if rows and col not in rows[0]:  # the header, once
+            raise ValueError(f"{name}: no {col} column, rebuild the manifest with it")
     for row in rows:
-        if not photos:  # the header, once
-            for col in ("predator_class", "predator_order"):
-                if col not in row:
-                    raise ValueError(f"{name}: no {col} column, rebuild the manifest with it")
         pid = str(int(row["photo_id"]))
         p = photos.setdefault(
             pid,

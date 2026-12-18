@@ -19,3 +19,8 @@ def test_build_names_the_csv_and_the_missing_column(col):
     row = {k: v for k, v in ROW.items() if k != col}
     with pytest.raises(ValueError, match=f"m.csv: no {col} column"):
         foodweb_study.build([row], "m.csv")
+
+
+def test_build_checks_the_header_once_so_a_later_row_is_not_the_header():
+    assert foodweb_study.build([ROW, {**ROW, "photo_id": "2"}])["photos"].keys() == {"1", "2"}
+    assert foodweb_study.build([])["photos"] == {}

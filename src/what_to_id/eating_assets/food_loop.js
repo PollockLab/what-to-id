@@ -326,7 +326,7 @@ function groups(c){
 }
 function gtally(){
   var box=$('groups');if(!box)return;var m=groups(),ks=Object.keys(m);
-  for(var d=0;ks.length===1&&d<3;d++){var m2=groups(ks[0]),k2=Object.keys(m2);if(!k2.length)break;m=m2;ks=k2;}  // one order (all reptiles are lizards and snakes, say): its groups instead
+  for(var d=0;ks.length===1&&d<3;d++){var m2=groups(ks[0]),k2=Object.keys(m2),rk=E.M().rank||{};if(!k2.length||!rk[k2[0]]||k2.some(function(g){return rk[g]!==rk[k2[0]];}))break;m=m2;ks=k2;}  // one order (all reptiles are lizards and snakes, say): its groups instead, when they share one rank
   if(S.grp&&!m[S.grp])S.grp='';  // a chosen group with no photo left falls back to the whole class
   ks.sort(function(a,b){return m[b]-m[a]||E.label(a).localeCompare(E.label(b));});
   box.hidden=!S.cls||!ks.length;if(box.hidden){box.replaceChildren();return;}
@@ -519,7 +519,7 @@ function exportCsv(){
 }
 // the manifest's class and order for a study predator, in the metaweb's parent table where it has none, so inClass, below and within place it
 function seed(pred,cls,ord){var M=E.M(),P=M.parent=M.parent||{},R=M.rank=M.rank||{};if(!pred||!cls||!ord)return;
-  if(!P[pred])P[pred]=ord;if(!P[ord])P[ord]=cls;if(!R[ord])R[ord]='order';}
+  if(!P[pred])P[pred]=ord;if(!P[ord])P[ord]=cls;if(!R[ord])R[ord]='order';E.all().set(ord,1).set(cls,1);}  // and pickable
 function reload(){
   var ids=new Set(E.R.all.map(function(r){return r.o.id;})),mod=new Map(E.R.all.filter(function(r){return r.o.k==='model';}).map(function(r){return [r.o.id,r];})),
     fld=new Set(E.R.all.filter(function(r){return r.o.k!=='model';}).map(function(r){return r.o.id;}));
