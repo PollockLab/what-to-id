@@ -9,6 +9,7 @@
 // last left ticked; the login is kept a day (localStorage) for the next page opened without one.
 // Everything but the observer file comes from api.inaturalist.org in the browser, one request at a
 // time and at least a second apart, and is kept for the session. Without a user nothing is filtered.
+function usrPlace(m){return m.place_id===7085?'BC':'Canada';}  // the pool's place, as the page title names it
 var USR_CAP={taxa:5,unid:25},USR_PER={taxa:500,unid:200},USR_MINS=[5,20,50,100],USR_AUTO=0.8,USR_DAY=864e5,
   USR_LOGIN='wtid.user',USR_HIDE='wtid.uhide',USR_FLAGS=[['taxa',function(u){return 'Only '+u+"'s genera";},'my-taxa'],
     ['unid',function(u){return 'Hide records '+u+' identified';},'not-identified-by-me'],
@@ -99,9 +100,9 @@ function userFilter(o){
     if(!fit||fit.n!==n)fit=Object.assign({n:n},usrFit(o.taxa(),META.ranks,gen.map(function(e){return e[0];}),
       Pn?Pn.tax:[],META.max_url-1500));return fit;}
   function head(){var n=gen.length;
-    return !n?S.user+' has fewer than '+USR_MINS[0]+' IDs in any BC genus yet. Try '+(META.observer?USR_FLAGS[2][1](usrWho(S))+' or ':'')+USR_FLAGS[1][1](usrWho(S))+'.':
-      top?'Your top '+(n===1?'genus':nf.format(n)+' genera')+', '+Math.round(100*top.n/top.total)+'% of your '+nf.format(top.total)+' IDs in BC.':
-      'Genera where '+S.user+' has at least '+used+' IDs in BC ('+nf.format(n)+(n===1?' genus':' genera')+')'+(used<min()?'; none reach '+min()+' yet.':'.');}
+    return !n?S.user+' has fewer than '+USR_MINS[0]+' IDs in any '+usrPlace(META)+' genus yet. Try '+(META.observer?USR_FLAGS[2][1](usrWho(S))+' or ':'')+USR_FLAGS[1][1](usrWho(S))+'.':
+      top?'Your top '+(n===1?'genus':nf.format(n)+' genera')+', '+Math.round(100*top.n/top.total)+'% of your '+nf.format(top.total)+' IDs in '+usrPlace(META)+'.':
+      'Genera where '+S.user+' has at least '+used+' IDs in '+usrPlace(META)+' ('+nf.format(n)+(n===1?' genus':' genera')+')'+(used<min()?'; none reach '+min()+' yet.':'.');}
   function dim(){return ranked()?' Other records are listed last on Identify and dimmed on the map.':'';}
   function say(t){if(msg)msg.textContent=t;label();}
   // the closed box's line: who, the ticks, and Loading… while iNaturalist is read
@@ -112,9 +113,9 @@ function userFilter(o){
     var place='&place_id='+META.place_id,u=S.user,
       obf=has('observer')&&META.observer?o.get(META.observer):null;  // the file is not iNaturalist's, so it loads alongside
     if(obf)obf.catch(function(){});
-    say('Reading '+u+"'s IDs in BC…");
+    say('Reading '+u+"'s IDs in "+usrPlace(META)+"…");
     return usrPages(function(n){return api('identifications/species_counts?user_id='+id+place+'&per_page=500&page='+n);},
-      USR_CAP.taxa,USR_PER.taxa,function(p){say('Reading '+u+"'s IDs in BC, page "+p+' of up to '+USR_CAP.taxa+'…');}).then(function(r){capT=r.capped;
+      USR_CAP.taxa,USR_PER.taxa,function(p){say('Reading '+u+"'s IDs in "+usrPlace(META)+", page "+p+' of up to '+USR_CAP.taxa+'…');}).then(function(r){capT=r.capped;
       var T=o.taxa(),k=min()?usrKeep(T,META.ranks,r.items,min()):usrTop(T,META.ranks,r.items);
       gen=k.genera;used=k.used||0;top=min()?null:k;fit=null;mask=usrMask(T,gen.map(function(e){return e[0];}));}).then(live)
     .then(function(){if(!has('observer'))return;if(!META.observer)throw new Error('This map has no observer file');

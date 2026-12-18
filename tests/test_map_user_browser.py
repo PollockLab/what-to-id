@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
+from what_to_id.inat import BC_PLACE_ID
 from what_to_id.map_points import encode_points
 from what_to_id.page_map import render_map
 
@@ -21,15 +22,13 @@ N = 300
 IN_GENUS_A = sum(1 for i in range(N) if i % 7 < 3)
 
 
-@pytest.fixture(scope="module")
-def site(tmp_path_factory):
-    root = tmp_path_factory.mktemp("map-user")
+def serve_map(root, place_id=BC_PLACE_ID):
     pool = pool_frame(range(1, N + 1))
     pool["user_id"] = [10 + i % 2 for i in range(N)]
     blobs, meta = encode_points(pool, TREE)
     for name, blob in blobs.items():
         (root / name).write_bytes(blob)
-    (root / "map.html").write_text(render_map(meta, freeze=None))
+    (root / "map.html").write_text(render_map(meta, freeze=None, place_id=place_id))
 
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a):
@@ -39,6 +38,19 @@ def site(tmp_path_factory):
         ("127.0.0.1", 0), functools.partial(Quiet, directory=str(root))
     )
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+@pytest.fixture(scope="module")
+def site(tmp_path_factory):
+    server = serve_map(tmp_path_factory.mktemp("map-user"))
+    yield f"http://127.0.0.1:{server.server_port}/map.html?standalone=1"
+    server.shutdown()
+
+
+@pytest.fixture(scope="module")
+def national(tmp_path_factory):
+    server = serve_map(tmp_path_factory.mktemp("map-user-ca"), place_id=6712)
     yield f"http://127.0.0.1:{server.server_port}/map.html?standalone=1"
     server.shutdown()
 
@@ -258,6 +270,13 @@ def test_automatic_keeps_the_genera_holding_80_percent_and_says_so(browser, site
     assert "umin" not in page.evaluate("location.hash")  # automatic is not written
     text = "Your top 2 genera, 100% of your 104 IDs in BC."
     assert page.inner_text("#usrbox p") == text and page.inner_text("#idnote") == text
+    page.close()
+
+
+def test_the_national_map_names_canada_in_its_user_and_share_text(browser, national):
+    page = open_map(browser, national, "#user=42&umode=taxa")
+    shown(page, N)
+    assert page.inner_text("#usrbox p") == "Your top 2 genera, 100% of your 104 IDs in Canada."
     page.close()
 
 
