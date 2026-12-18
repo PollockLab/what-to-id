@@ -84,6 +84,20 @@ def test_desktop_hover_opens_after_a_delay_and_esc_closes(browser):
     page.wait_for_selector(POP, state="hidden")
 
 
+def test_a_layout_shift_under_a_resting_pointer_opens_nothing(browser):
+    page = _page(browser)
+    t = page.locator("#t").bounding_box()
+    x, y = t["x"] + 5, t["y"] + t["height"] / 2 + 40
+    page.mouse.move(x, y)  # 40px below the term, on nothing
+    # the term moves under the pointer
+    page.evaluate("document.querySelector('main').style.paddingTop='40px'")
+    assert page.evaluate(f"document.elementFromPoint({x},{y}).id") == "t"
+    page.wait_for_timeout(600)
+    assert not _shown(page)  # a click on what now sits under the pointer must not be covered
+    page.mouse.move(x + 3, y)  # a real move over it still opens it
+    page.wait_for_selector(POP, state="visible")
+
+
 def test_keyboard_pins_it_and_esc_returns_focus(browser):
     page = _page(browser)
     page.focus("#t")
