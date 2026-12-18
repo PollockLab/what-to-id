@@ -25,3 +25,6 @@ def test_canada_has_no_bc_copy(monkeypatch):
     assert '"bc": false' in html and not re.search(TOKEN, html)
     # the shared map pieces (user box, glossary) still say "in BC"; this page's own copy does not
     assert not re.search(r"\bBC records|· BC\b", html)
+    assert (
+        "look-alike lists for Canada are not built yet" in html and "construites au Canada." in html
+    )

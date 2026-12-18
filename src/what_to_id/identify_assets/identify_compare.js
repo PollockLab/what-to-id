@@ -241,7 +241,7 @@ return function(ctx){
   function again(){if(shown())explain(cur);}
   function shown(){return box&&!box.hidden?cur:null;}
   // the cards' request brought the observation: the panel showing it fills in
-  function landed(li){if(box&&!box.hidden&&cur===li)obs(li);}
+  function landed(li){if(box&&!box.hidden&&cur===li){if(li.dataset.i)obs(li);else open(li,true);}}  // a batch record the pool lacks: its name landed too
   return {ref:rival,fill:fill,pair:pair,open:open,again:again,close:close,landed:landed,pick:pick,ring:ring,shown:shown};
 };
 })();
