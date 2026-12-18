@@ -50,8 +50,8 @@ name: map
 # The national map (all-time, Canada: the export's needs-ID records beside the BC and since-2025 pools,
 # see scripts/seed_map_pool.py) builds in its own job, canada-map, in parallel with refresh, so the deploy
 # job's hour does not grow. canada-map uploads its site folder as the canada-map artifact; refresh waits
-# for it just before the Pages upload and unpacks it into the site root. If it fails or times out, refresh
-# deploys without it (a warning): the root map.html then redirects to the BC map in bc/. It runs
+# for it just before the Pages upload and unpacks it into canada/. If it fails or times out, refresh
+# deploys without it (a warning): canada/ then has no map. It runs
 # only while the repository variable CANADA_MAP_ENABLED is "true" and needs a release tagged export-ca
 # holding export-needs-id.parquet: the 8 December iNaturalist Canada export's needs-ID rows observed
 # before 2025 outside BC, with the columns of seed_map_pool.EXPORT_COLS and quality_grade. The taxon
@@ -308,6 +308,20 @@ jobs:
           study=()
           if [ -s state/study.json ]; then study=(--study state/study.json); fi
           python -m what_to_id.page_identify --out _site --goatcounter wietze "${study[@]}"
+      # The Canada Identify page, from the study.json that daily-ca.yml keeps on the pool-state-ca release.
+      # Skipped, not failed, while that release (or its study.json) does not exist yet.
+      - name: Add the Canada Identify page
+        continue-on-error: true
+        env:
+          WHAT_TO_ID_PLACE_ID: "6712" # the page_identify region words: Canada
+        run: |
+          set -euo pipefail
+          if ! gh release view pool-state-ca >/dev/null 2>&1; then echo "no pool-state-ca release; no Canada Identify page"; exit 0; fi
+          mkdir -p state-ca
+          gh release download pool-state-ca -p study.json -D state-ca --clobber ||
+            { echo "::warning::no study.json on pool-state-ca; no Canada Identify page"; exit 0; }
+          python -m what_to_id.page_identify --out _site/canada --study state-ca/study.json
+          cp _site/canada/identify.html _site/canada/index.html
       # confusion.html: per species, the species its photos most often look like, from the small parquet
       # beside the atlas index. The tree card links to it through confusion-taxa.json.
       - name: Add the confused pairs page
@@ -332,7 +346,9 @@ jobs:
           if [ "$FETCH" != true ]; then
             live="$(gh api "repos/$GITHUB_REPOSITORY/pages" -q .html_url || true)"
             kept=true
-            scripts/site_flip.sh live "$live" _site pollination.json pollination-metaweb.json pollination-obs.json || kept=false
+            for f in pollination.json pollination-metaweb.json pollination-obs.json; do
+              curl -fsS --retry 2 -o "_site/$f" "${live%/}/$f" || kept=false
+            done
           fi
           if [ "$kept" != true ]; then
             python -m what_to_id.foodweb --kind pollination --out _site/pollination.json
@@ -354,7 +370,9 @@ jobs:
           if [ "$FETCH" != true ]; then
             live="$(gh api "repos/$GITHUB_REPOSITORY/pages" -q .html_url || true)"
             kept=true
-            scripts/site_flip.sh live "$live" _site foodweb.json metaweb.json foodweb-obs.json foodweb-text.json || kept=false
+            for f in foodweb.json metaweb.json foodweb-obs.json foodweb-text.json; do
+              curl -fsS --retry 2 -o "_site/$f" "${live%/}/$f" || kept=false
+            done
             # the study's cards come only from a fetch with --ids: the live file must hold the manifest's observations
             first="$(awk -F, 'NR==2{print $2}' src/what_to_id/foodweb_bc15_manifest.csv)"
             jq -e --argjson i "$first" '[.obs[]|select(.k=="model" and .id==$i)]|length>0' _site/foodweb-obs.json >/dev/null || kept=false
@@ -401,27 +419,8 @@ jobs:
       - name: Write the landing page
         run: |
           for p in identify explore map; do if [ -f "_site/$p.html" ]; then cp "_site/$p.html" _site/index.html; break; fi; done
-      # The site is Canada-wide at the root. Everything built so far is the British Columbia site: it moves under
-      # bc/ until each of its views has a national version.
-      - name: Move the BC site under bc/
-        run: scripts/site_flip.sh move _site
-      # The Canada Identify page, from the study.json that daily-ca.yml keeps on the pool-state-ca release: the root's
-      # landing page. After the move, so it finds no BC map beside it. Skipped, not failed, while that release (or its
-      # study.json) does not exist yet: the redirects below then send the root to bc/.
-      - name: Add the Canada Identify page
-        continue-on-error: true
-        env:
-          WHAT_TO_ID_PLACE_ID: "6712" # the page_identify region words: Canada
-        run: |
-          set -euo pipefail
-          if ! gh release view pool-state-ca >/dev/null 2>&1; then echo "no pool-state-ca release; no Canada Identify page"; exit 0; fi
-          mkdir -p state-ca
-          gh release download pool-state-ca -p study.json -D state-ca --clobber ||
-            { echo "::warning::no study.json on pool-state-ca; no Canada Identify page"; exit 0; }
-          python -m what_to_id.page_identify --out _site --study state-ca/study.json
-          cp _site/identify.html _site/index.html
-      # The national map from the canada-map job, which runs beside this one; wait for it only now, after the BC site has moved under bc/ and before the redirects, which leave alone a root page that exists, so its
-      # time counts against this job only when it is the slower of the two.
+      # The national map from the canada-map job, which runs beside this one, goes under canada/ next to the Canada
+      # Identify page; wait for it only now, so its time counts against this job only when it is the slower of the two.
       - name: Add the national map
         if: vars.CANADA_MAP_ENABLED == 'true'
         continue-on-error: true
@@ -436,20 +435,27 @@ jobs:
           if [ "$state" != success ]; then
             echo "::warning::no national map: the canada-map job is $state"; exit 1
           fi
-          gh run download "$GITHUB_RUN_ID" -n canada-map -D _site
-      # Each BC page with no national version keeps its old root address as a redirect into bc/, and canada/ leads to the root.
-      - name: Redirect the old addresses
-        run: scripts/site_flip.sh redirects _site
+          gh run download "$GITHUB_RUN_ID" -n canada-map -D _site/canada
+      # bc/ held the BC site for a few hours on 18 December 2026: its shared links lead back to the root.
+      - name: Redirect the bc/ addresses
+        run: |
+          mkdir -p _site/bc
+          for f in _site/*.html; do
+            name="$(basename "$f")"
+            printf '%s\n' '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>What to ID</title>' \
+              "<script>location.replace('../$name'+location.search+location.hash)</script>" \
+              "<noscript><meta http-equiv=\"refresh\" content=\"0; url=../$name\"></noscript>" > "_site/bc/$name"
+          done
       - id: pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       # Each data file is named by its bytes (site_files) and a deploy replaces the whole site, so copy in
-      # the files the live bc/map.html names: a page cached from the last deploy still finds them, older ones drop out.
+      # the files the live map.html names: a page cached from the last deploy still finds them, older ones drop out.
       - name: Keep the live site's data files
         run: |
-          scripts/site_flip.sh keep _site "${{ steps.pages.outputs.base_url }}" ||
+          python -m what_to_id.site_files keep --site _site --url "${{ steps.pages.outputs.base_url }}" ||
             echo "::warning::could not keep the live site's data files; a page cached from the last deploy may miss them"
-          if [ -f _site/map-meta.json ]; then
-            python -m what_to_id.site_files keep --site _site --url "${{ steps.pages.outputs.base_url }}" ||
+          if [ -f _site/canada/map-meta.json ]; then
+            python -m what_to_id.site_files keep --site _site/canada --url "${{ steps.pages.outputs.base_url }}/canada/" ||
               echo "::warning::could not keep the live national map's data files"
           fi
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3

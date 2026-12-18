@@ -3,7 +3,7 @@ name: daily-ca
 # The Canada study's daily build: the same steps as daily.yml for the needs-ID pool of all Canada, BC
 # included (place 6712), cut into taxon group shards because one runner cannot hold it. It keeps
 # its own state on the pool-state-ca release and its own list key (secret WHAT_TO_ID_KEY_CA), and shares
-# nothing with the BC build but the code. It does not deploy: map.yml builds study.json into the site root.
+# nothing with the BC build but the code. It does not deploy: map.yml builds study.json into /canada/.
 #
 # pull    pulls the pool (hours the first day), then brings it up to date once and puts it on the release,
 #         so every shard starts from the same pool
