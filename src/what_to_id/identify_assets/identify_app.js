@@ -92,7 +92,17 @@ function build(){
     var r=rows_(lv);Object.defineProperty(out,lv,{value:r,writable:true,configurable:true,enumerable:true});return r;}});})(lv);}
   // All needing ID (6): every kept record, level or not, in the base order (newest first); its list only while it shows
   out[6]=[];total[6]=ts;if(LV===6)for(k=n-1;k>=0;k--)if(SEL[i=BYID[k]])out[6].push(i);
+  if(LV===6&&!CFG.bc)out[6]=spread(out[6]);
   view=out;S.total=total;S.all3=total[3]+u;if(LV>0&&LV<6)out[LV];  // the shown level now
+}
+// The national page's default list takes one record in turn from each 6 degree cell (the newest cell first), newest first inside a cell, so the first cards
+// span the country, not the province that uploads most. Cells stand in for provinces: the pool holds no province.
+function spread(rows){
+  var cells=new Map(),L=P.lonlat,out=[],k,j;
+  rows.forEach(function(r){k=Math.floor(L[2*r]/6)*64+Math.floor(L[2*r+1]/6);var c=cells.get(k);if(!c)cells.set(k,c=[]);c.push(r);});
+  cells=Array.from(cells.values());
+  for(j=0;out.length<rows.length;j++)cells.forEach(function(c){if(j<c.length)out.push(c[j]);});
+  return out;
 }
 // the look-alike's index in LOOKS.names, -1 for none: a cheaper key than its name
 function lookCode(i){var v=LOOKS?LOOKS.lo[i]|LOOKS.hi[i]<<8:NO_LOOK;return v===NO_LOOK?-1:v;}
