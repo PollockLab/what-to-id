@@ -105,6 +105,7 @@ function tab(ctx){
   }
   function show(){
     sel.value=group||'';
+    $('spick').hidden=!!group;
     if(!group){prog.textContent='';next.disabled=true;all.hidden=done.hidden=true;ctx.count('');ctx.draw([]);return;}
     var p=groupProgress(st,L,group),ids=current();
     if(!ids&&p.left){serve();return;}  // a group starts with a batch on screen

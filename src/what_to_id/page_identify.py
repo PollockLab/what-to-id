@@ -213,7 +213,7 @@ def render(
     # the page fetches these same origin with default credentials: as=fetch crossorigin matches
     preload = "".join(
         f'<link rel="preload" as="fetch" crossorigin href="{htmllib.escape(urljoin(map_url, f))}">'
-        for f in (site_files.META_NAME, first)
+        for f in (site_files.META_NAME if has_map else None, first)  # no map, no map-meta.json
         if f
     ) + (
         # cold phones pay a handshake per origin before the first cards' API call and photos
@@ -255,8 +255,9 @@ def render(
         html = html.replace(key, value)
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
-    if not bc:  # the Canada page lives in /canada/, the terms page only at the site root
-        html = html.replace('href="terms.html', 'href="../terms.html')
+    if not bc:  # the Canada page lives in /canada/, these pages only at the site root
+        for page in ("terms", "explore", "confusion", "food-web", "leaderboard"):
+            html = html.replace(f'href="{page}.html', f'href="../{page}.html')
     return fill_region(html, bc)  # last: scripts and French carry the tokens
 
 
