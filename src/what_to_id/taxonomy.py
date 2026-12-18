@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from what_to_id.inat import INAT, SLEEP, TIMEOUT, make_session
+from what_to_id.inat import INAT, PLACE_ID, SLEEP, TIMEOUT, make_session
 
 TAXA_API = INAT.rsplit("/", 1)[0] + "/taxa"
 PER_REQUEST = 200
@@ -62,10 +62,13 @@ PRESETS = [
 # Canada (tier 1) or ranked S1-S2 (2) or S3 (3) in BC, with their BC Research Grade count, for the
 # map's "Sort by At risk first" order (map_value.js); its "source" and "rule" say how.
 # scripts/at_risk_bc_taxa.py writes it; the weekly reference workflow refreshes it.
-AT_RISK = json.loads((Path(__file__).with_name("at_risk_bc_taxa.json")).read_text())["taxa"]
+# With WHAT_TO_ID_PLACE_ID=6712 (the national map) both come from the *_ca_taxa.json files instead,
+# the same lists for all Canada (NatureServe N-ranks for tiers 2 and 3).
+_LISTS = "bc" if PLACE_ID == 7085 else "ca"
+AT_RISK = json.loads((Path(__file__).with_name(f"at_risk_{_LISTS}_taxa.json")).read_text())["taxa"]
 # invasive_bc_taxa.json holds the taxa iNaturalist counts as introduced in BC (place 7085), for
 # Identify's Invasive toggle; scripts/invasive_bc_taxa.py writes it, refreshed weekly too.
-INVASIVE = json.loads((Path(__file__).with_name("invasive_bc_taxa.json")).read_text())["taxa"]
+INVASIVE = json.loads(Path(__file__).with_name(f"invasive_{_LISTS}_taxa.json").read_text())["taxa"]
 # The iNaturalist taxon behind each iconic group the map shows as a chip, so Identify can add the
 # chosen groups to the picked taxa in one taxon_id. Animalia (animals in no other group) and
 # Unknown have no single taxon.

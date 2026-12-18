@@ -139,6 +139,8 @@ jobs:
             --fresh state-ca/bc/pool.parquet --fresh state-ca/ca/pool.parquet \
             --tree state-ca/taxonomy.json --out state-ca/pool.parquet
       - name: Build the national map and tree
+        env:
+          WHAT_TO_ID_PLACE_ID: "6712" # Canada's at-risk and introduced lists (at_risk_ca_taxa.json, invasive_ca_taxa.json)
         run: |
           set -euo pipefail
           python -m what_to_id.page_map --pool state-ca/pool.parquet --out out/national --totals --place-id 6712 \
@@ -150,6 +152,26 @@ jobs:
           if grep -ril -E 'recency|gap_first|gap first|similarity|novelty|surprise' out/national; then
             echo "::error::a list name leaked into the national map"; exit 1
           fi
+      # The full Identify page on the national map, as the BC one (refresh puts it in canada/ over the Batches-only page).
+      # Its levels come from the identify table that the atlas manifest at ATLAS_HF_REPO_CA names, once the Canada
+      # embeddings are scored; until then an empty table gives every record level 0, and the page shows All needing ID
+      # alone (page_identify leaves out level tabs while no record has a level).
+      - name: Add the national Identify page
+        env:
+          WHAT_TO_ID_PLACE_ID: "6712"
+          ATLAS_HF_REPO_CA: ${{ vars.ATLAS_HF_REPO_CA }}
+        run: |
+          set -euo pipefail
+          if [ -n "$ATLAS_HF_REPO_CA" ]; then
+            python -m what_to_id.pool_levels --out out/national --data-url "https://huggingface.co/datasets/${ATLAS_HF_REPO_CA}/resolve/main/"
+          else
+            python -c "import pandas as pd; pd.DataFrame({'id': pd.Series([], 'int64'), 'taxon_id': pd.Series([], 'int64'), 'level': pd.Series([], 'int8'), 'score': pd.Series([], 'float32'), 'looks_like': pd.Series([], object)}).to_parquet('state-ca/no-levels.parquet')"
+            python -m what_to_id.pool_levels --out out/national --parquet state-ca/no-levels.parquet
+          fi
+          study=()
+          if gh release download pool-state-ca -p study.json -D state-ca --clobber; then study=(--study state-ca/study.json); fi
+          python -m what_to_id.page_identify --out out/national --goatcounter wietze "${study[@]}"
+          cp out/national/identify.html out/national/index.html
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: canada-map
@@ -435,7 +457,9 @@ jobs:
           if [ "$state" != success ]; then
             echo "::warning::no national map: the canada-map job is $state"; exit 1
           fi
-          gh run download "$GITHUB_RUN_ID" -n canada-map -D _site/canada
+          gh run download "$GITHUB_RUN_ID" -n canada-map -D _site/canada.new
+          # the full Identify page in it replaces the Batches-only one
+          mkdir -p _site/canada && cp -R _site/canada.new/. _site/canada/ && rm -rf _site/canada.new
       # bc/ held the BC site for a few hours on 18 December 2026: its shared links lead back to the root.
       - name: Redirect the bc/ addresses
         run: |

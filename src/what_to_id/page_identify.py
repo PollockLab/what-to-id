@@ -181,12 +181,14 @@ def render(
     study: str | None = None,
     snap: list[dict] | None = None,
     has_map: bool = True,
+    levelled: bool = True,
 ) -> str:
     """The page; `dates` is `pool_levels.scoring_dates` output, for the About; `first` the URL of
     the first cards beside the map, None without them; `goatcounter` a GoatCounter site code,
     None for no counting; `study` the URL of the study file, None for no Batches tab; `snap` the
     default list's first observations as `snapshot` returns them; `has_map` False for a site
-    with no map or levels (Batches only)."""
+    with no map or levels (Batches only); `levelled` False for a pool no record of which has a
+    level yet (no embeddings): the level tabs are left out until they have records."""
     bc = PLACE_ID == 7085
     photos, scored = _day((dates or {}).get("photos")), _day((dates or {}).get("scored"))
     when = f"Photos downloaded on {photos}" if photos else ""
@@ -238,7 +240,7 @@ def render(
                 "keys": "" if bc else "-ca",  # Batches storage key suffix
                 "bc": bc,  # off: the BC-only lists (at risk, introduced, parks) are hidden
                 "mapUrl": map_url,
-                "levels": (*LEVELS, ALL_TAB),
+                "levels": (*LEVELS, ALL_TAB) if levelled else (ALL_TAB,),
                 "merge": MERGE,
                 "kinds": KINDS,
                 "first": first,
@@ -301,6 +303,11 @@ def snapshot(first: Path, fetch: Callable[[list[int]], list[dict]]) -> list[dict
     return out
 
 
+def _levelled(first: Path) -> bool:
+    """Whether any pool record has a level, from the first cards file's per-level totals."""
+    return any(json.loads(gzip.decompress(first.read_bytes()))["s"][""]["total"][1:])
+
+
 def _publish_study(out: Path, study: dict) -> str:
     """The study less its methods as one hashed file, the same bytes for every viewer; its name."""
     blob = json.dumps(
@@ -338,6 +345,7 @@ def build(
         name,
         snapshot(first, fetch) if first and fetch else None,
         (out / site_files.MAP_NAME).exists(),
+        not first or _levelled(first),
     )
     target.write_text(html)
     return target
