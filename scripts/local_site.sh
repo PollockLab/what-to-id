@@ -2,6 +2,7 @@
 # Build the whole Pages site (what map.yml deploys) into DIR from the current checkout, for a localhost preview.
 #
 #   scripts/local_site.sh DIR      # e.g. out/local-identify/site, then: python3 -m http.server -d DIR
+#   LOCAL_SITE_REGION=bc scripts/local_site.sh DIR   # the same site from the national pool cut to a region
 #
 # Mirrors map.yml's "Build the site" and later steps with the repo's own commands. Differences from the deploy:
 # it needs `gh` (public release downloads) and network; it does not sync iNaturalist, reconcile, update the taxon
@@ -32,13 +33,23 @@ gh release download pool-state --repo "$repo" -D "$state" -p study.json --clobbe
 # run each module with the repo's deps, hash-locked like the workflow's pip install
 py() { PYTHONPATH="$root/src" uv run --no-project --quiet --with-requirements requirements.lock python -m "$@"; }
 
+# a region (a slug of pool_region.REGIONS): its pool is the national pool cut to its iNaturalist place
+pool="$state/pool.parquet"
+if [ -n "${LOCAL_SITE_REGION:-}" ]; then
+  WHAT_TO_ID_PLACE_ID="$(py what_to_id.pool_region --region "$LOCAL_SITE_REGION")"
+  export WHAT_TO_ID_PLACE_ID
+  gh release download pool-state-ca --repo "$repo" -D "$state/ca" -p pool.parquet --clobber
+  pool="$state/pool-$LOCAL_SITE_REGION.parquet"
+  py what_to_id.pool_region --region "$LOCAL_SITE_REGION" --pool "$state/ca/pool.parquet" --out "$pool"
+fi
+
 cp site/*.html "$dir/"
 projects=(); [ -s "$state/projects.bin" ] && projects=(--projects "$state/projects.bin")
-py what_to_id.page_map --pool "$state/pool.parquet" --out "$dir" --totals --freeze "$(date -u +%F)" \
+py what_to_id.page_map --pool "$pool" --out "$dir" --totals --freeze "$(date -u +%F)" \
   --tree "$state/taxonomy.json" "${projects[@]}" --data-url "$data" --sdm-manifest "$sdm"
 py what_to_id.tree_page --out "$dir" || echo "local_site: no tree of life page"
 if [ -s "$state/resolved.parquet" ]; then
-  py what_to_id.map_resolved build --log "$state/resolved.parquet" --pool "$state/pool.parquet" \
+  py what_to_id.map_resolved build --log "$state/resolved.parquet" --pool "$pool" \
     --tree "$state/taxonomy.json" --out "$dir" || echo "local_site: no pool-resolved.bin"
 fi
 py what_to_id.page_lookalike --out "$dir" --data-url "$data" || echo "local_site: no look-alike stats"
