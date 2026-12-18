@@ -386,20 +386,24 @@ def test_canada_page_has_no_map_and_its_own_storage_keys_and_bc_is_unchanged(mon
 
     cfg = _config(page_identify.render())
     assert cfg["map"] is True and cfg["keys"] == ""  # BC: the keys are unchanged
-    assert 'href="../terms.html' not in page_identify.render()
+    assert 'href="bc/terms.html' not in page_identify.render()
     assert "· BC<" in page_identify.render()
-    assert 'href="explore.html' in page_identify.render()  # BC keeps its root-relative links
+    assert 'href="explore.html' in page_identify.render()  # BC keeps its own folder's links
+    assert "(BC)" not in page_identify.render() and "bc/identify.html" not in page_identify.render()
     assert 'href="map-meta.json"' in page_identify.render()
     monkeypatch.setattr(page_identify, "PLACE_ID", 6712)
     html = page_identify.render(has_map=False)
     cfg = _config(html)
     assert cfg["map"] is False and cfg["keys"] == "-ca"
-    assert 'href="terms.html' not in html and 'href="../terms.html' in html
+    assert 'href="terms.html' not in html and 'href="bc/terms.html' in html
     assert (
         "What to ID\u00a0· Canada</a>" in html and '<span class="site-bc">' not in html
     )  # no phone-hidden span
-    for page in ("explore", "confusion", "food-web", "leaderboard"):  # site-root pages
-        assert f'href="{page}.html' not in html and f'href="../{page}.html' in html
+    for page in ("explore", "confusion", "food-web", "leaderboard"):  # BC pages, under bc/
+        assert f'href="{page}.html' not in html and f'href="bc/{page}.html' in html
+    # the menu says so, in French too (identify_fr.js)
+    assert '<a href="bc/explore.html" data-show>Explore (BC)</a>' in html
+    assert html.count(" (BC)</a></li>") == 5 and "+' (C.-B.)'" in html
     assert "preload" not in html.split("</head>")[0].replace(
         'rel="preconnect"', ""
     )  # no 404 preload

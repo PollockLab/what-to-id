@@ -224,20 +224,6 @@ jobs:
           study=()
           if [ -s state/study.json ]; then study=(--study state/study.json); fi
           python -m what_to_id.page_identify --out _site --goatcounter wietze "${study[@]}"
-      # The Canada Identify page, from the study.json that daily-ca.yml keeps on the pool-state-ca release.
-      # Skipped, not failed, while that release (or its study.json) does not exist yet.
-      - name: Add the Canada Identify page
-        continue-on-error: true
-        env:
-          WHAT_TO_ID_PLACE_ID: "6712" # the page_identify region words: Canada
-        run: |
-          set -euo pipefail
-          if ! gh release view pool-state-ca >/dev/null 2>&1; then echo "no pool-state-ca release; no Canada Identify page"; exit 0; fi
-          mkdir -p state-ca
-          gh release download pool-state-ca -p study.json -D state-ca --clobber ||
-            { echo "::warning::no study.json on pool-state-ca; no Canada Identify page"; exit 0; }
-          python -m what_to_id.page_identify --out _site/canada --study state-ca/study.json
-          cp _site/canada/identify.html _site/canada/index.html
       # confusion.html: per species, the species its photos most often look like, from the small parquet
       # beside the atlas index. The tree card links to it through confusion-taxa.json.
       - name: Add the confused pairs page
@@ -262,9 +248,7 @@ jobs:
           if [ "$FETCH" != true ]; then
             live="$(gh api "repos/$GITHUB_REPOSITORY/pages" -q .html_url || true)"
             kept=true
-            for f in pollination.json pollination-metaweb.json pollination-obs.json; do
-              curl -fsS --retry 2 -o "_site/$f" "${live%/}/$f" || kept=false
-            done
+            scripts/site_flip.sh live "$live" _site pollination.json pollination-metaweb.json pollination-obs.json || kept=false
           fi
           if [ "$kept" != true ]; then
             python -m what_to_id.foodweb --kind pollination --out _site/pollination.json
@@ -286,9 +270,7 @@ jobs:
           if [ "$FETCH" != true ]; then
             live="$(gh api "repos/$GITHUB_REPOSITORY/pages" -q .html_url || true)"
             kept=true
-            for f in foodweb.json metaweb.json foodweb-obs.json foodweb-text.json; do
-              curl -fsS --retry 2 -o "_site/$f" "${live%/}/$f" || kept=false
-            done
+            scripts/site_flip.sh live "$live" _site foodweb.json metaweb.json foodweb-obs.json foodweb-text.json || kept=false
             # the study's cards come only from a fetch with --ids: the live file must hold the manifest's observations
             first="$(awk -F, 'NR==2{print $2}' src/what_to_id/foodweb_bc15_manifest.csv)"
             jq -e --argjson i "$first" '[.obs[]|select(.k=="model" and .id==$i)]|length>0' _site/foodweb-obs.json >/dev/null || kept=false
@@ -335,13 +317,35 @@ jobs:
       - name: Write the landing page
         run: |
           for p in identify explore map; do if [ -f "_site/$p.html" ]; then cp "_site/$p.html" _site/index.html; break; fi; done
+      # The site is Canada-wide at the root. Everything built so far is the British Columbia site: it moves under
+      # bc/ until each of its views has a national version.
+      - name: Move the BC site under bc/
+        run: scripts/site_flip.sh move _site
+      # The Canada Identify page, from the study.json that daily-ca.yml keeps on the pool-state-ca release: the root's
+      # landing page. After the move, so it finds no BC map beside it. Skipped, not failed, while that release (or its
+      # study.json) does not exist yet: the redirects below then send the root to bc/.
+      - name: Add the Canada Identify page
+        continue-on-error: true
+        env:
+          WHAT_TO_ID_PLACE_ID: "6712" # the page_identify region words: Canada
+        run: |
+          set -euo pipefail
+          if ! gh release view pool-state-ca >/dev/null 2>&1; then echo "no pool-state-ca release; no Canada Identify page"; exit 0; fi
+          mkdir -p state-ca
+          gh release download pool-state-ca -p study.json -D state-ca --clobber ||
+            { echo "::warning::no study.json on pool-state-ca; no Canada Identify page"; exit 0; }
+          python -m what_to_id.page_identify --out _site --study state-ca/study.json
+          cp _site/identify.html _site/index.html
+      # Each BC page with no national version keeps its old root address as a redirect into bc/, and canada/ leads to the root.
+      - name: Redirect the old addresses
+        run: scripts/site_flip.sh redirects _site
       - id: pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       # Each data file is named by its bytes (site_files) and a deploy replaces the whole site, so copy in
-      # the files the live map.html names: a page cached from the last deploy still finds them, older ones drop out.
+      # the files the live bc/map.html names: a page cached from the last deploy still finds them, older ones drop out.
       - name: Keep the live site's data files
         run: |
-          python -m what_to_id.site_files keep --site _site --url "${{ steps.pages.outputs.base_url }}" ||
+          scripts/site_flip.sh keep _site "${{ steps.pages.outputs.base_url }}" ||
             echo "::warning::could not keep the live site's data files; a page cached from the last deploy may miss them"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:

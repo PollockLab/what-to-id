@@ -95,6 +95,16 @@ INAT_REDIRECT = "https://id.openbiodiversity.ca/identify.html"
 INAT_PROJECT: dict = {"id": 319905, "title": "ID the Gap"}
 
 
+# The root's Identify page was BC's: a link to it with a BC filter or level tab in its hash goes on
+# to bc/, with its query. A bare link, Batches (lvl=b) and a record link (the Canada page opens and
+# shares them) stay.
+OLD_LINKS = (
+    "<script>if(/[#&](lvl=(?!b(&|$))|(by|from|to|months|groups|only|acc|taxa|user|umode|umin|area"
+    "|park|bcpark|projects|risk|inv|conf|rg)=)/.test(location.hash))"
+    "location.replace('bc/identify.html'+location.search+location.hash);</script>\n"
+)
+
+
 def oauth() -> dict:
     """The sign-in config of every page that posts IDs (read at build, so tests can patch it)."""
     return {"client": INAT_CLIENT_ID, "redirect": INAT_REDIRECT, "project": INAT_PROJECT}
@@ -255,9 +265,12 @@ def render(
         html = html.replace(key, value)
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
-    if not bc:  # the Canada page lives in /canada/, these pages only at the site root
+    if not bc:  # the Canada page is the site root; these pages exist for BC only, under bc/
         for page in ("terms", "explore", "confusion", "food-web", "leaderboard"):
-            html = html.replace(f'href="{page}.html', f'href="../{page}.html')
+            html = html.replace(f'href="{page}.html', f'href="bc/{page}.html')
+        for _, label, _ in page_nav.HELP_LINKS:  # the menu says where they lead
+            html = html.replace(f">{label}</a></li>", f">{label} (BC)</a></li>")
+        html = html.replace("<title>", OLD_LINKS + "<title>", 1)
     return fill_region(html, bc)  # last: scripts and French carry the tokens
 
 
