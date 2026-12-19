@@ -56,7 +56,6 @@ def _export_file(tmp_path, **extra):
         "license": ["CC-BY", None],
         "place_admin1_name": ["Ontario"] * 2,
         "quality_grade": ["needs_id"] * 2,
-        "user_id": [7, 8],
         **extra,
     }
     path = tmp_path / "export.parquet"
@@ -75,16 +74,18 @@ def test_old_export_has_no_photo_url_and_a_created_at_read_off_the_id(tmp_path):
     assert pd.isna(out.loc[150, "photo_url"])
 
 
-def test_v2_export_photo_url_and_created_at_are_kept_and_user_id_is_not(tmp_path):
+def test_v2_export_photo_url_created_at_and_user_id_are_kept(tmp_path):
     path = _export_file(
         tmp_path,
         image_url=["https://x/100.jpg", None],
         created_at=pa.array([pd.Timestamp("2019-01-02 03:04:05"), None], pa.timestamp("us")),
+        user_id=[7, 8],
     )
     rows = seed_map_pool.export_rows(path, place="British Columbia", since="2025-01-01")
-    assert "user_id" not in rows
     rows = rows.assign(id=[300, 400])
-    out = seed_map_pool.seed(rows, [FRESH.assign(photo_url="u")], {}).set_index("id")
+    fresh = FRESH.assign(photo_url="u", user_id=[1, 2])
+    out = seed_map_pool.seed(rows, [fresh], {}).set_index("id")
+    assert out.loc[300, "user_id"] == 7
     assert out.loc[300, "photo_url"] == "https://x/100.jpg"
     assert out.loc[300, "created_at"] == "2019-01-02T03:04:05Z"
     assert out.loc[400, "created_at"] == "2025-01-03T00:00:00Z"  # null falls back to the id guess

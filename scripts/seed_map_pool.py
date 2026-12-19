@@ -12,12 +12,12 @@ only records with open coordinates and does not say whether a record has a photo
 ``pool_state sync`` and ``reconcile`` on the result bring those in line.
 
 The export (an iNaturalist CSV export saved as parquet) lacks some of the pool's columns. The v2
-export has image_url and created_at, which become photo_url and created_at; an older export
-lacks them, and then created_at is read off the record id, which iNaturalist hands out in upload
-order, between the fresh pools' records, and photo_url stays empty. Rank comes from the taxon
-tree; ident_count is agreements plus disagreements; user_id, introduced and threatened stay
-empty until a sync replaces the row (the export's user_id is never read, so the file can leave
-observer ids out).
+export has image_url, created_at and user_id, which become photo_url, created_at and user_id (the
+observer, for the Who filter's Observed); an older export lacks them, and then created_at is read
+off the record id, which iNaturalist hands out in upload order, between the fresh pools' records,
+and photo_url stays empty. Rank comes from the taxon
+tree; ident_count is agreements plus disagreements; introduced and threatened stay empty until a
+sync replaces the row, as does user_id when the file leaves it out.
 
 Then build the map and its tree from the result, for Canada:
 
@@ -52,8 +52,8 @@ EXPORT_COLS = {
     "license": "license_code",
     "place_admin1_name": "admin1",
 }
-# Read when the export has them (the v2 export does): the pool's photo_url and created_at.
-OPTIONAL_COLS = {"image_url": "photo_url", "created_at": "created_at"}
+# Read when the export has them (the v2 export does): the pool's photo_url, created_at and user_id.
+OPTIONAL_COLS = {"image_url": "photo_url", "created_at": "created_at", "user_id": "user_id"}
 
 
 def export_rows(path: Path, *, place: str, since: str) -> pd.DataFrame:

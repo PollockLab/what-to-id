@@ -54,8 +54,8 @@ name: map
 # deploys without it (a warning): canada/ then has no map. It runs
 # only while the repository variable CANADA_MAP_ENABLED is "true" and needs a release tagged export-ca
 # holding export-needs-id.parquet: the 8 December iNaturalist Canada export's (v2) needs-ID rows observed
-# before 2025 outside BC, with the columns of seed_map_pool.EXPORT_COLS, quality_grade, image_url and created_at
-# (no observer ids). The taxon
+# before 2025 outside BC, with the columns of seed_map_pool.EXPORT_COLS, quality_grade, image_url, created_at
+# and user_id. The taxon
 # tree for it lives in the Actions cache (canada-tree-*), filled at one request per 5 s; the first run
 # takes about 25 minutes of it, later runs only ask for new taxa.
 on:
