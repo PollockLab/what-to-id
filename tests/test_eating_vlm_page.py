@@ -165,7 +165,7 @@ def test_a_study_answer_carries_the_photo_and_its_manifest_row_and_a_done_photo_
     assert row["label"] == "not_eating" and page.errors == []
 
 
-def test_the_grid_skips_study_predators_without_pairs_and_a_fox_the_metaweb_lacks_gets_its_order(
+def test_study_predator_picker_replaces_the_grid_and_a_fox_the_metaweb_lacks_gets_its_order(
     browser, tmp_path, monkeypatch
 ):
     obs = json.loads(json.dumps(foodweb_page.OBS))
@@ -198,12 +198,25 @@ def test_the_grid_skips_study_predators_without_pairs_and_a_fox_the_metaweb_lack
         "Vulpes vulpes",
         "Myodes gapperi",
     ]
-    rows = page.locator("#mx tr + tr > th button").evaluate_all("b => b.map(x => x.title)")
-    # the fox and the vole have no metaweb pair: no row, the caption says so
-    assert len(rows) == 1 and "Red Fox" not in rows[0]
-    assert "1 of the study’s 3" in page.locator("#mxnow").text_content()
+    # the grid knows only the owl's pair: the study's predators stand in for it, naming no prey
+    assert page.locator(".st2").is_hidden()
+    assert page.locator("#classes").is_hidden() and page.locator("#groups").is_hidden()
+    heads = page.locator("#preds .pg > b").evaluate_all("b => b.map(x => x.firstChild.textContent)")
+    assert heads == ["Mammals", "Birds"]
+    chips = page.locator("#preds .pc").evaluate_all("b => b.map(x => x.getAttribute('aria-label'))")
+    assert chips[0] == "All 3 predators, 3 photos, 0 answered"
+    assert "Red Fox, 1 photo, 0 answered" in chips
+    assert page.locator("#preds .pnow").is_hidden()
+    page.locator("#preds .pc", has_text="Red Fox").click()
+    page.wait_for_function("document.querySelectorAll('#cards li').length === 1")
+    assert page.locator("#cand").inner_text() == "1 photo left here."
+    now = page.locator("#preds .pnow span").inner_text()
+    assert now == "Labelling Red Fox: 1 photo, 0 answered"
+    page.locator("#preds .pnow button").click()
+    page.wait_for_function("document.querySelectorAll('#cards li').length === 3")
+    # the order rows, still built under the hood for the model study, know the fox
     page.evaluate("FoodLoop.setClass('Mammalia')")
-    page.locator("#groups a", has_text="Carnivora").wait_for()
+    page.locator("#groups a", has_text="Carnivora").wait_for(state="attached")
     chips = page.locator("#groups a").evaluate_all("b => b.map(x => x.textContent)")
     assert [c for c in chips if "Carnivora" in c][0].endswith("(2)")
     assert not any("Vulpes" in c for c in chips)  # the orders, not a species drilled out of one
