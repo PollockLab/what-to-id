@@ -155,7 +155,8 @@ def open_slow(browser, base, photos_url, hash_, size):
     return page
 
 
-@pytest.mark.parametrize("size", [(390, 844), (1280, 800)])
+# the phone is tall enough to show two rows of cards: with one, view() keeps the gone records
+@pytest.mark.parametrize("size", [(390, 900), (1280, 800)])
 @pytest.mark.parametrize("hash_", ["#lvl=1", "#lvl=3&sort=conf"])
 def test_cards_whose_records_are_gone_are_refilled_where_they_stand(
     browser, site, photos, size, hash_

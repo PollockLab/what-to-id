@@ -75,6 +75,9 @@ body{display:flex;flex-direction:column}
   .seg{flex:1 1 0;order:-1;max-width:420px}.seg button{flex:1 1 auto;min-height:36px;padding:0 6px;white-space:nowrap}  /* "Photo space" stays one line, so the row breaks where it will once the panes are ordered and pressed: the back link does not jump to the counts' row */
   .xbar .infob{order:-1;width:36px;height:36px}
   #sf{flex:1 1 100%}#sq{flex:1 1 0;width:auto;min-height:36px}#sf button{min-height:36px}}
+/* touch: the bar's controls are at least --tap (page_nav.py); the state bar's keep their size under a wider hit area, so its band holds */
+@media (pointer:coarse){.xbar .back,#sq,#sf button,.seg button,#sg li{min-height:var(--tap)}.xbar .infob{width:var(--tap);height:var(--tap)}
+  .sbar>button,.sbc button{position:relative}:is(.sbar>button,.sbc button)::after{content:"";position:absolute;inset:min(0px,(100% - var(--tap))/2)}}
 </style>
 </head>
 <body>
