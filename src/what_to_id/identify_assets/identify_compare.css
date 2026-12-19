@@ -5,7 +5,7 @@
 #cpanel:focus{outline:none}
 #cpanel :focus-visible{outline:3px solid var(--bar);outline-offset:2px}
 #cpanel ::selection{background:var(--on);color:var(--onink)}
-.cptop{display:flex;align-items:center;gap:8px}.cptop h2{flex:1;min-width:0;margin:0;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.cptop{display:flex;align-items:center;gap:8px}.cptop h2{flex:1;min-width:0;margin:0;font-size:var(--fs-title);font-weight:600;overflow-wrap:anywhere}
 #cpat{font-variant-numeric:tabular-nums;font-size:12px}
 .cpbody{display:flex;flex-direction:column;gap:12px}
 #cpkeys{margin:0;font-size:12px;max-width:68ch}

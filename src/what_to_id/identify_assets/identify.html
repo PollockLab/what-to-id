@@ -22,9 +22,9 @@ input[type=checkbox]{width:24px;height:24px;margin:0 4px 0 0;vertical-align:midd
 .about dd{margin:0 0 0 1em}
 #status{margin:6px 0;font-size:13px}
 .tabs{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border:1px solid var(--line);border-radius:20px;background:var(--panel)}
-.tab{min-width:0;display:flex;align-items:baseline;gap:6px;padding:6px 12px;font:inherit;font-size:13px;line-height:1.2;color:var(--ink);background:none;
+.tab{min-width:0;display:flex;align-items:baseline;gap:6px;padding:6px 12px;font:inherit;font-size:var(--fs-label);line-height:1.2;color:var(--ink);background:none;
   border:0;border-radius:999px;cursor:pointer;white-space:nowrap}
-.tab b{font-size:13px;font-weight:650}
+.tab b{font-size:var(--fs-label);font-weight:650}
 .tab .cut:empty{display:none}
 .tab[aria-selected=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
 .tab.zero:not([aria-selected=true]){color:var(--muted)}
@@ -106,7 +106,7 @@ body:not(.bt) #study,.bt #status:not(.err),.bt #unpick,.bt #desc,.bt #kind,.bt #
 .srow select{font:inherit;min-height:30px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
 .btn:is(button){font:inherit;font-size:13px;font-weight:650;border:0;cursor:pointer}
 .btn:disabled{opacity:.5;cursor:default}
-.snote{font-size:12px;margin:0 0 8px}
+.snote{font-size:var(--fs-meta);margin:0 0 8px}
 .lnk{font:inherit;color:var(--bar);background:none;border:0;padding:0;min-height:24px;text-decoration:underline;cursor:pointer}
 .card .acts{display:flex;flex-wrap:wrap;gap:4px}
 .card .act{font:inherit;font-size:12px;min-height:24px;padding:0 8px;border:1px solid var(--line);border-radius:12px;
@@ -116,7 +116,7 @@ body:not(.bt) #study,.bt #status:not(.err),.bt #unpick,.bt #desc,.bt #kind,.bt #
 .card .conf,.card .gap,.card .gapx{margin-left:6px;font:inherit;font-size:11px;color:var(--muted);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline dotted}.card .gapw .gap{margin-left:6px}.card .gapx{margin-left:3px;text-decoration:none}
 .card .gap{white-space:nowrap}
 .card .maybe{margin-left:6px;font-size:11px;color:var(--warn);background:var(--warnbg);border-radius:6px;padding:0 4px;font-weight:600}
-.card .note{font-size:12px;color:var(--muted)}
+.card .note{font-size:var(--fs-meta);color:var(--muted)}
 .card.done img{opacity:.6}.card.cur{outline:2px solid var(--on);outline-offset:1px}
 __IDENTIFY_COMPARE_CSS__
 __IDENTIFY_RANGES_CSS__

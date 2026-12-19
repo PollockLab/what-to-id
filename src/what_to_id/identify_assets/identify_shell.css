@@ -17,18 +17,18 @@
 .bpanel #usrbox>summary{display:none}  /* the Who segment names it */
 .rline{display:flex;align-items:center;gap:8px;margin:4px 0 2px}.rline>*{flex:none}.rline .sp1{flex:1}
 .rline b{min-width:0;flex-shrink:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rline .bad{margin-left:8px;font-size:13px;font-weight:400;color:var(--muted)}.rline b{font-size:15px}.today,.rline .sin{font-size:13px;color:var(--muted)}.today.ok{color:var(--good);font-weight:650}
+.rline .bad{margin-left:8px;font-size:var(--fs-label);font-weight:400;color:var(--muted)}.rline b{font-size:var(--fs-title)}.today,.rline .sin{font-size:var(--fs-label);color:var(--muted)}.today.ok{color:var(--good);font-weight:650}
 .qicon{padding:0;width:34px;justify-content:center}.qicon svg{width:20px;height:20px}.qabout{gap:4px}.qabout svg{width:18px;height:18px}
 #help .sbody>p:first-child{margin-top:0}.rline .qchip{min-height:30px;padding:0 10px;border:0}
 .pop{margin:0;inset:auto;position:fixed;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);
   box-shadow:var(--shadow);max-width:min(420px,calc(100vw - 32px))}
 .qchip[hidden]{display:none}
-.setpop{width:280px;top:var(--pt,auto);left:var(--pl,auto)}.setpop h2{margin:0 0 8px;font-size:18px}
+.setpop{width:280px;top:var(--pt,auto);left:var(--pl,auto)}.setpop h2{margin:0 0 8px;font-size:var(--fs-head)}
 .setpop fieldset{margin:8px 0 0;padding:0;border:0;display:flex;flex-wrap:wrap;gap:6px}.setpop legend{padding:0;margin:0 0 4px;font-weight:650;font-size:13px;color:var(--muted)}
 .setpop .segb{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;cursor:pointer;white-space:nowrap}
 .setpop .segb input{position:absolute;opacity:0;width:1px;height:1px;margin:0}.setpop .segb:has(:checked){background:var(--on);color:var(--onink);border-color:var(--on)}
 .setpop .segb:has(:focus-visible){outline:3px solid var(--bar);outline-offset:2px}
-.sortpop{width:420px;max-width:calc(100vw - 16px);max-height:min(80vh,640px);overflow:auto;top:var(--pt,auto);left:var(--pl,auto)}.sortpop h2{margin:0 0 8px;font-size:18px}.sortpop hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+.sortpop{width:420px;max-width:calc(100vw - 16px);max-height:min(80vh,640px);overflow:auto;top:var(--pt,auto);left:var(--pl,auto)}.sortpop h2{margin:0 0 8px;font-size:var(--fs-head)}.sortpop hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .sortpop .segnote{margin:6px 0 0}.sortpop .phead{margin:12px 0 4px;font-weight:650;font-size:13px;color:var(--muted)}.sortpop .prow2{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}.sortpop .prow2 input[type=range]{flex:1 1 120px;min-width:0}.sortpop .prow2 label{flex:none}.sortpop select{font:inherit;min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);padding:0 6px}.sortpop #psum{font-weight:650;color:var(--ink);margin:0 0 4px}.sortpop .lnk{font:inherit;color:var(--ink);background:none;border:0;text-decoration:underline;cursor:pointer;min-height:32px}.sortpop #sorto{margin:0;font-size:13px}.sortpop .segb{min-height:36px;padding:0 14px}
 .swt{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-direction:row-reverse;font-weight:650;cursor:pointer}
 .swt input{appearance:none;flex:none;width:40px;height:24px;margin:0;border-radius:12px;background:var(--line);position:relative;cursor:pointer}
@@ -39,12 +39,12 @@ dialog.sheet{padding:0;border:0;border-radius:20px;background:var(--panel);color
 dialog.sheet[open]{display:flex;flex-direction:column}
 dialog.sheet::backdrop{background:rgba(0,0,0,.45)}
 .shead{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 8px}
-.shead h2{margin:0;font-size:22px}
+.shead h2{margin:0;font-size:var(--fs-display)}
 .shx{display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--line);border-radius:50%;background:none;color:var(--ink);cursor:pointer}
 .sbody{overflow:auto;padding:4px 20px 16px;flex:1}
-.sbody h3{font-size:15px;margin:16px 0 8px}
+.sbody h3{font-size:var(--fs-title);margin:16px 0 8px}
 .sbody .srow{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:14px 0 0}
-.sbody .srow>span:first-child{font-weight:650;font-size:15px}
+.sbody .srow>span:first-child{font-weight:650;font-size:var(--fs-title)}
 .sbody .ctl{gap:10px 20px;margin:8px 0}
 .sbody .segb{min-height:36px;padding:0 14px}
 .sfoot{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-top:1px solid var(--line)}

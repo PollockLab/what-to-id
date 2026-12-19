@@ -137,6 +137,8 @@ CSS = """
   --dot:57,135,229;--bar:#8fc48a;--total:#2a3d27;--share:#fb923c;--chip:#222e20;--on:#b8d8b8;
 --onink:#0a1409;--warn:#ffc27a;
   --warnbg:#3a2a14;--good:#57d17a;--shadow:0 4px 16px rgba(0,0,0,.5)}
+/* the type scale: from body size up a step is 2 px or more, so a heading stands off its text */
+:root{--fs-meta:12px;--fs-label:13px;--fs-body:14px;--fs-title:16px;--fs-head:18px;--fs-display:22px}
 /* a finger's smallest target, set only for a coarse pointer: a mouse keeps the compact sizes */
 @media (pointer:coarse){:root{--tap:44px}}
 ::selection{background:var(--total);color:var(--ink)}
@@ -152,7 +154,7 @@ padding:12px 14px;
 .site-shell{grid-area:nav;min-width:0;display:flex;align-items:center;gap:0 16px;padding:0 16px;
   background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line);
   font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
-.site-brand{display:inline-flex;align-items:center;min-height:44px;font-weight:700;font-size:15px;
+.site-brand{display:inline-flex;align-items:center;min-height:44px;font-weight:700;font-size:var(--fs-title);
   color:var(--ink);text-decoration:none;white-space:nowrap}
 .site-nav{position:relative;display:flex;flex:1 1 auto;min-width:0;gap:0 4px;
   overflow-x:auto;scrollbar-width:none}

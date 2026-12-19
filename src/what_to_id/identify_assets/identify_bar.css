@@ -46,7 +46,7 @@
 .seg1:hover:not(.on):not(:disabled){background:var(--line)}
 .seg1.on{background:var(--panel);box-shadow:var(--shadow)}
 .seg1 small{font-size:12px;font-weight:650}
-.seg1 b{font-weight:400;font-size:15px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.seg1 b{font-weight:400;font-size:var(--fs-title);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .bpanel{position:absolute;top:calc(100% + 8px);left:0;z-index:5;box-sizing:border-box;width:min(420px,calc(100vw - 24px));max-height:70vh;overflow:auto;
   padding:12px 14px;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);text-align:left}
 #pwhat{width:min(380px,calc(100vw - 24px))}#pwhere{width:min(440px,calc(100vw - 24px))}
