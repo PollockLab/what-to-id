@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import types
@@ -13,7 +14,9 @@ import pandas as pd
 import pytest
 
 from what_to_id import shards
+from what_to_id.assign import UNKNOWN_GROUP
 from what_to_id.cli import main as build
+from what_to_id.inat import GROUPS
 from what_to_id.manifest import WHERE_TO_BLITZ_REF, sha256_file
 
 from .conftest import make_pool
@@ -157,6 +160,49 @@ def test_pool_cli_reports_an_empty_shard(inputs, tmp_path):
     assert shards.main([*cut, "Fungi"]) == shards.EMPTY
     assert shards.main([*cut, "Aves,Insecta"]) == 0
     assert set(pd.read_parquet(tmp_path / "cut.parquet")["iconic_taxon"]) == {"Aves", "Insecta"}
+
+
+def test_every_pool_group_is_in_exactly_one_daily_ca_shard():
+    # iNaturalist's iconic taxa, and Unknown for the records with none. A group in no shard is
+    # never served; one in two shards is served twice.
+    known = {*GROUPS, "Animalia", "Chromista", "Protozoa", UNKNOWN_GROUP}
+    workflow = Path(__file__).resolve().parents[1] / ".github/workflows/daily-ca.yml"
+    matrix = re.search(r"\n( +)groups:\n((?:\1  (?:- |#).*\n)+)", workflow.read_text())
+    listed = [g for line in re.findall(r"- (\S+)", matrix.group(2)) for g in line.split(",")]
+    assert sorted(listed) == sorted(known)
+
+
+def test_records_with_no_group_build_as_unknown(inputs, webapp_dir, tmp_path):
+    """All four lists serve the no-group records, from base and reference files named Unknown."""
+    from what_to_id.assemble_bundle import assemble
+    from what_to_id.base_parts import build as base_parts
+
+    pool, candidates, references = inputs
+    df = pd.read_parquet(pool)
+    df = df[df["iconic_taxon"] == "Aves"].assign(iconic_taxon=None, taxon_id=pd.NA)
+    df.to_parquet(pool, index=False)
+    base, deltas, refs = tmp_path / "base", tmp_path / "deltas", tmp_path / "refs"
+    for d in (deltas, refs):
+        d.mkdir()
+    with np.load(candidates / "emb_Aves.npz") as z:
+        np.savez(tmp_path / "src.npz", ids=z["ids"], E=z["E"])
+    assert set(base_parts(pool, [tmp_path / "src.npz"], base)["files"]) == {UNKNOWN_GROUP}
+    with np.load(references / "emb_Aves.npz") as z:
+        np.savez(refs / "emb_Unknown_bioclip25.npz", ids=z["ids"], E=z["E"], backbone="bioclip25")
+    cut = tmp_path / "cut.parquet"
+    assert shards.shard_pool(pool, ["Animalia", UNKNOWN_GROUP], cut) == len(df)
+    bundle = tmp_path / "work" / "bundle"
+    assemble(cut, base, deltas, str(refs / "emb_{group}_bioclip25.npz"), bundle)
+    out = tmp_path / "out"
+    args = f"build --pool {bundle / 'pool.parquet'} --freeze {DAY} --d1 2026-11-01 --arms {ARMS}"
+    args += f" --design rotation --embedding-bundle {bundle} --webapp-dir {webapp_dir}"
+    args += " --batch-size 6 --max-batches 2 --key-env WHAT_TO_ID_KEY"
+    args += " --created-at 2026-09-28T12:00:00+00:00"
+    args += f" --served-log {tmp_path / 'served.parquet'} --out {out}"
+    assert build(args.split()) == 0
+    batches = json.loads((out / "manifest.json").read_text())["batches"].values()
+    assert {b["arm"] for b in batches} == set(ARMS.split(","))
+    assert {b["group"] for b in batches} == {UNKNOWN_GROUP}
 
 
 def daily(command, tmp_path, webapp_dir, name, **env):

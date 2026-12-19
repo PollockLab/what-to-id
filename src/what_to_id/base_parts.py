@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 
 from what_to_id.assemble_bundle import BACKBONE
+from what_to_id.assign import UNKNOWN_GROUP
 from what_to_id.embed import emb_cache_path, save_embeddings
 from what_to_id.manifest import sha256_file
 
@@ -63,7 +64,8 @@ def build(
     reference: str = "",
 ) -> dict:
     """Write the base files and manifest under `out`; return the manifest."""
-    pool = pd.read_parquet(pool_path, columns=["id", "iconic_taxon"]).dropna()
+    # Records with no taxon group get the name their shard serves them under.
+    pool = pd.read_parquet(pool_path, columns=["id", "iconic_taxon"]).fillna(UNKNOWN_GROUP)
     parts = [_load(s) for s in sources]
     if not parts:
         raise ValueError("no sources")

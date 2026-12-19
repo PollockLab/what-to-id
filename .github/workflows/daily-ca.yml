@@ -106,6 +106,8 @@ jobs:
           - Insecta
           - Fungi
           - Actinopterygii,Amphibia,Arachnida,Aves,Mammalia,Mollusca,Reptilia
+          # Unknown is the records with no taxon group (tests/test_shards.py checks every group has a shard).
+          - Animalia,Chromista,Protozoa,Unknown
     env:
       GH_TOKEN: ${{ github.token }}
       TODAY: ${{ needs.pull.outputs.today }}

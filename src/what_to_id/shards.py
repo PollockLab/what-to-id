@@ -56,7 +56,8 @@ def in_groups(pool: pd.DataFrame, groups: list[str]) -> pd.Series:
 def shard_pool(pool_path: Path, groups: list[str], out: Path) -> int:
     """Write the rows of `groups`, in pool order, to `out`; return how many."""
     pool = pd.read_parquet(pool_path)
-    part = pool[in_groups(pool, groups)]
+    # Named here, so the base files, the bundle and the lists all find the no-group records.
+    part = pool[in_groups(pool, groups)].fillna({"iconic_taxon": UNKNOWN_GROUP})
     out.parent.mkdir(parents=True, exist_ok=True)
     part.to_parquet(out, index=False)
     return len(part)
