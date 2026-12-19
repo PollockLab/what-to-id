@@ -4,6 +4,8 @@ import importlib.util
 from pathlib import Path
 
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 _spec = importlib.util.spec_from_file_location(
     "seed_map_pool", Path(__file__).parents[1] / "scripts" / "seed_map_pool.py"
@@ -35,3 +37,55 @@ def test_seed_keeps_fresh_rows_and_adds_each_export_row_once():
     assert list(out["id"]) == [100, 150, 200]
     assert out.set_index("id").loc[100, "ident_count"] == 0
     assert out.set_index("id").loc[150, "rank"] == "species"
+
+
+def _export_file(tmp_path, **extra):
+    cols = {
+        "id": [100, 150],
+        "observed_on": ["2020-05-01", "2020-05-02"],
+        "latitude": [50.0, 51.0],
+        "longitude": [-100.0, -101.0],
+        "iconic_taxon_name": ["Aves", "Aves"],
+        "taxon_id": [1.0, 2.0],
+        "scientific_name": ["a", "b"],
+        "num_identification_agreements": [1, 0],
+        "num_identification_disagreements": [0, 0],
+        "common_name": ["A", "B"],
+        "coordinates_obscured": [False, False],
+        "public_positional_accuracy": [10.0, 10.0],
+        "license": ["CC-BY", None],
+        "place_admin1_name": ["Ontario"] * 2,
+        "quality_grade": ["needs_id"] * 2,
+        "user_id": [7, 8],
+        **extra,
+    }
+    path = tmp_path / "export.parquet"
+    pq.write_table(pa.table(cols), path)
+    return path
+
+
+def test_old_export_has_no_photo_url_and_a_created_at_read_off_the_id(tmp_path):
+    rows = seed_map_pool.export_rows(
+        _export_file(tmp_path), place="British Columbia", since="2025-01-01"
+    )
+    assert not {"photo_url", "created_at", "user_id"} & set(rows)
+    fresh = FRESH.assign(photo_url="u")
+    out = seed_map_pool.seed(rows, [fresh], {}).set_index("id")
+    assert out.loc[150, "created_at"] == "2025-01-02T00:00:00Z"
+    assert pd.isna(out.loc[150, "photo_url"])
+
+
+def test_v2_export_photo_url_and_created_at_are_kept_and_user_id_is_not(tmp_path):
+    path = _export_file(
+        tmp_path,
+        image_url=["https://x/100.jpg", None],
+        created_at=pa.array([pd.Timestamp("2019-01-02 03:04:05"), None], pa.timestamp("us")),
+    )
+    rows = seed_map_pool.export_rows(path, place="British Columbia", since="2025-01-01")
+    assert "user_id" not in rows
+    rows = rows.assign(id=[300, 400])
+    out = seed_map_pool.seed(rows, [FRESH.assign(photo_url="u")], {}).set_index("id")
+    assert out.loc[300, "photo_url"] == "https://x/100.jpg"
+    assert out.loc[300, "created_at"] == "2019-01-02T03:04:05Z"
+    assert out.loc[400, "created_at"] == "2025-01-03T00:00:00Z"  # null falls back to the id guess
+    assert pd.isna(out.loc[400, "photo_url"])
