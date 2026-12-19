@@ -223,14 +223,14 @@ seg($('classes'),L.CLASSES.map(function(c){return [c[0],c[1],c[0]?c[1]+' ('+c[0]
 $('whole').onclick=$('backall').onclick=function(){go({});};
 // sections 2 and 4 start collapsed under 700px and cannot be closed above it
 var wide=matchMedia('(min-width:700px)');
-[].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;f.addEventListener('toggle',function(){if(wide.matches&&!f.open&&!document.body.classList.contains('study'))f.open=true;});});
+[].forEach.call(document.querySelectorAll('.fold'),function(f){var sm=f.firstChild,ax=function(){sm.setAttribute('aria-expanded',f.open);};f.open=wide.matches;ax();f.addEventListener('toggle',function(){ax();if(wide.matches&&!f.open&&!document.body.classList.contains('study'))f.open=true;});});
 // with the model's file the page is one labelling list: the class filter and an optional pick in the web sit above the photos
 function study(){var on=HAS;document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
   document.body.classList.toggle('study',on);$('qf').open=true;
   if(!on)[].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;});}
 // the move into the labelling list waits for the model's file: a failed fetch leaves the page as it was
 function arrange(){var st=document.querySelector('.st2'),f=st.querySelector('.fold');$('cand').before($('classes'),$('groups'),st,$('picked'));f.open=false;
-  $('s2').replaceChildren('Pick a predator or prey instead');}
+  $('s2').replaceChildren('Pick a predator or prey from the food web grid');}
 linked();study();ticked($('classes'),L.cls());
 // the 1.4 MB food-word file loads after the first paint; the evidence stage fills in when it lands
 Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true),C.study?get(C.study,true):null]).then(function(d){
