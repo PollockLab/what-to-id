@@ -253,6 +253,13 @@ def render_map(
     region = "BC" if bc else "Canada"
     fill = {
         "REGION": region,
+        "RANKS": (
+            "NatureServe ranks S1 or S2 in BC (critically imperiled or imperiled); then S3"
+            " (vulnerable)"
+            if bc
+            else "NatureServe ranks N1 or N2 (nationally critically imperiled or imperiled);"
+            " then N3 (nationally vulnerable)"
+        ),
         "TITLE": f"Records that need an ID in {region}",
         "WHEN": when,
         "PLACE_ID": str(place_id),

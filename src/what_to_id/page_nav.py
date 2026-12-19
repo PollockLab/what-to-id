@@ -269,7 +269,11 @@ def footer() -> str:
 
 
 # Entries about BC itself (its lists), which stay BC's on the national pages.
-BC_ONLY = {"introduced", "threatened"}
+BC_ONLY = {"introduced"}
+# The At risk sentence on the national pages: their list uses NatureServe N-ranks, not BC's S-ranks.
+NATIONAL = {
+    "threatened": "A species at risk, listed in Canada or ranked N1-N3 by NatureServe Canada."
+}
 
 
 def explain(region: str = "BC") -> str:
@@ -279,7 +283,8 @@ def explain(region: str = "BC") -> str:
     """
     linked = {
         k: (
-            d if k in BC_ONLY else re.sub(r"\bBC\b", region, d),
+            (NATIONAL.get(k) if region == "Canada" else None)
+            or (d if k in BC_ONLY else re.sub(r"\bBC\b", region, d)),
             u,
             MORE_LINKS.get(k, f"terms.html#{k}"),
         )
