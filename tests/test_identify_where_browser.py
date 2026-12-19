@@ -182,19 +182,15 @@ def test_escape_in_the_small_maps_frame_closes_the_panel(browser, site):
     assert page.evaluate("document.activeElement.id") == "bwhere" and page.errors == []
 
 
-def test_a_records_card_shows_in_the_map_and_escape_closes_it_first(browser, site):
+def test_a_record_clicked_in_the_map_opens_its_compare_panel(browser, site):
     base, _ = site
-    page, frame = open_where(browser, base)
-    rec = page.evaluate("__identify.ids()[0]")
-    page.evaluate(
-        "id => document.querySelector('#pwhere iframe').contentWindow"
-        ".postMessage({type: 'wtid-record', id, open: true}, location.origin)",
-        rec,
+    page, _ = open_where(browser, base)
+    rec = page.evaluate("__identify.ids().slice(-1)[0]")
+    page.frames[1].evaluate(  # what the map sends its parent when a point is clicked
+        "id => parent.postMessage({type: 'wtid-record', id}, location.origin)", rec
     )
-    card = frame.locator("#card")
-    card.wait_for(state="visible")
-    assert card.get_by_role("link", name="Help identify on iNaturalist").is_visible()
-    page.keyboard.press("Escape")
-    card.wait_for(state="hidden")
-    assert page.evaluate("document.querySelector('#pwhere').hidden") is False
+    page.locator("#cpanel").wait_for(state="visible")
+    assert page.evaluate("document.querySelector('#pwhere').hidden") is True
+    assert page.locator(f"#grid .card[data-id=\"{rec}\"]").count() == 1
+    page.wait_for_function(f"/(^|[#&])record={rec}(&|$)/.test(location.hash)")
     assert page.errors == []

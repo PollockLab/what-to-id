@@ -6,7 +6,7 @@
 // panel, Esc closes it and returns to the segment, a click outside closes it.
 // IdentifyBar(o), o {S, META, mf (MapFilter(META)), nf, taxa(), P(), tf() (the taxon filter), mask(st) (1 per record
 // st keeps at the chosen level), all(st) (the same at every level), tab() ({name, has(i)}: the chosen
-// level), changed() (S changed), rewrite(drop, add) (the address's tokens), where(rings, hash) (the area changed), get(url), user() (the viewer's login: the iNaturalist sign in, else the progress box's, else ''), leave() (out of Batches), map (the map
+// level), changed() (S changed), rewrite(drop, add) (the address's tokens), where(rings, hash) (the area changed), get(url), user() (the viewer's login: the iNaturalist sign in, else the progress box's, else ''), leave() (out of Batches), record(id) (a record clicked in the Where map: open it), map (the map
 // page's address), key() (the selection as text), prio (Prioritize's, for the What suggestions: identify_suggest.js), embedded}.
 // Returns update(), called after every selection and level change. Needs map_taxa.js, map_chips.js, map_area.js,
 // group_list.js, map_hist.js, map_time.js, map_only.js, identify_where.js and identify_suggest.js.
@@ -139,7 +139,8 @@ var MH=MapHist({S:S,META:META,mf:MF,nf:o.nf,over:$('over'),hist:$('hist'),htip:$
 // stand-in for the map (no controls of its own) restores the address's area; the map takes over once it is live.
 var W=null,LBL=null;
 if(!o.embedded){
-  W=IdentifyWhere({box:$('wbox'),url:o.map,key:o.key,done:function(){if(SH.open)SH.close();else close(false);},leave:function(){if(!SH.open)close(true);},set:function(a,h,l){LBL=l;o.where(a,h);}});
+  W=IdentifyWhere({box:$('wbox'),url:o.map,key:o.key,done:function(){if(SH.open)SH.close();else close(false);},
+    record:function(id){if(SH.open)SH.close();else close(false);o.record(id);},leave:function(){if(!SH.open)close(true);},set:function(a,h,l){LBL=l;o.where(a,h);}});
   var h=new URLSearchParams(location.hash.slice(1)),world={getEast:function(){return 180;},getWest:function(){return -180;},
     getNorth:function(){return 90;},getSouth:function(){return -90;}};
   A=MapArea({map:{addControl:function(){},on:function(){},getBounds:function(){return world;}},S:S,LAST:LAST,

@@ -4,7 +4,7 @@
 // return; Esc returns too.
 // IdentifyWhere(o), o {box (#wbox: the foot with the Expand button), url (the map page), key() (the selection as text),
 // set(area, hash, label) (the area changed), done() (back to the cards), leave() (Esc in the map's frame
-// with it small: close the panel)}. Returns {show(), reset(), sync(), live()}.
+// with it small: close the panel), record(id) (a record clicked in the map)}. Returns {show(), reset(), sync(), live()}.
 var IdentifyWhere=(function(){
 'use strict';
 return function(o){
@@ -25,6 +25,7 @@ return function(o){
     var d=e.data;
     if(!f||e.source!==f.contentWindow||e.origin!==location.origin||!d)return;
     if(d.type==='wtid-area'&&typeof d.area==='string'&&typeof d.hash==='string')o.set(d.area,d.hash,String(d.label||''));
+    else if(d.type==='wtid-record'&&typeof d.id==='number'){if(big)grow(false);o.record(d.id);}
     else if(d.type==='wtid-bare'&&d.esc){if(big)grow(false);else o.leave();}
   });
   return {
