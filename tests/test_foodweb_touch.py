@@ -3,7 +3,6 @@
 import os
 
 import pytest
-from playwright.sync_api import expect
 
 from . import foodweb_page
 from . import test_embeddings_browser as eb
@@ -102,6 +101,7 @@ def test_the_studys_grid_fold_is_a_labelled_button_you_can_reach(browser, tmp_pa
     _shot(page, "375-study-folded")
     summary.focus()
     page.keyboard.press("Enter")
+    expect = pytest.importorskip("playwright.sync_api").expect
     expect(summary).to_have_attribute("aria-expanded", "true")  # the toggle event is async
     assert fold.get_attribute("open") == ""
     _shot(page, "375-study-open")
