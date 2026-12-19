@@ -191,7 +191,7 @@ def test_a_record_clicked_in_the_map_opens_its_compare_panel(browser, site):
     )
     page.locator("#cpanel").wait_for(state="visible")
     assert page.evaluate("document.querySelector('#pwhere').hidden") is True
-    assert page.locator(f"#grid .card[data-id=\"{rec}\"]").count() == 1
+    assert page.locator(f'#grid .card[data-id="{rec}"]').count() == 1
     page.wait_for_function(f"/(^|[#&])record={rec}(&|$)/.test(location.hash)")
     assert page.errors == []
 
