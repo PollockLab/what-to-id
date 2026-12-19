@@ -1,5 +1,6 @@
 """The photo-space readers decode the layout parts and map shards and join them by id."""
 
+import gzip
 import json
 import shutil
 import subprocess
@@ -183,3 +184,46 @@ console.log(JSON.stringify([
         None,
         None,
     ]
+
+
+def test_a_wide_taxon_column_decodes_and_joins_as_uint32(tmp_path):
+    pool = pool_frame(np.arange(1, 71) * 1000)
+    pool["taxon_id"] = pd.array(list(range(1, 70)) + [pd.NA], dtype="Int64")
+    pool["taxon_name"] = [f"Taxon {t}" for t in pool["taxon_id"]]
+    blobs, meta = encode_points(pool)
+    meta["taxon_bytes"] = 4  # as map_points sets it from 65,535 taxa; the shard is rewritten wide
+    assert len(meta["shards"]) == 1
+    shard = meta["shards"][0]
+    narrow = np.frombuffer(gzip.decompress(blobs[shard["file"]]), "u1")
+    n = shard["n"]
+    planes = narrow[12 * n : 14 * n].astype(np.uint32)  # byte planes: every low byte, then high
+    tax = planes[:n] | planes[n:] << 8
+    wide = np.concatenate(
+        [
+            narrow[: 12 * n],
+            np.where(tax == 0xFFFF, 0xFFFFFFFF, tax + 70000)
+            .astype("<u4")
+            .view("u1")
+            .reshape(-1, 4)
+            .T.ravel(),
+            narrow[14 * n :],
+        ]
+    )
+    (tmp_path / "wide.bin").write_bytes(gzip.compress(wide.tobytes()))
+    got = node(
+        f"""
+(async () => {{
+  const s = L.decodeShard(await L.gunzip(ab({str(tmp_path / "wide.bin")!r})), {n}, 4);
+  const P = L.pool([s], {meta["bbox"]});
+  let err = '';
+  const f = ab({str(tmp_path / "wide.bin")!r});
+  try {{ L.decodeShard(await L.gunzip(f), {n}); }} catch (e) {{ err = e.message; }}
+  console.log(JSON.stringify({{tax: Array.from(s.tax), pool: Array.from(P.tax),
+    type: P.tax.constructor.name, grp: Array.from(s.grp), flags: Array.from(s.flags), err}}));
+}})();"""
+    )
+    assert got["type"] == "Uint32Array" and got["pool"] == got["tax"]
+    assert got["tax"] == np.where(tax == 0xFFFF, 0xFFFFFFFF, tax + 70000).tolist()
+    assert got["grp"] == narrow[14 * n : 15 * n].tolist()
+    assert got["flags"] == narrow[16 * n :].tolist()
+    assert "expected" in got["err"]

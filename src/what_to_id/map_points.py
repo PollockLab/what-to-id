@@ -18,6 +18,7 @@ from what_to_id.taxonomy import (
     INVASIVE,
     NO_RANK,
     NO_TAXON,
+    NO_TAXON_WIDE,
     PLANT_GROUPS,
     PRESETS,
     taxa_table,
@@ -77,6 +78,7 @@ def encode_points(pool: pd.DataFrame, tree: dict | None = None) -> tuple[dict[st
     groups = sorted(df["iconic_taxon"].fillna("Unknown").astype(str).unique())
     gidx = pd.Categorical(df["iconic_taxon"].fillna("Unknown").astype(str), categories=groups)
     taxa, tidx, ranks, complete = taxa_table(df, tree)
+    wide = tidx.dtype == np.uint32
     known, flags = _flags(df)
     flags = flags | np.where(early_obs, EARLY_OBS, 0).astype("u1")
     flags = flags | np.where(early_up, EARLY_UP, 0).astype("u1")
@@ -87,7 +89,7 @@ def encode_points(pool: pd.DataFrame, tree: dict | None = None) -> tuple[dict[st
         "lat": _quant(lat, bbox[1], bbox[3]),
         "obs": obs_day,
         "up": up_off.fillna(NO_DAY).to_numpy().astype("<u2"),
-        "taxon": tidx.astype("<u2"),
+        "taxon": tidx.astype("<u4" if wide else "<u2"),
         "group": gidx.codes.astype("u1"),
         "ids": (_nibble(df, "ident_count") | _nibble(df, "agree") << 4).astype("u1"),
         "flags": flags,
@@ -130,8 +132,10 @@ def encode_points(pool: pd.DataFrame, tree: dict | None = None) -> tuple[dict[st
         "flags": with_one_id(df, known),
         "shards": shards,
         "taxa": taxa_name,
-        "taxa_n": int(np.unique(tidx[tidx != NO_TAXON]).size),
+        "taxa_n": int(np.unique(tidx[tidx != (NO_TAXON_WIDE if wide else NO_TAXON)]).size),
     }
+    if wide:
+        meta["taxon_bytes"] = 4  # absent (2) below 65,535 taxa, so smaller maps stay as they were
     if complete:
         meta["presets"], meta["value"], meta["invasive"] = PRESETS, AT_RISK, INVASIVE
     if users is not None:
@@ -141,7 +145,11 @@ def encode_points(pool: pd.DataFrame, tree: dict | None = None) -> tuple[dict[st
 
 def decode_points(blobs: dict[str, bytes], meta: dict) -> pd.DataFrame:
     """Read the files back, as the page does; for tests and for a QGIS export."""
-    frames = [_decode_shard(gzip.decompress(blobs[s["file"]]), int(s["n"])) for s in meta["shards"]]
+    taxon_bytes = meta.get("taxon_bytes", 2)
+    frames = [
+        _decode_shard(gzip.decompress(blobs[s["file"]]), int(s["n"]), taxon_bytes)
+        for s in meta["shards"]
+    ]
     raw = {k: np.concatenate([f[k] for f in frames]) for k in frames[0]}
     x0, y0, x1, y1 = meta["bbox"]
     day0 = pd.Timestamp(meta["day0"])
@@ -155,7 +163,7 @@ def decode_points(blobs: dict[str, bytes], meta: dict) -> pd.DataFrame:
     def pick(table: list, idx: np.ndarray, none: int) -> list:
         return [None if i == none else table[i] for i in idx]
 
-    names = pick(taxa, raw["taxon"], NO_TAXON)
+    names = pick(taxa, raw["taxon"], NO_TAXON_WIDE if meta.get("taxon_bytes") == 4 else NO_TAXON)
     out = pd.DataFrame(
         {
             "id": raw["id"].astype(np.int64),
@@ -187,11 +195,12 @@ def decode_points(blobs: dict[str, bytes], meta: dict) -> pd.DataFrame:
     return out.sort_values("id").reset_index(drop=True)
 
 
-def _decode_shard(blob: bytes, n: int) -> dict[str, np.ndarray]:
-    if len(blob) != BYTES_PER_RECORD * n:
-        raise ValueError(f"shard holds {len(blob)} bytes, expected {BYTES_PER_RECORD * n}")
+def _decode_shard(blob: bytes, n: int, taxon_bytes: int = 2) -> dict[str, np.ndarray]:
+    size = (BYTES_PER_RECORD + taxon_bytes - 2) * n
+    if len(blob) != size:
+        raise ValueError(f"shard holds {len(blob)} bytes, expected {size}")
     layout = [("id", "<u4"), ("lon", "<u2"), ("lat", "<u2"), ("obs", "<u2"), ("up", "<u2")]
-    layout += [("taxon", "<u2"), ("group", "u1"), ("ids", "u1"), ("flags", "u1")]
+    layout += [("taxon", f"<u{taxon_bytes}"), ("group", "u1"), ("ids", "u1"), ("flags", "u1")]
     out, off = {}, 0
     for name, dt in layout:
         w = np.dtype(dt).itemsize

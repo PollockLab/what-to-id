@@ -32,6 +32,7 @@ from what_to_id.inat import INAT, PLACE_ID, SLEEP, TIMEOUT, make_session
 TAXA_API = INAT.rsplit("/", 1)[0] + "/taxa"
 PER_REQUEST = 200
 NO_TAXON = 0xFFFF
+NO_TAXON_WIDE = 0xFFFFFFFF  # the none of a uint32 taxon column, for 65,535 taxa or more
 NO_RANK = 0xFF
 # Shortcuts the map offers beside the taxon search, each a set of taxa picked at once:
 # [label, iNaturalist taxon ids, tooltip]. They show only when the tree is complete.
@@ -227,9 +228,10 @@ def split_plants(df: pd.DataFrame, tree: dict[int, list] | None) -> pd.DataFrame
 
 def taxa_table(df: pd.DataFrame, tree: dict[int, list] | None = None):
     """The taxa table, each record's row in it, the ranks the rows index, and whether every
-    record taxon has its whole line of ancestors in the tree (False without a tree)."""
+    record taxon has its whole line of ancestors in the tree (False without a tree). The rows are
+    uint16 with NO_TAXON for none, or uint32 with NO_TAXON_WIDE from 65,535 taxa on."""
     if "taxon_id" not in df or "taxon_name" not in df:
-        return [], np.full(len(df), NO_TAXON), [], False
+        return [], np.full(len(df), NO_TAXON, np.uint16), [], False
     common = df["common_name"] if "common_name" in df else pd.Series("", index=df.index)
     rank = df["rank"] if "rank" in df else pd.Series(None, index=df.index, dtype=object)
     t = pd.DataFrame(
@@ -238,10 +240,10 @@ def taxa_table(df: pd.DataFrame, tree: dict[int, list] | None = None):
     table = t.drop_duplicates("tid").set_index("tid")
     table["n"] = t["tid"].value_counts()
     table = table.reset_index().sort_values(["n", "tid"], ascending=[False, True])
-    if len(table) >= NO_TAXON:
-        raise ValueError(f"{len(table)} taxa do not fit in uint16")
+    wide = len(table) >= NO_TAXON
     pos = pd.Series(np.arange(len(table)), index=table["tid"].to_numpy())
-    idx = df["taxon_id"].map(pos).fillna(NO_TAXON).to_numpy()
+    none, dt = (NO_TAXON_WIDE, np.uint32) if wide else (NO_TAXON, np.uint16)
+    idx = df["taxon_id"].map(pos).fillna(none).to_numpy().astype(dt)
 
     def text(v) -> str:
         return str(v) if pd.notna(v) else ""

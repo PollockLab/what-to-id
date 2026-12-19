@@ -228,7 +228,7 @@ def test_page_is_blind_and_carries_meta():
     assert page_meta["n"] == 20 and page_meta["files"] == {}
     assert page_meta["shards"] == meta["shards"] and page_meta["taxa"] == meta["taxa"]
     assert re.fullmatch(r"pool-taxa\.[0-9a-f]{12}\.bin", meta["taxa"])
-    assert f"{BYTES_PER_RECORD}*n" in html and ">2026-09-28</time>" in html
+    assert f"({BYTES_PER_RECORD - 2}+tb)*n" in html and ">2026-09-28</time>" in html
 
 
 def test_meta_cannot_close_the_script():
@@ -791,3 +791,30 @@ def test_taxon_search_is_a_combobox_and_touch_targets_are_44px():
     touch = css[css.index("@media (pointer:coarse)") :]
     assert "min-height:44px!important" in touch and "min-width:44px!important" in touch
     assert "#fff" not in (_ASSETS / "map_area.css").read_text()
+
+
+def _many_taxa(n_taxa):
+    pool = make_pool(n_taxa + 10, seed=5)
+    pool["taxon_id"] = pd.array(list(range(100, 100 + n_taxa)) + [100] * 9 + [pd.NA], dtype="Int64")
+    pool["taxon_name"] = [f"Taxon {t}" for t in pool["taxon_id"]]
+    return pool
+
+
+def test_65535_taxa_or_more_widen_the_taxon_column():
+    blobs, meta = encode_points(_many_taxa(65534))
+    assert "taxon_bytes" not in meta  # up to 65,534 taxa the files are as they always were
+    raw = gzip.decompress(blobs[meta["shards"][0]["file"]])
+    assert len(raw) == BYTES_PER_RECORD * meta["shards"][0]["n"]
+
+    pool = _many_taxa(70000)
+    blobs, meta = encode_points(pool)
+    assert meta["taxon_bytes"] == 4 and meta["taxa_n"] == 70000
+    for s in meta["shards"]:
+        assert len(gzip.decompress(blobs[s["file"]])) == (BYTES_PER_RECORD + 2) * s["n"]
+    back = decode_points(blobs, meta).set_index("id").loc[pool["id"]]
+    assert back["taxon_id"].isna().tolist() == pool["taxon_id"].isna().tolist()
+    assert back["taxon_id"].dropna().tolist() == pool["taxon_id"].dropna().tolist()
+    assert back["taxon_name"].tolist()[:-1] == pool["taxon_name"].tolist()[:-1]
+    assert pd.isna(back["taxon_name"].iloc[-1])
+    with pytest.raises(ValueError, match="expected"):
+        _decode_shard(raw, meta["shards"][0]["n"], 4)

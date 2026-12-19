@@ -28,13 +28,17 @@ function decodePart(buf,n){
   var u=new Uint8Array(buf);
   return {n:n,id:unstep(column(u,0,n,Uint32Array,4)),qx:column(u,4*n,n,Uint16Array,2),qy:column(u,6*n,n,Uint16Array,2)};
 }
+// The array type of the shards' taxon column (Uint16Array when there are no shards).
+function taxType(shards){return shards.length?shards[0].tax.constructor:Uint16Array;}
 // One map shard (already gunzipped), every column the map filters on (page_map._decode_shard has the order).
-function decodeShard(buf,n){
-  if(buf.byteLength!==SHARD_BYTES*n)throw new Error('shard holds '+buf.byteLength+' bytes, expected '+SHARD_BYTES*n);
-  var u=new Uint8Array(buf);
+// The taxon column is 4 bytes a record when the map's META.taxon_bytes (tb) says so, else 2.
+function decodeShard(buf,n,tb){
+  var w=tb===4?4:2,size=(SHARD_BYTES+w-2)*n;
+  if(buf.byteLength!==size)throw new Error('shard holds '+buf.byteLength+' bytes, expected '+size);
+  var u=new Uint8Array(buf),e=12*n+w*n;
   return {n:n,id:unstep(column(u,0,n,Uint32Array,4)),qlon:column(u,4*n,n,Uint16Array,2),
     qlat:column(u,6*n,n,Uint16Array,2),obs:column(u,8*n,n,Uint16Array,2),up:column(u,10*n,n,Uint16Array,2),
-    tax:column(u,12*n,n,Uint16Array,2),grp:column(u,14*n,n,Uint8Array,1),ids:column(u,15*n,n,Uint8Array,1),flags:column(u,16*n,n,Uint8Array,1)};
+    tax:column(u,12*n,n,w===4?Uint32Array:Uint16Array,w),grp:column(u,e,n,Uint8Array,1),ids:column(u,e+n,n,Uint8Array,1),flags:column(u,e+2*n,n,Uint8Array,1)};
 }
 // Every record the layout parts hold, before the shards are known: ids sorted, a later part overriding an earlier one.
 // Returns {n,id,pos,start} like join, without the group and taxon columns.
@@ -75,7 +79,7 @@ function join(shards,parts,layoutBbox,mapBbox){
   });
   var total=placed.reduce(function(t,p){return t+p.rows.length;},0);
   var out={n:total,id:new Uint32Array(total),pos:new Float32Array(2*total),lonlat:new Float32Array(2*total),
-    grp:new Uint8Array(total),tax:new Uint16Array(total),obs:new Uint16Array(total),up:new Uint16Array(total),
+    grp:new Uint8Array(total),tax:new (taxType(shards))(total),obs:new Uint16Array(total),up:new Uint16Array(total),
     ids:new Uint8Array(total),flags:new Uint8Array(total),start:[],src:new Uint32Array(total)};
   var o=0,base=0;
   shards.forEach(function(s,k){
@@ -95,7 +99,7 @@ function join(shards,parts,layoutBbox,mapBbox){
 // the table join returns, without positions. The Identify page has no layout, so it takes the pool as it is.
 function pool(shards,mapBbox){
   var total=shards.reduce(function(t,s){return t+s.n;},0),mx=mapBbox[0],my=mapBbox[1],tx=(mapBbox[2]-mx||1)/Q,ty=(mapBbox[3]-my||1)/Q;
-  var out={n:total,id:new Uint32Array(total),lonlat:new Float32Array(2*total),grp:new Uint8Array(total),tax:new Uint16Array(total),
+  var out={n:total,id:new Uint32Array(total),lonlat:new Float32Array(2*total),grp:new Uint8Array(total),tax:new (taxType(shards))(total),
     obs:new Uint16Array(total),up:new Uint16Array(total),ids:new Uint8Array(total),flags:new Uint8Array(total),start:[]};
   var o=0;
   shards.forEach(function(s){

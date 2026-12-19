@@ -61,7 +61,9 @@ def site_records(site: Path) -> tuple[np.ndarray, np.ndarray, list[list], list[s
     meta, rows = host_pairs.site_taxa(site)
     ids, tax = [], []
     for s in meta["shards"]:
-        cols = _decode_shard(gzip.decompress((site / s["file"]).read_bytes()), s["n"])
+        cols = _decode_shard(
+            gzip.decompress((site / s["file"]).read_bytes()), s["n"], meta.get("taxon_bytes", 2)
+        )
         ids.append(cols["id"].astype(np.int64))
         tax.append(cols["taxon"].astype(np.int64))
     return np.concatenate(ids), np.concatenate(tax), rows, meta["ranks"]

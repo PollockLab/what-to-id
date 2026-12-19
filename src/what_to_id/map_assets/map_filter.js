@@ -4,7 +4,7 @@
 // (map_chips.js) are loaded before it.
 function MapFilter(META){
 'use strict';
-var DAY=864e5,D0=Date.parse(META.day0+'T00:00:00Z'),NO=65535,NOTAX=65535,LAST=META.days-1;
+var DAY=864e5,D0=Date.parse(META.day0+'T00:00:00Z'),NO=65535,NOTAX=META.taxon_bytes===4?4294967295:65535,LAST=META.days-1;
 var FLAG={introduced:1,threatened:2,obscured:4,imprecise:8,earlyObs:16,earlyUp:32},ONLYFLAG={introduced:'introduced',
   threatened:'threatened',oneid:'oneid',range:'range'},ONLYKEYS=Object.keys(ONLYFLAG);
 // Each record's status value: bit 1 introduced, 2 threatened, 4 outside the chosen location accuracy

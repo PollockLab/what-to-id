@@ -9,15 +9,16 @@ function unzip(buf){
     .arrayBuffer();
 }
 // A shard stores each wider column byte by byte (every value's low byte, then the next), and ids
-// as steps from the previous id.
-function append(P,buf,n,b,gmap){
-  if(buf.byteLength!==17*n)throw new Error('unexpected size');
+// as steps from the previous id. The taxon column is 2 bytes a record, 4 when META.taxon_bytes says so.
+function append(P,buf,n,b,gmap,tb){
+  tb=tb||2;
+  if(buf.byteLength!==(15+tb)*n)throw new Error('unexpected size');
   var sx=(b[2]-b[0])/65535,sy=(b[3]-b[1])/65535,o=0,u=new Uint8Array(buf);
   function col(T,w){if(w===1){o+=n;return u.slice(o-n,o);}
     var a=new T(n),v=new Uint8Array(a.buffer);
     for(var j=0;j<w;j++,o+=n)for(var k=0;k<n;k++)v[k*w+j]=u[o+k];return a;}
   var id=col(Uint32Array,4),qx=col(Uint16Array,2),qy=col(Uint16Array,2),obs=col(Uint16Array,2),
-    up=col(Uint16Array,2),tax=col(Uint16Array,2),grp=col(Uint8Array,1),ids=col(Uint8Array,1),
+    up=col(Uint16Array,2),tax=tb===4?col(Uint32Array,4):col(Uint16Array,2),grp=col(Uint8Array,1),ids=col(Uint8Array,1),
     fl=col(Uint8Array,1),pos=new Float32Array(2*n);
   if(gmap)for(var g=0;g<n;g++)grp[g]=gmap[grp[g]];  // the merged groups
   for(var s=0,i=0;i<n;i++)id[i]=s=(s+id[i])>>>0;

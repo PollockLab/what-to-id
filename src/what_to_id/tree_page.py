@@ -38,7 +38,8 @@ KEYS = ("ranks", "taxa", "groups", "group_ids", "names", "place_id", "max_url", 
 
 
 def map_meta(out: Path, keys: tuple[str, ...] = KEYS) -> dict:
-    """The ``keys`` of the META object page_map wrote into ``out/map.html``."""
+    """The ``keys`` of the META object page_map wrote into ``out/map.html``, and its taxon_bytes
+    (set only for a map of 65,535 taxa or more) when it has one."""
     page = out / "map.html"
     if not page.exists():
         raise FileNotFoundError(f"{page} is missing: build the map first (what_to_id.page_map)")
@@ -46,7 +47,7 @@ def map_meta(out: Path, keys: tuple[str, ...] = KEYS) -> dict:
     missing = [k for k in keys if k not in meta]
     if missing:
         raise ValueError(f"{page} META lacks {', '.join(missing)}")
-    return {k: meta[k] for k in keys}
+    return {k: meta[k] for k in (*keys, "taxon_bytes") if k in meta}
 
 
 def pool_date(out: Path) -> str:

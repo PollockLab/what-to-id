@@ -368,7 +368,11 @@ def site_lonlat(site: Path) -> tuple[np.ndarray, np.ndarray]:
     q = 65535  # embeddings_layout.js Q
     tx, ty = ((x1 - x0) or 1) / q, ((y1 - y0) or 1) / q
     cols = [
-        _decode_shard(gzip.decompress((site / s["file"].split("?")[0]).read_bytes()), s["n"])
+        _decode_shard(
+            gzip.decompress((site / s["file"].split("?")[0]).read_bytes()),
+            s["n"],
+            meta.get("taxon_bytes", 2),
+        )
         for s in meta["shards"]
     ]
     lon = x0 + np.concatenate([c["lon"] for c in cols]).astype(np.float64) * tx
@@ -538,9 +542,11 @@ def pack_first(site, ids, tax, taxa, level, q, looks, far, names=None) -> tuple[
     meta = map_meta(site, keys=("shards", "groups", "bbox"))
     grp = np.concatenate(
         [
-            _decode_shard(gzip.decompress((site / s["file"].split("?")[0]).read_bytes()), s["n"])[
-                "group"
-            ]
+            _decode_shard(
+                gzip.decompress((site / s["file"].split("?")[0]).read_bytes()),
+                s["n"],
+                meta.get("taxon_bytes", 2),
+            )["group"]
             for s in meta["shards"]
         ]
     )
@@ -574,7 +580,7 @@ def pack_first(site, ids, tax, taxa, level, q, looks, far, names=None) -> tuple[
                 [
                     [
                         int(ids[r]),
-                        NOTAX if tax[r] == NOTAX else tx.setdefault(int(tax[r]), len(tx)),
+                        NOTAX if tax[r] >= len(taxa) else tx.setdefault(int(tax[r]), len(tx)),
                         nm.setdefault(str(looks[r]), len(nm)) if shows[r] else NO_LOOK,
                         int(m),
                     ]
