@@ -180,3 +180,21 @@ def test_escape_in_the_small_maps_frame_closes_the_panel(browser, site):
     page.keyboard.press("Escape")
     page.wait_for_function("document.querySelector('#pwhere').hidden")
     assert page.evaluate("document.activeElement.id") == "bwhere" and page.errors == []
+
+
+def test_a_records_card_shows_in_the_map_and_escape_closes_it_first(browser, site):
+    base, _ = site
+    page, frame = open_where(browser, base)
+    rec = page.evaluate("__identify.ids()[0]")
+    page.evaluate(
+        "id => document.querySelector('#pwhere iframe').contentWindow"
+        ".postMessage({type: 'wtid-record', id, open: true}, location.origin)",
+        rec,
+    )
+    card = frame.locator("#card")
+    card.wait_for(state="visible")
+    assert card.get_by_role("link", name="Help identify on iNaturalist").is_visible()
+    page.keyboard.press("Escape")
+    card.wait_for(state="hidden")
+    assert page.evaluate("document.querySelector('#pwhere').hidden") is False
+    assert page.errors == []
