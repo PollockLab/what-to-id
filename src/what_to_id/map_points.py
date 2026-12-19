@@ -38,6 +38,24 @@ FLAG_BITS = {"introduced": 1, "threatened": 2, "obscured": 4, "imprecise": 8}
 # The accuracy class in the flags byte: 0 unknown, 1 over 1 km (bit 8, as "imprecise"), then within
 # 1 km, 100 m and 10 m in the two high bits: 64, 128, 192.
 ACC_BITS = (0, 8, 64, 128, 192)
+# The pool's admin1 column (the national seed fills it, scripts/seed_map_pool.py) as the names
+# META.admin1 lists: Canada's provinces and territories, then any other name, then none.
+ADMIN1 = (
+    "Alberta",
+    "British Columbia",
+    "Manitoba",
+    "New Brunswick",
+    "Newfoundland and Labrador",
+    "Northwest Territories",
+    "Nova Scotia",
+    "Nunavut",
+    "Ontario",
+    "Prince Edward Island",
+    "Quebec",
+    "Saskatchewan",
+    "Yukon",
+)
+ADMIN1_NAME = "pool-admin1.bin"
 _COLS = ("id", "lat", "lon", "observed_on", "created_at", "iconic_taxon")
 
 
@@ -115,6 +133,7 @@ def encode_points(pool: pd.DataFrame, tree: dict | None = None) -> tuple[dict[st
         blob = _gz(users.tobytes())
         observer = hashed(OBSERVER_NAME, blob)
         out[observer] = blob
+    admin1 = _admin1(df, np.concatenate(order)) if "admin1" in df else None
     blob = _gz(json.dumps(taxa, ensure_ascii=False, separators=(",", ":")).encode())
     taxa_name = hashed(TAXA_NAME, blob)
     out[taxa_name] = blob
@@ -140,7 +159,27 @@ def encode_points(pool: pd.DataFrame, tree: dict | None = None) -> tuple[dict[st
         meta["presets"], meta["value"], meta["invasive"] = PRESETS, AT_RISK, INVASIVE
     if users is not None:
         meta["observer"] = observer
+    if admin1 is not None:
+        meta["admin1"], blob = admin1[0], _gz(admin1[1].tobytes())
+        meta["files"] = {"admin1": hashed(ADMIN1_NAME, blob)}
+        out[meta["files"]["admin1"]] = blob
     return out, meta
+
+
+def _admin1(df: pd.DataFrame, order: np.ndarray) -> tuple[list[str], np.ndarray]:
+    """The province or territory names the pool holds, and each record's index into them as one
+    uint8 in ``order`` (shard order, as the observer file): a name outside ADMIN1 is "Outside
+    Canada", a missing one "Unknown"."""
+    a = df["admin1"].where(df["admin1"].isin(ADMIN1) | df["admin1"].isna(), "Outside Canada")
+    a = a.fillna("Unknown")
+    names = [n for n in (*ADMIN1, "Outside Canada", "Unknown") if (a == n).any()]
+    return names, pd.Categorical(a, categories=names).codes.astype("u1")[order]
+
+
+def decode_admin1(blobs: dict[str, bytes], meta: dict) -> np.ndarray:
+    """Each record's province or territory name, in shard order."""
+    codes = np.frombuffer(gzip.decompress(blobs[meta["files"]["admin1"]]), dtype="u1")
+    return np.asarray(meta["admin1"], dtype=object)[codes]
 
 
 def decode_points(blobs: dict[str, bytes], meta: dict) -> pd.DataFrame:

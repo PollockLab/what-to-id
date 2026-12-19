@@ -36,7 +36,7 @@ var words={
 "About, notes and keys":"À propos, notes et raccourcis","Notes and keys":"Notes et raccourcis","Notes":"Notes",
 // groups and bar
 "Life forms":"Formes de vie","What, when, where, who":"Quoi, quand, où, qui","What":"Quoi","When":"Quand","Where":"Où","Who":"Qui",
-"All groups":"Tous les groupes","Anywhere":"Partout","Anyone":"Tout le monde","Any time":"En tout temps","Your groups":"Vos groupes",
+"All groups":"Tous les groupes","Anywhere":"Partout","Province or territory":"Province ou territoire","All of Canada":"Tout le Canada","British Columbia":"Colombie-Britannique","Quebec":"Québec","New Brunswick":"Nouveau-Brunswick","Newfoundland and Labrador":"Terre-Neuve-et-Labrador","Northwest Territories":"Territoires du Nord-Ouest","Nova Scotia":"Nouvelle-Écosse","Prince Edward Island":"Île-du-Prince-Édouard","Outside Canada":"Hors du Canada","Anyone":"Tout le monde","Any time":"En tout temps","Your groups":"Vos groupes",
 "Show all":"Tout afficher","Best 5% only":"Meilleurs 5 % seulement","Find a taxon":"Chercher un taxon","Latin or common name, e.g. Carex":"Nom latin ou commun, p. ex. Carex",
 "Matching taxa":"Taxons correspondants","Taxon shortcuts":"Raccourcis de taxons","Taxon groups":"Groupes de taxons","Show only":"Afficher seulement",
 "Browse the same selection full screen:":"Parcourir la même sélection en plein écran :","in photo space":"dans l'espace des photos",

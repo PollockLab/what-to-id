@@ -15,7 +15,7 @@ function one(id){return OBS+id+'#comment-id-tabs';}
 var CARD=IdentifyCard({ref:function(n){return CMP?CMP.ref(n):Promise.resolve(null);}}),TAB=[],SUBK=[],NK=1,KIND=null,SUB=null,KF=0,KC=[],UF=null,UON=false,MINE=[],CMP=null,BT=false,ST=null,SK='',IN=IdentifyInat(CFG.oauth);
 // CFG.merge: the kinds (levels) a tab shows, in order; SUBK a kind's place in its tab
 Object.keys(CFG.merge).forEach(function(t){CFG.merge[t].forEach(function(k,j){TAB[k]=+t;SUBK[k]=j;});NK=Math.max(NK,CFG.merge[t].length);});
-var SP=null,META=null,SYNC=null,MORE=new Map(),TAXA=null,P=null,BYID=null,LEVEL=null,Q=null,LOOKS=null,LKS=false,WHY=null,WHYF=null,RK=null,PC=null,FT=null,N3=0,GP=null,R=null,MF=null,TF=null,PEND=null,WANT=null,RING=null,OX=null,PIDS=null,REC=-1,S={},KEEPIDS=null,SUBIDS=null,AREA='',VIEW='',SEL=null,view=[],shown=0,drawn=0,LV=0,FROM=0,CACHE=new Map(),KEPT=[],PT=0,GO=false,FIRST=null,SHOWN,STAY=false,X=null,WW=null,BAR=null;
+var SP=null,META=null,SYNC=null,MORE=new Map(),TAXA=null,P=null,BYID=null,LEVEL=null,Q=null,LOOKS=null,LKS=false,WHY=null,WHYF=null,RK=null,PC=null,FT=null,N3=0,GP=null,R=null,MF=null,TF=null,PEND=null,WANT=null,RING=null,OX=null,PIDS=null,REC=-1,S={},KEEPIDS=null,SUBIDS=null,AREA='',VIEW='',ADM=null,PROV=-1,SEL=null,view=[],shown=0,drawn=0,LV=0,FROM=0,CACHE=new Map(),KEPT=[],PT=0,GO=false,FIRST=null,SHOWN,STAY=false,X=null,WW=null,BAR=null;
 var RKF=function(){},LKF=RKF,PCF=RKF,RKW=true;  // fetch rank (level 3 only) / look-alikes (levels 2, 3, 5, Batches, Compare) once; level 3's count waits for the percentiles (the rank when the map lists none) under Best x%
 // a card's Agree row and the Batches account line (identify_agree.js), its observation (identify_photos.js), the batch links (identify_batch.js)
 var AG=IdentifyAgree({inat:IN,taxa:function(){return TAXA;},pair:function(i){return CMP&&CMP.pair(i);},track:track,study:CFG.study}),signin=AG.signin,
@@ -39,7 +39,7 @@ function kept(st){
   if(ok.indexOf(false)>=0)for(i=0;i<n;i++)if(!ok[P.grp[i]])out[i]=0;
   MF.rest(st,P.obs,P.up,P.flags,n,out);OX.rest(st,out,PIDS);
   var I=SpaceMask.areaIndex(AREA),V=SpaceMask.areaIndex(VIEW),m=[I&&SpaceMask.area(I,P),V&&SpaceMask.area(V,P),KEEPIDS&&SpaceMask.ids(KEEPIDS,P),SUBIDS&&SpaceMask.ids(SUBIDS,P)];
-  m.forEach(function(v){if(v)for(var j=0;j<n;j++)out[j]&=v[j];});
+  m.forEach(function(v){if(v)for(var j=0;j<n;j++)out[j]&=v[j];});if(ADM&&PROV>=0)for(i=0;i<n;i++)if(ADM[i]!==PROV)out[i]=0;  // Where's province
   if(UF.active())for(i=0;i<n;i++)if(out[i]&&UF.drop(i))out[i]=0;
   return out;
 }
@@ -362,7 +362,7 @@ function firstOf(F){
 // Level 3 with the varied file waits too: the default order weighs variety there, which the first cards do not.
 function early(){
   var h=location.hash.slice(1),b=FIRST.bbox,I=VIEW&&SpaceMask.areaIndex(VIEW),
-    s=IdentifyList.saved(CFG.levels)!==6&&!(IdentifyList.saved(CFG.levels)===3&&META.files.varied)&&!AREA&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
+    s=IdentifyList.saved(CFG.levels)!==6&&!(IdentifyList.saved(CFG.levels)===3&&META.files.varied)&&!AREA&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|prov|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
       return MapArea.inside(I,b[c[0]],b[c[1]]);}))&&FIRST.s[sel()]||null;
   if(s===SHOWN)return;SHOWN=s;P=s&&FIRST.P;
   if(!s){view=[];$('grid').textContent='';$('none').hidden=$('more').hidden=$('batch').hidden=true;
@@ -380,7 +380,7 @@ function early(){
 function take(str,withArea){
   var r=MF.read(new URLSearchParams(str));
   ['up','lo','hi','months','groups','only','acc','picks','user','umode','umin'].forEach(function(k){S[k]=r[k];});
-  if(withArea)AREA=r.area;
+  if(withArea){AREA=r.area;PROV=ADM?META.admin1.indexOf(new URLSearchParams(str).get('prov')):-1;}
   TF=TX.filter(TAXA,S.picks);
   if(P)refresh();
 }
@@ -397,7 +397,7 @@ function user(){
   put();document.dispatchEvent(new Event('wtid-person'));  // Your IDs follows a login typed in the User box
 }
 // The Where panel's area changed: its rings select, its hash keys (area, bcpark, park) are the address's.
-function where(rings,h){AREA=rings;rewrite(function(x){return /^(area|park|bcpark)=/.test(x);},h?[h]:[]);refresh();}
+function where(rings,h){AREA=rings;rewrite(function(x){return /^(area|park|bcpark)=/.test(x);},h?[h]:[]);refresh();}function prov(k){if(k!==undefined){PROV=k;rewrite(function(x){return /^prov=/.test(x);},k<0?[]:['prov='+encodeURIComponent(META.admin1[k])]);refresh();}return PROV;}  // the province picked (META.admin1's index, -1 none), in the address by name
 function key(){return MF?MF.write(S).join('&'):PEND||'';}
 function idsOf(){var out=[];for(var i=0;i<P.n;i++)if(SEL[i])out.push(P.id[i]);return out;}
 function inbox(){
@@ -434,8 +434,8 @@ async function load(){
   var RR=null,rrp=META.files.rare?file('rare').catch(function(){return null;}):null;  // optional: the rarity weight needs it
   function rank(b){var r=D.rank(b,KIND);if(r){RK=r[0];N3=r[1];}return !!r;}
   if(!FIRST)status('Downloading the records…');
-  var d=await Promise.all([shards,taxa,lev,IdentifyList.saved(CFG.levels)===3?rk():null,vrp,rrp]);  // level 3 opens on its rank
-  P=L.pool(d[0],META.bbox);BYID=D.byId(P);TAXA=d[1];LOOKS=null;LKS=false;
+  var d=await Promise.all([shards,taxa,lev,IdentifyList.saved(CFG.levels)===3?rk():null,vrp,rrp,META.files.admin1?file('admin1').catch(function(){return null;}):null]);  // level 3 opens on its rank
+  P=L.pool(d[0],META.bbox);BYID=D.byId(P);ADM=d[6]&&d[6].byteLength===P.n?new Uint8Array(d[6]):null;TAXA=d[1];LOOKS=null;LKS=false;
   var raw=new Uint8Array(d[2]);
   if(raw.length!==P.n)throw new Error('the levels file holds '+raw.length+' records, the map '+P.n);
   LEVEL=new Uint8Array(P.n);KIND=new Uint8Array(P.n);SUB=new Uint8Array(P.n);Q=new Uint8Array(P.n);
@@ -456,8 +456,8 @@ async function load(){
   CMP=IdentifyCompare({inat:IN,place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain});
   MF=MapFilter(META);Object.assign(S,MF.read(new URLSearchParams()));  // the defaults, until the address is read
   OX=IdentifyOnly({META:META,mf:MF,P:function(){return P;},taxa:function(){return TAXA;},range:function(){return R;},rewrite:rewrite,changed:refresh,embedded:SPLIT,get:function(f){return get(new URL(f,MAP));}});
-  BAR=IdentifyBar({record:openRec,rewrite:rewrite,S:S,META:META,mf:MF,nf:nf,taxa:function(){return TAXA;},P:function(){return P;},tf:function(){return TF;},mask:atLevel,all:kept,tab:function(){var l=CFG.levels.filter(function(x){return x[0]===LV;})[0];return {name:l?l[1]:'',has:function(i){return LV===6||(LV?LEVEL[i]===LV:LEVEL[i]>0);}};},changed:put,blocked:function(){return !!(AREA||VIEW||KEEPIDS||SUBIDS||PIDS||UF.active());},
-    where:where,get:function(u){return get(new URL(u,MAP));},map:MAP,key:key,user:function(){var u=IN.user();return u?u.login:IdentifyProgress.login();},signin:IN.on?function(){IN.start();}:null,leave:function(){if(BT)choose(LV);},embedded:SPLIT,
+  BAR=IdentifyBar({record:openRec,rewrite:rewrite,S:S,META:META,mf:MF,nf:nf,taxa:function(){return TAXA;},P:function(){return P;},tf:function(){return TF;},mask:atLevel,all:kept,tab:function(){var l=CFG.levels.filter(function(x){return x[0]===LV;})[0];return {name:l?l[1]:'',has:function(i){return LV===6||(LV?LEVEL[i]===LV:LEVEL[i]>0);}};},changed:put,blocked:function(){return !!(PROV>=0||AREA||VIEW||KEEPIDS||SUBIDS||PIDS||UF.active());},
+    where:where,prov:prov,admin1:function(){return ADM?META.admin1:null;},get:function(u){return get(new URL(u,MAP));},map:MAP,key:key,user:function(){var u=IN.user();return u?u.login:IdentifyProgress.login();},signin:IN.on?function(){IN.start();}:null,leave:function(){if(BT)choose(LV);},embedded:SPLIT,
     prio:{w:function(){return GP.weights();},gap:function(){return GP.tiers();},out:function(){return R&&R.outside();}}});
   RKF=function(){if(RK||rkp)return;LKF();Promise.all([rk(),lk()]).then(function(d){var ok=rank(d[0]);RKW=false;ok&&LV===3?redraw(true):(build(),counts());});};  // the count waits until the rank is read, not just fetched
   PCF=function(){if(RK||rkp||PC||pcp)return;if(!META.files.pct)return RKF();if(!ftp)LKF();pcp=file('pct').catch(function(){return null;});Promise.all([pcp,ftd]).then(function(d){if(!(PC=D.pct(d[0],KIND)))return RKF();return FT?0:(LKF(),lk());}).then(function(){if(PC){RKW=false;build();counts();}});};  // the count needs the percentiles, not the rank, so the rank waits for level 3
