@@ -6,7 +6,7 @@
 // as the same cards, pool or not (CFG.map off: no pool at all, Batches only), and a viewer signed in with iNaturalist (identify_inat.js) can post an ID from a card; the sign in line points to Your IDs (identify_suggest.js), the records others replied to, and says how many replies are unseen.
 (function(){
 'use strict';
-var CFG=IDENTIFY_CONFIG,L=EmbeddingsLayout,Meta=AtlasSearchMeta,PER_SPECIES=3,LIMIT=12,STEPS=16,NO_LOOK=65535,NOTAX=65535,LS='wtid-identify-tab',IO=null,T=0,TK=0,AB=null,D=IdentifyDecode;
+var CFG=IDENTIFY_CONFIG,L=EmbeddingsLayout,Meta=AtlasSearchMeta,PER_SPECIES=3,LIMIT=12,STEPS=16,NO_LOOK=65535,NOTAX=65535,IO=null,T=0,TK=0,AB=null,D=IdentifyDecode;
 var MAP=new URL(CFG.mapUrl,location.href).href,nf=I18N.nf,OBS='https://www.inaturalist.ca/observations/';
 // embedded only in the split page (same origin); framed by another site, as openbiodiversity.ca does, Identify stands alone
 var SPLIT=parent!==window&&(function(){try{return parent.location.origin===location.origin;}catch(e){return false;}})();
@@ -92,17 +92,8 @@ function build(){
     var r=rows_(lv);Object.defineProperty(out,lv,{value:r,writable:true,configurable:true,enumerable:true});return r;}});})(lv);}
   // All needing ID (6): every kept record, level or not, in the base order (newest first); its list only while it shows
   out[6]=[];total[6]=ts;if(LV===6)for(k=n-1;k>=0;k--)if(SEL[i=BYID[k]])out[6].push(i);
-  if(LV===6&&!CFG.bc)out[6]=spread(out[6]);
+  if(LV===6&&!CFG.bc)out[6]=IdentifyList.spread(out[6],P.lonlat);
   view=out;S.total=total;S.all3=total[3]+u;if(LV>0&&LV<6)out[LV];  // the shown level now
-}
-// The national page's default list takes one record in turn from each 6 degree cell (the newest cell first), newest first inside a cell, so the first cards
-// span the country, not the province that uploads most. Cells stand in for provinces: the pool holds no province.
-function spread(rows){
-  var cells=new Map(),L=P.lonlat,out=[],k,j;
-  rows.forEach(function(r){k=Math.floor(L[2*r]/6)*64+Math.floor(L[2*r+1]/6);var c=cells.get(k);if(!c)cells.set(k,c=[]);c.push(r);});
-  cells=Array.from(cells.values());
-  for(j=0;out.length<rows.length;j++)cells.forEach(function(c){if(j<c.length)out.push(c[j]);});
-  return out;
 }
 // the look-alike's index in LOOKS.names, -1 for none: a cheaper key than its name
 function lookCode(i){var v=LOOKS?LOOKS.lo[i]|LOOKS.hi[i]<<8:NO_LOOK;return v===NO_LOOK?-1:v;}
@@ -137,7 +128,7 @@ function more_(i){
 function pick(picks){
   if(MF){S.picks=picks;TF=TX.filter(TAXA,picks);}
   else PEND=[sel(),picks.length?'taxa='+TX.write(picks):''].filter(Boolean).join('&');  // taken once the records load
-  if(!SPLIT)keep('taxa',TX.write(picks));  // embedded, the split page holds the address
+  if(!SPLIT)IdentifyList.keep('taxa',TX.write(picks));  // embedded, the split page holds the address
   again();SYNC.send();
 }
 // i<0: a batch record the pool does not hold, its name filled in with its photo; old: the card drawn for it before, kept with its photo
@@ -269,7 +260,7 @@ function kinds(){
   [[0,'All']].concat(ks.map(function(k){return [k,kindName(k)];})).forEach(function(x){
     var b=el('button','segb',x[1]+' '+nf.format(x[0]?KC[x[0]]||0:S.total[LV]||0)),on=KF===x[0]||(!x[0]&&TAB[KF]!==LV);
     b.type='button';if(KX[x[0]])b.dataset.explain=KX[x[0]];b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1;
-    b.onclick=function(){KF=x[0];keep('kind',KF||'');track('kind-'+KF);if(MF)redraw();else{SHOWN=null;early();}};
+    b.onclick=function(){KF=x[0];IdentifyList.keep('kind',KF||'');track('kind-'+KF);if(MF)redraw();else{SHOWN=null;early();}};
     g.appendChild(b);});
   g.onkeydown=function(e){var d={ArrowLeft:-1,ArrowRight:1}[e.key],all=[].slice.call(g.children),at=all.indexOf(document.activeElement);
     if(!d||at<0)return;e.preventDefault();all[(at+d+all.length)%all.length].click();
@@ -291,26 +282,11 @@ function empty(){
     b.onclick=function(){choose(l[0]);};box.append(k?(k===others.length-1?' or ':', '):'',b);});
   if(others.length)box.append('.');
 }
-// The chosen level is kept in the hash (under a key the selection does not use) and in localStorage.
-function keep(k,v){
-  var t=location.hash.slice(1).split('&').filter(function(x){return x&&x.indexOf(k+'=')!==0;});if(v)t.push(k+'='+v);
-  history.replaceState(null,'','#'+t.join('&'));  // no hashchange, so no refresh
-}
 function choose(lv){
   LV=lv;mode(false);track('tab-'+lv);
-  try{localStorage.setItem(LS,lv);}catch(e){}
-  keep('lvl',lv===6?'all':lv);
+  IdentifyList.level(lv);
   if(R)R.level(lv);if(R||lv===6)redraw();else paint();  // All needing ID builds its list only while it shows
 }
-// the kept tab: a level number, all for All needing ID, or b for Batches
-function stored(){
-  var m=/(?:^|&)lvl=(all|\w)/.exec(location.hash.slice(1)),v=m?m[1]:'';
-  try{v=v||localStorage.getItem(LS)||'';}catch(e){}
-  return v;
-}
-function saved(){var v=stored();v=v==='all'?6:+v;return CFG.levels.some(function(l){return l[0]===v;})?v:0;}
-// With no saved level: Easy confirms, else Might be wrong, else the first level that has records (All needing ID when it is the only tab).
-function first(){return (CFG.levels.filter(function(l){return l[0]<6&&S.total[l[0]];})[0]||CFG.levels[1]||CFG.levels[0])[0];}  // levels[0]: All needing ID alone, before any level
 // each level tab explains itself from the glossary, by level number
 var XK=[0,'level-clear-matches','level-close-calls','level-narrow-it-down','level-odd-shots','level-might-be-wrong'],
   KX=[0,0,'level-close-calls',0,'level-odd-shots','level-might-be-mislabelled'];  // a kind's own entry
@@ -343,7 +319,7 @@ function tabs(){
   $('prev').onclick=function(){NAV.step(-1);};$('next').onclick=function(){NAV.step(1);};
 }
 function refresh(){
-  select();LV=LV||saved();build();
+  select();LV=LV||IdentifyList.saved(CFG.levels);build();
   var kept=0,lev=0;
   for(var i=0;i<P.n;i++)if(SEL[i]){kept++;if(LEVEL[i])lev++;}
   S.kept=kept;
@@ -352,7 +328,7 @@ function refresh(){
   var why=el('a',null,'in a level');why.href='#about';why.onclick=function(e){e.preventDefault();$('about').open=true;$('about').scrollIntoView({block:'nearest'});};
   $('status').append(why,MORE.size?' · '+PER_SPECIES+' per species':'');
   counts();if(WW)WW.sync();$('unpick').hidden=SPLIT||!S.picks.length;
-  if(!LV)LV=first();
+  if(!LV)LV=IdentifyList.first(CFG.levels,S.total);
   paint();
 }
 // The map's viewport moves often: one refresh once it rests for a moment, on a frame.
@@ -380,7 +356,7 @@ function firstOf(F){
 // Level 3 with the varied file waits too: the default order weighs variety there, which the first cards do not.
 function early(){
   var h=location.hash.slice(1),b=FIRST.bbox,I=VIEW&&SpaceMask.areaIndex(VIEW),
-    s=saved()!==6&&!(saved()===3&&META.files.varied)&&!AREA&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
+    s=IdentifyList.saved(CFG.levels)!==6&&!(IdentifyList.saved(CFG.levels)===3&&META.files.varied)&&!AREA&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
       return MapArea.inside(I,b[c[0]],b[c[1]]);}))&&FIRST.s[sel()]||null;
   if(s===SHOWN)return;SHOWN=s;P=s&&FIRST.P;
   if(!s){view=[];$('grid').textContent='';$('none').hidden=$('more').hidden=$('batch').hidden=true;
@@ -391,7 +367,7 @@ function early(){
     S.total[tb]=ks.reduce(function(x,k){return x+(s.total[k]||0);},0);view[tb]=s.rows[KF&&TAB[KF]===+tb?KF:ks[0]];});
   var g=/^groups=(.*)/.exec(sel());S.total[6]=g?(FIRST.groups||[])[META.groups.indexOf(decodeURIComponent(g[1]))]:META.shards.reduce(function(x,h){return x+h.n;},0);  // All needing ID: the pool, or its one group
   counts();
-  if(!LV)LV=saved()||first();
+  if(!LV)LV=IdentifyList.saved(CFG.levels)||IdentifyList.first(CFG.levels,S.total);
   status('Showing the top records, loading all of them…');paint();
 }
 // A selection: the dates, months, groups, show only, accuracy and taxa out of a hash string; the area only when asked.
@@ -452,7 +428,7 @@ async function load(){
   var RR=null,rrp=META.files.rare?file('rare').catch(function(){return null;}):null;  // optional: the rarity weight needs it
   function rank(b){var r=D.rank(b,KIND);if(r){RK=r[0];N3=r[1];}return !!r;}
   if(!FIRST)status('Downloading the records…');
-  var d=await Promise.all([shards,taxa,lev,saved()===3?rk():null,vrp,rrp]);  // level 3 opens on its rank
+  var d=await Promise.all([shards,taxa,lev,IdentifyList.saved(CFG.levels)===3?rk():null,vrp,rrp]);  // level 3 opens on its rank
   P=L.pool(d[0],META.bbox);BYID=D.byId(P);TAXA=d[1];LOOKS=null;LKS=false;
   var raw=new Uint8Array(d[2]);
   if(raw.length!==P.n)throw new Error('the levels file holds '+raw.length+' records, the map '+P.n);
