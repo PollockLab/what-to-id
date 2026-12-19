@@ -143,12 +143,14 @@ def pool_params(
     freeze: str,
     quality: str = "needs_id",
     created_d1: str | datetime.date | pd.Timestamp | None = None,
+    d2: str | None = None,
 ) -> dict:
     """Query parameters for one iconic group of the BC pool.
 
     ``quality="needs_id"`` is the pool identifiers work on; ``quality="research"`` pulls the
     verified reference pool the novelty arm measures distance from. ``created_d1`` restricts to
-    records created on or after that date/datetime, for a cheap incremental pull.
+    records created on or after that date/datetime, for a cheap incremental pull. ``d2`` is the
+    latest observed_on, sent only when set.
     """
     if quality not in QUALITY_GRADES:
         raise ValueError(f"quality must be one of {QUALITY_GRADES}, got {quality!r}")
@@ -168,6 +170,8 @@ def pool_params(
         params["iconic_taxa"] = group
     if created_d1 is not None:
         params["created_d1"] = _check_created_d1(created_d1)
+    if d2 is not None:
+        params["d2"] = _check_date("d2", d2)
     return params
 
 
@@ -294,6 +298,7 @@ def pull_group(
     quality: str = "needs_id",
     created_d1: str | datetime.date | pd.Timestamp | None = None,
     checkpoint: Path | None = None,
+    d2: str | None = None,
 ) -> pd.DataFrame:
     """Page through one iconic group with an ``id_below`` cursor.
 
@@ -301,7 +306,7 @@ def pull_group(
     ``CHECKPOINT_PAGES`` pages, and an existing checkpoint is resumed instead of restarting.
     """
     session = session or make_session()
-    params = pool_params(group, d1=d1, freeze=freeze, quality=quality, created_d1=created_d1)
+    params = pool_params(group, d1=d1, freeze=freeze, quality=quality, created_d1=created_d1, d2=d2)
     rows: list[dict] = []
     id_below = None
     pages = 0
@@ -345,6 +350,7 @@ def pull_pool(
     cap_pages: int | None = None,
     log: Callable[[str], None] = print,
     created_d1: str | datetime.date | pd.Timestamp | None = None,
+    d2: str | None = None,
     **kw,
 ) -> pd.DataFrame:
     """Pull every group, dedupe on id, write parquet to ``out`` and return the frame.
@@ -366,6 +372,8 @@ def pull_pool(
         "cap_pages": cap_pages,
         "created_d1": created_d1_str,
     }
+    if d2 is not None:  # absent when unset, so a d2 pull never matches a non-d2 pull's parts
+        params["d2"] = d2
     params_path = parts / "params.json"
     if params_path.exists():
         prev = json.loads(params_path.read_text())
@@ -389,6 +397,7 @@ def pull_pool(
             cap_pages=cap_pages,
             log=log,
             created_d1=created_d1,
+            d2=d2,
             checkpoint=partial,
             **kw,
         )
@@ -460,6 +469,7 @@ def still_open(ids: Sequence[int], *, session: requests.Session | None = None) -
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Pull the BC needs-ID pool to parquet.")
     ap.add_argument("--d1", required=True, help="earliest observed_on, YYYY-MM-DD")
+    ap.add_argument("--d2", default=None, help="latest observed_on, YYYY-MM-DD (default: no limit)")
     ap.add_argument("--freeze", required=True, help="created_d2 freeze date, YYYY-MM-DD")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--groups", default=",".join(GROUPS), help="comma-separated iconic groups")
@@ -489,6 +499,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         cap_pages=a.cap_pages,
         quality=a.quality,
         created_d1=a.created_d1,
+        d2=a.d2,
     )
     print(f"{len(df)} rows -> {a.out}")
     return 0
