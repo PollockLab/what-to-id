@@ -1,0 +1,59 @@
+name: publish-base
+
+# Copies an embedding base from a Hugging Face dataset into a GitHub release, the form daily-ca and atlas-ca read
+# (base_<group>.npz parts, base_manifest.json, emb_<group>_bioclip25.npz). Needs the secret HF_TOKEN. The files are
+# checked against hf-manifest.json and against the shard groups of daily-ca.yml first. A dry run stops there.
+on:
+  workflow_dispatch:
+    inputs:
+      hf_repo:
+        description: "Hugging Face dataset repo holding the base"
+        default: wietze/fir-what-to-id
+      tag:
+        description: "Release tag to create, for example embedding-base-ca-2026-12-20"
+        required: true
+      set_variable:
+        description: "Set repository variable EMBEDDING_RELEASE_CA to the tag"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Download and verify only: no release, no variable"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write # the release; the variable needs a token that can write variables
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+      - run: pip install huggingface_hub==1.10.1 click==8.5.0 # the hf CLI; typer>=0.27 no longer pulls click
+      - name: Download the base
+        run: hf download "${{ inputs.hf_repo }}" --repo-type dataset --local-dir base
+      - name: Verify against hf-manifest.json and the daily-ca shard groups
+        run: python -m what_to_id.publish_base base
+      - name: Create the release
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if gh release view "${{ inputs.tag }}" >/dev/null 2>&1; then
+            echo "::error::release ${{ inputs.tag }} already exists"; exit 1
+          fi
+          gh release create "${{ inputs.tag }}" --title "${{ inputs.tag }}" \
+            --notes "Embedding base copied from the Hugging Face dataset ${{ inputs.hf_repo }}." \
+            base/base_*.npz base/base_manifest.json base/emb_*_bioclip25.npz
+      - name: Set EMBEDDING_RELEASE_CA
+        if: ${{ !inputs.dry_run && inputs.set_variable }}
+        env:
+          GH_TOKEN: ${{ secrets.VARIABLES_TOKEN || github.token }}
+        run: gh variable set EMBEDDING_RELEASE_CA --body "${{ inputs.tag }}"
