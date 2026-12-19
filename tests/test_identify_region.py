@@ -68,7 +68,12 @@ def test_deploy_builds_the_root_from_bc():
         .read_text()
         .split("\n      - ")
     )
-    root = [s for s in steps if re.search(r"page_identify --out _site(?!/)", s)]
+    # only the steps that run while ROOT_IS_CANADA is unset: the flip builds Canada at the root
+    root = [
+        s
+        for s in steps
+        if re.search(r"page_identify --out _site(?!/)", s) and "ROOT_IS_CANADA == 'true'" not in s
+    ]
     assert root, "no step builds the root identify.html"
     assert not [s for s in root if "WHAT_TO_ID_PLACE_ID" in s], (
         "the root identify.html must be the BC build"

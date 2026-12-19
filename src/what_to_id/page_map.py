@@ -269,8 +269,10 @@ def render_map(
         "CSS": "\n".join(
             (page_nav.CSS, page_nav.HELP_CSS, _assets(MAP_CSS), _assets(SHARED_CSS, _PKG))
         ),
-        # the national map lives in canada/, beside no page of the menu: they are BC's, one up
-        "NAV": page_nav.nav("map.html", menu=True, base="" if bc else "../", region=region),
+        # the national map sits beside no page of the menu: they are BC's, one up or under bc/
+        "NAV": page_nav.nav(
+            "map.html", menu=True, base="" if bc else page_nav.bc_base(), region=region
+        ),
         "META": dump(page_meta),
         "BASEMAPS": json.dumps(BASEMAPS, sort_keys=True),
         "JS": _assets(SHARED_JS, _PKG) + "\n" + _assets(MAP_JS),
