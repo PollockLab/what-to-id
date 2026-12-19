@@ -3,6 +3,7 @@ import json
 import logging
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -13,6 +14,8 @@ from what_to_id.taxonomy import (
     AT_RISK,
     GROUP_TAXA,
     NO_RANK,
+    NO_TAXON,
+    NO_TAXON_WIDE,
     PRESETS,
     fetch_taxa,
     load_tree,
@@ -293,3 +296,13 @@ def test_map_names_the_leftover_plantae_other_plants_only_beside_the_split_group
     split = plain.assign(iconic_taxon=["Aves", "Plantae", "Algae", "Bryophytes"])
     names = encode_points(split)[1]["names"]
     assert names["Plantae"] == "Other plants" and names["Algae"] == "Green and red algae (Algae)"
+
+
+def test_taxa_table_widens_to_uint32_from_65535_taxa():
+    rows, idx, _, _ = taxa_table(_pool(list(range(1000, 1000 + NO_TAXON - 1))))
+    assert len(rows) == NO_TAXON - 1 and idx.dtype == np.uint16 and idx.max() == NO_TAXON - 2
+    pool = _pool(list(range(1000, 1000 + NO_TAXON + 5)))
+    pool.loc[pool.index[-1], "taxon_id"] = pd.NA
+    rows, idx, _, _ = taxa_table(pool)
+    assert len(rows) == NO_TAXON + 4 and idx.dtype == np.uint32
+    assert sorted(idx[:-1]) == list(range(NO_TAXON + 4)) and idx[-1] == NO_TAXON_WIDE

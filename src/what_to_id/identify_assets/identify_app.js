@@ -6,7 +6,7 @@
 // as the same cards, pool or not (CFG.map off: no pool at all, Batches only), and a viewer signed in with iNaturalist (identify_inat.js) can post an ID from a card; the sign in line points to Your IDs (identify_suggest.js), the records others replied to, and says how many replies are unseen.
 (function(){
 'use strict';
-var CFG=IDENTIFY_CONFIG,L=EmbeddingsLayout,Meta=AtlasSearchMeta,PER_SPECIES=3,LIMIT=12,STEPS=16,NO_LOOK=65535,NOTAX=65535,IO=null,T=0,TK=0,AB=null,D=IdentifyDecode;
+var CFG=IDENTIFY_CONFIG,L=EmbeddingsLayout,Meta=AtlasSearchMeta,PER_SPECIES=3,LIMIT=12,STEPS=16,NO_LOOK=65535,IO=null,T=0,TK=0,AB=null,D=IdentifyDecode;
 var MAP=new URL(CFG.mapUrl,location.href).href,nf=I18N.nf,OBS='https://www.inaturalist.ca/observations/';
 // embedded only in the split page (same origin); framed by another site, as openbiodiversity.ca does, Identify stands alone
 var SPLIT=parent!==window&&(function(){try{return parent.location.origin===location.origin;}catch(e){return false;}})();
@@ -58,13 +58,13 @@ function RUN(){return /(^|&)run=1(&|$)/.test(location.hash.slice(1));}
 // Under My taxa first the user's genera lead each level, each kind in turn, then the rest; MINE: how many cards they are, -1 without the mode.
 function build(){
   var n=P.n,W=2*NK*STEPS,c=new Uint32Array(6*W+1),key=new Uint16Array(n),rk=UF.ranked(),i,k,lv,l,v,u=0,ts=0,run=RUN(),kf0=KF,out=[],total=[],kc=new Uint32Array(16),sel=SEL,lev=LEVEL,kd=KIND,lk=LOOKS,
-    wm=WW&&WW.need()?new Int8Array(131072).fill(-1):null;  // wm: At risk / Invasive's verdict per look-alike code (65536 + the taxon without one), asked once a build
+    wm=WW&&WW.need()?new Int8Array(65536+TAXA.length+1).fill(-1):null;  // wm: At risk / Invasive's verdict per look-alike code (65536 + the taxon without one), asked once a build
   MINE=[];MORE.clear();if(R)R.prep();
   // a record is kept when every filter holds; u counts the level 3 records only the Best x% leaves out, and the filters apart from it still ask of them
   for(i=0;i<n;i++){
     if(!sel[i])continue;ts++;
     if(!(l=lev[i])||R&&!R.pass(i,l)||X&&!X.pass(i)||GP&&!GP.pass(i))continue;
-    if(wm){v=lk?lk.lo[i]|lk.hi[i]<<8:NO_LOOK;if(v===NO_LOOK)v=65536+P.tax[i];if(wm[v]<0)wm[v]=WW.pass(i)?1:0;if(!wm[v])continue;}
+    if(wm){v=lk?lk.lo[i]|lk.hi[i]<<8:NO_LOOK;if(v===NO_LOOK)v=65536+Math.min(P.tax[i],TAXA.length);if(wm[v]<0)wm[v]=WW.pass(i)?1:0;if(!wm[v])continue;}
     if(kd[i]===3&&GP&&GP.past(i)){u++;continue;}
     key[i]=l*W+(rk&&UF.mine(i)?NK*STEPS:0)+(NK-1-SUB[i])*STEPS;c[key[i]+1]++;kc[kd[i]]++;
   }
@@ -105,7 +105,7 @@ function whyOf(i){
 }
 // Under a card's photo: its label, and for a close call, a might-be-mislabelled record or a record above species what it looks like.
 function title(i,lv){
-  var t=P.tax[i]!==NOTAX&&TAXA[P.tax[i]],box=el('div','title'),nm=el('div','name'),lk=looksOf(i),l=el('div','look');
+  var t=P.tax[i]<TAXA.length&&TAXA[P.tax[i]],box=el('div','title'),nm=el('div','name'),lk=looksOf(i),l=el('div','look');
   nm.appendChild(el('i',null,t?t[0]:'Unidentified'));
   box.appendChild(nm);
   if(t&&t[1])box.appendChild(el('div','com',t[1]));
@@ -416,11 +416,11 @@ async function load(){
     Promise.all([get(new URL(CFG.first,MAP)),mp]).then(function(b){if(!MF)firstOf(JSON.parse(new TextDecoder().decode(b[0])));
       var m=more().then(function(b){if(b&&FIRST&&!BYID)firstOf(JSON.parse(new TextDecoder().decode(b)));}).catch(function(){});if(!FIRST||!FIRST.s[sel()])return m;}).catch(function(){}).then(ok);});  // optional
   META=await mp;
-  WW=IdentifyWWW({value:META.value,place:META.place_id,invasive:META.invasive,taxa:function(){return TAXA;},look:function(i){return looksOf(i)||(P.tax[i]!==NOTAX&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null);},why:whyOf,redraw:function(){if(P)redraw();}});  // the suggestion, else the record's own taxon
+  WW=IdentifyWWW({value:META.value,place:META.place_id,invasive:META.invasive,taxa:function(){return TAXA;},look:function(i){return looksOf(i)||(P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null);},why:whyOf,redraw:function(){if(P)redraw();}});  // the suggestion, else the record's own taxon
   function file(k){var f=META.files[k];return f?get(new URL(f,MAP)):Promise.reject(new Error('the map lists no '+k+' file'));}
   await drawn_;await CARD.row(2e4);
   var taxa=Promise.all([get(new URL(META.taxa,MAP)),I18N.lang==='fr'&&META.files.taxa_fr?file('taxa_fr').catch(function(){return null;}):null]).then(function(r){return I18N.taxa(JSON.parse(new TextDecoder().decode(r[0])),r[1]&&JSON.parse(new TextDecoder().decode(r[1])));});
-  var shards=Promise.all(META.shards.map(function(s){return get(new URL(s.file,MAP)).then(function(b){var d=L.decodeShard(b,s.n);MapGroups.grp(META,d.grp);return d;});}));
+  var shards=Promise.all(META.shards.map(function(s){return get(new URL(s.file,MAP)).then(function(b){var d=L.decodeShard(b,s.n,META.taxon_bytes);MapGroups.grp(META,d.grp);return d;});}));
   var lev=file('levels'),lkp=null,rkp=null,pcp=null,rg=file('range').catch(function(){return null;}),ftp=META.files.fit?file('fit').catch(function(){return null;}):null;  // optional: no range maps without it; ftp: level 3's fits-the-suggestion bits
   function lk(){return lkp||(lkp=file('looks').catch(function(){return null;}));}function rk(){return rkp||(rkp=file('rank').catch(function(){return null;}));}  // optional: level 3 by score bucket without it
   // the farthest-first order file, read with the records: the default order weighs variety on level 3 (optional: newest first and no variety without it)
@@ -468,7 +468,7 @@ async function load(){
     Promise.all([lk(),file('why').catch(function(){return null;})]).then(function(b){if(b[0]&&b[1]){WHY=D.looks(b[1],1,KIND);if(LV===3){retitle();if(GP.risk()){STAY=true;redraw();}}}});};
   if(LV===3&&!BT)setTimeout(WHYF,0);rg.then(PCF,PCF);  // the percentiles and look-alikes follow the records in the background: level 3's count reads both
   Promise.all([rg,ftd]).then(function(d){var b=d[0];if(!b)return;
-    R=IdentifyRanges(b,{P:P,sdm:META.sdm,name:function(i){return P.tax[i]!==NOTAX&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null;},look:looksOf,code:lookCode,fit:function(i){return LOOKS||!FT?null:FT[i];},ver:function(){return LOOKS||FT;},redraw:redraw});
+    R=IdentifyRanges(b,{P:P,sdm:META.sdm,name:function(i){return P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null;},look:looksOf,code:lookCode,fit:function(i){return LOOKS||!FT?null:FT[i];},ver:function(){return LOOKS||FT;},redraw:redraw});
     // #record=<id> (a shared link, the map's token): its level, its card first, its panel open
     var rec=/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1))||(WANT&&[0,WANT]);WANT=null;  // or a preview card clicked before the records landed: the preview is replaced, so it comes first as a link's would
     for(var i=0;rec&&i<P.n;i++)if(P.id[i]===+rec[1]){REC=i;break;}

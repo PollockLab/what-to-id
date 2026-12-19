@@ -66,7 +66,7 @@ return function(ctx){
   function named(li){
     if(!li.dataset.i)return null;
     var i=+li.dataset.i,l=ctx.look(i),pr=pair(i);
-    return pr?T[pr[1]]:l!=null?[l,'',0]:ctx.tax[i]!==NOTAX?T[ctx.tax[i]]:null;
+    return pr?T[pr[1]]:l!=null?[l,'',0]:ctx.tax[i]<T.length?T[ctx.tax[i]]:null;
   }
   function build(){
     box=el('aside');box.id='cpanel';box.setAttribute('role','dialog');box.setAttribute('aria-labelledby','cphead');box.tabIndex=-1;box.hidden=true;

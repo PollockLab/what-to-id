@@ -29,7 +29,7 @@ function gname(g){var m=S.META;return m.names&&m.names[m.groups[g]]||m.groups[g]
 function names(i){
   var P=S.P;
   if(!P.grp)return {common:'',latin:'',group:''};
-  var t=S.TAXA&&P.tax[i]!==65535?S.TAXA[P.tax[i]]:null;
+  var t=S.TAXA&&P.tax[i]<S.TAXA.length?S.TAXA[P.tax[i]]:null;
   return {common:t&&t[1]||'',latin:t&&t[0]||'',group:gname(P.grp[i])};
 }
 function okFetch(url,init){return fetch(url,init).then(function(r){
@@ -377,7 +377,7 @@ function select(i,fly){
   var sh=WtidCarry.share(el('button',{'class':'sh'}),function(){return ['id='+id];});
   // in Explore the map pane opens the card, so the search, filters and photo space stay as they are
   if(parent!==window)actions.querySelector('.show').addEventListener('click',function(e){e.preventDefault();parent.postMessage({type:'wtid-show',id:id},location.origin);});
-  var tx=S.TAXA&&P.tax&&P.tax[i]!==65535&&S.TAXA[P.tax[i]];
+  var tx=S.TAXA&&P.tax&&P.tax[i]<S.TAXA.length&&S.TAXA[P.tax[i]];
   if(tx&&tx.length>5)actions.appendChild(link('tree.html#sel='+tx[2],'Show in tree'));  // counts ship only with the tree page
   if(P.grp)actions.appendChild(onlyGroup(P.grp[i]));
   var title=el('h2',{},[t.common||t.latin||t.group||'Observation '+id]);
@@ -456,7 +456,7 @@ async function load(){
   // groups and names: fetched once the layout is in, so the two do not share the connection's bandwidth
   var groups=mapText.then(function(meta){
     var taxa=get(new URL(meta.taxa,MAP)).then(function(b){return JSON.parse(new TextDecoder().decode(b));});
-    var shards=meta.shards.map(function(s){return get(new URL(s.file,MAP)).then(function(b){var d=L.decodeShard(b,s.n);MapGroups.grp(meta,d.grp);return d;});});
+    var shards=meta.shards.map(function(s){return get(new URL(s.file,MAP)).then(function(b){var d=L.decodeShard(b,s.n,meta.taxon_bytes);MapGroups.grp(meta,d.grp);return d;});});
     return Promise.all([Promise.all(shards),taxa]).then(function(g){return {meta:meta,shards:g[0],taxa:g[1]};});
   });
   groups.catch(function(){});

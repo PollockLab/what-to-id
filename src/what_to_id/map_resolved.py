@@ -111,6 +111,8 @@ def _u16(d: pd.Series) -> np.ndarray:
 
 def _taxon_rows(rows: pd.DataFrame, pool: pd.DataFrame, tree: dict | None) -> np.ndarray:
     table = taxa_table(pool, tree or None)[0]
+    if len(table) >= NO_TAXON:
+        raise ValueError(f"{len(table)} taxa rows do not fit in uint16")
     at = {r[2]: i for i, r in enumerate(table)}
 
     def row(t) -> int:
