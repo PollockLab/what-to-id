@@ -80,6 +80,9 @@ def test_french_changes_the_text_and_lang_and_survives_a_reload(browser, site):
         page.locator(".lng a[href]").get_attribute("lang") == "en"
     )  # only the other one is a link
     assert page.text_content("#hmenu li:last-child a") == "Comment ça marche"
+    # the share button's copied tick and its fallback prompt, set in carry.js
+    said = page.evaluate("['Link copied','Copy this link'].map(I18N.tr)")
+    assert said == ["Lien copié", "Copiez ce lien"]
     assert not page.errors
     set_to(page, "lang", "en")  # and back
     assert (
