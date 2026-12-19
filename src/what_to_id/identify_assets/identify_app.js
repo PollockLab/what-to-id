@@ -250,10 +250,12 @@ function paint(){
   if(LV!==1||WW&&WW.need())LKF();  // only levels 2, 3, 5 (and All needing ID) show a look-alike, and At risk / Invasive keep by it; level 3's order is by rank
   if(LV===3)RKF();
 }
-// A record clicked in the Where map: its level, its card first and its panel open, as #record= does on load
-function openRec(id){var i=find(id);if(i<0||!LEVEL[i]||!CMP)return;
+// A record clicked in the Where map: its level, its card first and its panel open, as #record= does on load. A record
+// no level holds, or before the records land, is left alone so the map stays open; shut() closes it once the card is there.
+function openRec(id,shut){if(!CMP||!LEVEL)return;var i=find(id),was=REC;if(i<0||!LEVEL[i])return;
   REC=i;if(LV!==LEVEL[i])choose(LEVEL[i]);else redraw();
-  var li=document.querySelector('.card[data-id="'+id+'"]');if(li)CMP.open(li);}
+  var li=document.querySelector('.card[data-id="'+id+'"]');if(!li){REC=was;return;}
+  shut();CMP.open(li);}
 function redraw(late){if(late===true)STAY=true;build();counts();paint();}  // late: records that arrived, not a choice, keep the scroll
 function kindName(k){return (CFG.kinds.filter(function(x){return x[0]===k;})[0]||[0,''])[1];}
 // The kind control (All, then each kind) over a tab that shows several kinds; hash kind=.

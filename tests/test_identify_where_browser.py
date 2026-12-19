@@ -194,3 +194,13 @@ def test_a_record_clicked_in_the_map_opens_its_compare_panel(browser, site):
     assert page.locator(f"#grid .card[data-id=\"{rec}\"]").count() == 1
     page.wait_for_function(f"/(^|[#&])record={rec}(&|$)/.test(location.hash)")
     assert page.errors == []
+
+
+def test_a_record_with_no_card_leaves_the_map_open(browser, site):
+    base, _ = site
+    page, _ = open_where(browser, base)
+    page.frames[1].evaluate("parent.postMessage({type: 'wtid-record', id: 1}, location.origin)")
+    page.wait_for_timeout(300)
+    assert page.evaluate("document.querySelector('#pwhere').hidden") is False
+    assert page.locator("#cpanel").is_hidden() and "record=" not in page.evaluate("location.hash")
+    assert page.errors == []
