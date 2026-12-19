@@ -75,3 +75,15 @@ def test_radii_follow_the_scale():
 
 def test_blind_pages_use_the_shared_type():
     assert '"Segoe UI"' in page_blind.CSS
+
+
+def test_identify_and_explore_headings_sit_on_the_type_scale():
+    assert "--fs-title:16px" in page_nav.CSS
+    pages = [SRC / "page_nav.py", SRC / "page_identify.py", SRC / "embeddings_assets/split.html"]
+    for p in [
+        *pages,
+        *(SRC / "identify_assets").glob("*.css"),
+        SRC / "identify_assets/identify.html",
+    ]:
+        # 15 px was the heading size a pixel off the body text
+        assert not re.search(r"font-size:(15|18|22)px", p.read_text()), p

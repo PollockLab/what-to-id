@@ -117,7 +117,7 @@ def region_link(bc: bool) -> str:
         "@media (pointer:coarse){.rgnl{padding:14px 6px;min-width:44px;text-align:center}}"
         # phones: no room in the header, so it moves into the Menu and the BC first screen stays put
         "@media (max-width:480px){.rgnl{display:none}}@media (min-width:481px){.rgnm{display:none}}"
-        ".lede{margin:12px 0 8px;font-size:15px;max-width:60ch;text-wrap:pretty}</style>"
+        ".lede{margin:12px 0 8px;font-size:var(--fs-title);max-width:60ch;text-wrap:pretty}</style>"
     )
 
 

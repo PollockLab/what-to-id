@@ -71,7 +71,7 @@ function share(b,own,filters){
     document.head.appendChild(st);}
   b.type='button';b.classList.add('wshare');b.innerHTML=ICON;b.title='Copy link';b.setAttribute('aria-label','Copy a link to this record');
   b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();
-    var u=shareUrl(own(),filters),ask=function(){prompt('Copy this link',u);};
+    var u=shareUrl(own(),filters),ask=function(){prompt(typeof I18N==='undefined'?'Copy this link':I18N.tr('Copy this link'),u);};
     if(navigator.share&&matchMedia('(hover:none)').matches)navigator.share({url:u}).catch(function(){});
     else if(navigator.clipboard)navigator.clipboard.writeText(u).then(function(){b.innerHTML=TICK;b.title='Link copied';
       setTimeout(function(){b.innerHTML=ICON;b.title='Copy link';},2e3);},ask);
