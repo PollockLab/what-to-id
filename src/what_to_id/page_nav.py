@@ -447,8 +447,10 @@ def _help_menu(base: str = "", skip: frozenset[str] | set[str] = frozenset()) ->
     )
 
 
-def help_bar(base: str = "") -> str:
-    """Skip link, wordmark and the page links, for the page that is the whole app (Identify)."""
+def help_bar(base: str = "", region: str = "BC") -> str:
+    """Skip link, wordmark and the page links, for the page that is the whole app (Identify).
+
+    `region` names the pool's place in the glossary, as in `nav`."""
     return (
         f'<a class="site-skip" href="#main-content" {_SKIP}>Skip to content</a>\n'
         f'<div class="appbar"><div class="bl">'
@@ -457,5 +459,5 @@ def help_bar(base: str = "") -> str:
         '<span class="lng"><a lang="fr" href="#fr">Français</a><span aria-hidden="true"> | </span>'
         '<a lang="en" href="#en">English</a></span></div>'
         f"{ACCOUNT}{_help_menu(base)}</div>\n"
-        f"<script>{CARRY}\n{HELP_JS}</script>\n" + explain()
+        f"<script>{CARRY}\n{HELP_JS}</script>\n" + explain(region)
     )
