@@ -247,7 +247,7 @@ def render(
     for key, value in {
         "__PRELOADS__": preload,
         "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}",
-        "__SITE_NAV__": page_nav.help_bar(region="__REGION__").replace(
+        "__SITE_NAV__": page_nav.help_bar(region="BC" if bc else "Canada").replace(
             "· BC<"
             if bc
             else '<span class="site-bc">\u00a0· BC</span>',  # Canada shows on a phone too

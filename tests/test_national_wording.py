@@ -47,3 +47,28 @@ def test_the_national_at_risk_wording_names_n_ranks_not_bc_s_ranks():
     assert not re.findall(r".{0,30}\bS[123]\b.{0,20}|in BC", national.replace("in BC<", ""))
     bc = render_map({"files": {}}, freeze=None, place_id=7085) + page_nav.explain("BC")
     assert "listed in Canada or BC S1-S3" in bc and "BC S1-S2, then BC S3" in bc
+
+
+def identify_html(monkeypatch, place_id):
+    monkeypatch.setattr(page_identify, "PLACE_ID", place_id)
+    return page_identify.render("map.html")
+
+
+def test_the_national_identify_at_risk_wording_has_english_and_french(monkeypatch):
+    html = identify_html(monkeypatch, 6712)
+    tip = "A species at risk, listed in Canada or ranked N1-N3 by NatureServe Canada."
+    chip = "Species at risk, listed in Canada or ranked N1-N3 by NatureServe Canada"
+    assert f'"threatened":["{tip}"' in html
+    assert chip in html
+    # French keys on the English text, so each national string needs its own entry
+    assert f'"{tip}":"Une espèce en péril, inscrite au Canada ou classée N1 à N3 par' in html
+    assert f'"{chip}. Click to pick, again to leave out, again to clear.":"Espèces en péril' in html
+    # the BC wording stays only as the branch and French keys BC takes
+    assert "Canada S1" not in html and "or Canada S" not in html
+    assert not re.findall(r'"threatened":\["[^"]*(?:\bS[123]\b|in BC)', html)
+
+
+def test_the_bc_identify_at_risk_wording_is_unchanged(monkeypatch):
+    html = identify_html(monkeypatch, 7085)
+    assert '"threatened":["A species at risk, listed in Canada or BC S1-S3."' in html
+    assert "Une espèce à risque, inscrite au Canada ou classée S1-S3 en C.-B." in html
