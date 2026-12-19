@@ -250,6 +250,12 @@ function paint(){
   if(LV!==1||WW&&WW.need())LKF();  // only levels 2, 3, 5 (and All needing ID) show a look-alike, and At risk / Invasive keep by it; level 3's order is by rank
   if(LV===3)RKF();
 }
+// A record clicked in the Where map: its level, its card first and its panel open, as #record= does on load. A record
+// no level holds, or before the records land, is left alone so the map stays open; shut() closes it once the card is there.
+function openRec(id,shut){if(!CMP||!LEVEL)return;var i=find(id),was=REC;if(i<0||!LEVEL[i])return;
+  REC=i;if(LV!==LEVEL[i])choose(LEVEL[i]);else redraw();
+  var li=document.querySelector('.card[data-id="'+id+'"]');if(!li){REC=was;return;}
+  shut();CMP.open(li);}
 function redraw(late){if(late===true)STAY=true;build();counts();paint();}  // late: records that arrived, not a choice, keep the scroll
 function kindName(k){return (CFG.kinds.filter(function(x){return x[0]===k;})[0]||[0,''])[1];}
 // The kind control (All, then each kind) over a tab that shows several kinds; hash kind=.
@@ -450,7 +456,7 @@ async function load(){
   CMP=IdentifyCompare({inat:IN,place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain});
   MF=MapFilter(META);Object.assign(S,MF.read(new URLSearchParams()));  // the defaults, until the address is read
   OX=IdentifyOnly({META:META,mf:MF,P:function(){return P;},taxa:function(){return TAXA;},range:function(){return R;},rewrite:rewrite,changed:refresh,embedded:SPLIT,get:function(f){return get(new URL(f,MAP));}});
-  BAR=IdentifyBar({rewrite:rewrite,S:S,META:META,mf:MF,nf:nf,taxa:function(){return TAXA;},P:function(){return P;},tf:function(){return TF;},mask:atLevel,all:kept,tab:function(){var l=CFG.levels.filter(function(x){return x[0]===LV;})[0];return {name:l?l[1]:'',has:function(i){return LV===6||(LV?LEVEL[i]===LV:LEVEL[i]>0);}};},changed:put,blocked:function(){return !!(AREA||VIEW||KEEPIDS||SUBIDS||PIDS||UF.active());},
+  BAR=IdentifyBar({record:openRec,rewrite:rewrite,S:S,META:META,mf:MF,nf:nf,taxa:function(){return TAXA;},P:function(){return P;},tf:function(){return TF;},mask:atLevel,all:kept,tab:function(){var l=CFG.levels.filter(function(x){return x[0]===LV;})[0];return {name:l?l[1]:'',has:function(i){return LV===6||(LV?LEVEL[i]===LV:LEVEL[i]>0);}};},changed:put,blocked:function(){return !!(AREA||VIEW||KEEPIDS||SUBIDS||PIDS||UF.active());},
     where:where,get:function(u){return get(new URL(u,MAP));},map:MAP,key:key,user:function(){var u=IN.user();return u?u.login:IdentifyProgress.login();},signin:IN.on?function(){IN.start();}:null,leave:function(){if(BT)choose(LV);},embedded:SPLIT,
     prio:{w:function(){return GP.weights();},gap:function(){return GP.tiers();},out:function(){return R&&R.outside();}}});
   RKF=function(){if(RK||rkp)return;LKF();Promise.all([rk(),lk()]).then(function(d){var ok=rank(d[0]);RKW=false;ok&&LV===3?redraw(true):(build(),counts());});};  // the count waits until the rank is read, not just fetched
