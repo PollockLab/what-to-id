@@ -105,6 +105,22 @@ def test_pool_params():
     assert p["order"] == "desc" and p["order_by"] == "id"
 
 
+def test_pool_params_d2():
+    base = inat.pool_params("Aves", d1="2025-01-01", freeze="2026-09-11")
+    assert "d2" not in base
+    p = inat.pool_params("Aves", d1="1900-01-01", freeze="2026-09-11", d2="2024-12-31")
+    assert p["d2"] == "2024-12-31"
+    assert {k: v for k, v in p.items() if k not in ("d1", "d2")} == {
+        k: v for k, v in base.items() if k != "d1"
+    }
+
+
+@pytest.mark.parametrize("bad", ["2024-1-1", "", 20241231])
+def test_pool_params_rejects_bad_d2(bad):
+    with pytest.raises(ValueError, match="d2"):
+        inat.pool_params("Aves", d1="1900-01-01", freeze="2026-09-11", d2=bad)
+
+
 def test_pool_params_quality():
     p = inat.pool_params("Aves", d1="2025-01-01", freeze="2026-09-11", quality="research")
     assert p["quality_grade"] == "research"
@@ -432,6 +448,23 @@ def test_pull_pool_passes_created_d1(tmp_path):
         created_d1="2026-09-10",
     )
     assert all(c["created_d1"] == "2026-09-10" for c in sess.calls)
+
+
+def test_pull_pool_passes_d2_on_every_page(tmp_path):
+    sess = FakeSession([[_obs(5)], []])
+    _pool(tmp_path / "pool.parquet", sess, groups=("Aves",), d1="1900-01-01", d2="2024-12-31")
+    assert sess.calls and all(c["d2"] == "2024-12-31" for c in sess.calls)
+    plain = FakeSession([[_obs(5)], []])
+    _pool(tmp_path / "plain.parquet", plain, groups=("Aves",))
+    assert all("d2" not in c for c in plain.calls)
+
+
+def test_pull_pool_refuses_resume_across_d2(tmp_path):
+    out = tmp_path / "pool.parquet"
+    with pytest.raises(inat.requests.ConnectionError):
+        _pool(out, FlakySession([[_obs(5)]]))
+    with pytest.raises(ValueError, match="remove it first"):
+        _pool(out, FakeSession([]), d2="2024-12-31")
 
 
 def test_fetch_by_ids_chunks():
