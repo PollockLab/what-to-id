@@ -11,11 +11,13 @@ observed before ``--fresh-since``. An export row is as old as the export, and th
 only records with open coordinates and does not say whether a record has a photo; the first
 ``pool_state sync`` and ``reconcile`` on the result bring those in line.
 
-The export (an iNaturalist CSV export saved as parquet) lacks five of the pool's columns. Here
-created_at is read off the record id, which iNaturalist hands out in upload order, between the
-fresh pools' records; rank comes from the taxon tree; ident_count is agreements plus
-disagreements; user_id, photo_url, introduced and threatened stay empty until a sync replaces
-the row.
+The export (an iNaturalist CSV export saved as parquet) lacks some of the pool's columns. The v2
+export has image_url and created_at, which become photo_url and created_at; an older export
+lacks them, and then created_at is read off the record id, which iNaturalist hands out in upload
+order, between the fresh pools' records, and photo_url stays empty. Rank comes from the taxon
+tree; ident_count is agreements plus disagreements; user_id, introduced and threatened stay
+empty until a sync replaces the row (the export's user_id is never read, so the file can leave
+observer ids out).
 
 Then build the map and its tree from the result, for Canada:
 
@@ -32,6 +34,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 
 EXPORT_COLS = {
     "id": "id",
@@ -49,19 +52,26 @@ EXPORT_COLS = {
     "license": "license_code",
     "place_admin1_name": "admin1",
 }
+# Read when the export has them (the v2 export does): the pool's photo_url and created_at.
+OPTIONAL_COLS = {"image_url": "photo_url", "created_at": "created_at"}
 
 
 def export_rows(path: Path, *, place: str, since: str) -> pd.DataFrame:
     """The export's needs-ID records outside ``place`` observed before ``since``, as pool rows."""
-    df = pd.read_parquet(
-        path, columns=list(EXPORT_COLS), filters=[("quality_grade", "==", "needs_id")]
-    ).rename(columns=EXPORT_COLS)
+    have = set(pq.read_schema(path).names)
+    cols = list(EXPORT_COLS) + [c for c in OPTIONAL_COLS if c in have]
+    df = pd.read_parquet(path, columns=cols, filters=[("quality_grade", "==", "needs_id")]).rename(
+        columns={**EXPORT_COLS, **OPTIONAL_COLS}
+    )
     observed = pd.to_datetime(df["observed_on"], errors="coerce")
     df = df[(df["admin1"] != place) & (observed < pd.Timestamp(since))]
     df = df[df["lat"].notna() & df["lon"].notna()].drop_duplicates("id").copy()
     df["observed_on"] = observed[df.index].dt.strftime("%Y-%m-%d")
     df["ident_count"] = df["agree"].fillna(0) + df.pop("disagree").fillna(0)
     df["license_code"] = df["license_code"].str.lower()
+    if "created_at" in df:
+        stamp = pd.to_datetime(df["created_at"], utc=True, errors="coerce")
+        df["created_at"] = stamp.dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     return df.drop(columns="admin1")
 
 
@@ -80,7 +90,8 @@ def seed(export: pd.DataFrame, fresh: list[pd.DataFrame], tree: dict) -> pd.Data
         raise ValueError("need at least one fresh pool: its columns and upload times are the model")
     base = pd.concat(fresh, ignore_index=True).drop_duplicates("id", keep="first")
     add = export[~export["id"].isin(base["id"])].copy()
-    add["created_at"] = created_from_ids(add["id"].to_numpy(), base)
+    guess = pd.Series(created_from_ids(add["id"].to_numpy(), base), index=add.index)
+    add["created_at"] = add["created_at"].fillna(guess) if "created_at" in add else guess
     add["rank"] = add["taxon_id"].map(lambda t: (tree.get(str(int(t))) or [None] * 4)[3], "ignore")
     out = pd.concat([base, add.reindex(columns=base.columns)], ignore_index=True)
     return out.astype(base.dtypes.to_dict()).sort_values("id").reset_index(drop=True)
