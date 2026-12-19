@@ -19,6 +19,11 @@ and photo_url stays empty. Rank comes from the taxon
 tree; ident_count is agreements plus disagreements; introduced and threatened stay empty until a
 sync replaces the row, as does user_id when the file leaves it out.
 
+The export also names each record's province or territory, kept as the pool's admin1 column (the
+map's pool-admin1.bin, map_points.py). The fresh pools do not: the first one is the
+``--fresh-place`` pool, so its records take that name, and each other fresh record takes the name
+of the nearest record that has one.
+
 Then build the map and its tree from the result, for Canada:
 
     python -m what_to_id.page_map --pool pool.parquet --tree taxonomy.json --place-id 6712 \
@@ -35,6 +40,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
+from scipy.spatial import cKDTree
+
+from what_to_id.map_points import ADMIN1
 
 EXPORT_COLS = {
     "id": "id",
@@ -72,7 +80,8 @@ def export_rows(path: Path, *, place: str, since: str) -> pd.DataFrame:
     if "created_at" in df:
         stamp = pd.to_datetime(df["created_at"], utc=True, errors="coerce")
         df["created_at"] = stamp.dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-    return df.drop(columns="admin1")
+    df["admin1"] = df["admin1"].replace("Québec", "Quebec")  # ADMIN1's spelling
+    return df
 
 
 def created_from_ids(ids: np.ndarray, fresh: pd.DataFrame) -> np.ndarray:
@@ -84,17 +93,40 @@ def created_from_ids(ids: np.ndarray, fresh: pd.DataFrame) -> np.ndarray:
     return stamp.strftime("%Y-%m-%dT%H:%M:%SZ").to_numpy()
 
 
-def seed(export: pd.DataFrame, fresh: list[pd.DataFrame], tree: dict) -> pd.DataFrame:
-    """The fresh pools, then the export rows they lack, in the fresh pools' columns."""
+def nearest_admin1(pool: pd.DataFrame, fresh: pd.Series) -> pd.Series:
+    """admin1 with each ``fresh`` record's missing one read off the nearest record that names a
+    province or territory. An export record without one stays without: it lies off any province.
+
+    shortcut: nearest in degrees, so a record a few hundred metres from a border can take the far
+    side's name; upgrade when pool_state sync records the province iNaturalist gives.
+    """
+    known = pool["admin1"].isin(ADMIN1).to_numpy()
+    todo = (pool["admin1"].isna() & pool["id"].isin(fresh) & pool["lat"].notna()).to_numpy()
+    out = pool["admin1"].copy()
+    if known.any() and todo.any():
+        xy = pool[["lon", "lat"]].to_numpy(dtype=float)
+        _, at = cKDTree(xy[known]).query(xy[todo])
+        out[todo] = pool["admin1"].to_numpy()[known][at]
+    return out
+
+
+def seed(
+    export: pd.DataFrame, fresh: list[pd.DataFrame], tree: dict, place: str | None = None
+) -> pd.DataFrame:
+    """The fresh pools, then the export rows they lack, in the fresh pools' columns; with
+    ``place`` (the first fresh pool's province) and an export that has it, plus admin1."""
     if not fresh:
         raise ValueError("need at least one fresh pool: its columns and upload times are the model")
+    if place and "admin1" in export:
+        fresh = [fresh[0].assign(admin1=place), *(f.assign(admin1=None) for f in fresh[1:])]
     base = pd.concat(fresh, ignore_index=True).drop_duplicates("id", keep="first")
     add = export[~export["id"].isin(base["id"])].copy()
     guess = pd.Series(created_from_ids(add["id"].to_numpy(), base), index=add.index)
     add["created_at"] = add["created_at"].fillna(guess) if "created_at" in add else guess
     add["rank"] = add["taxon_id"].map(lambda t: (tree.get(str(int(t))) or [None] * 4)[3], "ignore")
     out = pd.concat([base, add.reindex(columns=base.columns)], ignore_index=True)
-    return out.astype(base.dtypes.to_dict()).sort_values("id").reset_index(drop=True)
+    out = out.astype(base.dtypes.to_dict()).sort_values("id").reset_index(drop=True)
+    return out.assign(admin1=nearest_admin1(out, base["id"])) if "admin1" in out else out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -109,12 +141,13 @@ def main(argv: list[str] | None = None) -> int:
     tree = json.loads(a.tree.read_text())["taxa"] if a.tree else {}
     rows = export_rows(a.export, place=a.fresh_place, since=a.fresh_since)
     fresh = [pd.read_parquet(p) for p in a.fresh]
-    pool = seed(rows, fresh, tree)
+    pool = seed(rows, fresh, tree, a.fresh_place)
     pool.to_parquet(a.out, index=False)
     kept = int(pool["id"].isin(rows["id"]).sum()) - sum(
         int(f["id"].isin(rows["id"]).sum()) for f in fresh
     )
     print(f"{len(pool):,} records: {len(pool) - kept:,} fresh, {kept:,} from the export")
+    print(pool["admin1"].value_counts(dropna=False).head(15).to_string())
     return 0
 
 

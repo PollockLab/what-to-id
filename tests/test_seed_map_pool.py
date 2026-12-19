@@ -90,3 +90,75 @@ def test_v2_export_photo_url_created_at_and_user_id_are_kept(tmp_path):
     assert out.loc[300, "created_at"] == "2019-01-02T03:04:05Z"
     assert out.loc[400, "created_at"] == "2025-01-03T00:00:00Z"  # null falls back to the id guess
     assert pd.isna(out.loc[400, "photo_url"])
+
+
+def test_provinces_reach_the_map_plane_with_the_export_counts(tmp_path):
+    import gzip
+
+    from what_to_id.map_points import _decode_shard, decode_admin1, decode_points, encode_points
+
+    names = ["Ontario", "Québec", "Ontario", "Nunavut", None, "California", "British Columbia"]
+    n = len(names)
+    path = _export_file(
+        tmp_path,
+        id=list(range(101, 101 + n)),
+        observed_on=["2020-05-01"] * n,
+        latitude=[44.0, 46.0, 45.0, 70.0, 50.0, 36.0, 49.0],
+        longitude=[-79.0, -72.0, -76.0, -90.0, -60.0, -120.0, -123.0],
+        iconic_taxon_name=["Aves"] * n,
+        taxon_id=[1.0] * n,
+        scientific_name=["a"] * n,
+        num_identification_agreements=[0] * n,
+        num_identification_disagreements=[0] * n,
+        common_name=["A"] * n,
+        coordinates_obscured=[False] * n,
+        public_positional_accuracy=[10.0] * n,
+        license=["CC-BY"] * n,
+        place_admin1_name=names,
+        quality_grade=["needs_id"] * n,
+    )
+    rows = seed_map_pool.export_rows(path, place="British Columbia", since="2025-01-01")
+    assert rows["admin1"].isna().sum() == 1  # kept, not dropped
+    assert rows["admin1"].value_counts().to_dict() == {
+        "Ontario": 2,
+        "Quebec": 1,
+        "Nunavut": 1,
+        "California": 1,
+    }
+    cols = {"observed_on": "2025-06-01", "iconic_taxon": "Aves", "taxon_name": "a"}
+    bc = FRESH.assign(lat=49.2, lon=-123.1, **cols)
+    # a record since 2025 with no province of its own, nearest the Quebec row, and BC's 200 again
+    ca = FRESH.assign(id=[200, 900], lat=[49.2, 46.1], lon=[-123.1, -72.1], **cols)
+    pool = seed_map_pool.seed(rows, [bc, ca], {}, "British Columbia")
+    assert len(pool) == 9  # no record dropped, the one without a province included
+    want = {
+        "British Columbia": 2,
+        "Ontario": 2,
+        "Quebec": 2,
+        "Nunavut": 1,
+        "Outside Canada": 1,
+        "Unknown": 1,
+    }
+    blobs, meta = encode_points(pool)
+    assert meta["admin1"] == ["British Columbia", "Nunavut", "Ontario", "Quebec", *list(want)[4:]]
+    got = decode_admin1(blobs, meta)
+    assert pd.Series(got).value_counts().to_dict() == want
+    # the plane is in shard order, which is not id order: each record still has its own province
+    ids = [
+        i
+        for s in meta["shards"]
+        for i in _decode_shard(gzip.decompress(blobs[s["file"]]), s["n"])["id"]
+    ]
+    by_id = dict(zip(ids, got, strict=True))
+    assert by_id[900] == "Quebec" and by_id[100] == "British Columbia" and by_id[104] == "Nunavut"
+    assert by_id[105] == "Unknown" and by_id[106] == "Outside Canada"
+    assert len(decode_points(blobs, meta)) == 9
+
+
+def test_a_pool_without_provinces_writes_no_plane():
+    from what_to_id.map_points import encode_points
+
+    pool = FRESH.assign(lat=49.2, lon=-123.1, observed_on="2025-06-01", iconic_taxon="Aves")
+    blobs, meta = encode_points(pool.assign(taxon_name="a"))
+    assert "admin1" not in meta and "files" not in meta
+    assert not [n for n in blobs if "admin1" in n]

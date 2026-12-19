@@ -5,10 +5,10 @@
 // works) has none of its own: it passes on the last ones seen in this tab. Inside Explore a pane posts its
 // filters to the page, which holds the address.
 var WtidCarry=window.WtidCarry||(function(){
-var KEYS=['by','from','to','months','groups','only','acc','taxa','user','umode','umin','area','park','bcpark',
+var KEYS=['by','from','to','months','groups','only','acc','taxa','user','umode','umin','area','prov','park','bcpark',
   'projects','risk','inv','lvl','kind','conf','gap','pri','base','rg','look'],
   NAME={groups:'What',taxa:'What',only:'What',acc:'What',by:'When',from:'When',to:'When',months:'When',
-    user:'Who',umode:'Who',umin:'Who',area:'Where',park:'Where',bcpark:'Where',projects:'Where',risk:'At risk',
+    user:'Who',umode:'Who',umin:'Who',area:'Where',prov:'Where',park:'Where',bcpark:'Where',projects:'Where',risk:'At risk',
     inv:'Introduced',lvl:'Identify tab',kind:'Identify tab',conf:'Best x%',gap:'Survey gaps',pri:'Order',
     base:'Order',rg:'Unconfirmed',look:'Look-alikes'},
   // Clear filters drops these; Identify's tab and its order stay

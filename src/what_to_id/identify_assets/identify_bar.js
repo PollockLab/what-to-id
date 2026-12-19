@@ -137,7 +137,9 @@ var MH=MapHist({S:S,META:META,mf:MF,nf:o.nf,over:$('over'),hist:$('hist'),htip:$
 
 // Where: the live map (identify_where.js), loaded when the panel first opens. Until then, and for a shared link's area, a
 // stand-in for the map (no controls of its own) restores the address's area; the map takes over once it is live.
-var W=null,LBL=null;
+var W=null,LBL=null,PV=$('prov'),AD=o.admin1();
+// The province or territory list, when the pool names each record's (META.admin1)
+if(AD){AD.forEach(function(n,k){PV.add(new Option(n,k));});$('prow').hidden=false;PV.onchange=function(){o.prov(+PV.value);};}
 if(!o.embedded){
   W=IdentifyWhere({box:$('wbox'),url:o.map,key:o.key,done:function(){if(SH.open)SH.close();else close(false);},
     record:function(id,shut){o.record(id,function(){shut();if(SH.open)SH.close();else close(false);});},leave:function(){if(!SH.open)close(true);},set:function(a,h,l){LBL=l;o.where(a,h);}});
@@ -173,7 +175,7 @@ function who(){
   var t=(S.umode||'').split(',').filter(function(k){return TICKS[k];}).map(function(k){return TICKS[k];});
   return '@'+S.user+(t.length?' \u00b7 '+t.join(', '):'');
 }
-function where(){var t=A&&A.term();return LBL!==null?LBL||'Anywhere':t?t.label:'Anywhere';}
+function where(){var t=A&&A.term(),a=LBL!==null?LBL:t?t.label:'',p=AD&&AD[o.prov()];return [p,a].filter(Boolean).join(' · ')||'Anywhere';}
 
 // The panels: the open one is raised under its segment, the rest of the bar greyed
 function visible(k){return SEG[k].p.offsetParent!==null;}
@@ -244,7 +246,7 @@ phone.addEventListener('change',function(){if(SH.open)SH.close();close(false);})
 SEG.forEach(function(s){s.b.disabled=false;});
 // After every selection or level change: the words, the controls, and the open panel's numbers
 function update(){
-  CUM=null;TC=undefined;if(W)W.sync();
+  CUM=null;TC=undefined;if(W)W.sync();PV.value=o.prov();
   var w=[what(),when(),where(),who()];
   SEG.forEach(function(s,k){s.l.textContent=w[k];ACC[k].h.lastChild.textContent=w[k];});
   GL.show();TM.update();OL.show();CL.show();SG.update();
