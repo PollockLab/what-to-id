@@ -44,6 +44,25 @@ def test_store_keeps_only_the_asked_rows(tmp_path):
     ].shape == (0, 4)
 
 
+@pytest.mark.parametrize("dtype", [np.float16, np.float32, np.float64])
+def test_kept_rows_equal_the_whole_load_and_unkept_rows_are_still_validated(tmp_path, dtype):
+    rng = np.random.default_rng(0)  # signed axis rows: unit norm in float16 too
+    E = (np.eye(3)[rng.integers(0, 3, 20_000)] * rng.choice([-1, 1], (20_000, 1))).astype(dtype)
+    ids = np.arange(len(E))[::-1]
+    path = tmp_path / "e.npz"
+    np.savez_compressed(path, ids=ids, E=E)
+    keep = np.array([19_999, 8191, 8192, 0, -5])
+    whole_ids, whole, _ = load_embeddings(path)
+    np.testing.assert_array_equal(whole, E.astype(np.float32))
+    kept_ids, kept, _ = load_embeddings(path, keep)
+    np.testing.assert_array_equal(kept_ids, whole_ids[np.isin(whole_ids, keep)])
+    np.testing.assert_array_equal(kept, whole[np.isin(whole_ids, keep)])
+    E[10_000] = 0
+    np.savez_compressed(path, ids=ids, E=E)
+    with pytest.raises(ValueError, match="unit norm"):
+        load_embeddings(path, keep)
+
+
 @pytest.mark.parametrize("bad_value", [None, np.nan, 2.0])
 def test_validation_bounds_workspace_and_checks_last_chunk(tmp_path, monkeypatch, bad_value):
     E = np.zeros((8193, 2), dtype=np.float32)
