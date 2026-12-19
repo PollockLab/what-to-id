@@ -2,7 +2,7 @@
 
 import re
 
-from what_to_id import page_identify, tree_page
+from what_to_id import page_identify, page_nav, tree_page
 from what_to_id.page_map import render_map
 
 from .test_tree_page import write_site
@@ -36,3 +36,14 @@ def test_the_national_identify_has_no_stray_bc(monkeypatch):
     html = page_identify.render("map.html")
     assert not stray_bc(html)
     assert "Counts every record in Canada" in html
+
+
+def test_the_national_at_risk_wording_names_n_ranks_not_bc_s_ranks():
+    html = render_map({"files": {}}, freeze=None, place_id=6712) + page_nav.explain("Canada")
+    assert "ranked N1-N3 by NatureServe Canada" in html
+    assert "N1-N2, then N3" in html
+    # the script holds BC's wording behind the place test, so only the branch BC takes is dropped
+    national = re.sub(r"META\.place_id===7085\?'[^']*'", "", COMMENT.sub("", html))
+    assert not re.findall(r".{0,30}\bS[123]\b.{0,20}|in BC", national.replace("in BC<", ""))
+    bc = render_map({"files": {}}, freeze=None, place_id=7085) + page_nav.explain("BC")
+    assert "listed in Canada or BC S1-S3" in bc and "BC S1-S2, then BC S3" in bc
