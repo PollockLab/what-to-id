@@ -98,6 +98,9 @@ def test_french_counts_translate_the_tab_names_and_leave_bare_numbers_alone(brow
     assert page.evaluate(tr, "Might be mislabelled (12)") == "Peut-être mal étiquetées (12)"
     assert page.evaluate(tr, "All needing ID 7") == "Toutes à identifier 7"
     assert page.evaluate(tr, "(12)") == "(12)" and page.evaluate(tr, "12") == "12"
+    # the count line's " of N records" with no per-species part (All needing ID), and with one
+    assert page.evaluate(tr, "of 7 records") == "sur 7 observations"
+    assert page.evaluate(tr, "· 3 per species of 1 records") == "· 3 par espèce sur 1 observation"
     assert page.evaluate(tr, "Kind of possible error") == "Genre d'erreur possible"
     assert page.evaluate(tr, PAGE_TIP).startswith("Jours-observateur dans la cellule")
 
