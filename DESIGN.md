@@ -466,10 +466,9 @@ These are places where the shipped code uses two values or two patterns for the 
 13. **Two body sizes.** `14px/1.4` everywhere except How it works, which uses `16px/1.55` with 28, 22 and 18 px headings as literals.
 14. **`--dot` is dead.** It is defined in all three theme blocks and never read.
 15. **Theme pinning is partial.** Only `identify.html` reads `?theme=`. `map_filter.js` and `identify_compare.js` honour `data-theme`. `map.js`, `map_sdm.js` and `embeddings_app.js` read the OS setting only, so their canvas colours can disagree with a pinned theme.
-16. **Contrast tests use other surfaces.** `tests/test_site_polish.py` checks taxon colours against `#2c2c2a`, `#5f5e58`, `#fbfbf9` and `#f0efe9`. The shipped tokens are `#222e20` (`--chip` dark), `#4f5f4b` (`--muted`), `#fdfdfb` (`--bg`) and `#f1f7f1` (`--chip`). The test's docstring cites `what-to-id-docs/DESIGN.md`, a file outside this repo.
-17. **A second green and a second palette.** `eating.css` defines `--first:#2e8b3a` for the food web. `page_method.py` gives its figures their own dark palette (`#0f1620`, `#e8eef5`, `#9fb2c6`, `#172230`, `#f0a000`) that does not follow the theme.
-18. **Spacing tokens exist on one page only.** `--s1` to `--s5` in `eating.css`. Every other file uses literals.
-19. **One checkbox uses another accent.** `.sortpop .pmix input` sets `accent-color:var(--ink)`. Every other checkbox, radio and range uses `--on`.
-20. **Focus ring offsets vary.** 2 px by default, then 1, 3, -2 and -3 px by component. `terms_page.py:93` marks a targeted term with `outline:2px solid var(--bar)`.
-21. **Reduced motion is handled twice.** A global rule in `page_nav.py` already zeroes every duration. `identify.html`, `identify_compare.css`, `leaderboard.css`, `eating.css` and `tree.html` repeat it per component.
-22. **The app bar brand is set by string replacement.** `help_bar` takes a `region` argument and passes it to the glossary, but writes "· BC" in the brand as a literal (`page_nav.py:480`). `page_identify.py` then replaces that literal with the region name. `nav` uses `region` for the brand directly.
+16. **A second green and a second palette.** `eating.css` defines `--first:#2e8b3a` for the food web. `page_method.py` gives its figures their own dark palette (`#0f1620`, `#e8eef5`, `#9fb2c6`, `#172230`, `#f0a000`) that does not follow the theme.
+17. **Spacing tokens exist on one page only.** `--s1` to `--s5` in `eating.css`. Every other file uses literals.
+18. **One checkbox uses another accent.** `.sortpop .pmix input` sets `accent-color:var(--ink)`. Every other checkbox, radio and range uses `--on`.
+19. **Focus ring offsets vary.** 2 px by default, then 1, 3, -2 and -3 px by component. `terms_page.py:93` marks a targeted term with `outline:2px solid var(--bar)`.
+20. **Reduced motion is handled twice.** A global rule in `page_nav.py` already zeroes every duration. `identify.html`, `identify_compare.css`, `leaderboard.css`, `eating.css` and `tree.html` repeat it per component.
+21. **The app bar brand is set by string replacement.** `help_bar` takes a `region` argument and passes it to the glossary, but writes "· BC" in the brand as a literal (`page_nav.py:480`). `page_identify.py` then replaces that literal with the region name. `nav` uses `region` for the brand directly.
