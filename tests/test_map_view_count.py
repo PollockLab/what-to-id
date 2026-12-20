@@ -116,7 +116,7 @@ const P={n:3,pos:Float32Array.of(-123,49,-120,50,-125,48)};
 @needs_node
 def test_a_new_taxon_or_group_fits_the_map_unless_the_viewer_moved_it():
     harness = """
-let K='',TK0=null,MOVED=false,fits=0;const ZB={hidden:true};
+let K='',TK0=null,MOVED=false,fits=0;const P={n:1};const ZB={hidden:true};
 const taxaKey=()=>K,shows=()=>null,fitTo=()=>fits++;
 """
     # the first key is the page's own, a months change leaves the key, a moved map gets the button
