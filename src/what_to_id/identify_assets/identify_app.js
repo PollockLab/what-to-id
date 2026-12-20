@@ -277,8 +277,9 @@ function kinds(){
 function counts(){
   [].forEach.call($('tabs').querySelectorAll('[data-lv]'),function(t){var lv=+t.dataset.lv,n=S.total[lv]||0,L=lv===3&&(GP||IdentifyGaps).label(),w=L&&(!GP||RKW&&!RK&&!PC);if(w&&GP)PCF();t.children[1].textContent=w?'…':I18N.cf.format(n);t.children[1].title=w?'':nf.format(n);t.lastChild.textContent=L&&(RK||PC||!GP)?' · '+L.toLowerCase():'';t.classList.toggle('zero',!n&&!w);});
 }
-// An empty level here points at the levels that do have records, rather than a dead end.
-function empty(){
+// An empty level here points at the levels that do have records, rather than a dead end. Before the records land an
+// empty list means not loaded yet, which the status line says, so the box stays shut.
+function empty(){if(!LEVEL){$('none').hidden=true;return;}
   var box=$('none'),others=CFG.levels.filter(function(l){return l[0]!==LV&&S.total[l[0]];});
   box.hidden=!!(view[LV]||[]).length;box.textContent='';if(box.hidden)return;
   if(!others.length&&UF&&UF.active()&&UF.flags().split(',').indexOf('observer')>=0){  // the map's advice (zoom out) does not fit here

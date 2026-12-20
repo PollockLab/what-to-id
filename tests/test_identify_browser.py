@@ -329,6 +329,35 @@ def test_a_viewport_narrows_the_ids_and_the_status_count_and_empty_restores_them
     assert page.errors == []
 
 
+def test_no_empty_message_before_the_records_land(browser, site):
+    """The first cards' list for the opening tab can be empty (the national page opens on All
+    needing ID, which the first cards do not hold): that is "loading", not "no records here"."""
+    base, _ = site
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    eb.stub_inat(page, None)
+
+    def no_first_rows(route):
+        body = route.fetch().body()
+        zipped = body[:2] == b"\x1f\x8b"
+        first = json.loads(gzip.decompress(body) if zipped else body)
+        for s in first["s"].values():
+            s["rows"] = [[] for _ in s["rows"]]
+        out = json.dumps(first).encode()
+        route.fulfill(body=gzip.compress(out, mtime=0) if zipped else out)
+
+    held = []
+    page.route("**/pool-levels-first.*", no_first_rows)
+    page.route("**/pool-levels.*.bin", lambda r: held.append(r))
+    page.goto(f"{base}/identify.html")
+    page.wait_for_function("document.getElementById('status').textContent.includes('top records')")
+    assert page.locator("#none").is_hidden()
+    held[0].continue_()
+    page.wait_for_function("window.__identify")
+    assert page.errors == []
+
+
 def test_an_empty_level_hides_its_batch_link_and_points_at_the_levels_that_have_records(
     browser, site
 ):
