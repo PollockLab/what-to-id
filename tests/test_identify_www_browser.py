@@ -293,4 +293,5 @@ def test_all_needing_id_keeps_the_toggles_on_the_national_page_only(browser, sit
         page.wait_for_function("__identify.looked()")  # look-alikes landed: verdicts are final
         got = page.evaluate("__identify.view()[6].length")
         assert (0 < got < len(pts)) if national else got == len(pts)
+        assert page.evaluate("__identify.total()[6]") == got  # the tab's count follows the list
         assert page.errors == []
