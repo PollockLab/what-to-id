@@ -59,12 +59,13 @@ function RUN(){return /(^|&)run=1(&|$)/.test(location.hash.slice(1));}
 function build(){
   var n=P.n,W=2*NK*STEPS,c=new Uint32Array(6*W+1),key=new Uint16Array(n),rk=UF.ranked(),i,k,lv,l,v,u=0,ts=0,run=RUN(),kf0=KF,out=[],total=[],kc=new Uint32Array(16),sel=SEL,lev=LEVEL,kd=KIND,lk=LOOKS,
     wm=WW&&WW.need()?new Int8Array(65536+TAXA.length+1).fill(-1):null;  // wm: At risk / Invasive's verdict per look-alike code (65536 + the taxon without one), asked once a build
+  function wok(i){var v=lk?lk.lo[i]|lk.hi[i]<<8:NO_LOOK;if(v===NO_LOOK)v=65536+Math.min(P.tax[i],TAXA.length);if(wm[v]<0)wm[v]=WW.pass(i)?1:0;return wm[v]>0;}
   MINE=[];MORE.clear();if(R)R.prep();
   // a record is kept when every filter holds; u counts the level 3 records only the Best x% leaves out, and the filters apart from it still ask of them
   for(i=0;i<n;i++){
     if(!sel[i])continue;ts++;
     if(!(l=lev[i])||R&&!R.pass(i,l)||X&&!X.pass(i)||GP&&!GP.pass(i))continue;
-    if(wm){v=lk?lk.lo[i]|lk.hi[i]<<8:NO_LOOK;if(v===NO_LOOK)v=65536+Math.min(P.tax[i],TAXA.length);if(wm[v]<0)wm[v]=WW.pass(i)?1:0;if(!wm[v])continue;}
+    if(wm&&!wok(i))continue;
     if(kd[i]===3&&GP&&GP.past(i)){u++;continue;}
     key[i]=l*W+(rk&&UF.mine(i)?NK*STEPS:0)+(NK-1-SUB[i])*STEPS;c[key[i]+1]++;kc[kd[i]]++;
   }
@@ -91,7 +92,7 @@ function build(){
   for(lv=1;lv<=5;lv++){total[lv]=c[(lv+1)*W]-c[lv*W];(function(lv){Object.defineProperty(out,lv,{configurable:true,enumerable:true,get:function(){
     var r=rows_(lv);Object.defineProperty(out,lv,{value:r,writable:true,configurable:true,enumerable:true});return r;}});})(lv);}
   // All needing ID (6): every kept record, level or not, in the base order (newest first); its list only while it shows
-  out[6]=[];total[6]=ts;if(LV===6)for(k=n-1;k>=0;k--)if(SEL[i=BYID[k]])out[6].push(i);
+  out[6]=[];total[6]=ts;if(LV===6)for(k=n-1;k>=0;k--)if(SEL[i=BYID[k]]&&(CFG.bc||!wm||wok(i)))out[6].push(i);  // At risk / Introduced reach this list on the national page only: BC's keeps its order for a given hash
   if(LV===6&&!CFG.bc)out[6]=IdentifyList.spread(out[6],P.lonlat);
   view=out;S.total=total;S.all3=total[3]+u;if(LV>0&&LV<6)out[LV];  // the shown level now
 }
