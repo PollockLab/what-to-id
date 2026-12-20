@@ -15,7 +15,7 @@ KINDS = "new Set([...document.querySelectorAll('#grid .card .look i')].map(e=>e.
 IDS = {"Bombus a": 951, "Bombus b": 952, "Apis c": 953}
 
 
-def open_row(browser, base, hash_, meta=None):
+def open_row(browser, base, hash_, meta=None, national=False):
     page = browser.new_page(viewport={"width": 600, "height": 900})
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
@@ -65,6 +65,13 @@ def open_row(browser, base, hash_, meta=None):
             route.fulfill(response=res, json=meta(res.json()))
 
         page.route("**/map-meta.json", edit)
+    if national:  # the page as the Canada build writes it
+        page.route(
+            "**/identify.html",
+            lambda r: r.fulfill(
+                body=r.fetch().text().replace('"bc": true', '"bc": false'), content_type="text/html"
+            ),
+        )
     page.goto(f"{base}/identify.html{hash_}")
     page.wait_for_selector("#grid .card" + (" .look" if "lvl=3" in hash_ else ""), state="attached")
     return page
@@ -276,3 +283,15 @@ def test_ten_improving_ids_turn_the_bar_green_with_the_oauth_link(browser, site)
     assert "ok" in page.get_attribute("#prog", "class") and "12/10" in page.text_content("#prog")
     assert page.inner_text("#today") == "12 of 10 improving IDs today"  # the line beside the cards
     assert "ok" in page.get_attribute("#today", "class")
+
+
+def test_all_needing_id_keeps_the_toggles_on_the_national_page_only(browser, site):
+    base, pts = site
+    for national in (True, False):  # BC's All needing ID list stays as it was
+        page = open_row(browser, base, "#lvl=all&inv=1", national=national)
+        page.wait_for_function("__identify.total()[6] > 0")
+        page.wait_for_function("__identify.looked()")  # look-alikes landed: verdicts are final
+        got = page.evaluate("__identify.view()[6].length")
+        assert (0 < got < len(pts)) if national else got == len(pts)
+        assert page.evaluate("__identify.total()[6]") == got  # the tab's count follows the list
+        assert page.errors == []

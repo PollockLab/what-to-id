@@ -186,7 +186,7 @@ R('# of # __REGION__ records with photos need an ID',"$1 des $2 observations ave
 R('# of #, (.+?)(?: to (.+))?',function(m,a,b,n,t){return a+' sur '+b+', '+n+(t?' vers '+t:'');}),
 R('# of # shown','$1 sur $2 affichées'),R('# of #','$1 sur $2'),
 R('Batch # of #','Lot $1 sur $2'),R('cards #–#','cartes $1 à $2'),R('Photo # of #','Photo $1 sur $2'),R('Observation photo # of #',"Photo de l'observation $1 sur $2"),R('Unknown, (.+)',function(m,n){return 'Inconnu, '+n;}),
-R('Similar (.+), reference photo','Semblable $1, photo de référence'),R('· # per species of # records(?:, the most confident #% of #)?',function(m,n,r,p,a){return '· '+n+' par espèce sur '+r+' '+pl(r,'observation','observations')+(p?', les '+p+' % les plus sûres sur '+a:'');}),R('· best #%','· meilleurs $1 %'),R('· # per species','· $1 par espèce'),
+R('Similar (.+), reference photo','Semblable $1, photo de référence'),R('(?:· # per species )?of # records(?:, the most confident #% of #)?',function(m,n,r,p,a){return (n?'· '+n+' par espèce ':'')+'sur '+r+' '+pl(r,'observation','observations')+(p?', les '+p+' % les plus sûres sur '+a:'');}),R('· best #%','· meilleurs $1 %'),R('· # per species','· $1 par espèce'),
 R('Show # cards',function(m,n){return 'Afficher '+n+' '+pl(n,'carte','cartes');}),
 R('Show more \\(# left\\)','Afficher plus ($1 restantes)'),
 R('Identify the first # on iNaturalist','Identifier les $1 premières sur iNaturalist'),

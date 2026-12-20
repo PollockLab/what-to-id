@@ -84,3 +84,10 @@ def test_deploy_builds_the_root_from_bc():
 def test_phones_find_the_region_link_in_the_menu(monkeypatch):
     html = render(monkeypatch, 7085)
     assert '<ul id="hmenu" hidden><li class="rgnm"><a href="canada/identify.html"' in html
+
+
+def test_canada_links_root_only_pages_from_every_place_it_writes_them(monkeypatch):
+    """The toggletips' More links sit in the glossary JSON, not in an href (a 404 on canada/)."""
+    html = render(monkeypatch, 6712)
+    assert '"../terms.html#' in html and '"terms.html#' not in html
+    assert '"terms.html#' in render(monkeypatch, 7085)  # BC's own root page
