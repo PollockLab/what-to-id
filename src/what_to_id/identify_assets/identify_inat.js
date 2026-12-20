@@ -28,7 +28,7 @@ function style(){if(document.getElementById('idpick-css'))return;var s=el('style
   '@media (pointer:coarse){.idpick input:not([type=radio]),.idgo{min-height:44px}.idno,.idx,.idv{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}}.iddq input{accent-color:var(--on,auto)}'+
   '.idpick [hidden]{display:none}'+
   '.idh{flex:1 1 100%;font-size:.85em;font-weight:600;color:var(--muted,GrayText)}'+  // .idbar and .iddq set display, which would beat hidden
-  '.idpick input:not([type=radio]):focus{outline:2px solid var(--accent,Highlight);outline-offset:1px}'+
+  '.idpick input:not([type=radio]):focus{outline:3px solid var(--bar);outline-offset:1px}'+
   '.idpick ul{position:absolute;z-index:30;left:0;right:0;top:100%;margin:2px 0 0;padding:0;list-style:none;max-height:min(24em,60vh);overflow:auto;border:1px solid var(--line,#bbb);border-radius:8px;background:var(--panel,Canvas);box-shadow:0 8px 24px rgba(0,0,0,.2)}'+
   '.idpick li{display:flex;align-items:center;gap:10px;padding:6px 10px;cursor:pointer;line-height:1.25}'+
   '.idpick li[aria-selected=true],.idpick li:not(.idhd):hover{background:var(--chip,rgba(127,127,127,.14))}'+
