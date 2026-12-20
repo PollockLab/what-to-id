@@ -137,6 +137,26 @@ jobs:
         with:
           path: state-ca/taxonomy.json
           key: canada-tree-${{ github.run_id }}
+      # The French common names for Identify's FR switch, in a cache of their own (the tree's cache key covers its path).
+      # About 113,000 taxa at 200 a request: SIGINT after 5 minutes keeps what was fetched, and the next runs ask
+      # only for the rest. Until it is full the taxa it lacks keep their English names.
+      - name: Restore the French names
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: state-ca/taxonomy-fr.json
+          key: canada-fr-${{ github.run_id }}
+          restore-keys: canada-fr-
+      - name: Add the national taxa's French names
+        run: |
+          timeout -s INT 300 python -m what_to_id.taxonomy --sleep 5 --tree state-ca/taxonomy.json --fr state-ca/taxonomy-fr.json \
+            --pool state-ca/bc/pool.parquet --pool state-ca/ca/pool.parquet --pool state-ca/export/export-needs-id.parquet ||
+            echo "::warning::the French names are not complete; the next run continues"
+      - name: Save the French names
+        if: always()
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: state-ca/taxonomy-fr.json
+          key: canada-fr-${{ github.run_id }}
       - name: Seed the national pool
         run: |
           python scripts/seed_map_pool.py --export state-ca/export/export-needs-id.parquet \
@@ -166,11 +186,13 @@ jobs:
           ATLAS_HF_REPO_CA: ${{ vars.ATLAS_HF_REPO_CA }}
         run: |
           set -euo pipefail
+          fr=()
+          if [ -s state-ca/taxonomy-fr.json ]; then fr=(--fr state-ca/taxonomy-fr.json); fi
           if [ -n "$ATLAS_HF_REPO_CA" ]; then
-            python -m what_to_id.pool_levels --out out/national --data-url "https://huggingface.co/datasets/${ATLAS_HF_REPO_CA}/resolve/main/"
+            python -m what_to_id.pool_levels --out out/national "${fr[@]}" --data-url "https://huggingface.co/datasets/${ATLAS_HF_REPO_CA}/resolve/main/"
           else
             python -c "import pandas as pd; pd.DataFrame({'id': pd.Series([], dtype='int64'), 'taxon_id': pd.Series([], dtype='int64'), 'level': pd.Series([], dtype='int8'), 'score': pd.Series([], dtype='float32'), 'looks_like': pd.Series([], dtype=object)}).to_parquet('state-ca/no-levels.parquet')"
-            python -m what_to_id.pool_levels --out out/national --parquet state-ca/no-levels.parquet
+            python -m what_to_id.pool_levels --out out/national "${fr[@]}" --parquet state-ca/no-levels.parquet
           fi
           study=()
           if gh release download pool-state-ca -p study.json -D state-ca --clobber; then study=(--study state-ca/study.json); fi
