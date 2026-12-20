@@ -43,7 +43,8 @@ def batch_signals(
     required = {"batch_id", "group", "id"}
     if not required <= set(batches.columns):
         raise ValueError(f"batches frame needs columns {sorted(required)}")
-    store = _EmbeddingStore(embeddings)
+    # Only the batched rows are read; a whole group is several GB at national scale.
+    store = _EmbeddingStore(embeddings, batches["id"].to_numpy())
     ref_store = _EmbeddingStore(reference) if reference is not None else None
     nov = Novelty(embeddings, reference if reference is not None else {}, chunk=chunk)
     rows = []
