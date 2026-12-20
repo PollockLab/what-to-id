@@ -151,6 +151,27 @@ def test_explore_filters_by_the_carried_province_and_clears_it_from_the_chip(bro
     assert page.errors == []
 
 
+def test_the_phones_province_chip_shows_whole_with_a_remove_control_of_tap_size(browser, national):
+    context = Hooked(browser).new_context(
+        viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True
+    )
+    page = context.new_page()
+    stub_taxa(page)
+    page.route("https://basemaps.cartocdn.com/**", lambda r: r.fulfill(body=BLANK))
+    page.goto(f"{national}/explore.html?view=map#prov=Quebec")
+    page.wait_for_selector("#sbc li")
+    got = page.evaluate(
+        """() => { const li = document.querySelector('#sbc li'), x = li.querySelector('button'),
+          c = document.getElementById('sbc').getBoundingClientRect(),
+          r = li.getBoundingClientRect(),
+          b = x.getBoundingClientRect(), mx = b.x + b.width / 2, my = b.y + b.height / 2,
+          hit = (dx, dy) => document.elementFromPoint(mx + dx, my + dy) === x;
+          return { whole: r.left >= c.left - 1 && r.right <= c.right + 1,
+                   tap: [[-21, -21], [21, -21], [-21, 21], [21, 21]].every(p => hit(...p)) }; }"""
+    )
+    assert got == {"whole": True, "tap": True}  # the chip fits whole and its x takes a 44 px touch
+
+
 def test_a_pool_without_provinces_has_no_control_and_ignores_prov(browser, provincial):
     page = ib.open_identify(browser, provincial, "#lvl=all&prov=Quebec")
     page.wait_for_function("__identify.view()[6].length === 60")
