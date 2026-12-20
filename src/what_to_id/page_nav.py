@@ -246,6 +246,16 @@ CARRY = (Path(__file__).parent / "site_assets" / "carry.js").read_text().strip()
 _EXPLAIN = Path(__file__).parent / "site_assets"
 
 
+def root_is_canada() -> bool:
+    """map.yml's ROOT_IS_CANADA: the root is the Canada site, the BC site under bc/."""
+    return os.environ.get("ROOT_IS_CANADA") == "true"
+
+
+def bc_base() -> str:
+    """Where the national pages find BC's: one folder up from canada/, else bc/."""
+    return "bc/" if root_is_canada() else "../"
+
+
 def build_info() -> tuple[str, str]:
     """(git short sha or "", build date as YYYY-MM-DD in UTC) at build time.
 

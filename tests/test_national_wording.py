@@ -11,7 +11,9 @@ from .test_tree_page import write_site
 BC_ONLY = re.compile(
     r"BC Parks|BC parks?|BC S[123]\b|S[123]\b[^.]{0,40}\bin BC|[Ii]ntroduced to BC|BC Biodiversity"
     r"|BC Albers|7085\?'BC'|\"BC\":\"C\.-B\.\""
-    r"|href=\"\.\./identify\.html\"[^>]*>BC<|<li><a[^>]*identify\.html[^>]*>BC</a></li>"
+    r"|href=\"(?:\.\./|bc/)identify\.html\"[^>]*>BC<|<li><a[^>]*identify\.html[^>]*>BC</a></li>"
+    # with ROOT_IS_CANADA the menu items that lead to a BC page say so; French has a rule for them
+    r"| \(BC\)</a>|\\\\\(BC\\\\\)"
 )
 COMMENT = re.compile(r"(?m)(?<![:\w])//[^\n]*|/\*.*?\*/", re.S)
 

@@ -218,7 +218,9 @@ R('One bar per (day|week|month|year), ([^.]+?) to ([^.]+?)\\.( Faint all-record 
   return 'Une barre par '+{day:'jour',week:'semaine',month:'mois',year:'année'}[u]+', du '+D(a)+' au '+D(b)+'.'+(f?" Les barres pâles de toutes les observations n'apparaissent qu'avec des barres par mois ou par année.":'')+(d?' Faites glisser pour choisir une période.':'');}),
 R('Week of (.+)',function(m,d){return 'Semaine du '+D(d);}),
 R('Could not load the photos: (.+)','Impossible de charger les photos : $1'),
-R('Checking # species…',function(m,n){return 'Vérification de '+n+' '+pl(n,'espèce','espèces')+'…';})
+R('Checking # species…',function(m,n){return 'Vérification de '+n+' '+pl(n,'espèce','espèces')+'…';}),
+// the Canada page's menu items that lead to a BC page; words, not G: the menu is drawn before I18N is set
+R('(.+) \\(BC\\)',function(m,n){return (words[n]||n)+' (C.-B.)';})
 ];
 return {words:words,rules:rules};
 })();

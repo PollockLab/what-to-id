@@ -95,8 +95,8 @@ INAT_REDIRECT = "https://id.openbiodiversity.ca/identify.html"
 INAT_PROJECT: dict = {"id": 319905, "title": "ID the Gap"}
 
 
-# The Canada page (canada/): one line on what it is for.
-# BC stays the root and links to it as a preview.
+# The Canada page: one line on what it is for.
+# BC stays the root and links to it as a preview, until the root is Canada's.
 LEDE = (
     '<p class="lede">Photos from across Canada that still need a name on iNaturalist. Pick a '
     "group, name what you see, and your IDs count when you sign in.</p>\n"
@@ -105,7 +105,14 @@ LANGS = '<a lang="en" href="#en">English</a></span>'
 
 
 def region_a(bc: bool, attrs: str = "") -> str:
-    href, label = ("canada/identify.html", "Canada (preview)") if bc else ("../identify.html", "BC")
+    href, label = (
+        (
+            "../identify.html" if page_nav.root_is_canada() else "canada/identify.html",
+            "Canada (preview)",
+        )
+        if bc
+        else (page_nav.bc_base() + "identify.html", "BC")
+    )
     return f'<a {attrs}href="{href}" onclick="this.hash=location.hash">{label}</a>'
 
 
@@ -119,6 +126,15 @@ def region_link(bc: bool) -> str:
         "@media (max-width:480px){.rgnl{display:none}}@media (min-width:481px){.rgnm{display:none}}"
         ".lede{margin:12px 0 8px;font-size:var(--fs-title);max-width:60ch;text-wrap:pretty}</style>"
     )
+
+
+# With the root Canada's, its Identify page was BC's: a link to it with a BC filter or level tab
+# in its hash goes on to bc/, with its query. A bare link, Batches (lvl=b) and a record link stay.
+OLD_LINKS = (
+    "<script>if(/[#&](lvl=(?!b(&|$))|(by|from|to|months|groups|only|acc|taxa|user|umode|umin|area"
+    "|park|bcpark|projects|risk|inv|conf|rg)=)/.test(location.hash))"
+    "location.replace('bc/identify.html'+location.search+location.hash);</script>\n"
+)
 
 
 def oauth() -> dict:
@@ -284,9 +300,13 @@ def render(
         html = html.replace(key, value)
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
-    if not bc:  # the Canada page lives in /canada/, these pages only at the site root
+    if not bc:  # these pages are BC's only: one folder up from canada/, or under bc/ at the root
         for page in ("terms", "explore", "confusion", "food-web", "leaderboard"):
-            html = html.replace(f'href="{page}.html', f'href="../{page}.html')
+            html = html.replace(f'href="{page}.html', f'href="{page_nav.bc_base()}{page}.html')
+        if page_nav.root_is_canada():
+            for _, label, _ in page_nav.HELP_LINKS:  # the menu says where they lead
+                html = html.replace(f">{label}</a></li>", f">{label} (BC)</a></li>")
+            html = html.replace("<title>", OLD_LINKS + "<title>", 1)
     html = html.replace(LANGS, LANGS + region_link(bc), 1)
     menu = '<ul id="hmenu" hidden>'
     html = html.replace(menu, f'{menu}<li class="rgnm">{region_a(bc)}</li>', 1)
