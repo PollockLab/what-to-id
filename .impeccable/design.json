@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T00:00:00Z",
+  "title": "Design System: What to ID",
+  "extensions": {
+    "colorMeta": {
+      "bg": { "role": "neutral", "displayName": "Page background", "canonical": "#fdfdfb", "dark": "#121a11", "cssVar": "--bg" },
+      "panel": { "role": "neutral", "displayName": "Raised surface", "canonical": "#fff", "dark": "#1a2419", "cssVar": "--panel" },
+      "ink": { "role": "neutral", "displayName": "Text", "canonical": "#1a2e1a", "dark": "#f1f7f1", "cssVar": "--ink" },
+      "muted": { "role": "neutral", "displayName": "Secondary text", "canonical": "#4f5f4b", "dark": "#b9c7b5", "cssVar": "--muted" },
+      "line": { "role": "neutral", "displayName": "Border", "canonical": "#dce5d8", "dark": "#33402f", "cssVar": "--line" },
+      "chip": { "role": "neutral", "displayName": "Small control fill", "canonical": "#f1f7f1", "dark": "#222e20", "cssVar": "--chip" },
+      "total": { "role": "neutral", "displayName": "Selection and highlighted row", "canonical": "#d1e7d1", "dark": "#2a3d27", "cssVar": "--total" },
+      "on": { "role": "primary", "displayName": "Selected fill", "canonical": "#2d5a27", "dark": "#b8d8b8", "cssVar": "--on" },
+      "onink": { "role": "primary", "displayName": "Text on selected fill", "canonical": "#fff", "dark": "#0a1409", "cssVar": "--onink" },
+      "bar": { "role": "primary", "displayName": "Links and focus ring", "canonical": "#2d5a27", "dark": "#8fc48a", "cssVar": "--bar" },
+      "warn": { "role": "secondary", "displayName": "Excluded and notice text", "canonical": "#8a4b00", "dark": "#ffc27a", "cssVar": "--warn" },
+      "warnbg": { "role": "secondary", "displayName": "Excluded and notice fill", "canonical": "#fdf0dc", "dark": "#3a2a14", "cssVar": "--warnbg" },
+      "share": { "role": "secondary", "displayName": "Out of range flag", "canonical": "#c2410c", "dark": "#fb923c", "cssVar": "--share" },
+      "good": { "role": "secondary", "displayName": "Done for today", "canonical": "#1a7f37", "dark": "#57d17a", "cssVar": "--good" },
+      "rlab": { "role": "tertiary", "displayName": "Range of the labelled species", "canonical": "#3b78c4", "dark": "#5b9bea", "cssVar": "--rlab" },
+      "rlook": { "role": "tertiary", "displayName": "Range of the look-alike", "canonical": "#d97a12", "dark": "#f0a04b", "cssVar": "--rlook" },
+      "rboth": { "role": "tertiary", "displayName": "Range of both", "canonical": "#8a5fb0", "dark": "#b48ad6", "cssVar": "--rboth" }
+    },
+    "typographyMeta": {
+      "meta": { "displayName": "Meta", "purpose": "Notes under controls, second line of a card", "cssVar": "--fs-meta" },
+      "label": { "displayName": "Label", "purpose": "Tab labels and counts, small text on the count line", "cssVar": "--fs-label" },
+      "body": { "displayName": "Body", "purpose": "Body text, first line of a card", "cssVar": "--fs-body" },
+      "title": { "displayName": "Title", "purpose": "Brand, search bar values, the count, sheet section headings", "cssVar": "--fs-title" },
+      "head": { "displayName": "Head", "purpose": "Popover headings", "cssVar": "--fs-head" },
+      "display": { "displayName": "Display", "purpose": "Sheet headings", "cssVar": "--fs-display" }
+    },
+    "shadows": [
+      { "name": "shadow", "cssVar": "--shadow", "value": "0 4px 16px rgba(20,40,17,.16)", "dark": "0 4px 16px rgba(0,0,0,.5)", "purpose": "Every floating surface: search bar, panels, popovers, sheets, compare panel, map legend, map card, tooltips" }
+    ],
+    "motion": [
+      { "name": "state", "value": ".15s", "purpose": "Colour, fill and opacity changes" },
+      { "name": "switch", "value": "left .12s", "purpose": "Switch knob" },
+      { "name": "zoom", "value": "transform .28s cubic-bezier(.16,1,.3,1)", "purpose": "Photo zoom in the compare panel" },
+      { "name": "wait", "value": "1.4s ease-in-out infinite alternate", "purpose": "Loading pulse on a photo box, between --chip and --line" },
+      { "name": "reduced", "value": ".01ms", "purpose": "All transitions and animations under prefers-reduced-motion: reduce" }
+    ],
+    "breakpoints": [
+      { "name": "nav-narrow", "value": "max-width:480px", "purpose": "Hide the outbound link and the brand's region suffix" },
+      { "name": "popover-sheet", "value": "(max-width:599px) and (hover:none)", "purpose": "Toggletips and the range popover become bottom sheets" },
+      { "name": "phone", "value": "max-width:600px", "purpose": "Two-column cards, bottom sheets, tabs two by two" },
+      { "name": "nav-compact", "value": "max-width:640px", "purpose": "Tighter header, edge fade on the nav" },
+      { "name": "bar-wrap", "value": "max-width:760px", "purpose": "Search bar wraps and opens a full-screen sheet, map rail becomes a drawer" },
+      { "name": "menu-unfold", "value": "min-width:900px", "purpose": "Menu becomes inline links, page makes room for the compare panel" },
+      { "name": "compare-wide", "value": "min-width:1100px", "purpose": "Compare panel goes two-column" },
+      { "name": "touch", "value": "pointer:coarse", "purpose": "Defines --tap: 44px and applies touch sizes" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "A 30 px pill on the selected green. 44 px in a sheet footer. Disabled is 50 % opacity.",
+      "html": "<button class=\"ds-btn\">Agree</button>",
+      "css": ".ds-btn{min-height:30px;padding:0 12px;border:0;border-radius:999px;background:var(--on);color:var(--onink);font:650 13px/1.4 Inter,system-ui,-apple-system,\"Segoe UI\",sans-serif;cursor:pointer}.ds-btn:disabled{opacity:.5;cursor:default}.ds-btn:focus-visible{outline:3px solid var(--bar);outline-offset:2px}"
+    },
+    {
+      "name": "Quick chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "A 34 px pill toggle. Hover darkens the border. Selected fills with --on.",
+      "html": "<button class=\"ds-chip\" aria-pressed=\"false\">Near me</button> <button class=\"ds-chip\" aria-pressed=\"true\">At risk</button>",
+      "css": ".ds-chip{min-height:34px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);font:14px/1.4 Inter,system-ui,-apple-system,\"Segoe UI\",sans-serif;cursor:pointer}.ds-chip:hover{border-color:var(--ink)}.ds-chip[aria-pressed=\"true\"]{background:var(--on);color:var(--onink);border-color:var(--on)}.ds-chip:focus-visible{outline:3px solid var(--bar);outline-offset:2px}"
+    },
+    {
+      "name": "Filter chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "A small 12 px pill inside a panel. Pressed is --on. Excluded is the warn pair with a dashed border.",
+      "html": "<button class=\"ds-fchip\">Birds</button> <button class=\"ds-fchip\" aria-pressed=\"true\">Fungi</button> <button class=\"ds-fchip ds-not\">Plants</button>",
+      "css": ".ds-fchip{min-height:28px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);font:12px/1.4 Inter,system-ui,-apple-system,\"Segoe UI\",sans-serif;cursor:pointer}.ds-fchip:hover{border-color:var(--muted)}.ds-fchip[aria-pressed=\"true\"]{background:var(--on);color:var(--onink);border-color:var(--on)}.ds-fchip.ds-not{background:var(--warnbg);color:var(--warn);border:1px dashed var(--warn)}.ds-fchip:focus-visible{outline:3px solid var(--bar);outline-offset:2px}"
+    },
+    {
+      "name": "Tabs",
+      "kind": "tabs",
+      "refersTo": "segment",
+      "description": "A 20 px-corner strip of pill tabs, each with a name and a count. A tab with zero is muted.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button class=\"ds-tab\" role=\"tab\" aria-selected=\"true\">Species <b>128</b></button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\">Genus <b>41</b></button><button class=\"ds-tab ds-zero\" role=\"tab\" aria-selected=\"false\">Family <b>0</b></button></div>",
+      "css": ".ds-tabs{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:20px;background:var(--panel)}.ds-tab{padding:6px 12px;border:0;border-radius:999px;background:none;color:var(--ink);font:var(--fs-label)/1.4 Inter,system-ui,-apple-system,\"Segoe UI\",sans-serif;cursor:pointer}.ds-tab b{font-weight:650}.ds-tab:hover{background:var(--chip)}.ds-tab[aria-selected=\"true\"]{background:var(--on);color:var(--onink)}.ds-tab.ds-zero{color:var(--muted)}.ds-tab:focus-visible{outline:3px solid var(--bar);outline-offset:2px}"
+    },
+    {
+      "name": "Navigation link",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "44 px links on the panel row. The current page is ink at weight 650 with a 3 px bottom border in --on.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" aria-current=\"page\">Identify</a><a href=\"#\">Confused pairs</a><a href=\"#\">Leaderboard</a></nav>",
+      "css": ".ds-nav{display:flex;background:var(--panel);border-bottom:1px solid var(--line);padding:0 16px;font:14px/1.4 Inter,system-ui,-apple-system,\"Segoe UI\",sans-serif}.ds-nav a{display:flex;align-items:center;min-height:44px;padding:0 12px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent}.ds-nav a:hover{color:var(--ink);background:var(--chip)}.ds-nav a[aria-current=\"page\"]{color:var(--ink);font-weight:650;border-bottom-color:var(--on)}.ds-nav a:focus-visible{outline:3px solid var(--bar);outline-offset:-2px}"
+    },
+    {
+      "name": "Record card",
+      "kind": "card",
+      "refersTo": "card-photo",
+      "description": "The photo is the card: a square box with 12 px corners, a tag pill over it, and two lines of text under it.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-car\"><span class=\"ds-tag\">Needs ID</span></div><div class=\"ds-hl\">Western trillium</div><div class=\"ds-from\">Victoria, 3 May</div></div>",
+      "css": ".ds-card{width:190px;font:14px/1.4 Inter,system-ui,-apple-system,\"Segoe UI\",sans-serif;color:var(--ink)}.ds-car{position:relative;aspect-ratio:1;border-radius:12px;background:var(--chip);overflow:hidden}.ds-tag{position:absolute;left:8px;top:8px;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.94);color:#1b1b1b;font-size:11px;font-weight:650}.ds-hl{margin-top:6px;font-size:var(--fs-body);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds-from{font-size:var(--fs-meta);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+    },
+    {
+      "name": "Popover",
+      "kind": "popover",
+      "refersTo": "popover",
+      "description": "Panel surface, 1 px line, 12 px corners, the one shadow, 12 px padding. Becomes a bottom sheet on a phone.",
+      "html": "<div class=\"ds-pop\"><h2>Sort</h2><p>Records with the fewest identifications come first.</p></div>",
+      "css": ".ds-pop{max-width:280px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);font:14px/1.4 Inter,system-ui,-apple-system,\"Segoe UI\",sans-serif}.ds-pop h2{margin:0 0 6px;font-size:var(--fs-head)}.ds-pop p{margin:0;color:var(--muted)}"
+    },
+    {
+      "name": "Sheet",
+      "kind": "dialog",
+      "refersTo": "sheet",
+      "description": "20 px corners, a 22 px heading with a round close button, a body, and a footer with a link and the primary button.",
+      "html": "<div class=\"ds-sheet\"><div class=\"ds-shead\"><h2>Settings</h2><button class=\"ds-shx\" aria-label=\"Close\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg></button></div><div class=\"ds-sbody\"><h3>Names</h3><p>Show Latin names, common names or both.</p></div><div class=\"ds-sfoot\"><a href=\"#\">Reset</a><button class=\"ds-sbtn\">Done</button></div></div>",
+      "css": ".ds-sheet{width:min(600px,100%);border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);font:14px/1.4 Inter,system-ui,-apple-system,\"Segoe UI\",sans-serif}.ds-shead{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 8px}.ds-shead h2{margin:0;font-size:var(--fs-display)}.ds-shx{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:50%;background:var(--panel);color:var(--ink);cursor:pointer}.ds-shx:hover{border-color:var(--ink)}.ds-sbody{padding:4px 20px 16px}.ds-sbody h3{margin:0 0 4px;font-size:var(--fs-title)}.ds-sbody p{margin:0;color:var(--muted)}.ds-sfoot{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-top:1px solid var(--line)}.ds-sfoot a{color:var(--bar)}.ds-sbtn{min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--on);color:var(--onink);font:650 14px/1.4 inherit;cursor:pointer}.ds-shx:focus-visible,.ds-sbtn:focus-visible,.ds-sfoot a:focus-visible{outline:3px solid var(--bar);outline-offset:2px}"
+    },
+    {
+      "name": "Switch",
+      "kind": "toggle",
+      "refersTo": null,
+      "description": "A 40 by 24 px track with an 18 px knob. Off is --line, on is --on.",
+      "html": "<button class=\"ds-swt\" role=\"switch\" aria-checked=\"true\" aria-label=\"Show common names\"></button>",
+      "css": ".ds-swt{position:relative;width:40px;height:24px;border:0;border-radius:12px;background:var(--line);cursor:pointer}.ds-swt::after{content:\"\";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--panel);transition:left .12s}.ds-swt[aria-checked=\"true\"]{background:var(--on)}.ds-swt[aria-checked=\"true\"]::after{left:19px}.ds-swt:focus-visible{outline:3px solid var(--bar);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": null,
+    "overview": "The site is a set of self-contained HTML pages built by Python (page_*.py). Each page inlines its own CSS and JS. The shared layer is small: page_nav.py holds the colour tokens, the type scale, the touch token, the focus ring, the header and the menu. The look is a dense tool. Body text is 14 px. Most labels are 12 or 13 px. Surfaces are near-white or near-black with a green tint. One green carries selection, links and focus. Photos are the main content and get the most room. Floating surfaces share one shadow and one border colour.",
+    "keyCharacteristics": [
+      "One green accent on green-tinted neutrals, in a light and a dark theme.",
+      "One typeface stack led by Inter, six sizes as custom properties.",
+      "Pills for controls (999 px radius), 12 px corners for cards and popovers, 20 px for sheets.",
+      "Compact sizes for a mouse, 44 px targets for a finger, switched by pointer type and not by width.",
+      "Phone layouts turn side panels and popovers into bottom sheets.",
+      "Identify and Explore run in English and French."
+    ],
+    "rules": [
+      { "name": "The one green rule", "text": "Selection is --on, links and focus are --bar. tests/test_site_polish.py fails the build if #22c55e or #2e7d32 appears in any .css, .html or .py under src/what_to_id/." },
+      { "name": "The scale rule", "text": "A heading on Identify, the header or Explore uses a --fs-* token. tests/test_site_polish.py fails if font-size:15px, 18px or 22px is written as a literal in those files." },
+      { "name": "The language rule", "text": "Every visible string goes through the French dictionary." }
+    ],
+    "dos": [
+      "Do take colours from the tokens in page_nav.py. Give any new token a value in all three theme blocks.",
+      "Do use --on with --onink for a selected control and --warnbg with dashed --warn for an excluded one.",
+      "Do size text with --fs-*.",
+      "Do make every control at least --tap each way under pointer:coarse, either by growing it or by widening its hit area with ::after.",
+      "Do turn a popover or side panel into a bottom sheet with 20px 20px 0 0 corners on a phone.",
+      "Do hold the height of a row that fills in late.",
+      "Do cut long names with an ellipsis or let them wrap. French lines are longer than English ones."
+    ],
+    "donts": [
+      "Don't ship a control under 44 px on a touch device.",
+      "Don't let the page scroll sideways at 390 px wide, and don't let a chip leave the count line.",
+      "Don't grow controls for a mouse.",
+      "Don't use a radius outside 0, 3px, 6px, 12px, 20px, 999px, 50%.",
+      "Don't write a focus rule with outline:2px. The ring is 3 px.",
+      "Don't add #22c55e or #2e7d32.",
+      "Don't write font-size:15px, 18px or 22px as a literal in Identify, the header or Explore.",
+      "Don't drop \"Segoe UI\" from the blind page's font stack.",
+      "Don't pick a taxon colour under 3:1 against the dark chip surface, or one whose half-mix with muted is under 3:1 on light surfaces.",
+      "Don't show the words \"similarity\", \"novelty\", \"surprise\", \"recency\", \"gap first\" or \"gap_first\" to a reader.",
+      "Don't say \"BC\" on the Canada pages outside the labels that are BC's own.",
+      "Don't let the header take more than one short row on a phone.",
+      "Don't let the language or names setting change which cards show or their order."
+    ]
+  }
+}
