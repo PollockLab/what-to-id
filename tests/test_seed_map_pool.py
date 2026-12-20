@@ -153,6 +153,9 @@ def test_provinces_reach_the_map_plane_with_the_export_counts(tmp_path):
     assert by_id[900] == "Quebec" and by_id[100] == "British Columbia" and by_id[104] == "Nunavut"
     assert by_id[105] == "Unknown" and by_id[106] == "Outside Canada"
     assert len(decode_points(blobs, meta)) == 9
+    # the map opens on the provinces' records: California and the unlabelled one stretch only bbox
+    assert meta["view"] == [-123.1, 44.0, -72.0, 70.0]
+    assert meta["bbox"] == [-123.1, 36.0, -60.0, 70.0]
 
 
 def test_a_pool_without_provinces_writes_no_plane():
@@ -160,5 +163,5 @@ def test_a_pool_without_provinces_writes_no_plane():
 
     pool = FRESH.assign(lat=49.2, lon=-123.1, observed_on="2025-06-01", iconic_taxon="Aves")
     blobs, meta = encode_points(pool.assign(taxon_name="a"))
-    assert "admin1" not in meta and "files" not in meta
+    assert "admin1" not in meta and "files" not in meta and "view" not in meta
     assert not [n for n in blobs if "admin1" in n]
