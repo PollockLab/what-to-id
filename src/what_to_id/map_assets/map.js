@@ -15,7 +15,7 @@ var M0=MF.M0;
 
 // What the viewer picked. Written to the URL hash so a view can be shared or bookmarked.
 // Groups and show only hold chip states (see map_chips.js): {Insecta:'inc', Aves:'not'}.
-var S=Object.assign({split:[],rec:null,at:null,fly:false},MF.read(new URLSearchParams(location.hash.slice(1))));
+var S=Object.assign({split:[],rec:null,at:null,fly:false,prov:new URLSearchParams(location.hash.slice(1)).get('prov')||''},MF.read(new URLSearchParams(location.hash.slice(1))));
 (function readHash(){
   var h=new URLSearchParams(location.hash.slice(1));
   S.rec=+h.get('record')||null;
@@ -28,15 +28,16 @@ var hashTimer=0,UF=userFilter({S:S,meta:META,again:true,get:get,taxa:function(){
 var SYNC=MapFilter.sync({key:function(){return MF.write(S).join('&');},apply:function(str){
   var r=MF.read(new URLSearchParams(str));
   ['up','lo','hi','months','groups','only','acc','user','umode','umin'].forEach(function(k){S[k]=r[k];});
+  var pv=new URLSearchParams(str);if(pv.has('prov'))S.prov=pv.get('prov');  // Identify's Where sends it, empty for none; Explore's panes send none
   S.picks.length=0;r.picks.forEach(function(p){S.picks.push(p);});S.split=[];
   // before the taxa and records are in, refilter runs once they are
   if(TAXA){search();FB.showClades();}
   FB.showGroups();FB.showMonths();FB.showOnly();if(P.n)refilter();render();}});
-function taxaKey(){return MF.write(S).filter(function(t){return /^(taxa|groups)=/.test(t);}).join('&');}
+function taxaKey(){return MF.write(S).filter(function(t){return /^(taxa|groups)=/.test(t);}).concat(pvi()>=0?[S.prov]:[]).join('&');}
 // The selection: the hash without the open record and the view.
 function sel(){
   var h=MF.write(S);
-  if(AREA.hash())h.push(AREA.hash());if(PJ.hash())h.push(PJ.hash());
+  if(AREA.hash())h.push(AREA.hash());if(PJ.hash())h.push(PJ.hash());if(S.prov)h.push('prov='+encodeURIComponent(S.prov));
   return h;}
 var MAPKEYS=MapFilter.KEYS.concat(MapFilter.WHERE);WtidCarry.own(MAPKEYS);
 function writeHash(){SYNC.send();clearTimeout(hashTimer);hashTimer=setTimeout(function(){
@@ -51,7 +52,7 @@ var P={n:0,id:new Uint32Array(0),pos:new Float32Array(0),obs:new Uint16Array(0),
   up:new Uint16Array(0),tax:META.taxon_bytes===4?new Uint32Array(0):new Uint16Array(0),grp:new Uint8Array(0),ids:new Uint8Array(0),
   fl:new Uint8Array(0),start:[0]};
 var ORDER=false,VR=null,TAXA=null,TF=TX.filter(null,[]),GONE={},GONE_NEW=false,KEEP=new Uint8Array(0),BK=KEEP,VM=KEEP,SEL=-1,NBR=[],
-  CUM=new Float64Array(META.days+1),TOT=null,TC=null,NODAY=0,PER=null,ALT=0,TK0=null,MOVED=!!S.at;
+  CUM=new Float64Array(META.days+1),TOT=null,TC=null,NODAY=0,PER=null,ALT=0,TK0=S.prov?'':null,MOVED=!!S.at;  // a carried province is framed once its file is in
 function get(url){return fetchOnce(url).then(MapShard.unzip,function(e){throw new Error('HTTP '+e.message);});}
 function addShard(buf,n){P=MapShard.append(P,buf,n,META.bbox,META.gmap,META.taxon_bytes);}
 function rowOf(id){return MapShard.rowOf(P,id);}
@@ -64,6 +65,7 @@ function rowOf(id){return MapShard.rowOf(P,id);}
 // the area or deletions change, or the groups change while a taxon is included (the groups and
 // included taxa are one set, so the kept bit then carries the groups too).
 var SUB=null,SUBL='',SUBV=0;  // the split view's photo search: a Set of ids, its label, a version for PD_KEY
+var ADM=null;function pvi(){return ADM&&META.admin1?META.admin1.indexOf(S.prov):-1;}  // ADM: pool-admin1.bin (national only), an index into META.admin1 per record; pvi: the province's, -1 for none
 var ST_KEEP=MF.ST_KEEP,ST_INEXACT=MF.ST_INEXACT,PD=null,PD_KEY=null,PD_GONE=-1,PD_CAT=0,PD_UK=0,
   OUT=new Uint8Array(0),RC=null,PJW=null,FK=null,FKV=0,FKM=null,PJP='',KV=0,CNP='',CNT=0,LERR='';  // LERR: a failed records load, which render() leaves in the count
 // The photo space's lasso: the ids it keeps, or null; the mask is built once per list and shard count.
@@ -73,7 +75,7 @@ function fmask(n){
 function inc(){return !!TF.inc;}
 function pointData(){
   PJ.sync(P);UF.sync(P);
-  var n=P.n,gone=Object.keys(GONE).length,i,key=[TF,inc()?CH.picked(S.groups,META.groups,'inc').join():'',AREA.ver(),PJ.key(),UF.key(),SUBV,FKV,S.acc,S.only.oneid&&TAXA?S.only.oneid:'',S.only.range&&MC.outside()?S.only.range:''];
+  var n=P.n,gone=Object.keys(GONE).length,i,key=[TF,inc()?CH.picked(S.groups,META.groups,'inc').join():'',AREA.ver(),PJ.key(),UF.key(),SUBV,FKV,S.acc,S.only.oneid&&TAXA?S.only.oneid:'',S.only.range&&MC.outside()?S.only.range:'',pvi()];
   if(PD&&PD.length===n&&PD_KEY&&PD_KEY.every(function(k,j){return k===key[j];})&&PD_GONE===gone)return;
   var same=PD&&PD.length===n,days=same?PD.days:new Float32Array(2*n),
     cat=same?PD.attributes.getFilterCategory.value.slice():new Uint8Array(4*n);
@@ -83,12 +85,12 @@ function pointData(){
   // OUT keeps the records out for any reason but the area, for the Identify box count; PJW marks
   // the records Identify opens when it cannot say the projects exactly (see map_projects.js)
   var kb=MF.keep(TF,MF.groupSet(S,TF),P.tax,P.grp,n,new Uint8Array(n)),id=P.id,am=AREA.mask(n),wide=PJ.wide(),
-    fm=FK&&fmask(n),oo=S.only.oneid&&TAXA?MF.oneIds(P.ids,P.tax,TAXA,n):null,nv=S.only.oneid==='not'?1:0,ro=S.only.range?MC.outside():null,rv=S.only.range==='not'?1:0;
+    fm=FK&&fmask(n),oo=S.only.oneid&&TAXA?MF.oneIds(P.ids,P.tax,TAXA,n):null,nv=S.only.oneid==='not'?1:0,ro=S.only.range?MC.outside():null,rv=S.only.range==='not'?1:0,pv=pvi();
   if(OUT.length!==n)OUT=new Uint8Array(n);PJW=wide?new Uint8Array(n):null;
   for(i=0;i<n;i++){var keep=kb[i]===1;
     if(gone>0&&GONE[id[i]]===1)keep=false;
     if(SUB&&!SUB.has(id[i]))keep=false;
-    if(wide&&keep&&(am===null||am[i]))PJW[i]=wide(i)?1:0;if(keep&&(PJ.drop(i)||UF.drop(i)||(fm&&!fm[i])||(oo&&oo[i]===nv)||(ro&&ro[i]===rv)))keep=false;
+    if(wide&&keep&&(am===null||am[i]))PJW[i]=wide(i)?1:0;if(keep&&(PJ.drop(i)||UF.drop(i)||(fm&&!fm[i])||(oo&&oo[i]===nv)||(ro&&ro[i]===rv)||(pv>=0&&ADM[i]!==pv)))keep=false;
     OUT[i]=keep?0:1;cat[4*i+3]=cat[4*i+3]&~(ST_KEEP|ST_INEXACT)|(keep&&(am===null||am[i])?ST_KEEP:0)|MF.accOut(S.acc,P.fl[i]);}
   // a new pick, area or deletion swaps only the categories, so deck.gl uploads only those
   if(same){PD.attributes.getFilterCategory={value:cat,size:4};PD_CAT++;}
@@ -127,7 +129,7 @@ function recount(){CT=0;
     (day[i]===NO?full():day[i]>=S.lo&&day[i]<=S.hi))ALT++;
   VC=null;CUM=new Float64Array(META.days+1);
   for(var d=0;d<META.days;d++)CUM[d+1]=CUM[d]+PER[d];
-  TC=MapHist.tc(TOT,S,MF,g,AREA.on()||PJ.active()||UF.active()||FK);
+  TC=MapHist.tc(TOT,S,MF,g,AREA.on()||PJ.active()||UF.active()||FK||pvi()>=0);
   if(SEL>=0&&!KEEP[SEL])closeCard();
   // the photo space beside the map keeps the records the projects keep; it has no project file of its own
   if(parent!==window&&PJP!==PJ.key()+':'+n){PJP=PJ.key()+':'+n;parent.postMessage({type:'wtid-projects',ids:PJ.ids(P)},location.origin);}
@@ -146,7 +148,7 @@ function fitTo(keep){
   // to the old one sits off centre
   if(w<=e){map.resize();map.fitBounds([[w,s],[e,n]],{padding:40,maxZoom:14});}}
 // a new taxon or group, from any box, brings its records into view, unless the viewer has moved the map: a button offers it then
-function fitNew(){var tk=taxaKey();if(TK0!==null&&tk!==TK0){ZB.hidden=!tk||!MOVED;if(tk&&!MOVED)fitTo(shows());}TK0=tk;}
+function fitNew(){if(!P.n)return;var tk=taxaKey();if(TK0!==null&&tk!==TK0){ZB.hidden=!tk||!MOVED;if(tk&&!MOVED)fitTo(shows());}TK0=tk;}
 // kept records dated in S.lo..S.hi like CUM and inside the viewport, null for the world or with ALL (the switch on
 // All records); g counts them per group and VM marks them with the group filter left out, for the groups list
 var VC=null,ALL=false;
@@ -273,8 +275,9 @@ var FB=FilterBar({S:S,META:META,mf:MF,nf:nf,pj:PJ,sel:sel,P:function(){return P;
   pass:function(){return VM;},inside:function(r){return !!TF.inc&&TF.inc[r]===1;},
   refilter:refilter,render:render,drag:layers,reset:function(){
     if(parent!==window)parent.postMessage({type:'wtid-reset'},location.origin);},  // the photo space beside it zooms out
-  extra:function(){return SUB?[{label:'Photo search: "'+SUBL+'" ('+SUB.size+')',
-    remove:function(){parent.postMessage({type:'wtid-subset',ids:null},location.origin);}}]:[];}});
+  extra:function(){return (SUB?[{label:'Photo search: "'+SUBL+'" ('+SUB.size+')',
+    remove:function(){parent.postMessage({type:'wtid-subset',ids:null},location.origin);}}]:[]).concat(pvi()>=0?[{label:S.prov,
+    remove:function(){S.prov='';refilter();}}]:[]);}});
 function search(){TF=TX.filter(TAXA,S.picks);SDM.sync();}
 function gname(g){return META.names[g]||g;}
 $('toggle').onclick=function(){var o=$('side').classList.toggle('open');
@@ -492,5 +495,6 @@ META.shards.forEach(function(s,k){
 });
 chain.catch(function(e){LERR='Could not load the records ('+e.message+')';$('count').textContent=LERR;});
 // the all-record counts are optional and the bulk of the page, so they load beside the shards
+if(META.files.admin1)get(META.files.admin1).then(function(b){ADM=b.byteLength===META.n?new Uint8Array(b):null;if(S.prov)refilter();}).catch(function(){});
 if(META.files.totals)get(META.files.totals).then(function(b){TOT=MapGroups.totals(META,JSON.parse(new TextDecoder().decode(b)));if(P.n)refilter();}).catch(function(){});
 })();
