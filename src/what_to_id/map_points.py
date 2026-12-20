@@ -165,8 +165,14 @@ def encode_points(pool: pd.DataFrame, tree: dict | None = None) -> tuple[dict[st
         out[meta["files"]["admin1"]] = blob
         inside = df["admin1"].isin(ADMIN1).to_numpy()
         if inside.any() and not inside.all():  # the map opens on the place, not on its strays
-            x, y = lon[inside], lat[inside]
-            meta["view"] = [float(x.min()), float(y.min()), float(x.max()), float(y.max())]
+            # all but the outermost record in a thousand per side: one far-north or mislabelled
+            # record would otherwise zoom the map out, and Mercator stretches the north most
+            lo, hi = {"method": "lower"}, {"method": "higher"}
+            meta["view"] = [
+                float(np.quantile(v[inside], q, **m))
+                for q, m in ((0.001, lo), (0.999, hi))
+                for v in (lon, lat)
+            ]
     return out, meta
 
 

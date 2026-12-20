@@ -158,6 +158,23 @@ def test_provinces_reach_the_map_plane_with_the_export_counts(tmp_path):
     assert meta["bbox"] == [-123.1, 36.0, -60.0, 70.0]
 
 
+def test_the_opening_view_ignores_one_far_record_in_a_thousand():
+    from what_to_id.map_points import encode_points
+
+    n = 2002
+    pool = pd.concat([FRESH.iloc[:1]] * n, ignore_index=True).assign(
+        id=range(1, n + 1),
+        lat=[83.0, 10.0] + [45.0] * (n - 2),
+        lon=-80.0,
+        admin1=["Ontario", "Outside Canada"] + ["Ontario"] * (n - 2),
+        observed_on="2025-06-01",
+        iconic_taxon="Aves",
+        taxon_name="a",
+    )
+    _, meta = encode_points(pool)
+    assert meta["view"] == [-80.0, 45.0, -80.0, 45.0] and meta["bbox"][3] == 83.0
+
+
 def test_a_pool_without_provinces_writes_no_plane():
     from what_to_id.map_points import encode_points
 
