@@ -1,5 +1,5 @@
-"""Source-level checks for the design rules in what-to-id-docs/DESIGN.md: one green, one focus ring,
-the radius scale, and taxon colours that hold 3:1 against the dark surfaces."""
+"""Source-level checks for the design rules in DESIGN.md: one green, one focus ring, the radius
+scale, and taxon colours that hold 3:1 against the surfaces the site ships."""
 
 import json
 import re
@@ -25,6 +25,21 @@ def ratio(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
+def tokens(theme):
+    """The site's colour tokens (page_nav's :root for light, its dark block for dark) as RGB."""
+    css = Path(page_nav.__file__).read_text()
+    block = (
+        css[css.index(":root{--bg:") :]
+        if theme == "light"
+        else css[css.index(':root[data-theme="dark"]{') :]
+    )
+    block = block[: block.index("}")]
+    return {
+        k: tuple(int(h[i : i + 2], 16) for i in (0, 2, 4))
+        for k, h in re.findall(r"--(\w+):#([0-9a-f]{6})\b", block)
+    }
+
+
 def colours():
     js = (SRC / "map_assets" / "map_filter.js").read_text()
 
@@ -40,17 +55,20 @@ def colours():
 
 
 def test_taxon_colours_hold_three_to_one_on_dark_surfaces():
-    chip = (0x2C, 0x2C, 0x2A)
+    dark = tokens("dark")
+    surfaces = [dark[k] for k in ("bg", "panel", "chip")]
     dark_by, by, dark_pal = colours()
     for name in by:
-        assert ratio(dark_by[name], chip) >= 3, name
+        assert min(ratio(dark_by[name], s) for s in surfaces) >= 3, name
     for i, c in dark_pal.items():
-        assert ratio(c, chip) >= 3, i
+        assert min(ratio(c, s) for s in surfaces) >= 3, i
 
 
 def test_muted_taxon_mix_holds_three_to_one_in_light():
     _, by, _ = colours()
-    muted, surfaces = (0x5F, 0x5E, 0x58), [(0xFB, 0xFB, 0xF9), (255, 255, 255), (0xF0, 0xEF, 0xE9)]
+    page = tokens("light")
+    muted = page["muted"]
+    surfaces = [page["bg"], page["chip"], (255, 255, 255)]  # --panel is #fff
     light = list(by.values())
     js = (SRC / "map_assets" / "map_filter.js").read_text()
     light += json.loads(re.search(r"MapFilter\.PAL=(\[\[.*?\]\]);", js).group(1))
