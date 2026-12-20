@@ -163,6 +163,10 @@ def encode_points(pool: pd.DataFrame, tree: dict | None = None) -> tuple[dict[st
         meta["admin1"], blob = admin1[0], _gz(admin1[1].tobytes())
         meta["files"] = {"admin1": hashed(ADMIN1_NAME, blob)}
         out[meta["files"]["admin1"]] = blob
+        inside = df["admin1"].isin(ADMIN1).to_numpy()
+        if inside.any() and not inside.all():  # the map opens on the place, not on its strays
+            x, y = lon[inside], lat[inside]
+            meta["view"] = [float(x.min()), float(y.min()), float(x.max()), float(y.max())]
     return out, meta
 
 
