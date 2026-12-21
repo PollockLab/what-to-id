@@ -15,7 +15,7 @@ function one(id){return OBS+id+'#comment-id-tabs';}
 var CARD=IdentifyCard({ref:function(n){return CMP?CMP.ref(n):Promise.resolve(null);}}),TAB=[],SUBK=[],NK=1,KIND=null,SUB=null,KF=0,KC=[],UF=null,UON=false,MINE=[],CMP=null,BT=false,ST=null,SK='',IN=IdentifyInat(CFG.oauth);
 // CFG.merge: the kinds (levels) a tab shows, in order; SUBK a kind's place in its tab
 Object.keys(CFG.merge).forEach(function(t){CFG.merge[t].forEach(function(k,j){TAB[k]=+t;SUBK[k]=j;});NK=Math.max(NK,CFG.merge[t].length);});
-var SP=null,META=null,SYNC=null,MORE=new Map(),TAXA=null,P=null,BYID=null,LEVEL=null,Q=null,LOOKS=null,LKS=false,WHY=null,WHYF=null,RK=null,PC=null,FT=null,N3=0,GP=null,R=null,MF=null,TF=null,PEND=null,WANT=null,RING=null,OX=null,PIDS=null,REC=-1,S={},KEEPIDS=null,SUBIDS=null,AREA='',VIEW='',ADM=null,PROV=-1,SEL=null,view=[],shown=0,drawn=0,SW=0,LV=0,FROM=0,CACHE=new Map(),KEPT=[],PT=0,GO=false,FIRST=null,SHOWN,STAY=false,X=null,WW=null,BAR=null;
+var SP=null,META=null,SYNC=null,MORE=new Map(),TAXA=null,P=null,BYID=null,LEVEL=null,Q=null,LOOKS=null,LKS=false,WHY=null,WHYF=null,RK=null,PC=null,FT=null,N3=0,GP=null,R=null,MF=null,TF=null,PEND=null,WANT=null,RING=null,OX=null,PIDS=null,REC=-1,S={},KEEPIDS=null,SUBIDS=null,AREA='',VIEW='',ADM=null,ADMF=null,PROV=-1,SEL=null,view=[],shown=0,drawn=0,SW=0,LV=0,FROM=0,CACHE=new Map(),KEPT=[],PT=0,GO=false,FIRST=null,SHOWN,STAY=false,X=null,WW=null,BAR=null;
 var RKF=function(){},LKF=RKF,PCF=RKF,RKW=true;  // fetch rank (level 3 only) / look-alikes (levels 2, 3, 5, Batches, Compare) once; level 3's count waits for the percentiles (the rank when the map lists none) under Best x%
 // a card's Agree row and the Batches account line (identify_agree.js), its observation (identify_photos.js), the batch links (identify_batch.js)
 var AG=IdentifyAgree({inat:IN,taxa:function(){return TAXA;},pair:function(i){return CMP&&CMP.pair(i);},track:track,study:CFG.study}),signin=AG.signin,
@@ -391,9 +391,9 @@ function early(){
 function take(str,withArea){
   var r=MF.read(new URLSearchParams(str));
   ['up','lo','hi','months','groups','only','acc','picks','user','umode','umin'].forEach(function(k){S[k]=r[k];});
-  if(withArea){AREA=r.area;PROV=ADM?META.admin1.indexOf(new URLSearchParams(str).get('prov')):-1;}
+  if(withArea){AREA=r.area;PROV=META.files.admin1?META.admin1.indexOf(new URLSearchParams(str).get('prov')):-1;}
   TF=TX.filter(TAXA,S.picks);
-  if(P)refresh();
+  if(P)need();
 }
 // The address with the tokens drop() names replaced by add, standalone only: embedded, the split page holds it.
 function rewrite(drop,add){
@@ -408,9 +408,16 @@ function user(){
   put();document.dispatchEvent(new Event('wtid-person'));  // Your IDs follows a login typed in the User box
 }
 // The Where panel's area changed: its rings select, its hash keys (area, bcpark, park) are the address's.
-function where(rings,h){AREA=rings;rewrite(function(x){return /^(area|park|bcpark)=/.test(x);},h?[h]:[]);refresh();}function prov(k){if(k!==undefined){PROV=k;rewrite(function(x){return /^prov=/.test(x);},k<0?[]:['prov='+encodeURIComponent(META.admin1[k])]);refresh();}return PROV;}  // the province picked (META.admin1's index, -1 none), in the address by name
+function where(rings,h){AREA=rings;rewrite(function(x){return /^(area|park|bcpark)=/.test(x);},h?[h]:[]);refresh();}function prov(k){if(k!==undefined){PROV=k;rewrite(function(x){return /^prov=/.test(x);},k<0?[]:['prov='+encodeURIComponent(META.admin1[k])]);need();}return PROV;}  // the province picked (META.admin1's index, -1 none), in the address by name
+// refresh(), once the province file is in when a province is picked (read on first need); a failed file drops the pick, as a missing one never offered it
+function need(){
+  if(PROV<0||ADM||!ADMF)return refresh();
+  $('grid').setAttribute('aria-busy','true');status('Reading the provinces…');
+  ADMF().then(function(b){if(!setadm(b)&&PROV>=0){PROV=-1;$('prov').value=-1;rewrite(function(x){return /^prov=/.test(x);},[]);}refresh();});
+}
+function setadm(b){return ADM=b&&b.byteLength===P.n?new Uint8Array(b):null;}  // a file of another size names other records
 function key(){return MF?MF.write(S).join('&'):PEND||'';}
-function wkey(){return ADM?[key(),'prov='+(PROV>=0?encodeURIComponent(META.admin1[PROV]):'')].filter(Boolean).join('&'):key();}  // the Where map's: the province too, empty for none
+function wkey(){return META.files.admin1?[key(),'prov='+(PROV>=0?encodeURIComponent(META.admin1[PROV]):'')].filter(Boolean).join('&'):key();}  // the Where map's: the province too, empty for none
 function idsOf(){var out=[];for(var i=0;i<P.n;i++)if(SEL[i])out.push(P.id[i]);return out;}
 function inbox(){
   addEventListener('message',function(e){
@@ -444,10 +451,11 @@ async function load(){
   // the farthest-first order file, read with the records: the default order weighs variety on level 3 (optional: newest first and no variety without it)
   var VR=null,vrp=META.files.varied?file('varied').catch(function(){return null;}):null;
   var RR=null,rrp=META.files.rare?file('rare').catch(function(){return null;}):null;  // optional: the rarity weight needs it
+  var admp=null;ADMF=function(){return admp||(admp=file('admin1').catch(function(){admp=null;return null;}));};  // optional, read when a province is picked (the address's at once): no province filter without it
   function rank(b){var r=D.rank(b,KIND);if(r){RK=r[0];N3=r[1];}return !!r;}
   if(!FIRST)status('Downloading the records…');
-  var d=await Promise.all([shards,taxa,lev,IdentifyList.saved(CFG.levels)===3?rk():null,vrp,rrp,META.files.admin1?file('admin1').catch(function(){return null;}):null]);  // level 3 opens on its rank
-  P=L.pool(d[0],META.bbox);BYID=D.byId(P);ADM=d[6]&&d[6].byteLength===P.n?new Uint8Array(d[6]):null;TAXA=d[1];LOOKS=null;LKS=false;
+  var d=await Promise.all([shards,taxa,lev,IdentifyList.saved(CFG.levels)===3?rk():null,vrp,rrp,/(?:^|&)prov=/.test(location.hash.slice(1))?ADMF():null]);  // level 3 opens on its rank
+  P=L.pool(d[0],META.bbox);BYID=D.byId(P);setadm(d[6]);TAXA=d[1];LOOKS=null;LKS=false;
   var raw=new Uint8Array(d[2]);
   if(raw.length!==P.n)throw new Error('the levels file holds '+raw.length+' records, the map '+P.n);
   LEVEL=new Uint8Array(P.n);KIND=new Uint8Array(P.n);SUB=new Uint8Array(P.n);Q=new Uint8Array(P.n);
@@ -469,7 +477,7 @@ async function load(){
   MF=MapFilter(META);Object.assign(S,MF.read(new URLSearchParams()));  // the defaults, until the address is read
   OX=IdentifyOnly({META:META,mf:MF,P:function(){return P;},taxa:function(){return TAXA;},range:function(){return R;},rewrite:rewrite,changed:refresh,embedded:SPLIT,get:function(f){return get(new URL(f,MAP));}});
   BAR=IdentifyBar({record:openRec,rewrite:rewrite,S:S,META:META,mf:MF,nf:nf,taxa:function(){return TAXA;},P:function(){return P;},tf:function(){return TF;},mask:atLevel,all:kept,tab:function(){var l=CFG.levels.filter(function(x){return x[0]===LV;})[0];return {name:l?l[1]:'',has:function(i){return LV===6||(LV?LEVEL[i]===LV:LEVEL[i]>0);}};},changed:put,blocked:function(){return !!(PROV>=0||AREA||VIEW||KEEPIDS||SUBIDS||PIDS||UF.active());},
-    where:where,prov:prov,admin1:function(){return ADM?META.admin1:null;},get:function(u){return get(new URL(u,MAP));},map:MAP,key:wkey,user:function(){var u=IN.user();return u?u.login:IdentifyProgress.login();},signin:IN.on?function(){IN.start();}:null,leave:function(){if(BT)choose(LV);},embedded:SPLIT,
+    where:where,prov:prov,admin1:function(){return META.files.admin1?META.admin1:null;},get:function(u){return get(new URL(u,MAP));},map:MAP,key:wkey,user:function(){var u=IN.user();return u?u.login:IdentifyProgress.login();},signin:IN.on?function(){IN.start();}:null,leave:function(){if(BT)choose(LV);},embedded:SPLIT,
     prio:{w:function(){return GP.weights();},gap:function(){return GP.tiers();},out:function(){return R&&R.outside();}}});
   RKF=function(){if(RK||rkp)return;LKF();Promise.all([rk(),lk()]).then(function(d){var ok=rank(d[0]);RKW=false;ok&&LV===3?redraw(true):(rebuild(),counts());});};  // the count waits until the rank is read, not just fetched
   PCF=function(){if(RK||rkp||PC||pcp)return;if(!META.files.pct)return RKF();if(!ftp)LKF();pcp=file('pct').catch(function(){return null;});Promise.all([pcp,ftd]).then(function(d){if(!(PC=D.pct(d[0],KIND)))return RKF();return FT?0:(LKF(),lk());}).then(function(){if(PC){RKW=false;rebuild();counts();}});};  // the count needs the percentiles, not the rank, so the rank waits for level 3
