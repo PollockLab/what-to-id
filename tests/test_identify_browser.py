@@ -588,6 +588,19 @@ def test_touch_targets_on_a_phone_are_at_least_44px(browser, site):
         assert box["width"] >= 44 and box["height"] >= 44, (sel, box)
 
 
+def test_the_batch_and_map_buttons_on_a_phone_are_at_least_44px(browser, site):
+    page = open_identify(browser, site[0], "#lvl=1", size=(390, 844), touch=True)
+    page.wait_for_function("__identify.ids().length > 0")
+    page.tap("#bwhere")
+    # the batch row and Open in Explore show only with a batch: measure them shown
+    page.evaluate(
+        "['batch', 'prev', 'next', 'xmap'].forEach(i => document.getElementById(i).hidden = 0)"
+    )
+    for sel in ("#go", "#prev", "#next", "#wexp", "#xmap"):
+        box = page.locator(sel).bounding_box()
+        assert box["width"] >= 44 and box["height"] >= 44, (sel, box)
+
+
 def test_a_cut_species_offers_its_other_records_and_picking_it_shows_them_all(browser, site):
     base, pts = site
     page = open_identify(browser, base, "#lvl=1")

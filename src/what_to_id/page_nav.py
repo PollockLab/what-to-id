@@ -200,6 +200,7 @@ cursor:pointer;padding-block:6px}
 .acctp>a:hover,.acctp>button:hover,.acctp>label:hover{background:var(--chip)}
 .acctp input{margin:0 8px 0 0;accent-color:var(--on)}
 @media (max-width:640px){.acctw{display:none}.acctb{padding:0 10px}}
+@media (max-width:1400px){html[lang=fr] .acctw{display:none}}
 [data-acct=out] .idpick,[data-acct=out] .acts,[data-acct=out] .post{display:none}
 .embed .site-shell,.embed .site-skip,.embed .site-held{display:none}
 .site-held{max-width:1100px;margin:4px auto;padding:0 12px;font-size:13px;color:var(--muted)}
