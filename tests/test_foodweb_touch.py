@@ -37,6 +37,7 @@ def _open(browser, url, width, coarse=False):
     page.add_init_script(foodweb_page.ALL_SOURCES)
     page.goto(url)
     page.wait_for_function("window.__food && window.__text")
+    page.click("#focusb")  # the grid folds behind one button while labelling
     return page
 
 
@@ -92,6 +93,7 @@ def test_the_studys_grid_fold_is_a_labelled_button_you_can_reach(browser, tmp_pa
     monkeypatch.setattr(foodweb_page, "VLM", {"model": "t", "obs": {"1": {"p": 0.99, "prey": []}}})
     page = open_page(browser, next(build_site(tmp_path)) + HASH, study=True)
     page.set_viewport_size({"width": 375, "height": 800})
+    page.click("#focusb")  # the grid folds behind one button while labelling
     fold = page.locator(".st2 .fold")
     summary = fold.locator("> summary")
     assert fold.get_attribute("open") is None  # photos first on a phone
