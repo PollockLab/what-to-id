@@ -60,3 +60,58 @@ def test_a_quick_pick_sets_the_dates_and_hash_by_tap_and_by_key(browser, nationa
     week = page.input_value("#from")
     assert week > since and f"from={week}" in page.evaluate("location.hash")
     assert page.inner_text("#bwhen b") == "Last 7 days" and page.errors == []
+
+
+def french(browser, base, hash_=""):
+    """The page in French at a phone's size, touch on."""
+    page = ib.open_identify(browser, base, hash_, size=(390, 844), touch=True)
+    page.goto(f"{base}/identify.html?lang=fr{hash_}")
+    page.wait_for_function("window.__identify && __identify.ids().length > 0")
+    return page
+
+
+# a box whose text runs past it: it clips or is cut with an ellipsis
+CLIPPED = """(sel) => [...document.querySelectorAll(sel)].filter(e => e.checkVisibility()
+  && e.scrollWidth > e.clientWidth + 1).map(e => [e.id || e.className, e.textContent.trim()])"""
+
+
+def test_the_french_phone_page_clips_none_of_its_buttons_or_values(browser, national):
+    page = french(browser, national)
+    assert page.evaluate(CLIPPED, "#firstx") == []  # "Compris" stays whole beside the tip
+    page.tap("#sortb")
+    page.wait_for_selector("#sortpop:popover-open .pw b")
+    assert page.evaluate(CLIPPED, ".sortpop .pw b") == []  # "désactivé" beside its slider
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390 and page.errors == []
+    page.close()
+
+
+def test_the_french_group_and_suggestion_lines_fit_their_rows(browser, national):
+    page = french(browser, national)
+    page.tap("#bwhat")
+    page.wait_for_selector("#bsheet[open] #groups .nm")
+    # the longest real group name, and a suggestion line with a big backlog's numbers
+    page.evaluate(
+        "document.querySelector('#groups .nm').textContent = 'Champignons et lichens'"
+        "; const s = document.querySelector('#bsheet .sgs');"
+        " s.textContent = I18N.tr('4,184,198 to identify · 0 in a survey gap')"
+    )
+    assert page.evaluate(CLIPPED, "#groups .nm, #bsheet .sgs") == []
+    page.close()
+
+
+def test_the_french_card_tags_and_look_alike_notes_are_french(browser, national):
+    page = french(browser, national, "#lvl=3")
+    words = {
+        "Close call": "Cas limite",
+        "Fair margin": "Marge correcte",
+        "Clear margin": "Marge nette",
+        "from": "de",
+        "iNaturalist lists no similar species for it.": "iNaturalist ne liste aucune espèce"
+        " semblable pour celle-ci.",
+    }
+    for english, want in words.items():
+        assert page.evaluate("s => I18N.tr(s)", english) == want
+    tags = page.evaluate("[...document.querySelectorAll('.card .tag')].map(e => e.textContent)")
+    assert tags and not {"Close call", "Fair margin", "Clear margin"} & set(tags)
+    assert page.errors == []
+    page.close()
