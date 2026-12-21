@@ -59,23 +59,28 @@ def _load_deltas(paths: list[Path]) -> tuple[np.ndarray, np.ndarray]:
     return ids[keep], E[keep]
 
 
-def _fill(out, have, pool_ids, ids, E, source) -> None:
-    """Write the rows of E whose id is in the sorted pool_ids into out; mark them in have."""
+def _rows(scratch: Path) -> np.ndarray:
+    """The scratch matrix, mapped anew by each block so its pages stay out of RSS."""
+    return np.load(scratch, mmap_mode="r+")
+
+
+def _fill(scratch, have, pool_ids, ids, E, source) -> None:
+    """Write the rows of E whose id is in the sorted pool_ids into scratch; mark them in have."""
     if not len(ids):
         return
-    if E.shape[1] != out.shape[1]:
-        raise ValueError(f"{source}: {E.shape[1]} dimensions, expected {out.shape[1]}")
+    if E.shape[1] != _rows(scratch).shape[1]:
+        raise ValueError(f"{source}: {E.shape[1]} dimensions, expected {_rows(scratch).shape[1]}")
     at = np.minimum(np.searchsorted(pool_ids, ids), len(pool_ids) - 1)
     hit = pool_ids[at] == ids
     rows, at = np.flatnonzero(hit), at[hit]
     for s in range(0, len(rows), 8192):  # in blocks: E[hit] at once copies a whole base part
-        out[at[s : s + 8192]] = E[rows[s : s + 8192]]
+        _rows(scratch)[at[s : s + 8192]] = E[rows[s : s + 8192]]
     have[at] = True
 
 
-def _normalise(E: np.ndarray, group: str) -> None:
-    for start in range(0, len(E), 8192):
-        rows = E[start : start + 8192]
+def _normalise(scratch: Path, n: int, group: str) -> None:
+    for start in range(0, n, 8192):
+        rows = _rows(scratch)[start : min(start + 8192, n)]
         norms = np.linalg.norm(rows, axis=1, keepdims=True)
         if not (np.isfinite(rows).all() and (norms > 0).all()):
             raise ValueError(f"{group}: vectors must be finite and nonzero")
@@ -110,35 +115,39 @@ def assemble(
                 *base.glob(f"base_{group}.npz"),
                 *sorted(base.glob(f"base_{group}.*.npz")),
             ]
-            vectors = None
+            scratch = Path(tmp) / f"vectors_{group}.npy"
             have = np.zeros(len(rows), dtype=bool)
             for source in (*base_files, None):  # one base part in memory at a time; deltas last
                 ids, E = _load_vectors(source) if source else (delta_ids, delta_E)
-                if vectors is None:
-                    vectors = np.zeros((len(rows), E.shape[1]), dtype=np.float32)
-                _fill(vectors, have, pool_ids, ids, E, source or "raw deltas")
+                if not scratch.exists():
+                    # on disk, not in RAM: the whole group is N x dim float32
+                    np.lib.format.open_memmap(
+                        scratch, mode="w+", dtype=np.float32, shape=(len(rows), E.shape[1])
+                    ).flush()
+                _fill(scratch, have, pool_ids, ids, E, source or "raw deltas")
                 del ids, E
             uncovered[group] = pool_ids[~have].tolist()
             if not have.any():
+                scratch.unlink()
                 continue
             kept = np.flatnonzero(have)
             for s in range(0, len(kept), 8192):  # compact in place: never a second float32 copy
                 chunk = kept[s : s + 8192]
+                vectors = _rows(scratch)
                 vectors[s : s + len(chunk)] = vectors[chunk]
-            vectors = vectors[: len(kept)]
-            _normalise(vectors, group)
+            _normalise(scratch, len(kept), group)
             rows = rows[have]
             save_embeddings(
                 candidates / f"emb_{group}_{BACKBONE}.npz",
                 ids=rows["id"].to_numpy(),
-                E=vectors,
+                E=(scratch, len(kept)),
                 lat=rows["lat"].to_numpy(dtype=float),
                 lon=rows["lon"].to_numpy(dtype=float),
                 backbone=BACKBONE,
                 emb_device="assembled",
                 failed_ids=[],
             )
-            del vectors
+            scratch.unlink()
         gone = {i for ids in uncovered.values() for i in ids}
         report = {
             "schema_version": 1,

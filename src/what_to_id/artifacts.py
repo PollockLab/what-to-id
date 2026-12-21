@@ -44,7 +44,7 @@ def describe_files(paths: dict[str, Path], *, embeddings: bool = False) -> dict[
     for group, path in sorted(paths.items()):
         entry = {"sha256": sha256_file(path)}
         if embeddings:
-            ids, vectors, backbone = load_embeddings(path)
+            ids, vectors, backbone = load_embeddings(path, vectors=False)
             entry.update(rows=len(ids), dimensions=vectors.shape[1], backbone=backbone or None)
         records[group] = entry
     return records
@@ -154,8 +154,12 @@ def validate_coverage(pool, candidates: dict[str, Path], references: dict[str, P
     if pool["iconic_taxon"].isna().any():
         raise ValueError("embedding bundle requires a known taxon group for every pool row")
     for group, rows in pool.groupby("iconic_taxon"):
-        candidate_ids, _, _ = load_embeddings(candidates.get(group, candidates.get("*")))
-        reference_ids, _, _ = load_embeddings(references.get(group, references.get("*")))
+        candidate_ids, _, _ = load_embeddings(
+            candidates.get(group, candidates.get("*")), vectors=False
+        )
+        reference_ids, _, _ = load_embeddings(
+            references.get(group, references.get("*")), vectors=False
+        )
         missing = set(rows["id"]) - set(candidate_ids)
         if missing:
             raise ValueError(
