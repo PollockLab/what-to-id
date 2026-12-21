@@ -145,3 +145,65 @@ def test_mix_reorders_only_the_top_band_of_the_leading_group_by_the_visitors_see
         "empty": 0,
     }
     assert share < 2  # two visitors' first 12 cards: 1.2 in common on average, not all 12
+
+
+LIST = Path(__file__).parents[1] / "src/what_to_id/identify_assets/identify_list.js"
+
+SPREAD = """
+// the spread before the table version
+function oldSpread(rows,L){
+  var cells=new Map(),out=[],k,j;
+  rows.forEach(function(r){
+    k=Math.floor(L[2*r]/6)*64+Math.floor(L[2*r+1]/6);
+    var c=cells.get(k);if(!c)cells.set(k,c=[]);c.push(r);
+  });
+  cells=Array.from(cells.values());
+  for(j=0;out.length<rows.length;j++)cells.forEach(function(c){if(j<c.length)out.push(c[j]);});
+  return out;
+}
+let a = 987654321;
+const rnd = () => (a = (a * 1664525 + 1013904223) % 4294967296) / 4294967296;
+const n = 5000;
+const L = new Float32Array(2 * n);
+for (let i = 0; i < n; i++) {  // a big cell, a few mid ones, the rest spread out, west of 0 too
+  const u = rnd();
+  L[2 * i] = u < 0.5 ? -125 + rnd() * 5 : u < 0.8 ? -120 + rnd() * 30 : -170 + rnd() * 340;
+  L[2 * i + 1] = u < 0.5 ? 49 + rnd() * 4 : u < 0.8 ? 45 + rnd() * 20 : -80 + rnd() * 160;
+}
+const nan = Float32Array.from(L);
+for (let i = 0; i < n; i += 7) {
+  const q = (i / 7) % 3;
+  if (q !== 1) nan[2 * i] = NaN;
+  if (q !== 0) nan[2 * i + 1] = NaN;
+}
+const all = Array.from({length: n}, (_, i) => i);
+const subset = all.filter(i => i % 3 !== 1).sort(() => rnd() - 0.5);
+const far = Float32Array.from([1e9, 0, -1e9, 5, Infinity, 1, 30, 30, -Infinity, 2]);
+const same = (rows, pos) => {
+  const want = oldSpread(rows, pos), got = IdentifyList.spread(rows, pos);
+  return Array.isArray(got) && got.length === want.length && want.every((v, i) => v === got[i]);
+};
+console.log(JSON.stringify({
+  empty: IdentifyList.spread([], L).length === 0 && Array.isArray(IdentifyList.spread([], L)),
+  emptyTyped: IdentifyList.spread(new Int32Array(0), L).length,
+  one: same([3], L),
+  clustered: same(all, L),
+  reversed: same(all.slice().reverse(), L),
+  typed: same(Int32Array.from(all), L),
+  subset: same(subset, L),
+  subsetTyped: same(Int32Array.from(subset), L),
+  nan: same(all, nan),
+  nanSubset: same(subset, nan),
+  allNan: same(all, new Float32Array(2 * n).fill(NaN)),
+  huge: same([0, 1, 2, 3, 4], far),
+  negative: same(all, Float32Array.from(L, v => -Math.abs(v))),
+}));
+"""
+
+
+def test_spread_matches_the_map_version_in_every_order():
+    script = "var location, history, localStorage;" + LIST.read_text() + SPREAD
+    out = subprocess.run([NODE], input=script, capture_output=True, text=True, check=True).stdout
+    got = json.loads(out)
+    assert got.pop("emptyTyped") == 0
+    assert all(got.values()), got
