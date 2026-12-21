@@ -149,7 +149,10 @@ var words={
 "No one but the observer has identified it":"Seul l'observateur l'a identifiée","Needs a second opinion":"Demande un deuxième avis","One ID, and nobody agrees yet":"Une identification, et personne n'est encore d'accord",
 "Your IDs":"Vos identifications","suggests":"suggère","commented:":"a commenté :","New":"Nouveau","Use my login:":"Utiliser mon identifiant :","1 new reply to your IDs":"1 nouvelle réponse à vos identifications","No replies to your IDs yet.":"Aucune réponse à vos identifications pour l'instant.",
 "Type your iNaturalist login above to see replies to your IDs.":"Saisissez votre identifiant iNaturalist ci-dessus pour voir les réponses à vos identifications.","Your IDs did not load.":"Vos identifications n'ont pas pu être chargées.",
-"IDs you add here are posted under your iNaturalist account. Check Your IDs to see if someone disagreed or commented.":"Les identifications ajoutées ici sont publiées sous votre compte iNaturalist. Consultez Vos identifications pour voir si quelqu'un n'est pas d'accord ou a commenté."
+"IDs you add here are posted under your iNaturalist account. Check Your IDs to see if someone disagreed or commented.":"Les identifications ajoutées ici sont publiées sous votre compte iNaturalist. Consultez Vos identifications pour voir si quelqu'un n'est pas d'accord ou a commenté.",
+"No records here: zoom out or widen the filters.":"Aucune observation ici : faites un zoom arrière ou élargissez les filtres.",
+"More like this":"Plus de photos semblables","Confirmed look-alikes":"Espèces semblables confirmées","No range map":"Aucune carte de répartition",
+"Up and down: species. Left and right: its photos, with Shift the record’s. Z: zoom. j and k: other records. Esc: close. The dot on each map is this record.":"Haut et bas : espèces. Gauche et droite : ses photos, avec Maj celles de l’observation. Z : zoom. j et k : autres observations. Échap : fermer. Le point sur chaque carte est cette observation."
 };
 var rules=[
 // the About text with its scoring dates, and the "no level" rule with the photo download
@@ -198,6 +201,8 @@ R('Show # more records of (.+)',function(m,n,x){return 'Afficher '+n+' '+pl(n,'a
 R('Copy (.+)','Copier $1'),R('Open these # on iNaturalist','Ouvrir ces $1 sur iNaturalist'),R('Is the evidence enough to confirm the current ID\\?','Les éléments suffisent-ils à confirmer l’identification actuelle ?'),R('Photo of this record','Photo de cette observation'),R('Photo of (.+)','Photo de $1'),R('Label (.+), reference photo','Étiquette $1, photo de référence'),
 R('Look-alike (.+), reference photo','Espèce semblable $1, photo de référence'),R('Suggested (.+), reference photo','Suggérée $1, photo de référence'),
 R('Runner-up (.+), reference photo','Deuxième choix $1, photo de référence'),
+R('Zoom in on photo # of # \\(z\\)','Agrandir la photo $1 sur $2 (z)'),R('Zoom out of photo # of # \\(z\\)','Réduire la photo $1 sur $2 (z)'),
+R('(.+) \\(opens in a new tab\\)',function(m,n){return G(n)+" (s'ouvre dans un nouvel onglet)";}),
 R('Taxon page of (.+) on iNaturalist','Page du taxon $1 sur iNaturalist'),R('Identify as (.+) on iNaturalist','Identifier comme $1 sur iNaturalist'),
 R('ID as (.+)','Identifier comme $1'),R('Copied (.+), paste in iNat','$1 copié, collez dans iNat'),
 R('Second best: (.+?)(?:\\. Margin ([\\d.]+) cosine; under 0\\.010 a close call, under 0\\.040 fair, else clear)?',function(m,n,g){return 'Deuxième meilleure : '+n+(g?'. Marge de '+C(g)+' de cosinus; sous 0,010 un cas limite, sous 0,040 correcte, sinon nette':'');}),R(', close call',', cas limite'),R(', fair margin',', marge correcte'),R(', clear margin',', marge nette'),
