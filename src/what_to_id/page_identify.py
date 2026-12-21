@@ -358,8 +358,9 @@ def snapshot(first: Path, fetch: Callable[[list[int]], list[dict]]) -> list[dict
 
 
 def _levelled(first: Path) -> bool:
-    """Whether any pool record has a level, from the first cards file's per-level totals."""
-    return any(json.loads(gzip.decompress(first.read_bytes()))["s"][""]["total"][1:])
+    """Whether any pool record has a level, from the first cards file's per-level totals (1 to 5:
+    level 6, All needing ID, counts every record)."""
+    return any(json.loads(gzip.decompress(first.read_bytes()))["s"][""]["total"][1:6])
 
 
 def _publish_study(out: Path, study: dict) -> str:

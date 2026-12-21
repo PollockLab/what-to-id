@@ -66,6 +66,9 @@ out records far outside). Gzipped JSON ``{"bbox": META.bbox, "taxa": [[latin, co
 "n": [...], "rows": [...]}}}``, per level 0..5: the records in it, the cards after the per-species
 cut, and the first FIRST_ROWS cards as ``[id, taxa index (65535 none), looks index (65535 none), how
 many more of its taxon the cut left out]``. Identify draws the life-form row from ``groups``.
+On the national site, for a pool no record of which has a level, ``""`` also holds level 6, All
+needing ID, as the page lists it with no filter: the pool's total, and the first FIRST_ROWS records,
+a record in turn from each 6 degree cell (`spread_first`), looks index 65535.
 It holds ``""`` only, the cold default, so a first visit downloads little:
 ``pool-levels-first-more.bin`` holds the other states as ``{"taxa": [...], "looks": [...], "s":
 {...}}`` (and ``"fr"``), its taxa and looks appended to the first file's, its indices counting on.
@@ -95,7 +98,7 @@ from urllib.parse import quote
 import numpy as np
 import pandas as pd
 
-from what_to_id import site_files
+from what_to_id import page_identify, site_files
 from what_to_id.identify import MISLABEL, NARROW, NONE, TAXONOMIST, WEIRD
 from what_to_id.map_points import _decode_shard
 from what_to_id.page_identify import DATES_NAME, FIRST_NAME
@@ -533,6 +536,22 @@ def build(
     return {int(lv): int(c) for lv, c in zip(*np.unique(level, return_counts=True), strict=True)}
 
 
+def spread_first(ids: np.ndarray, lon: np.ndarray, lat: np.ndarray) -> np.ndarray:
+    """The first FIRST_ROWS record positions of the national All needing ID list: every record
+    newest first (`byId` read from the end), then `IdentifyList.spread` (identify_list.js), one
+    record in turn from each 6 degree cell, the cell of the newest record first. lon and lat are
+    the float32 columns `pool()` decodes, so a record on a cell line is where the page has it."""
+    at = np.argsort(ids, kind="stable")[::-1]
+    cell = np.floor(lon[at].astype(np.float64) / 6) * 64 + np.floor(lat[at].astype(np.float64) / 6)
+    _, seen, inv = np.unique(cell, return_index=True, return_inverse=True)
+    turn = np.empty(len(seen), np.int64)
+    turn[np.argsort(seen)] = np.arange(len(seen))  # a cell's place by its newest record
+    by = np.argsort(inv, kind="stable")
+    nth = np.empty(len(at), np.int64)
+    nth[by] = np.arange(len(at)) - np.r_[0, np.cumsum(np.bincount(inv))[:-1]][inv[by]]
+    return at[np.lexsort((turn[inv], nth))[:FIRST_ROWS]]
+
+
 def pack_first(site, ids, tax, taxa, level, q, looks, far, names=None) -> tuple[bytes, bytes]:
     """The gzipped first lists, no filter's and the rest (see the module doc), as `build()` in
     identify_app.js orders them: highest `q` (the score bucket, minus the rank for level 3) first,
@@ -555,6 +574,13 @@ def pack_first(site, ids, tax, taxa, level, q, looks, far, names=None) -> tuple[
         on &= (level != 1) | ~far
     shows = np.isin(level, (TAXONOMIST, NARROW, MISLABEL)) & pd.notna(looks)
     tx, nm, out = {}, {}, {}
+    national = page_identify.PLACE_ID != 7085  # the BC pages keep their file as it was
+
+    def card(r, m, look=True):
+        tid = NOTAX if tax[r] >= len(taxa) else tx.setdefault(int(tax[r]), len(tx))
+        lid = nm.setdefault(str(looks[r]), len(nm)) if look and shows[r] else NO_LOOK
+        return [int(ids[r]), tid, lid, int(m)]
+
     states = {"": on} | {
         "groups=" + quote(g, safe="!*'()"): on & (grp == k) for k, g in enumerate(meta["groups"])
     }
@@ -577,16 +603,12 @@ def pack_first(site, ids, tax, taxa, level, q, looks, far, names=None) -> tuple[
             st["total"].append(len(rank))
             st["n"].append(len(i))
             st["rows"].append(
-                [
-                    [
-                        int(ids[r]),
-                        NOTAX if tax[r] >= len(taxa) else tx.setdefault(int(tax[r]), len(tx)),
-                        nm.setdefault(str(looks[r]), len(nm)) if shows[r] else NO_LOOK,
-                        int(m),
-                    ]
-                    for r, m in zip(i[:FIRST_ROWS], left[:FIRST_ROWS], strict=True)
-                ]
+                [card(r, m) for r, m in zip(i[:FIRST_ROWS], left[:FIRST_ROWS], strict=True)]
             )
+        if national and not key and not (level > 0).any():  # All needing ID, a pool's one list
+            st["total"].append(len(ids))
+            st["n"].append(len(ids))
+            st["rows"].append([card(r, 0, False) for r in spread_first(ids, *site_lonlat(site))])
         if not key:  # "" comes first: the taxa and looks so far are its own
             nt, nl = len(tx), len(nm)
     ng = len(meta["groups"])
