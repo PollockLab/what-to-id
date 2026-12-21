@@ -1,4 +1,5 @@
 import weakref
+import zipfile
 
 import numpy as np
 import pandas as pd
@@ -140,7 +141,14 @@ def test_blockwise_save_is_byte_identical_to_saving_the_array(tmp_path, n):
     kwargs = dict(ids=ids, lat=lat, lon=lat, backbone="b", emb_device="d", failed_ids=[])
     save_embeddings(tmp_path / "a.npz", E=E[:n], **kwargs)
     save_embeddings(tmp_path / "b.npz", E=(tmp_path / "scratch.npy", n), **kwargs)
-    assert (tmp_path / "a.npz").read_bytes() == (tmp_path / "b.npz").read_bytes()
+    with zipfile.ZipFile(tmp_path / "a.npz") as a, zipfile.ZipFile(tmp_path / "b.npz") as b:
+        # members, not file bytes: zip entries carry a timestamp
+        fields = [
+            [(i.filename, i.compress_type, i.CRC, i.compress_size) for i in z.infolist()]
+            for z in (a, b)
+        ]
+        assert fields[0] == fields[1]
+        assert a.read("E.npy") == b.read("E.npy")
 
 
 def test_ids_only_load_keeps_ids_and_width_and_still_validates(tmp_path):
