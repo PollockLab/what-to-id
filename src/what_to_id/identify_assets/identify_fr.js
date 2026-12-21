@@ -151,7 +151,7 @@ var words={
 "Type your iNaturalist login above to see replies to your IDs.":"Saisissez votre identifiant iNaturalist ci-dessus pour voir les réponses à vos identifications.","Your IDs did not load.":"Vos identifications n'ont pas pu être chargées.",
 "IDs you add here are posted under your iNaturalist account. Check Your IDs to see if someone disagreed or commented.":"Les identifications ajoutées ici sont publiées sous votre compte iNaturalist. Consultez Vos identifications pour voir si quelqu'un n'est pas d'accord ou a commenté.",
 "No records here: zoom out or widen the filters.":"Aucune observation ici : faites un zoom arrière ou élargissez les filtres.",
-"More like this":"Plus de photos semblables","Confirmed look-alikes":"Espèces semblables confirmées","No range map":"Aucune carte de répartition",
+"Loading records…":"Chargement des observations…","More like this":"Plus de photos semblables","Confirmed look-alikes":"Espèces semblables confirmées","No range map":"Aucune carte de répartition",
 "Up and down: species. Left and right: its photos, with Shift the record’s. Z: zoom. j and k: other records. Esc: close. The dot on each map is this record.":"Haut et bas : espèces. Gauche et droite : ses photos, avec Maj celles de l’observation. Z : zoom. j et k : autres observations. Échap : fermer. Le point sur chaque carte est cette observation."
 };
 var rules=[
