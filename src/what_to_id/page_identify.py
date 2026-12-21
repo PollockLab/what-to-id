@@ -259,6 +259,7 @@ def render(
         # cold phones pay a handshake per origin before the first cards' API call and photos
         '<link rel="preconnect" href="https://api.inaturalist.org" crossorigin>'
         '<link rel="preconnect" href="https://inaturalist-open-data.s3.amazonaws.com">'
+        '<link rel="preconnect" href="https://static.inaturalist.org">'
     )
     for key, value in {
         "__PRELOADS__": preload,
@@ -323,7 +324,9 @@ def snapshot(first: Path, fetch: Callable[[list[int]], list[dict]]) -> list[dict
     compact shape `keep()` in identify_card.js stores, so their photos paint before the API
     answers; the page still checks each. Empty when the fetch fails."""
     s = json.loads(gzip.decompress(first.read_bytes()))["s"][""]
-    lv = next((lv for lv, *_ in LEVELS if s["total"][lv]), LEVELS[1][0])
+    # none with records: Might be wrong, or All needing ID in an unlevelled pool (BC's has no 6)
+    other = ALL_TAB[0] if len(s["total"]) > 6 and not any(s["total"][1:6]) else LEVELS[1][0]
+    lv = next((lv for lv, *_ in LEVELS if s["total"][lv]), other)
     lv = MERGE.get(lv, (lv,))[0]  # a tab of several kinds opens on its first kind's list
     try:
         got = fetch([r[0] for r in s["rows"][lv][:SNAP_N]])

@@ -17,6 +17,7 @@ def test_bc_copy_unchanged(monkeypatch):
     html = render(monkeypatch, 7085)
     assert "BC records with photos need an ID" in html and "in British Columbia" in html
     assert "en C.-B." in html and '"bc": true' in html and not re.search(TOKEN, html)
+    assert '<link rel="preconnect" href="https://static.inaturalist.org">' in html
 
 
 def test_canada_has_no_bc_copy(monkeypatch):
@@ -25,6 +26,7 @@ def test_canada_has_no_bc_copy(monkeypatch):
     # "British Columbia" alone is one of Where's provinces (the French dictionary's key)
     assert "in British Columbia" not in html and "au Canada" in html
     assert '"bc": false' in html and not re.search(TOKEN, html)
+    assert '<link rel="preconnect" href="https://static.inaturalist.org">' in html
     # the shared map pieces (user box, glossary) still say "in BC"; this page's own copy does not
     assert not re.search(r"\bBC records|· BC\b", html)
     assert "not built yet" not in html  # no developer note on canada/

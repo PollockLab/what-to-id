@@ -317,6 +317,38 @@ def test_a_failed_snapshot_fetch_is_no_snapshot(site, tmp_path):
     assert snap_of(tmp_path, site[0], down) == []
 
 
+def first_with(tmp_path, total, rows):
+    """A first file holding only the default list's `total` and `rows`."""
+    path = tmp_path / "first.bin"
+    path.write_bytes(
+        gzip.compress(json.dumps({"s": {"": {"total": total, "rows": rows}}}).encode())
+    )
+    return path
+
+
+def test_the_snapshot_of_an_unlevelled_pool_is_its_first_level_6_rows(tmp_path):
+    asked = []
+    rows = [[i, 0] for i in range(100, 100 + page_identify.SNAP_N + 5)]
+    first = first_with(tmp_path, [0] * 6 + [len(rows)], [[]] * 6 + [rows])
+    assert page_identify.snapshot(first, lambda ids: asked.append(ids) or []) == []
+    assert asked == [[r[0] for r in rows[: page_identify.SNAP_N]]]
+
+
+def test_the_snapshot_of_a_levelled_pool_is_its_first_level_with_records(tmp_path):
+    asked = []
+    first = first_with(tmp_path, [0, 1, 0, 1, 0, 0, 9], [[], [[1]], [], [[2]], [], [], [[3]]])
+    page_identify.snapshot(first, lambda ids: asked.append(ids) or [])
+    assert asked == [[1]]  # Easy confirms, not the level 6 list
+    first = first_with(tmp_path, [0, 0, 0, 0, 0, 0], [[]] * 6)
+    page_identify.snapshot(first, lambda ids: asked.append(ids) or [])
+    assert asked[1:] == [[]]  # no records: the Might be wrong list, as the page opens
+
+
+def test_the_snapshot_of_a_pool_with_no_rows_is_empty(tmp_path):
+    first = first_with(tmp_path, [0] * 7, [[]] * 7)
+    assert page_identify.snapshot(first, lambda ids: []) == []
+
+
 def test_the_snapshot_paints_before_inaturalist_answers_and_is_checked(browser, site, tmp_path):
     base, _ = site
     snap = snap_of(tmp_path, base)

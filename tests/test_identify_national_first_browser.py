@@ -159,6 +159,44 @@ def test_a_first_card_that_left_is_refilled_before_the_records_land(browser, nat
     assert page.errors == []
 
 
+def test_the_snapshot_paints_the_first_cards_before_inaturalist_answers(
+    browser, national, tmp_path, monkeypatch
+):
+    base, _ = national
+    want = [r[0] for r in fb.first_lists(base)[""]["rows"][6]]
+    snap = fb.snap_of(tmp_path, base)
+    assert [o["id"] for o in snap] == want[: page_identify.SNAP_N]
+    monkeypatch.setattr(page_identify, "PLACE_ID", 6712)
+    html = page_identify.render(
+        "map.html", None, fb.meta_files(base)["first"], snap=snap, levelled=False
+    )
+    stale = want[0]  # it left Needs ID after the build
+    page = browser.new_page(viewport={"width": 380, "height": 800})
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    eb.stub_inat(page, stale)
+    held = []
+    page.route("https://api.inaturalist.org/v1/observations*", lambda r: held.append(r))
+    page.route(f"{base}/identify.html", lambda r: r.fulfill(body=html, content_type="text/html"))
+    page.goto(f"{base}/identify.html")
+    page.wait_for_function(
+        "document.querySelectorAll('#grid .card').length > 0 && "
+        "[...document.querySelectorAll('#grid .card')].every(c => c.querySelector('.ph img'))"
+    )
+    assert held  # the API has not answered
+    for i, c in enumerate(fb.cards(page)):
+        src = page.locator("#grid .card").nth(i).locator(".ph img").get_attribute("src")
+        assert c[0] == want[i] and f"/photos/{c[0]}/medium." in src
+    for r in held:
+        r.fallback()
+    page.wait_for_function(f"!document.querySelector('#grid .card[data-id=\"{stale}\"]')")
+    page.wait_for_selector("#grid .card .ph img")
+    ids = [c[0] for c in fb.cards(page)]
+    assert len(set(ids)) == len(ids) and stale not in ids
+    assert page.errors == []
+    page.close()
+
+
 @pytest.mark.parametrize(
     "hash_", ["#look=nobody", "#risk=1", "#prov=Quebec", "#groups=Aves", "#months=9"]
 )
