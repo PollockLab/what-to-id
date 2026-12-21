@@ -335,6 +335,7 @@ function tabs(){
   $('prev').onclick=function(){NAV.step(-1);};$('next').onclick=function(){NAV.step(1);};
 }
 function refresh(){
+  if(PROV>=0&&!ADM&&ADMF)return need();  // a province is picked and its file not in: never draw the list without it
   select();LV=LV||IdentifyList.saved(CFG.levels);build();
   var kept=0,lev=0;
   for(var i=0;i<P.n;i++)if(SEL[i]){kept++;if(LEVEL[i])lev++;}

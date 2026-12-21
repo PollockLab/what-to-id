@@ -178,3 +178,45 @@ def test_a_failed_province_file_leaves_the_default_list(browser, national):
     page.wait_for_function("document.getElementById('prov').value === '-1'")
     page.wait_for_function("__identify.view()[6].length === 60")
     assert "prov=" not in page.evaluate("location.hash") and page.errors == []
+
+
+def test_another_filter_while_the_province_file_is_held_never_draws_another_province(
+    browser, national
+):
+    page = ib.open_identify(_Spy(browser), national, "#lvl=all")
+    asked, held = page.asked, []
+    assert _ids(page) == list(range(1000, 1060))
+    page.route("**/pool-admin1*", lambda r: held.append(r))  # the file is slow, not failed
+    page.evaluate("__cards.clear()")
+    _where(page)
+    page.select_option("#prov", label="Quebec")
+    page.wait_for_function("document.getElementById('grid').getAttribute('aria-busy') === 'true'")
+    page.evaluate("document.querySelectorAll('#cats .cat')[1].click()")  # a group: put() refreshes
+    group = page.evaluate("location.hash").split("groups=")[1].split("&")[0]
+    assert page.evaluate("document.getElementById('grid').getAttribute('aria-busy')") == "true"
+    assert not set(page.evaluate("[...__cards]")) & set(range(1010, 1060))
+    assert len(held) == 1 and len(asked) == 1
+    held[0].continue_()
+    page.wait_for_function("__identify.view()[6].length > 0 && __identify.view()[6].length < 10")
+    cold = ib.open_identify(browser, national, f"#lvl=all&groups={group}&prov=Quebec")
+    assert _ids(cold) and _ids(page) == _ids(cold)
+    assert page.evaluate("__identify.view()[6]") == cold.evaluate("__identify.view()[6]")
+    assert not set(page.evaluate("[...__cards]")) & set(range(1010, 1060))
+    assert len(asked) == 1 and page.errors == []
+
+
+def test_a_province_arriving_by_the_address_after_load_and_back(browser, national):
+    page = ib.open_identify(_Spy(browser), national, "#lvl=all")
+    asked = page.asked
+    assert _ids(page) == list(range(1000, 1060))
+    default = page.evaluate("__identify.view()[6]")
+    page.evaluate("location.hash = '#lvl=all&prov=Quebec'")
+    page.wait_for_function("__identify.view()[6].length === 10")
+    assert page.evaluate("__identify.view()[6]") == ib.open_identify(
+        browser, national, "#lvl=all&prov=Quebec"
+    ).evaluate("__identify.view()[6]")
+    assert len(asked) == 1 and page.input_value("#prov") == "2"
+    page.go_back()
+    page.wait_for_function("__identify.view()[6].length === 60")
+    assert page.evaluate("__identify.view()[6]") == default
+    assert page.input_value("#prov") == "-1" and len(asked) == 1 and page.errors == []
