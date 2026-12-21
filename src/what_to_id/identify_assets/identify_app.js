@@ -170,7 +170,7 @@ function swap(li){
   SW=1;
   var lk=rows.size&&looksOf(rows[k]),on=li.contains(document.activeElement);rows.splice(k,1);if(rows.n)rows.n--;drawn--;
   while(drawn<rows.length&&(!rows.size||looksOf(rows[drawn])===lk)){
-    var i=rows[drawn],lv=LV===6?LEVEL[i]:LV;
+    var i=rows[drawn],lv=LV===6&&LEVEL?LEVEL[i]:LV===6?0:LV;
     if(left(i,lv)){rows.splice(drawn,1);if(rows.n)rows.n--;continue;}
     var nl=card(i,lv);nl.e=li.e;drawn++;li.replaceWith(nl);if(on)nl.focus({preventScroll:true});return nl;
   }

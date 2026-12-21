@@ -98,6 +98,40 @@ def test_the_first_cards_show_before_the_records_and_stay_when_they_land(browser
     assert page.errors == []
 
 
+def test_a_first_card_that_left_is_refilled_before_the_records_land(browser, national):
+    base, _ = national
+    want = [r[0] for r in fb.first_lists(base)[""]["rows"][6]]
+    page = browser.new_page(viewport={"width": 380, "height": 800})
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    eb.stub_inat(page, want[0])  # the first card's record is Research Grade
+    held = []
+    page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
+    with page.expect_response("https://api.inaturalist.org/v1/observations*"):
+        page.goto(f"{base}/identify.html")
+    page.wait_for_timeout(500)  # the answer lands
+    assert page.errors == []
+    page.wait_for_function("document.querySelectorAll('#grid .card .ph img').length > 0")
+    n = len(fb.cards(page))
+    for _ in range(100):  # the pool files are asked for after the first row's photos
+        if held:
+            break
+        page.wait_for_timeout(100)
+    assert page.evaluate("window.__identify") is None and held  # the pool has not loaded
+    page.wait_for_function(f"document.querySelectorAll('#grid .card .ph img').length === {n}")
+    ids = [c[0] for c in fb.cards(page)]
+    assert ids == [want[n], *want[1:n]]  # the next record of the list took the slot
+    assert len(set(ids)) == n and "Loading photo" not in page.locator("#grid").inner_text()
+    assert page.errors == []
+    for r in held:
+        r.continue_()
+    page.wait_for_function("window.__identify")
+    page.wait_for_selector("#grid .card .ph img")
+    ids = [c[0] for c in fb.cards(page)]
+    assert len(set(ids)) == len(ids) and want[0] not in ids
+    assert page.errors == []
+
+
 @pytest.mark.parametrize(
     "hash_", ["#look=nobody", "#risk=1", "#prov=Quebec", "#groups=Aves", "#months=9"]
 )
