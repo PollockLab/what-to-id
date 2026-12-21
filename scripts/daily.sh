@@ -223,9 +223,8 @@ check_leaks() {
   fi
   $PY - "$STATE/served.parquet" "$STATE/days/build-$TODAY.json" <<'EOF'
 import json, sys
-import pandas as pd
-served = pd.read_parquet(sys.argv[1])
-assert "arm" not in served.columns, "the served log names lists"
+import pyarrow.parquet as pq
+assert "arm" not in pq.read_schema(sys.argv[1]).names, "the served log names lists"
 record = json.load(open(sys.argv[2]))
 for k in ("arm_labels", "batches"):
     assert k not in record, f"the build record carries {k}"
