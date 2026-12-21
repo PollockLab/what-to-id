@@ -54,4 +54,5 @@ def test_clear_filters_is_french(browser, site):
         "document.getElementById('fclear').textContent === 'Effacer les filtres'"
     )
     assert page.get_attribute("#fclear", "aria-label").startswith("Effacer les filtres :")
-    assert page.locator("#fclear").is_visible() and page.errors == []
+    page.locator("#fclear").wait_for(state="visible")  # the label is set before the bar shows
+    assert page.errors == []
