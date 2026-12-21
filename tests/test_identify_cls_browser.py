@@ -178,3 +178,63 @@ def test_cards_whose_records_are_gone_are_refilled_where_they_stand(
     assert page.evaluate("window.__cls") < 0.05
     assert page.errors == []
     page.close()
+
+
+def drawn_ids(page):
+    return page.evaluate("[...document.querySelectorAll('#grid .card')].map(c=>+c.dataset.id)")
+
+
+def land_looks_then_more(page, held):
+    """Releases the held look-alikes, clicks Show more, returns the ids drawn at each step."""
+    page.wait_for_function("document.querySelectorAll('#grid .card').length >= 12")
+    page.wait_for_timeout(2500)  # the answers and their refills settle
+    before = drawn_ids(page)
+    for r in held:
+        r.continue_()
+    page.wait_for_function("__identify.looked()")
+    page.wait_for_timeout(500)
+    landed = drawn_ids(page)
+    page.click("#more")
+    page.wait_for_function(f"document.querySelectorAll('#grid .card').length > {len(landed)}")
+    page.wait_for_timeout(1500)
+    return before, landed, drawn_ids(page)
+
+
+@pytest.mark.parametrize("level", [5, 6])
+def test_show_more_after_a_refill_and_the_look_alikes_draws_each_record_once(
+    browser, site, photos, level
+):
+    held = []
+    page = open_slow(browser, site[0], photos, f"#lvl={level}", (1280, 800))
+    page.route("**/pool-levels-looks.*", lambda r: held.append(r))
+    page.reload()
+    page.wait_for_function("window.__identify")
+    before, landed, after = land_looks_then_more(page, held)
+    left = int(page.inner_text("#more").split("(")[1].split()[0].replace(",", ""))
+    now = page.evaluate(f"__identify.view()[{level}]")  # the list the button counts from
+    order = [
+        i for i in page.evaluate(f"__identify.refresh(), __identify.view()[{level}]") if not gone(i)
+    ]
+    assert before == landed and len(before) > 0 and set(before) <= set(order)
+    assert after[: len(landed)] == landed  # the cards on screen do not move
+    assert len(after) == len(set(after))
+    new = [
+        i for i in order if i not in before
+    ]  # what Show more draws, bar late answers refilled in place
+    assert sorted(after[len(landed) :]) == sorted(new[: len(after) - len(landed)])
+    assert sorted(now[: len(after)]) == sorted(after)  # the cards on screen head the list once
+    assert left == len(now) - len(after)  # no card on screen is counted again
+    page.close()
+
+
+def test_without_an_answered_record_the_look_alikes_and_show_more_keep_the_list(browser, site):
+    held = []
+    page = ib.open_identify(browser, site[0], "#lvl=6")
+    page.route("**/pool-levels-looks.*", lambda r: held.append(r))
+    page.reload()
+    page.wait_for_function("window.__identify")
+    before, landed, after = land_looks_then_more(page, held)
+    order = page.evaluate("__identify.refresh(), __identify.view()[6]")
+    assert before == landed == order[: len(before)] and len(before) > 0
+    assert after == order[: len(after)] and len(after) > len(landed)
+    page.close()
