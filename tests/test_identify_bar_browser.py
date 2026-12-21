@@ -139,6 +139,19 @@ def test_a_phone_opens_one_sheet_with_accordion_sections_and_a_spaced_footer(bro
     assert page.locator("#bsheet").is_hidden() and page.errors == []
 
 
+def test_a_phone_pill_opens_its_section_every_time(browser, site):
+    base, _ = site
+    page = ib.open_identify(browser, base, "#lvl=1", size=(390, 800), touch=True)
+    page.wait_for_function("__identify.ids().length > 0")
+    for close in ("#bsheet .sdone", "Escape", "Escape"):
+        page.tap("#bwhen")
+        assert page.get_attribute("#ah1", "aria-expanded") == "true"
+        assert shown(page) == ["#pwhen"]
+        page.tap(close) if close[0] == "#" else page.keyboard.press(close)
+        assert page.locator("#bsheet").is_hidden()
+    assert page.errors == []
+
+
 @pytest.fixture(scope="module")
 def totals_site(tmp_path_factory):
     pytest.importorskip("pyarrow")

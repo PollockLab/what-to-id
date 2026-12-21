@@ -341,3 +341,22 @@ def test_the_snapshot_paints_before_inaturalist_answers_and_is_checked(browser, 
     page.wait_for_function(f"!document.querySelector('#grid .card[data-id=\"{stale}\"]')")
     assert page.errors == []
     page.context.close()
+
+
+def test_the_count_says_loading_and_the_grid_is_busy_until_the_cards_land(browser, site):
+    base, _ = site
+    page = browser.new_page(viewport={"width": 380, "height": 800})
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    eb.stub_inat(page, None)
+    held = []
+    page.route(re.compile(r"/pool-[\w-]+\.\w+\.bin"), lambda r: held.append(r))  # no first cards
+    page.goto(f"{base}/identify.html#lvl=1")
+    page.wait_for_function("document.getElementById('count').textContent === 'Loading records…'")
+    assert page.get_attribute("#grid", "aria-busy") == "true" and page.locator("#none").is_hidden()
+    for r in held:
+        r.continue_()
+    page.wait_for_selector("#grid .card")
+    page.wait_for_function("/ cards/.test(document.getElementById('count').textContent)")
+    assert page.get_attribute("#grid", "aria-busy") is None
+    assert page.errors == []

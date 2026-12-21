@@ -105,6 +105,30 @@ def test_french_counts_translate_the_tab_names_and_leave_bare_numbers_alone(brow
     assert page.evaluate(tr, PAGE_TIP).startswith("Jours-observateur dans la cellule")
 
 
+def test_french_has_the_empty_card_panel_and_link_lines(browser, site):
+    page = ib.open_identify(browser, site)
+    set_to(page, "lang", "fr")
+    tr = "s => I18N.tr(s)"
+    keys = page.evaluate("IdentifyText.keys")
+    for en in (
+        "No records here: zoom out or widen the filters.",
+        "Loading records…",
+        "More like this",
+        "Confirmed look-alikes",
+        "No range map",
+        "Zoom in on photo 2 of 11 (z)",
+        "Zoom out of photo 2 of 11 (z)",
+        "bob on iNaturalist (opens in a new tab)",
+        "Observation 5 on iNaturalist (opens in a new tab)",
+        keys,
+    ):
+        assert page.evaluate(tr, en) != en, en
+    assert page.evaluate(tr, "Zoom in on photo 2 of 11 (z)") == "Agrandir la photo 2 sur 11 (z)"
+    assert page.evaluate(tr, "bob on iNaturalist (opens in a new tab)") == (
+        "bob sur iNaturalist (s'ouvre dans un nouvel onglet)"
+    )
+
+
 def test_a_french_browser_opens_in_french_and_a_missing_name_falls_back(browser, site):
     page = browser.new_context(locale="fr-CA").new_page()
     page.goto(f"{site}/identify.html")

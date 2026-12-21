@@ -13,13 +13,13 @@ function labels(){
   $('uload').hidden=!$('usrbox').hidden;
 }
 function count(){
-  var cap=I18N.raw($('cap')),m=/^[\d,.\s ]+/.exec(cap),n=$('none').hidden?(m?m[0].trim():''):'0';
+  var cap=I18N.raw($('cap')),m=/^[\d,.\s ]+/.exec(cap),busy=$('grid').getAttribute('aria-busy')==='true',n=$('none').hidden?(m?m[0].trim():''):busy?'':'0';
   var st=I18N.raw($('status'));  // loading and load errors stay in sight while the totals sit in the help sheet
   // the heading relates its cards to the tab's records: "22,902 cards · 3 per species of 324,594 records", and level 3's to its records before the Best x%
   var tb=document.querySelector('[role=tab][aria-selected=true] b'),pr=/up to (\d+) per/.exec(cap),ct=/, (the most confident \d+% of [\d,.\s ]*\d)/.exec(cap),
     rel=tb&&tb.textContent?(pr?' · '+pr[1]+' per species':'')+' of '+(tb.title||tb.textContent)+' records'+(ct?', '+ct[1]:''):'';
   var ck=document.body.dataset.checking,bad=/^Could not/.test(st);  // ck: lookups pending that hide cards (identify_www.js)
-  $('count').textContent=ck?'Checking '+ck+' species…':n?n+' cards':/^(Loading|Could not)/.test(st)?st:'';$('count').title=cap;  // raw English, translated when it lands
+  $('count').textContent=ck?'Checking '+ck+' species…':n?n+' cards':/^(Loading|Could not)/.test(st)?st:busy?'Loading records…':'';$('count').title=cap;  // raw English, translated when it lands
   if(n&&rel&&!ck){var r=document.createElement('span');r.className='rel';r.textContent=rel;$('count').appendChild(r);}  // a phone keeps the short heading
   if(bad&&(n||ck)){var e=document.createElement('span');e.className='bad';e.textContent=st;$('count').appendChild(e);}  // a load error stays beside the count
   $('pshow').textContent=n?'Show '+n+' cards':'Close';
@@ -57,7 +57,7 @@ function start(){
   sheets();labels();count();
   var mo=new MutationObserver(function(){labels();count();});
   ['cap','status'].forEach(function(id){mo.observe($(id),{childList:true,characterData:true,subtree:true});});
-  mo.observe(document.body,{attributes:true,attributeFilter:['data-checking']});
+  mo.observe(document.body,{attributes:true,attributeFilter:['data-checking']});mo.observe($('grid'),{attributes:true,attributeFilter:['aria-busy']});
   ['none','batch'].forEach(function(id){mo.observe($(id),{attributes:true,subtree:true,attributeFilter:['hidden']});});
   mo.observe($('usrbox'),{attributes:true,attributeFilter:['hidden'],childList:true,subtree:true});
   document.addEventListener('change',labels);

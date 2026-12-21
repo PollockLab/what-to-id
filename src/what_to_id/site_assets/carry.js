@@ -12,7 +12,7 @@ var KEYS=['by','from','to','months','groups','only','acc','taxa','user','umode',
     inv:'Introduced',lvl:'Identify tab',kind:'Identify tab',conf:'Best x%',gap:'Survey gaps',pri:'Order',
     base:'Order',rg:'Unconfirmed',look:'Look-alikes'},
   // Clear filters drops these; Identify's tab and its order stay
-  CLEAR=KEYS.filter(function(k){return ['lvl','kind','pri','base','gap','look'].indexOf(k)<0;}),BTN=[],
+  CLEAR=KEYS.filter(function(k){return ['lvl','kind','pri','base','gap'].indexOf(k)<0;}),BTN=[],
   SS='wtid-filters',anchors=!!document.querySelector('[data-anchors]'),OWN=null,sent=null,T=0;
 function key(t){return t.split('=')[0];}
 function take(h){return String(h||'').replace(/^#/,'').split('&').filter(function(t){

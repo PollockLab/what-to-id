@@ -220,6 +220,19 @@ def test_the_who_chips_keep_the_records_with_that_many_outside_ids(browser, site
     assert "look=" not in hash_(page) and len(ib.ids(page)) == N
 
 
+def test_the_who_choice_shows_on_the_pill_and_clear_filters_resets_it(browser, site):
+    base, pts = site
+    page = opened(browser, base, "who")
+    row(page, "who", "Nobody has looked").click()
+    page.wait_for_function("document.querySelector('#bwho b').textContent === 'Nobody has looked'")
+    page.locator("#fclear").wait_for(state="visible")
+    page.click("#fclear")
+    page.wait_for_function("document.querySelector('#bwho b').textContent === 'Anyone'")
+    assert "look=" not in hash_(page) and len(ib.ids(page)) == N
+    page.locator("#fclear").wait_for(state="hidden")
+    assert page.errors == []
+
+
 def test_not_yet_by_me_is_inert_until_a_login_is_set(browser, site):
     base, pts = site
     page = opened(browser, base, "who")

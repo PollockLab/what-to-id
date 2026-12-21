@@ -170,18 +170,20 @@ function when(){
 }
 // the identifier the cards fit: Anyone, or @login and what is ticked
 var TICKS={taxa:'my genera',unid:'not by me',observer:'my observations',first:'my genera first'};
+var LOOKS={nobody:'Nobody has looked',second:'Needs a second opinion'};
 function who(){
-  if(!S.user)return 'Anyone';
+  var m=o.embedded?null:/(?:^|&)look=(nobody|second)(?:&|$)/.exec(location.hash.slice(1)),l=m?LOOKS[m[1]]:'';
+  if(!S.user)return l||'Anyone';
   var t=(S.umode||'').split(',').filter(function(k){return TICKS[k];}).map(function(k){return TICKS[k];});
-  return '@'+S.user+(t.length?' \u00b7 '+t.join(', '):'');
+  return '@'+S.user+(t.length?' \u00b7 '+t.join(', '):'')+(l?' \u00b7 '+l:'');
 }
 function where(){var t=A&&A.term(),a=LBL!==null?LBL:t?t.label:'',p=AD&&AD[o.prov()];return [p,a].filter(Boolean).join(' · ')||'Anywhere';}
 
 // The panels: the open one is raised under its segment, the rest of the bar greyed
 function visible(k){return SEG[k].p.offsetParent!==null;}
 // What's links to the full-screen photo space and taxonomy, and Where's to the map (explore.html); carry.js puts the filters on them
-var XL=$('xlinks'),XM=$('xmap');
-if(XL&&!o.embedded)fetch('explore.html',{method:'HEAD'}).then(function(r){XL.hidden=XM.hidden=!r.ok;}).catch(function(){});
+var XL=$('xlinks'),XM=$('xmap');  // probes the link's own address: the national page's points at the BC site's explore.html
+if(XL&&XM&&!o.embedded)fetch(XM.getAttribute('href').split(/[?#]/)[0],{method:'HEAD'}).then(function(r){XL.hidden=XM.hidden=!r.ok;}).catch(function(){});
 function fill(k){
   if(!visible(k))return;
   if(k===0){counts();SG.what();}  // Prioritize may have changed since
@@ -229,6 +231,7 @@ function openAcc(k){
 function sheet(k){
   close(false);
   ACC.forEach(function(a,j){a.b.appendChild(SEG[j].p);SEG[j].p.hidden=false;});
+  ACC[k].h.setAttribute('aria-expanded','false');  // a pill always opens its section: the accordion's toggle would close the one left open
   SH.showModal();openAcc(k);
 }
 SEG.forEach(function(s,k){

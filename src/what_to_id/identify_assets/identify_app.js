@@ -228,7 +228,7 @@ function study(){return SP=SP||fetch(CFG.study).then(function(r){if(!r.ok)throw 
 function paint(){
   if(BAR)BAR.update();
   [].forEach.call($('tabs').children,function(t){var on=BT?!t.dataset.lv:+t.dataset.lv===LV;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;});
-  if(BT){LKF();study().then(function(t){if(BT)t.show();},function(e){status('Could not load the batches: '+e.message,1);});return;}
+  if(BT){$('grid').removeAttribute('aria-busy');LKF();study().then(function(t){if(BT)t.show();},function(e){status('Could not load the batches: '+e.message,1);});return;}
   var x=CFG.levels.filter(function(l){return l[0]===LV;})[0];
   $('desc').textContent=x[2];kinds();$('panel').setAttribute('aria-labelledby','tab'+LV);
   var y=scrollY,cs=[].slice.call($('grid').children),rows=view[LV]||[],k=0,m=0,t=++PT;shown=STAY?Math.max(LIMIT,drawn-FROM):LIMIT;FROM=0;
@@ -246,7 +246,7 @@ function paint(){
   if(LV===6)$('sortb').hidden=$('rg').hidden=true;  // its order is the base order, its filters the bar's
   IdentifyFlow.draw(LV);
   empty();
-  more();if(last)last.remove();NAV.batch();scrollTo(0,STAY?y:0);STAY=false;
+  more();if(LEVEL||$('grid').firstChild)$('grid').removeAttribute('aria-busy');if(last)last.remove();NAV.batch();scrollTo(0,STAY?y:0);STAY=false;
   if(LV===3&&WHYF)setTimeout(WHYF,0);
   if(LV!==1||WW&&WW.need())LKF();  // only levels 2, 3, 5 (and All needing ID) show a look-alike, and At risk / Invasive keep by it; level 3's order is by rank
   if(LV===3)RKF();
@@ -502,7 +502,7 @@ function start(){
     // the panel without the pool: the record's photos and the way to iNaturalist; #record=<id> (a shared link) opens on its card
     CMP=IdentifyCompare({inat:IN,taxa:[],tax:[],look:function(){return null;},obs:function(id){return CACHE.get(id);},lend:CARD.lend});if(rec)WANT=+rec[1];
     status(CFG.study?'':'No records to show yet.');return;}  // no map or levels built: Batches alone, from the study and the iNaturalist API
-  load().catch(function(e){status('Could not load the records: '+e.message,1);});
+  $('grid').setAttribute('aria-busy','true');load().catch(function(e){$('grid').removeAttribute('aria-busy');status('Could not load the records: '+e.message,1);});  // busy until the first cards, the empty state or an error: the count says Loading
 }
 if(IN.on&&/[?&](code|error)=/.test(location.search))IN.finish().then(function(left){if(!left)start();});else start();
 })();
