@@ -98,6 +98,33 @@ def test_the_first_cards_show_before_the_records_and_stay_when_they_land(browser
     assert page.errors == []
 
 
+def test_the_first_cards_have_photos_before_the_records_land(browser, national):
+    base, _ = national
+    want = [r[0] for r in fb.first_lists(base)[""]["rows"][6]]
+    page = browser.new_page(viewport={"width": 380, "height": 800})
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    eb.stub_inat(page, None)  # nothing left
+    held = []
+    page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
+    with page.expect_response("https://api.inaturalist.org/v1/observations*"):
+        page.goto(f"{base}/identify.html")
+    page.wait_for_function("document.querySelectorAll('#grid .card .ph img').length > 0")
+    n = len(fb.cards(page))
+    page.wait_for_function(f"document.querySelectorAll('#grid .card .ph img').length === {n}")
+    for _ in range(100):  # the pool files are asked for after the first row's photos
+        if held:
+            break
+        page.wait_for_timeout(100)
+    assert page.evaluate("window.__identify") is None and held  # the pool has not loaded
+    assert [c[0] for c in fb.cards(page)] == want[:n]
+    assert "Loading photo" not in page.locator("#grid").inner_text()
+    assert page.errors == []
+    for r in held:
+        r.continue_()
+    page.wait_for_function("window.__identify")
+
+
 def test_a_first_card_that_left_is_refilled_before_the_records_land(browser, national):
     base, _ = national
     want = [r[0] for r in fb.first_lists(base)[""]["rows"][6]]

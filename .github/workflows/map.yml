@@ -220,6 +220,8 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.redeploy.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url || steps.redeploy.outputs.page_url }}
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONPATH: src
@@ -577,3 +579,29 @@ jobs:
           if [ -s state/projects.bin ]; then
             gh release upload "$STATE_TAG" state/projects.bin --clobber || echo "::warning::could not save projects.bin"
           fi
+
+  # Cold-loads the deployed national Identify page: a page error, a duplicate card, or photos or the pool far over their
+  # budgets fail this job (and so the run) in red. The deploy is already done and stays.
+  check-national:
+    needs: refresh
+    if: needs.refresh.result == 'success' && vars.CANADA_MAP_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.lock
+            requirements-browser.lock
+      - run: pip install --require-hashes -r requirements.lock -r requirements-browser.lock
+      - run: python -m playwright install --with-deps chromium
+      # the national page is at the root with ROOT_IS_CANADA, else under canada/
+      - run: python scripts/live_identify_check.py "${PAGE_URL%/}/${CANADA_PATH}"
+        env:
+          PAGE_URL: ${{ needs.refresh.outputs.page_url }}
+          CANADA_PATH: ${{ vars.ROOT_IS_CANADA == 'true' && '' || 'canada/' }}
