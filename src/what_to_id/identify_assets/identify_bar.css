@@ -29,7 +29,7 @@
 .cat.more:hover,.cat.more[aria-pressed="true"]{background:var(--chip)}
 .cat.more svg{fill:none;stroke:currentColor;stroke-width:1.8}.cat.more circle{fill:var(--bg)}
 .cat.hot{background:var(--chip);color:var(--ink)}.cat.hot svg{fill:var(--c)}
-.cat.z{color:var(--muted);border:1px dashed var(--muted);padding:4px 4px 3px}.cat:disabled{cursor:default}
+.cat.z{color:var(--muted);border:1px dashed var(--muted);padding:4px 4px 3px}.cat:disabled{cursor:default;opacity:.4}
 .cat:hover{background:var(--chip);color:var(--ink)}
 .cat[aria-pressed="true"]{background:var(--chip);color:var(--ink);font-weight:650}
 .cat:focus-visible{outline:3px solid var(--bar);outline-offset:-2px}
@@ -42,7 +42,7 @@
 .fclear:hover{background:var(--chip)}
 .seg1{display:flex;flex:1 1 0;flex-direction:column;align-items:flex-start;gap:1px;padding:11px 26px;min-width:0;border:0;border-radius:999px;background:none;
   color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.seg1:disabled{cursor:default}
+.seg1:disabled{cursor:default;opacity:.4}
 .seg1:hover:not(.on):not(:disabled){background:var(--line)}
 .seg1.on{background:var(--panel);box-shadow:var(--shadow)}
 .seg1 small{font-size:12px;font-weight:650}
