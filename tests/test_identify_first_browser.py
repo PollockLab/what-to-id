@@ -19,6 +19,21 @@ site = ib.site
 open_identify = ib.open_identify
 
 
+@pytest.fixture(autouse=True)
+def slow_line(browser, monkeypatch):
+    """Headless Chromium reports 4g, which starts the pool bytes early: these pages report 3g."""
+    new_page = browser.new_page
+
+    def slow(**kw):
+        page = new_page(**kw)
+        page.add_init_script(
+            "Object.defineProperty(navigator,'connection',{value:{effectiveType:'3g'},configurable:true})"
+        )
+        return page
+
+    monkeypatch.setattr(browser, "new_page", slow)
+
+
 def first_file(base, key="first"):
     """The first file, its "s" joined with the second file's (each one group)."""
     with urllib.request.urlopen(f"{base}/{site_files.MAP_NAME}") as r:
