@@ -80,6 +80,7 @@ ol{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px;
 .tog{margin-right:10px;white-space:nowrap}#prog.ok progress{accent-color:var(--good)}
 #sort .segnote{margin:0}
 .hint{color:var(--muted)}.hint summary{cursor:pointer;min-height:24px}.hint .segnote,.hint p{margin:2px 0}
+#hint:not(:has(#hintbody>*,#keys:not([hidden]))){display:none}/* nothing to expand: no range note without range maps, and the keys show on one level only */
 .card .links{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .card .range{flex:1 1 8em;min-width:0;font-size:12px;color:var(--muted)}
 .card .badge{align-self:flex-start;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 4px}
