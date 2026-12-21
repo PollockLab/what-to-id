@@ -39,3 +39,24 @@ def test_notes_and_keys_show_only_where_they_hold_something(browser, national):
             assert page.locator("#keys").is_visible()
         assert page.errors == []
         page.close()
+
+
+def test_a_quick_pick_sets_the_dates_and_hash_by_tap_and_by_key(browser, national):
+    page = ib.open_identify(browser, national, "", size=(390, 844), touch=True)
+    page.wait_for_function("__identify.ids().length > 0")
+    page.click("#bwhen")
+    page.wait_for_selector("#bsheet[open]")
+    last = page.input_value("#to")
+    first = page.input_value("#from")
+    page.locator("#presets button", has_text="Last 30 days").tap()
+    since = page.input_value("#from")
+    assert since > first and page.input_value("#to") == last
+    assert f"from={since}" in page.evaluate("location.hash")
+    # "All dates" is the default: tapped first it changes nothing, which is how it looked broken
+    page.locator("#presets button", has_text="All dates").tap()
+    assert page.input_value("#from") == first and "from=" not in page.evaluate("location.hash")
+    page.locator("#presets button", has_text="Last 7 days").focus()
+    page.keyboard.press("Enter")
+    week = page.input_value("#from")
+    assert week > since and f"from={week}" in page.evaluate("location.hash")
+    assert page.inner_text("#bwhen b") == "Last 7 days" and page.errors == []
