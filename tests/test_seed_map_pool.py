@@ -3,6 +3,7 @@
 import importlib.util
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -160,9 +161,28 @@ def test_the_national_export_keeps_canada_and_unknown_and_drops_outside_canada(t
     path = _export_file(tmp_path, place_admin1_name=[None, "California"])
     got = seed_map_pool.export_rows(path, place="British Columbia", since="2025-01-01")
     assert list(got["id"]) == [100]  # Unknown kept, Outside Canada dropped
+    path = _export_file(
+        tmp_path, place_admin1_name=[None, None], latitude=[12.5, 61.4], longitude=[-69.9, -87.7]
+    )
+    got = seed_map_pool.export_rows(path, place="British Columbia", since="2025-01-01")
+    assert list(got["id"]) == [150]  # no province: Aruba dropped, Hudson Bay kept
     path = _export_file(tmp_path, place_admin1_name=["British Columbia", "Ontario"])
     got = seed_map_pool.export_rows(path, place="British Columbia", since="2025-01-01")
     assert list(got["id"]) == [150]  # the fresh place is still left to the fresh pools
+
+
+def test_a_record_without_a_province_nearer_a_foreign_one_is_dropped():
+    pool = pd.DataFrame(
+        {
+            "id": [1, 2, 3],
+            "lon": [-56.0, -56.2, -57.5],
+            "lat": [47.5, 46.8, 47.6],
+            "admin1": ["Newfoundland and Labrador", None, None],
+        }
+    )
+    saint_pierre = np.array([[-56.2, 46.78]])
+    assert list(seed_map_pool.nearer_canada(pool, saint_pierre)) == [True, False, True]
+    assert seed_map_pool.nearer_canada(pool, np.empty((0, 2))).all()
 
 
 def test_the_opening_view_ignores_one_far_record_in_a_thousand():
