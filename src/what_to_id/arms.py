@@ -109,8 +109,19 @@ class Surprise:
         return np.lexsort(tuple(keys))
 
 
-def load_embeddings(path: Path) -> tuple[np.ndarray, np.ndarray, str]:
-    """Return (ids int64, E float32 unit rows, backbone) from an npz written by the embed step."""
+_NPY_HEADERS = {
+    (1, 0): np.lib.format.read_array_header_1_0,
+    (2, 0): np.lib.format.read_array_header_2_0,
+}
+
+
+def load_embeddings(
+    path: Path, keep: np.ndarray | None = None
+) -> tuple[np.ndarray, np.ndarray, str]:
+    """Return (ids int64, E float32 unit rows, backbone) from an npz written by the embed step.
+
+    Every row is validated; ``keep`` returns only the rows of those ids.
+    """
     with np.load(path, allow_pickle=False) as z:
         raw_ids = np.asarray(z["ids"])
         if raw_ids.ndim != 1 or raw_ids.dtype.kind not in "iu":
@@ -118,22 +129,46 @@ def load_embeddings(path: Path) -> tuple[np.ndarray, np.ndarray, str]:
         if raw_ids.size and raw_ids.max() > np.iinfo(np.int64).max:
             raise ValueError(f"{path}: ids exceed the int64 range")
         ids = raw_ids.astype(np.int64)
-        E = np.asarray(z["E"], dtype=np.float32)
         backbone = str(z["backbone"]) if "backbone" in z.files else ""
-    if E.ndim != 2 or E.shape[0] != ids.shape[0]:
-        raise ValueError(f"{path}: E shape {E.shape} does not match {ids.shape[0]} ids")
-    if E.shape[1] == 0:
-        raise ValueError(f"{path}: embeddings must have at least one dimension")
-    # Keep validation workspace bounded instead of copying an entire group to float64.
-    for start in range(0, len(E), 8192):
-        rows = E[start : start + 8192]
-        if not np.isfinite(rows).all():
-            raise ValueError(f"{path}: embeddings must contain only finite values")
-        if not np.allclose(np.linalg.norm(rows.astype(np.float64), axis=1), 1.0, atol=1e-5):
-            raise ValueError(f"{path}: embedding rows must have unit norm (zero rows are invalid)")
+        kept = None if keep is None else np.isin(ids, keep)
+        with z.zip.open("E.npy") as member:
+            header = _NPY_HEADERS.get(np.lib.format.read_magic(member))
+            shape, fortran, dtype = header(member) if header else ((), True, None)
+            # numpy reads a layout the embed step never writes (Fortran order, objects) whole.
+            whole = None
+            if fortran or dtype.hasobject:
+                whole = np.asarray(z["E"], dtype=np.float32)
+                shape = whole.shape
+            if len(shape) != 2 or shape[0] != ids.shape[0]:
+                raise ValueError(f"{path}: E shape {shape} does not match {ids.shape[0]} ids")
+            if shape[1] == 0:
+                raise ValueError(f"{path}: embeddings must have at least one dimension")
+            n_kept = len(ids) if kept is None else int(kept.sum())
+            E = np.empty((n_kept, shape[1]), dtype=np.float32)
+            filled = 0
+            # Read and validate a block at a time: a group's matrix is several GB, and neither
+            # the rows a caller does not keep nor a float64 copy may be whole in memory.
+            for start in range(0, len(ids), 8192):
+                if whole is None:
+                    count = min(8192, len(ids) - start)
+                    block = member.read(count * shape[1] * dtype.itemsize)
+                    rows = np.frombuffer(block, dtype=dtype).reshape(count, shape[1])
+                    rows = rows.astype(np.float32, copy=False)
+                else:
+                    rows = whole[start : start + 8192]
+                if not np.isfinite(rows).all():
+                    raise ValueError(f"{path}: embeddings must contain only finite values")
+                if not np.allclose(np.linalg.norm(rows.astype(np.float64), axis=1), 1.0, atol=1e-5):
+                    raise ValueError(
+                        f"{path}: embedding rows must have unit norm (zero rows are invalid)"
+                    )
+                if kept is not None:
+                    rows = rows[kept[start : start + 8192]]
+                E[filled : filled + len(rows)] = rows
+                filled += len(rows)
     if len(np.unique(ids)) != len(ids):
         raise ValueError(f"{path}: duplicate ids")
-    return ids, E, backbone
+    return ids if kept is None else ids[kept], E, backbone
 
 
 class _EmbeddingStore:
@@ -166,10 +201,7 @@ class _EmbeddingStore:
         if key not in self._cache:
             self._cache.clear()
             self._models.clear()
-            ids, E, backbone = load_embeddings(Path(path))
-            if self._keep is not None:
-                kept = np.isin(ids, self._keep)
-                ids, E = ids[kept], E[kept]
+            ids, E, backbone = load_embeddings(Path(path), self._keep)
             self._cache[key] = (ids, E)
             self._models[key] = backbone
         self.backbones[group] = self._models.get(key, "")
@@ -269,7 +301,11 @@ class Similarity:
         # Mixed-dtype matmul otherwise converts the whole matrix on every growth step.
         X64 = np.asarray(X, dtype=np.float64)
         # x.u moves by at most |x| |u - u_ref| when the centroid direction moves from u_ref to u.
-        max_norm = float(np.linalg.norm(X64, axis=1).max()) if n else 0.0
+        # In blocks: the norm of the whole matrix at once squares it into a second copy.
+        max_norm = max(
+            (float(np.linalg.norm(X64[s : s + 8192], axis=1).max()) for s in range(0, n, 8192)),
+            default=0.0,
+        )
         free = np.ones(n, dtype=bool)
         n_free = n
         member_of = np.full(n, -1, dtype=np.int64)

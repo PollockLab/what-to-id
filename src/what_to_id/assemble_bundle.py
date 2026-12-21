@@ -67,8 +67,10 @@ def _fill(out, have, pool_ids, ids, E, source) -> None:
         raise ValueError(f"{source}: {E.shape[1]} dimensions, expected {out.shape[1]}")
     at = np.minimum(np.searchsorted(pool_ids, ids), len(pool_ids) - 1)
     hit = pool_ids[at] == ids
-    out[at[hit]] = E[hit]
-    have[at[hit]] = True
+    rows, at = np.flatnonzero(hit), at[hit]
+    for s in range(0, len(rows), 8192):  # in blocks: E[hit] at once copies a whole base part
+        out[at[s : s + 8192]] = E[rows[s : s + 8192]]
+    have[at] = True
 
 
 def _normalise(E: np.ndarray, group: str) -> None:
