@@ -222,7 +222,7 @@ def test_the_prey_picked_on_a_study_card_stays_in_the_box(browser, tmp_path, mon
     assert page.errors == []
 
 
-def test_study_mode_hides_the_question_and_section_4_but_keeps_the_filters(
+def test_study_mode_hides_the_question_and_section_4_and_folds_the_filters(
     browser, tmp_path, monkeypatch
 ):
     page = _study_page(browser, tmp_path, monkeypatch)
@@ -232,8 +232,15 @@ def test_study_mode_hides_the_question_and_section_4_but_keeps_the_filters(
     for sel in ("#modes", "#s1", ".st4"):
         assert page.locator(sel).is_hidden()
     assert qf.locator("summary").is_hidden()
-    for sel in ("#classes", ".st2", "#export"):
+    for sel in ("#classes", ".st2", ".about"):  # folded behind one button while labelling
+        assert page.locator(sel).is_hidden()
+    assert page.locator("#export").is_visible()
+    page.click("#focusb")
+    for sel in ("#classes", ".st2", ".about"):
         assert page.locator(sel).is_visible()
+    page.reload()
+    page.wait_for_selector("#cards li")
+    assert page.locator("#classes").is_visible()  # the choice is remembered
     assert page.inner_text("#s3").endswith("Photos to label")
     assert page.errors == []
 
@@ -278,6 +285,7 @@ def test_the_prey_box_keeps_its_width_on_a_touch_screen(browser, tmp_path, monke
 
 def test_a_class_with_no_study_photos_names_the_filter_not_a_finish(browser, tmp_path, monkeypatch):
     page = _study_page(browser, tmp_path, monkeypatch)
+    page.click("#focusb")
     assert page.locator(
         "#classes a", has_text="Insects"
     ).is_hidden()  # not offered, a link still reaches it
@@ -343,6 +351,7 @@ def test_a_clicked_answer_moves_on_so_the_next_key_answers_the_next_photo(
 
 def test_a_class_filter_counts_the_shown_photos_as_left_to_answer(browser, tmp_path, monkeypatch):
     page = _served(browser, tmp_path, monkeypatch)[2]
+    page.click("#focusb")
     page.locator("#classes a", has_text="Birds").click()
     page.wait_for_selector("#cards li")
     left = len(page.evaluate("FoodLoop.left()")) + page.locator("#cards li").count()
@@ -454,6 +463,7 @@ def test_the_study_is_laid_out_before_its_data_lands(browser, tmp_path, monkeypa
 
 def test_the_class_options_are_links_the_address_follows(browser, tmp_path, monkeypatch):
     page = _served(browser, tmp_path, monkeypatch)[2]
+    page.click("#focusb")
     page.locator("#classes a", has_text="Birds").click()
     assert page.evaluate("location.hash") == "#class=Aves"
     page.evaluate("location.hash='#class=all'")  # a link wins over what the browser stored

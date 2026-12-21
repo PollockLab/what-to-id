@@ -216,7 +216,10 @@ function insect(c,li,f,d){
 }
 // the model's P(feeding) for the observation scales the rank (0.5, the neutral, when it has no hint)
 function score(e,id){var h=H&&!ST&&H.obs[id];return Math.max(E.p(e.pred,e.prey),0.1)*e.tier*(h?Math.max(h.p,0.1):0.5);}
-function ok(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&(!S.cls||E.inClass(e.pred,S.cls))&&(!S.grp||E.inClass(e.pred,S.grp));}
+// a study entry carries its predator's class and order from the manifest; others are placed by the metaweb's taxon table
+function inCls(e,c){if(!e.cls)return E.inClass(e.pred,c);return e.cls===c||e.ord===c||E.within(c,e.ord)&&E.inClass(e.pred,c);}  // a group below the order, by the taxon table
+function under(e,c){return e.cls===c?e.ord:E.below(e.pred,c);}
+function ok(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&(!S.cls||inCls(e,S.cls))&&(!S.grp||inCls(e,S.grp));}
 // the records for the question not yet drawn or answered, best first, each with its best pair
 function ranked(){
   var seen=new Set(deck.map(function(c){return c.r.o.id;}).concat(Object.keys(S.ann).map(Number))),out=[];
@@ -241,9 +244,23 @@ function state(pred,prey){
 // the pairs the reader confirmed in this browser
 function pairs(){var m=new Map();Object.keys(S.ann).forEach(function(i){var a=S.ann[i];if(a&&a.v==='yes'&&a.pred&&a.prey)m.set(a.pred+'|'+a.prey,[a.pred,a.prey]);});return Array.from(m.values());}
 function photo(o,a){
-  var img=E.el('img');img.src=o.ph;img.alt='Photo of '+E.label(o.t[0]);img.loading='lazy';
+  var img=E.el('img');img.src=o.ph;img.alt='Photo of '+E.label(o.t[0]);img.loading='lazy';if(o.sd)inzoom(img,a);
   img.onerror=function(){a.replaceChildren(E.el('span','nophoto',o.sd||!ST&&source({o:o})==='study'?'Photo did not load. Reload the page before you answer it.':'Photo not shown here'));};
   return img;
+}
+// zoom inside the card: a click zooms where it lands (the wheel goes from 1.5x to 8x, the pointer pans), loading the original photo;
+// another click, or Escape, puts it back. The card's photo link only opens iNaturalist when not zoomed.
+function inzoom(img,a){
+  var z=1;img.classList.add('zable');
+  function at(e){var r=a.getBoundingClientRect();img.style.transformOrigin=(100*(e.clientX-r.left)/r.width)+'% '+(100*(e.clientY-r.top)/r.height)+'%';}
+  function set(v){z=v;a.classList.toggle('zin',z>1);img.style.transform=z>1?'scale('+z+')':'';}
+  img.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();
+    if(z>1){set(1);return;}
+    if(!img.dataset.big){img.dataset.big=1;var o=img.src,b=o.replace(/\/(medium|large|small)\./,'/original.');if(b!==o){var t=new Image();t.onload=function(){if(img.src===o)img.src=b;};t.src=b;}}
+    at(e);set(3);});
+  img.addEventListener('mousemove',function(e){if(z>1)at(e);});
+  img.addEventListener('wheel',function(e){if(z<=1)return;e.preventDefault();at(e);set(Math.min(8,Math.max(1.5,z*(e.deltaY<0?1.2:1/1.2))));},{passive:false});
+  a.addEventListener('keydown',function(e){if(e.key==='Escape'&&z>1){e.stopPropagation();set(1);}});
 }
 // an observation's photos (medium), fetched from iNaturalist on the first flip or zoom only; the card's one photo if that fails
 function pics(c){
@@ -276,7 +293,7 @@ function zoom(c){
       else if(e.key==='Enter'&&e.target===Z.img){e.preventDefault();Z.img.click();}};
     var bar=E.el('div','zbar');bar.append(p,n,x);Z.d.append(bar,Z.img);document.body.append(Z.d);
   }
-  Z.c=c;Z.d.classList.remove('full');Z.img.alt='Photo of '+E.label(c.r.o.t[0])+', larger';Z.img.src=c.r.o.ph.replace('/medium.','/large.');
+  Z.c=c;Z.d.classList.remove('full');Z.img.alt='Photo of '+E.label(c.r.o.t[0])+', larger';Z.img.src=c.r.o.ph.replace('/medium.','/large.');var zo=c.r.o.ph.replace(/\/(medium|large|small)\./,'/original.'),zt=new Image();zt.onload=function(){if(Z.c===c)Z.img.src=zo;};zt.src=zo;
   Z.d.querySelectorAll('.zbar button:not(.zx)').forEach(function(b){b.hidden=!c.li.querySelector('.pv');});  // one photo: no arrows, as on the card
   Z.d.showModal();Z.img.focus();flip(c,c.pi||0);
 }
@@ -299,15 +316,15 @@ function counts(){
   var m={},seen={};CLASSES.forEach(function(k){m[k[0]]=0;});
   ITEMS.forEach(function(it){var id=it.r.o.id;if(seen[id]||S.ann[id]||!mine(id)||retired(id)||H&&S.src&&source(it.r)!==S.src)return;
     var es=it.es.filter(function(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y));});if(!es.length)return;seen[id]=1;m['']++;
-    CLASSES.forEach(function(k){if(k[0]&&es.some(function(e){return E.inClass(e.pred,k[0]);}))m[k[0]]++;});});
+    CLASSES.forEach(function(k){if(k[0]&&es.some(function(e){return inCls(e,k[0]);}))m[k[0]]++;});});
   return m;
 }
 // photos per order within the chosen class (or per group within clade c), one per observation, for the second row of chips
 function groups(c){
   var m={},seen={};c=c||S.cls;if(!c)return m;
   ITEMS.forEach(function(it){var id=it.r.o.id;if(seen[id]||S.ann[id]||!mine(id)||retired(id)||H&&S.src&&source(it.r)!==S.src)return;
-    var es=it.es.filter(function(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&E.inClass(e.pred,c);});if(!es.length)return;seen[id]=1;
-    var o={};es.forEach(function(e){var g=E.below(e.pred,c);if(g)o[g]=1;});Object.keys(o).forEach(function(g){m[g]=(m[g]||0)+1;});});
+    var es=it.es.filter(function(e){return (e.kind!=='seen'||Q.x||Q.y)&&(!Q.x||E.hit(e.pred,Q.x))&&(!Q.y||E.hit(e.prey,Q.y))&&inCls(e,c);});if(!es.length)return;seen[id]=1;
+    var o={};es.forEach(function(e){var g=under(e,c);if(g)o[g]=1;});Object.keys(o).forEach(function(g){m[g]=(m[g]||0)+1;});});
   return m;
 }
 function gtally(){
@@ -354,7 +371,7 @@ function status(c){
   s.textContent=!a||busy?'':a.v==='yes'?'Shows it'+(a.pred&&a.prey?': '+pairText({pred:a.pred,prey:a.prey,tier:4}).replace(' eats ',' eating '):''):said(a.lab)||(a.v==='no'?'Not visible':'Can’t tell');
   li.classList.toggle('done',!!a);
   [].forEach.call(li.querySelectorAll('.mk button'),function(k,i){k.setAttribute('aria-pressed',(!!a||busy)&&i===c.pick);});  // the answer just given stays marked; shortcut: not restored after a reload, the .res line carries it then
-  var h=li.querySelector('.hand'),y=!!a&&!busy&&!study(c)&&a.v==='yes'&&!!a.pred&&!!a.prey,bl=study(c)&&!a,pa=li.querySelector('.ph a');h.hidden=!y;li.querySelector('a.open').hidden=y||bl;c.sh.style.display=bl?'none':'';  // one link to the observation: the hand-off, else the plain one; a study card shows none until answered (the observation page shows the prey)
+  var h=li.querySelector('.hand'),y=!!a&&!busy&&!study(c)&&a.v==='yes'&&!!a.pred&&!!a.prey,bl=study(c)&&!a,pa=li.querySelector('.ph a');h.hidden=!y;li.querySelector('a.open').hidden=y||bl;var pre=li.querySelector('.pre');if(pre)pre.hidden=!bl;c.sh.style.display=bl?'none':'';  // one link to the observation: the hand-off, else the plain one; a study card shows none until answered (the observation page shows the prey)
   if(!bl&&!pa.href){pa.href=OBS+(c.r.o.obs||c.r.o.id);pa.target='_blank';pa.rel='noopener';}
   if(y){var by=c.r.o.k==='by',n=E.label(by?a.pred:a.prey),f=by?'Eaten by':'Eating';h.dataset.name=n;
     h.querySelector('a').textContent='Add '+f+' = '+n+' on iNaturalist';h.querySelector('.hint').textContent='On the observation, open Observation fields, pick '+f+', enter '+(by?'the predator':'the prey')+'. GloBI reads that field as “'+(by?'eaten by':'eats')+'”, so the pair joins the open record.';h.querySelector('.cp').textContent='Copy';
@@ -409,7 +426,11 @@ function which(c){
     h.querySelector('input').setAttribute('aria-label','Which '+(eat?'prey':'predator')+' does the photo show?');pick=v;value(v);
   }
   // the iNaturalist field value for the animal picked, to copy before Confirm
-  function value(n){box.querySelector('.ev').textContent=(eat?'Eating':'Eaten by')+' = '+E.label(n);box.querySelector('.cs').textContent='';}
+  function value(n){box.querySelector('.ev').textContent=(eat?'Eating':'Eaten by')+' = '+E.label(n);box.querySelector('.cs').textContent='';compare(n);}
+  // research-grade photos of the animal picked, within 50 km of this photo when it has a place, to compare look-alikes
+  function compare(n){var a=box.querySelector('.cmp');if(!a)return;a.hidden=!n;if(!n)return;var ll=o.ll;
+    a.href='https://www.inaturalist.org/observations?photos=true&quality_grade=research&taxon_name='+encodeURIComponent(n)+(ll?'&lat='+ll[0]+'&lng='+ll[1]+'&radius=50':'');
+    a.textContent='Compare photos of '+E.label(n)+(ll?' near here':'');}
   box.querySelector('.cp').onclick=function(){copy(E.label(pick),box.querySelector('.cs'));};
   function uniq(l){return Array.from(new Set(l));}
   fill(uniq((eat?E.preys(known):E.preds(known)).map(function(q){return q[eat?1:0];})));
@@ -454,7 +475,8 @@ function card(c){
     if(sd){var df=x[0].replace(/\[P\]/g,P)+': '+x[1].replace(/\[P\]/g,P);k.title=df;k.setAttribute('aria-description',df);k.append(E.el('kbd',null,i+1),' ',E.el('b',null,x[4].replace(/\[P\]/g,P)));}else k.append(E.el('kbd',null,i+1));k.onclick=function(){k.blur();focus(deck.indexOf(c));answer(c,i);};b.append(k);});
   var w=E.el('div','which'),pk=E.el('div','pk'),all=E.el('button','lnk all','Not in this list'),ok=E.el('button','ok','Confirm');
   w.hidden=true;all.type=ok.type='button';
-  w.append(E.el('span','lab','Which '+(o.k==='by'?'predator':'prey')+'?'),pk,E.el('span','ev'),E.el('button','cp','Copy'),E.el('span','cs'),ok,all);
+  var cmp=E.el('a','cmp');cmp.target='_blank';cmp.rel='noopener';cmp.hidden=true;
+  w.append(E.el('span','lab','Which '+(o.k==='by'?'predator':'prey')+'?'),pk,E.el('span','ev'),E.el('button','cp','Copy'),E.el('span','cs'),ok,all,cmp);
   w.querySelector('.cp').type='button';w.querySelector('.cs').setAttribute('aria-live','polite');
   // the hand-off: the page never writes to iNaturalist, so a confirmed mark sends the reader to add the field there
   var hd=E.el('div','hand'),ha=E.el('a'),cp=E.el('button','cp','Copy'),cs=E.el('span','cs');
@@ -465,7 +487,7 @@ function card(c){
   var sh=c.sh=E.el('button');WtidCarry.share(sh,function(){return ['record='+o.id];});
   // a needs-ID observation's own taxon, to agree with; a study card is blind, so none there
   var me=IN&&IN.on&&IN.user(),ag=!sd&&o.q==='needs_id'&&o.t&&o.t[1]?(me?post('Agree: '+E.label(o.t[0]),o.id,+o.t[1],'Agree with '+E.label(o.t[0])+' on iNaturalist'):null):null;
-  d.append(E.el('p','ask'),b,w,E.el('p','res'),E.el('p','sum evl'),hd);if(ag)d.append(ag);if(me&&!sd)d.append(IN.picker(o.id));d.append(go,sh);li.append(f,d);
+  d.append(E.el('p','ask'),b,w,E.el('p','res'),E.el('p','sum evl'),hd);if(ag)d.append(ag);if(me&&!sd)d.append(IN.picker(o.id));d.append(go,sh);if(sd)d.append(E.el('span','pre','The link to this observation on iNaturalist appears once you answer.'));li.append(f,d);
   // an answer button moves on by itself: taking the card back here made the next key overwrite the answer just given
   li.onclick=function(e){if(!e.target.closest('.mk,.which')&&cur!==deck.indexOf(c))focus(deck.indexOf(c));};
   status(c);return li;
@@ -510,7 +532,8 @@ function reload(){
   if(ST){H={obs:{}};base=E.R.all.filter(function(r){return r.o.k!=='model';});
     Object.keys(ST.photos).forEach(function(pid){var p=ST.photos[pid],m=mod.get(p.o);if(!m)return;  // an observation iNaturalist no longer returns has no card
       H.obs[pid]={p:1};base.push(Object.assign({},m,{st:p,o:Object.assign({},m.o,{id:+pid,obs:m.o.id,ph:p.u,np:1,sd:1})}));});}
-  ITEMS=base.concat(E.R.text.filter(function(r){return !ids.has(r.o.id);})).map(function(r){return {r:r,es:merged.get(r)||entries(r)};}).filter(function(it){return it.es.length;});
+  ITEMS=base.concat(E.R.text.filter(function(r){return !ids.has(r.o.id);})).map(function(r){var es=merged.get(r)||entries(r);
+    if(r.st)es.forEach(function(e){e.cls=r.st.c;e.ord=r.st.od;});return {r:r,es:es};}).filter(function(it){return it.es.length;});
 }
 // the six answers in full, once above the photos: each card keeps only its number and short label
 function legend(){
@@ -543,5 +566,8 @@ function go(){if(S.part){ready=true;queue();}else return queue().then(function()
 function hints(v){H=v&&v.obs?v:null;}
 function setPhotos(v){ST=v&&v.photos?v:null;}
 load();  // the stored source and class, before the data: the page lays itself out for them
-return {likely:likely,hints:hints,photos:setPhotos,init:init,reload:reload,go:go,ask:ask,state:state,pairs:pairs,marks:marks,searched:searched,shown:shown,csv:csv,best:best,left:function(){return ranked().map(function(c){return c.r.o.id;});},CLASSES:CLASSES,cls:function(){return S.cls;},setClass:setClass,steps:steps,verdict:verdict,entries:entries,S:S};
+// the study's predators, in the manifest's order: the grid shows them, not the metaweb's most recorded
+function studyPreds(){if(!ST)return [];var r={};ITEMS.forEach(function(it){if(it.r.st)r[it.r.pred]=Math.min(r[it.r.pred]||99,it.r.st.r);});
+  return Object.keys(r).sort(function(a,b){return r[a]-r[b];});}
+return {likely:likely,hints:hints,photos:setPhotos,studyPreds:studyPreds,init:init,reload:reload,go:go,ask:ask,state:state,pairs:pairs,marks:marks,searched:searched,shown:shown,csv:csv,best:best,left:function(){return ranked().map(function(c){return c.r.o.id;});},CLASSES:CLASSES,cls:function(){return S.cls;},setClass:setClass,steps:steps,verdict:verdict,entries:entries,S:S};
 })();
