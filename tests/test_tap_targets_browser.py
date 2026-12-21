@@ -10,10 +10,12 @@ import pytest
 from what_to_id import page_identify
 
 from . import test_identify_browser as ib
+from . import test_identify_national_audit_browser as nat
 from . import test_split_identify_browser as sib
 from .test_embeddings_browser import stub_inat
 
 browser, site, pts = sib.browser, sib.site, sib.pts
+national = nat.national
 
 SMALL = """() => {
   const sel = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],' +
@@ -87,6 +89,24 @@ def test_a_phone_has_no_control_under_44_px_and_no_sideways_scroll(
         "[...document.querySelectorAll('.rline>*')].every(e =>"
         " e.getBoundingClientRect().right <= innerWidth)"
     )
+    page.close()
+
+
+def test_the_national_page_has_no_small_control_in_its_taxon_suggestions_or_its_help_popover(
+    browser, national
+):
+    page = phone(browser, f"{national}/identify.html", "window.__identify")
+    page.wait_for_function("__identify.ids().length > 0")
+    page.tap("#bwhat")
+    page.wait_for_selector("#bsheet[open]")
+    page.fill("#q", "Taxon")
+    page.wait_for_selector("#sugg li")
+    assert page.evaluate(SMALL) == []
+    page.evaluate("document.getElementById('bsheet').close()")
+    page.tap("#helpb")  # the glossary popover, with its More link
+    page.wait_for_selector("#explain-pop .xmore")
+    assert page.evaluate(SMALL) == []
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390
     page.close()
 
 
