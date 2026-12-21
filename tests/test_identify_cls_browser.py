@@ -184,11 +184,21 @@ def drawn_ids(page):
     return page.evaluate("[...document.querySelectorAll('#grid .card')].map(c=>+c.dataset.id)")
 
 
+def reload_uncached(page):
+    """Reloads with Cache Storage emptied: a file the first load cached never reaches a route."""
+    page.evaluate("caches.delete('wtid-data')")
+    page.reload()
+
+
 def land_looks_then_more(page, held, late="looks"):
     """Releases the held late file, clicks Show more, returns the ids drawn at each step."""
     page.wait_for_function("document.querySelectorAll('#grid .card').length >= 12")
     page.wait_for_timeout(2500)  # the answers and their refills settle
     before = drawn_ids(page)
+    for _ in range(200):  # wait for the routed request
+        if held:
+            break
+        page.wait_for_timeout(50)
     for r in held:
         r.continue_()
     if late == "looks":
@@ -211,7 +221,7 @@ def test_show_more_after_a_refill_and_a_late_file_draws_each_record_once(
     page.route(f"**/pool-levels-{late}.*", lambda r: held.append(r))
     if late == "rank":  # the rank is read when level 3 shows or the percentiles fail
         page.route("**/pool-levels-pct.*", lambda r: r.abort())
-    page.reload()
+    reload_uncached(page)
     page.wait_for_function("window.__identify")
     before, landed, after = land_looks_then_more(page, held, late)
     assert held, f"the {late} file was never asked for"
@@ -236,7 +246,7 @@ def test_without_an_answered_record_the_look_alikes_and_show_more_keep_the_list(
     held = []
     page = ib.open_identify(browser, site[0], "#lvl=6")
     page.route("**/pool-levels-looks.*", lambda r: held.append(r))
-    page.reload()
+    reload_uncached(page)
     page.wait_for_function("window.__identify")
     before, landed, after = land_looks_then_more(page, held)
     order = page.evaluate("__identify.refresh(), __identify.view()[6]")
