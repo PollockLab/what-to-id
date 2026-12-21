@@ -95,7 +95,15 @@ def test_the_french_group_and_suggestion_lines_fit_their_rows(browser, national)
         "; const s = document.querySelector('#bsheet .sgs');"
         " s.textContent = I18N.tr('4,184,198 to identify · 0 in a survey gap')"
     )
-    assert page.evaluate(CLIPPED, "#groups .nm, #bsheet .sgs") == []
+    assert page.evaluate(CLIPPED, "#groups .nm") == []
+    # the full phrase shows, wrapping within its box rather than overflowing or being cut
+    assert page.evaluate("document.querySelector('#bsheet .sgs').textContent") == (
+        "4,184,198 à identifier · 0 dans une lacune d'inventaire"
+    )
+    assert page.evaluate(
+        "(() => { const e = document.querySelector('#bsheet .sgs');"
+        " return e.scrollWidth <= e.clientWidth })()"
+    )
     page.close()
 
 
@@ -129,3 +137,18 @@ def test_the_groups_line_reads_the_tabs_count_in_full_not_its_short_form(browser
         )
         assert page.inner_text("#gscope") == f"In {name}" and page.errors == []  # all of it, no cut
         page.close()
+
+
+def test_french_lots_and_login_strings_have_entries_and_the_singular_lot(browser, national):
+    page = french(browser, national)
+    words = {
+        "all in 1 batch of 200, in the order shown": "tous en 1 lot de 200, dans l'ordre affiché",
+        "all in 2 batches of 200, in the order shown": "tous en 2 lots de 200, dans l'ordre"
+        " affiché",
+        "first 5 in 1 batch of 200, in the order shown": "les 5 premiers en 1 lot de 200,"
+        " dans l'ordre affiché",
+        "Enter a login first": "Saisissez d'abord un identifiant",
+    }
+    for english, want in words.items():
+        assert page.evaluate("s => I18N.tr(s)", english) == want
+    page.close()
