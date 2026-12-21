@@ -115,3 +115,17 @@ def test_the_french_card_tags_and_look_alike_notes_are_french(browser, national)
     assert tags and not {"Close call", "Fair margin", "Clear margin"} & set(tags)
     assert page.errors == []
     page.close()
+
+
+def test_the_groups_line_reads_the_tabs_count_in_full_not_its_short_form(browser, national):
+    # the tabs show 1.05K and 2.1K: read as digits they made the line claim a tab of 105 and 21
+    for lvl, name, count in ((5, "Might be wrong", "1,050"), (6, "All needing ID", "2,100")):
+        page = ib.open_identify(browser, national, f"#lvl={lvl}", size=(1280, 800))
+        page.wait_for_function("__identify.ids().length > 0")
+        assert page.get_attribute(f"#tab{lvl} b", "title") == count
+        page.click("#bwhat")
+        page.wait_for_function(
+            f"document.getElementById('gscope').textContent.startsWith('In {name}')"
+        )
+        assert page.inner_text("#gscope") == f"In {name}" and page.errors == []  # all of it, no cut
+        page.close()
