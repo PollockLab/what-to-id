@@ -108,3 +108,73 @@ def test_a_pool_without_provinces_shows_no_list(browser, tmp_path):
         assert page.evaluate("__identify.ids().length") > 0  # an unknown prov= filters nothing
     finally:
         server.shutdown()
+
+
+# the province file is read when a province is picked (or in the address), not on every load
+SEEN = """
+window.__cards = new Set();
+const note = n => n.querySelectorAll && [n, ...n.querySelectorAll('.card')].forEach(
+  c => c.dataset && c.dataset.id && __cards.add(+c.dataset.id));
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(note)))
+  .observe(document, {childList: true, subtree: true});
+"""
+
+
+class _Spy:
+    """A browser whose pages record the pool-admin1 requests and every card id drawn."""
+
+    def __init__(self, browser):
+        self.browser = browser
+
+    def new_page(self, **kw):
+        page = self.browser.new_page(**kw)
+        page.asked = []
+        page.on("request", lambda r: page.asked.append(r.url) if "pool-admin1" in r.url else None)
+        page.add_init_script(SEEN)
+        return page
+
+
+def test_a_default_load_does_not_read_the_province_file(browser, national):
+    page = ib.open_identify(_Spy(browser), national, "#lvl=all")
+    asked = page.asked
+    assert _ids(page) == list(range(1000, 1060))
+    assert asked == [] and page.errors == []
+
+
+def test_a_province_in_the_address_waits_for_the_file_and_never_draws_another(browser, national):
+    page = ib.open_identify(_Spy(browser), national, "#lvl=all&prov=Quebec")
+    asked = page.asked
+    assert _ids(page) == list(range(1000, 1010))
+    assert len(asked) == 1, asked
+    assert set(page.evaluate("[...__cards]")) <= set(range(1000, 1010))
+    assert page.errors == []
+
+
+def test_a_province_picked_later_reads_the_file_once_and_clearing_does_not_again(browser, national):
+    page = ib.open_identify(_Spy(browser), national, "#lvl=all")
+    asked = page.asked
+    assert _ids(page) == list(range(1000, 1060))
+    assert asked == []
+    _where(page)
+    page.select_option("#prov", label="Quebec")
+    page.wait_for_function("__identify.view()[6].length === 10")
+    assert _ids(page) == list(range(1000, 1010)) and len(asked) == 1
+    assert page.evaluate("__identify.view()[6]") == ib.open_identify(
+        browser, national, "#lvl=all&prov=Quebec"
+    ).evaluate("__identify.view()[6]")  # the order of a cold load with the province in the address
+    page.select_option("#prov", label="All of Canada")
+    page.wait_for_function("__identify.view()[6].length === 60")
+    page.select_option("#prov", label="Quebec")
+    page.wait_for_function("__identify.view()[6].length === 10")
+    assert len(asked) == 1 and page.errors == []
+
+
+def test_a_failed_province_file_leaves_the_default_list(browser, national):
+    page = ib.open_identify(browser, national, "#lvl=all")
+    page.route("**/pool-admin1*", lambda r: r.abort())
+    assert _ids(page) == list(range(1000, 1060))
+    _where(page)
+    page.select_option("#prov", label="Quebec")
+    page.wait_for_function("document.getElementById('prov').value === '-1'")
+    page.wait_for_function("__identify.view()[6].length === 60")
+    assert "prov=" not in page.evaluate("location.hash") and page.errors == []
