@@ -144,7 +144,7 @@ function userFilter(o){
       say(e instanceof TypeError?'Could not reach iNaturalist.':e.message);o.changed();});}
   // Hide and Observed together would leave almost nothing, as an observer's own ID counts as an identification,
   // so ticking one unticks the other (onchange) rather than locking it
-  function excl(){var why="Ticking this unticks the other: a user's own records carry their own ID.",no=!S.user,hint='Enter a user name first';
+  function excl(){var why="Ticking this unticks the other: a user's own records carry their own ID.",no=!S.user,hint='Enter a login first';
     cb.taxa.disabled=no;cb.taxa.title=no?hint:'';
     cb.observer.disabled=no||!META.observer;cb.unid.disabled=no;
     cb.observer.title=no?hint:!META.observer?'This map has no observer file.':why;cb.unid.title=no?hint:META.observer?why:'';
@@ -168,7 +168,7 @@ function userFilter(o){
       c.type='checkbox';c.id='usr'+m[0];c.dataset.explain=m[2];l.append(' '+m[1](usrWho(S)));cb[m[0]]=c;
       c.onchange=function(){var x={unid:'observer',observer:'unid'}[m[0]];if(x&&c.checked)cb[x].checked=false;
         usrStore(USR_HIDE,cb.unid.checked?'1':'0');excl();apply();};});
-    note=f.appendChild(el('span','muted','Enter a user name first'));note.id='usrhint';
+    note=f.appendChild(el('span','muted','Enter a login first'));note.id='usrhint';
     defaults();
     adj=f.appendChild(el('details'));adj.appendChild(el('summary',null,'Adjust'));
     minsel=adj.appendChild(el('select'));minsel.setAttribute('aria-label','Fewest IDs in a genus');

@@ -157,12 +157,12 @@ def test_the_batch_button_opens_the_next_batch_by_keyboard(browser, site):
     assert page.errors == []
 
 
-def test_the_who_ticks_wait_for_a_user_name_and_say_so(browser, site):
+def test_the_who_ticks_wait_for_a_login_and_say_so(browser, site):
     base, _ = site
     page = ib.open_identify(browser, base, "#lvl=1")
     page.click("#bwho")
     page.wait_for_selector("#usrbox", state="visible")
-    assert page.inner_text("#usrhint") == "Enter a user name first"
+    assert page.inner_text("#usrhint") == "Enter a login first"
     for box in ("taxa", "unid", "observer"):
         assert page.is_disabled(f"#usr{box}")
     assert "user" in page.inner_text("#usrbox form")  # the labels name the user, not "I" or "my"

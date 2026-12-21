@@ -20,7 +20,7 @@
 .sgr:hover .sgi.grp svg,.sgr:focus-visible .sgi.grp svg,.sgr[aria-pressed="true"] .sgi.grp svg{fill:var(--c)}
 .sgx{display:flex;flex-direction:column;min-width:0}
 .sgt2{font-size:14px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sgs{font-size:12px;line-height:1.3;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgs{font-size:12px;line-height:1.3;color:var(--muted);overflow-wrap:anywhere}
 .sgtag{margin-left:2px;font-size:11px;font-weight:500;color:var(--muted)}
 /* When: the quick picks sit in a column beside the dates and histograms on a wide screen, and stack on a phone */
 @media(min-width:761px){

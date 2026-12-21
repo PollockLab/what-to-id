@@ -15,7 +15,7 @@ return function(ctx){
     ONE=capped?'Identify the first '+nf.format(rows.length)+' on iNaturalist':null;
     $('cap').textContent=LV===3?ctx.line3(t):
       nf.format(t)+' cards'+(LV===6?'':' (up to '+ctx.per+' per species)')+' · '+(capped?'first '+nf.format(rows.length):'all')+
-      ' in '+LINKS.length+' batches of '+IdentifyLinks.BATCH+', in the order shown';
+      ' in '+LINKS.length+(LINKS.length===1?' batch':' batches')+' of '+IdentifyLinks.BATCH+', in the order shown';
     $('go').title=LV===6?'':(LV===3&&ctx.run()?'All':'Up to '+ctx.per)+(LV===3?' per suggested species':' per species');
     step(0);
   }

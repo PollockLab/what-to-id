@@ -501,6 +501,22 @@ def test_the_batch_links_cover_the_listed_ids(browser, site):
     assert page.errors == []
 
 
+def test_the_cap_line_counts_one_batch_in_the_singular(browser, site):
+    base, _ = site
+    page = open_identify(browser, base)
+    for k, words in ((1, "1 batch of"), (2, "2 batches of")):
+        page.evaluate(  # k batches over the whole list
+            "k => { const f = IdentifyLinks.batches; IdentifyLinks.batches = (ids, kept) => "
+            "Array.from({length: k}, (_, j) => f(ids.slice(j * Math.ceil(ids.length / k), "
+            "(j + 1) * Math.ceil(ids.length / k)), kept)[0]); }",
+            k,
+        )
+        tab(page, 1).click()
+        tab(page, 5).click()
+        assert f" in {words} " in page.locator("#cap").inner_text()
+    assert page.errors == []
+
+
 def test_the_arrows_show_the_cards_of_their_batch(browser, site):
     base, _ = site
     page = open_identify(browser, base)
