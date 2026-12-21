@@ -231,6 +231,7 @@ function openAcc(k){
 function sheet(k){
   close(false);
   ACC.forEach(function(a,j){a.b.appendChild(SEG[j].p);SEG[j].p.hidden=false;});
+  ACC[k].h.setAttribute('aria-expanded','false');  // a pill always opens its section: the accordion's toggle would close the one left open
   SH.showModal();openAcc(k);
 }
 SEG.forEach(function(s,k){
