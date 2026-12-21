@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.11"
-      - run: pip install huggingface_hub==1.10.1 click==8.5.0 "numpy>=1.26" # the hf CLI; typer>=0.27 no longer pulls click; numpy for what_to_id.manifest
+      - run: pip install huggingface_hub==1.10.1 click==8.5.0 numpy==2.2.6 # the hf CLI; typer>=0.27 no longer pulls click; numpy for what_to_id.manifest
       - name: Download the base
         run: hf download "${{ inputs.hf_repo }}" --repo-type dataset --local-dir base
       - name: Verify against hf-manifest.json and the daily-ca shard groups
