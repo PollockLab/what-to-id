@@ -72,7 +72,9 @@ def export_rows(path: Path, *, place: str, since: str) -> pd.DataFrame:
         columns={**EXPORT_COLS, **OPTIONAL_COLS}
     )
     observed = pd.to_datetime(df["observed_on"], errors="coerce")
-    df = df[(df["admin1"] != place) & (observed < pd.Timestamp(since))]
+    # the national grid keeps a province or territory or none named (Unknown), not Outside Canada
+    in_canada = df["admin1"].isin([*ADMIN1, "Québec"]) | df["admin1"].isna()
+    df = df[in_canada & (df["admin1"] != place) & (observed < pd.Timestamp(since))]
     df = df[df["lat"].notna() & df["lon"].notna()].drop_duplicates("id").copy()
     df["observed_on"] = observed[df.index].dt.strftime("%Y-%m-%d")
     df["ident_count"] = df["agree"].fillna(0) + df.pop("disagree").fillna(0)
