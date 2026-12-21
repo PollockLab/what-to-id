@@ -170,10 +170,12 @@ function when(){
 }
 // the identifier the cards fit: Anyone, or @login and what is ticked
 var TICKS={taxa:'my genera',unid:'not by me',observer:'my observations',first:'my genera first'};
+var LOOKS={nobody:'Nobody has looked',second:'Needs a second opinion'};
 function who(){
-  if(!S.user)return 'Anyone';
+  var m=o.embedded?null:/(?:^|&)look=(nobody|second)(?:&|$)/.exec(location.hash.slice(1)),l=m?LOOKS[m[1]]:'';
+  if(!S.user)return l||'Anyone';
   var t=(S.umode||'').split(',').filter(function(k){return TICKS[k];}).map(function(k){return TICKS[k];});
-  return '@'+S.user+(t.length?' \u00b7 '+t.join(', '):'');
+  return '@'+S.user+(t.length?' \u00b7 '+t.join(', '):'')+(l?' \u00b7 '+l:'');
 }
 function where(){var t=A&&A.term(),a=LBL!==null?LBL:t?t.label:'',p=AD&&AD[o.prov()];return [p,a].filter(Boolean).join(' · ')||'Anywhere';}
 
