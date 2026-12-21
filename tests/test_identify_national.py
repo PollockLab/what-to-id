@@ -4,7 +4,7 @@ import gzip
 import json
 from pathlib import Path
 
-from what_to_id import page_identify, taxonomy
+from what_to_id import page_identify, page_nav, taxonomy
 
 
 def config(html):
@@ -16,6 +16,15 @@ def test_unlevelled_pool_shows_all_needing_id_alone():
     levels = config(page_identify.render("map.html", levelled=False))["levels"]
     assert [lv[0] for lv in levels] == [page_identify.ALL_TAB[0]]
     assert len(config(page_identify.render("map.html"))["levels"]) == len(page_identify.LEVELS) + 1
+
+
+def test_the_explore_probe_follows_the_link_not_a_bare_name(monkeypatch):
+    # canada/ builds no explore.html: its links point at the BC site's, and the probe reads them
+    assert "fetch(XM.getAttribute('href')" in page_identify.render("map.html")
+    monkeypatch.setattr(page_identify, "PLACE_ID", 6712)
+    html = page_identify.render("map.html")
+    assert "fetch('explore.html'" not in html
+    assert f'href="{page_nav.bc_base()}explore.html?view=map"' in html
 
 
 def test_levelled_reads_the_first_file(tmp_path):
