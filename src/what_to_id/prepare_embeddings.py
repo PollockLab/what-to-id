@@ -168,7 +168,7 @@ def prepare(
     if "*" not in references and set(groups) - set(references):
         raise ValueError("frozen reference is missing a pool taxon group")
     for group, path in references.items():
-        ids, _, backbone = load_embeddings(path)
+        ids, _, backbone = load_embeddings(path, vectors=False)
         if backbone != "bioclip25" or not len(ids):
             raise ValueError(f"frozen reference for {group} must contain BioCLIP 2.5 rows")
     if reference_pool is not None:
@@ -177,7 +177,7 @@ def prepare(
             "iconic_taxon", sort=True
         ):
             path = references.get(group, references.get("*"))
-            if path is None or not set(subset.id) <= set(load_embeddings(path)[0]):
+            if path is None or not set(subset.id) <= set(load_embeddings(path, vectors=False)[0]):
                 raise ValueError(f"frozen reference cache is missing source rows for {group}")
     model_hashes = _verify_snapshot(model_snapshot)
     images = rows[["id", "iconic_taxon", "photo_url"]].sort_values("id")
@@ -278,7 +278,7 @@ def prepare(
         complete = (
             photo_archive_dir is not None
             and target.exists()
-            and np.isin(current.id, load_embeddings(target)[0]).all()
+            and np.isin(current.id, load_embeddings(target, vectors=False)[0]).all()
         )
         photos = (
             extracted_photos(photo_archive_dir / f"{group}.tar", cache)
