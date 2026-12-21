@@ -96,3 +96,27 @@ Only rows with a `photo_id` belong to this study. Rows without one come from the
 3,195 vision-model photos (in December 2026 these were test clicks, some marked DISCARD in the
 name). They stay in the Sheet but are left out of every count for the paper, as are their Eggs and
 Carrion answers.
+
+## Changes after the first try-out (late December 2026)
+
+Suggestions from the Pollock lab's first run through the page, and what changed:
+
+- **Zoom inside the card.** A click on a study photo zooms in where it lands, the mouse wheel goes
+  from 1.5x to 8x and the pointer pans; another click or Escape puts it back. The zoom loads the
+  original photo from iNaturalist, the largest size it serves. The Zoom button's full-screen view
+  loads the original too.
+- **The iNaturalist observation.** The link appears once the photo is answered, and the card says so
+  before that. The first judgement stays on the photo, because the observer's comments often name
+  what the animal is eating; after answering, the annotator can check the observation and change
+  the answer.
+- **Comparing look-alike prey.** Once an animal is picked as the prey, a link opens research-grade
+  iNaturalist photos of it within 50 km of where this photo was taken, to compare it with
+  look-alikes (a squirrel against a marmot).
+- **Photos taken outside BC.** The study's predators all live in BC, but its photos were drawn from
+  all of iNaturalist, so some were taken elsewhere. Where a photo was taken does not change what it
+  shows, so they stay; the page now says so, and each card shows the place.
+- **A quieter page.** While labelling, the Predation and Pollination switch, the intro, the class
+  and order filters and the predator grid fold behind one button, Show filters and options. The
+  choice is remembered in the browser.
+- **Wording.** The intro now says "We predicted predator-prey interactions in BC", not that a food
+  web was transferred from another region.

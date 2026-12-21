@@ -244,9 +244,23 @@ function state(pred,prey){
 // the pairs the reader confirmed in this browser
 function pairs(){var m=new Map();Object.keys(S.ann).forEach(function(i){var a=S.ann[i];if(a&&a.v==='yes'&&a.pred&&a.prey)m.set(a.pred+'|'+a.prey,[a.pred,a.prey]);});return Array.from(m.values());}
 function photo(o,a){
-  var img=E.el('img');img.src=o.ph;img.alt='Photo of '+E.label(o.t[0]);img.loading='lazy';
+  var img=E.el('img');img.src=o.ph;img.alt='Photo of '+E.label(o.t[0]);img.loading='lazy';if(o.sd)inzoom(img,a);
   img.onerror=function(){a.replaceChildren(E.el('span','nophoto',o.sd||!ST&&source({o:o})==='study'?'Photo did not load. Reload the page before you answer it.':'Photo not shown here'));};
   return img;
+}
+// zoom inside the card: a click zooms where it lands (the wheel goes from 1.5x to 8x, the pointer pans), loading the original photo;
+// another click, or Escape, puts it back. The card's photo link only opens iNaturalist when not zoomed.
+function inzoom(img,a){
+  var z=1;img.classList.add('zable');
+  function at(e){var r=a.getBoundingClientRect();img.style.transformOrigin=(100*(e.clientX-r.left)/r.width)+'% '+(100*(e.clientY-r.top)/r.height)+'%';}
+  function set(v){z=v;a.classList.toggle('zin',z>1);img.style.transform=z>1?'scale('+z+')':'';}
+  img.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();
+    if(z>1){set(1);return;}
+    if(!img.dataset.big){img.dataset.big=1;var o=img.src,b=o.replace(/\/(medium|large|small)\./,'/original.');if(b!==o){var t=new Image();t.onload=function(){if(img.src===o)img.src=b;};t.src=b;}}
+    at(e);set(3);});
+  img.addEventListener('mousemove',function(e){if(z>1)at(e);});
+  img.addEventListener('wheel',function(e){if(z<=1)return;e.preventDefault();at(e);set(Math.min(8,Math.max(1.5,z*(e.deltaY<0?1.2:1/1.2))));},{passive:false});
+  a.addEventListener('keydown',function(e){if(e.key==='Escape'&&z>1){e.stopPropagation();set(1);}});
 }
 // an observation's photos (medium), fetched from iNaturalist on the first flip or zoom only; the card's one photo if that fails
 function pics(c){
@@ -279,7 +293,7 @@ function zoom(c){
       else if(e.key==='Enter'&&e.target===Z.img){e.preventDefault();Z.img.click();}};
     var bar=E.el('div','zbar');bar.append(p,n,x);Z.d.append(bar,Z.img);document.body.append(Z.d);
   }
-  Z.c=c;Z.d.classList.remove('full');Z.img.alt='Photo of '+E.label(c.r.o.t[0])+', larger';Z.img.src=c.r.o.ph.replace('/medium.','/large.');
+  Z.c=c;Z.d.classList.remove('full');Z.img.alt='Photo of '+E.label(c.r.o.t[0])+', larger';Z.img.src=c.r.o.ph.replace('/medium.','/large.');var zo=c.r.o.ph.replace(/\/(medium|large|small)\./,'/original.'),zt=new Image();zt.onload=function(){if(Z.c===c)Z.img.src=zo;};zt.src=zo;
   Z.d.querySelectorAll('.zbar button:not(.zx)').forEach(function(b){b.hidden=!c.li.querySelector('.pv');});  // one photo: no arrows, as on the card
   Z.d.showModal();Z.img.focus();flip(c,c.pi||0);
 }
@@ -357,7 +371,7 @@ function status(c){
   s.textContent=!a||busy?'':a.v==='yes'?'Shows it'+(a.pred&&a.prey?': '+pairText({pred:a.pred,prey:a.prey,tier:4}).replace(' eats ',' eating '):''):said(a.lab)||(a.v==='no'?'Not visible':'Can’t tell');
   li.classList.toggle('done',!!a);
   [].forEach.call(li.querySelectorAll('.mk button'),function(k,i){k.setAttribute('aria-pressed',(!!a||busy)&&i===c.pick);});  // the answer just given stays marked; shortcut: not restored after a reload, the .res line carries it then
-  var h=li.querySelector('.hand'),y=!!a&&!busy&&!study(c)&&a.v==='yes'&&!!a.pred&&!!a.prey,bl=study(c)&&!a,pa=li.querySelector('.ph a');h.hidden=!y;li.querySelector('a.open').hidden=y||bl;c.sh.style.display=bl?'none':'';  // one link to the observation: the hand-off, else the plain one; a study card shows none until answered (the observation page shows the prey)
+  var h=li.querySelector('.hand'),y=!!a&&!busy&&!study(c)&&a.v==='yes'&&!!a.pred&&!!a.prey,bl=study(c)&&!a,pa=li.querySelector('.ph a');h.hidden=!y;li.querySelector('a.open').hidden=y||bl;var pre=li.querySelector('.pre');if(pre)pre.hidden=!bl;c.sh.style.display=bl?'none':'';  // one link to the observation: the hand-off, else the plain one; a study card shows none until answered (the observation page shows the prey)
   if(!bl&&!pa.href){pa.href=OBS+(c.r.o.obs||c.r.o.id);pa.target='_blank';pa.rel='noopener';}
   if(y){var by=c.r.o.k==='by',n=E.label(by?a.pred:a.prey),f=by?'Eaten by':'Eating';h.dataset.name=n;
     h.querySelector('a').textContent='Add '+f+' = '+n+' on iNaturalist';h.querySelector('.hint').textContent='On the observation, open Observation fields, pick '+f+', enter '+(by?'the predator':'the prey')+'. GloBI reads that field as “'+(by?'eaten by':'eats')+'”, so the pair joins the open record.';h.querySelector('.cp').textContent='Copy';
@@ -412,7 +426,11 @@ function which(c){
     h.querySelector('input').setAttribute('aria-label','Which '+(eat?'prey':'predator')+' does the photo show?');pick=v;value(v);
   }
   // the iNaturalist field value for the animal picked, to copy before Confirm
-  function value(n){box.querySelector('.ev').textContent=(eat?'Eating':'Eaten by')+' = '+E.label(n);box.querySelector('.cs').textContent='';}
+  function value(n){box.querySelector('.ev').textContent=(eat?'Eating':'Eaten by')+' = '+E.label(n);box.querySelector('.cs').textContent='';compare(n);}
+  // research-grade photos of the animal picked, within 50 km of this photo when it has a place, to compare look-alikes
+  function compare(n){var a=box.querySelector('.cmp');if(!a)return;a.hidden=!n;if(!n)return;var ll=o.ll;
+    a.href='https://www.inaturalist.org/observations?photos=true&quality_grade=research&taxon_name='+encodeURIComponent(n)+(ll?'&lat='+ll[0]+'&lng='+ll[1]+'&radius=50':'');
+    a.textContent='Compare photos of '+E.label(n)+(ll?' near here':'');}
   box.querySelector('.cp').onclick=function(){copy(E.label(pick),box.querySelector('.cs'));};
   function uniq(l){return Array.from(new Set(l));}
   fill(uniq((eat?E.preys(known):E.preds(known)).map(function(q){return q[eat?1:0];})));
@@ -457,7 +475,8 @@ function card(c){
     if(sd){var df=x[0].replace(/\[P\]/g,P)+': '+x[1].replace(/\[P\]/g,P);k.title=df;k.setAttribute('aria-description',df);k.append(E.el('kbd',null,i+1),' ',E.el('b',null,x[4].replace(/\[P\]/g,P)));}else k.append(E.el('kbd',null,i+1));k.onclick=function(){k.blur();focus(deck.indexOf(c));answer(c,i);};b.append(k);});
   var w=E.el('div','which'),pk=E.el('div','pk'),all=E.el('button','lnk all','Not in this list'),ok=E.el('button','ok','Confirm');
   w.hidden=true;all.type=ok.type='button';
-  w.append(E.el('span','lab','Which '+(o.k==='by'?'predator':'prey')+'?'),pk,E.el('span','ev'),E.el('button','cp','Copy'),E.el('span','cs'),ok,all);
+  var cmp=E.el('a','cmp');cmp.target='_blank';cmp.rel='noopener';cmp.hidden=true;
+  w.append(E.el('span','lab','Which '+(o.k==='by'?'predator':'prey')+'?'),pk,E.el('span','ev'),E.el('button','cp','Copy'),E.el('span','cs'),ok,all,cmp);
   w.querySelector('.cp').type='button';w.querySelector('.cs').setAttribute('aria-live','polite');
   // the hand-off: the page never writes to iNaturalist, so a confirmed mark sends the reader to add the field there
   var hd=E.el('div','hand'),ha=E.el('a'),cp=E.el('button','cp','Copy'),cs=E.el('span','cs');
@@ -468,7 +487,7 @@ function card(c){
   var sh=c.sh=E.el('button');WtidCarry.share(sh,function(){return ['record='+o.id];});
   // a needs-ID observation's own taxon, to agree with; a study card is blind, so none there
   var me=IN&&IN.on&&IN.user(),ag=!sd&&o.q==='needs_id'&&o.t&&o.t[1]?(me?post('Agree: '+E.label(o.t[0]),o.id,+o.t[1],'Agree with '+E.label(o.t[0])+' on iNaturalist'):null):null;
-  d.append(E.el('p','ask'),b,w,E.el('p','res'),E.el('p','sum evl'),hd);if(ag)d.append(ag);if(me&&!sd)d.append(IN.picker(o.id));d.append(go,sh);li.append(f,d);
+  d.append(E.el('p','ask'),b,w,E.el('p','res'),E.el('p','sum evl'),hd);if(ag)d.append(ag);if(me&&!sd)d.append(IN.picker(o.id));d.append(go,sh);if(sd)d.append(E.el('span','pre','The link to this observation on iNaturalist appears once you answer.'));li.append(f,d);
   // an answer button moves on by itself: taking the card back here made the next key overwrite the answer just given
   li.onclick=function(e){if(!e.target.closest('.mk,.which')&&cur!==deck.indexOf(c))focus(deck.indexOf(c));};
   status(c);return li;

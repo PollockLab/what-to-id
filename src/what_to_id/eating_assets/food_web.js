@@ -227,8 +227,15 @@ var wide=matchMedia('(min-width:700px)');
 [].forEach.call(document.querySelectorAll('.fold'),function(f){var sm=f.firstChild,ax=function(){sm.setAttribute('aria-expanded',f.open);};f.open=wide.matches;ax();f.addEventListener('toggle',function(){ax();if(wide.matches&&!f.open&&!document.body.classList.contains('study'))f.open=true;});});
 // with the model's file the page is one labelling list: the class filter and an optional pick in the web sit above the photos
 function study(){var on=HAS;document.body.classList.toggle('annot',on&&!!L.S.part);if(on===document.body.classList.contains('study'))return;
-  document.body.classList.toggle('study',on);$('qf').open=true;
+  document.body.classList.toggle('study',on);$('qf').open=true;if(on)lfocus(true);
   if(!on)[].forEach.call(document.querySelectorAll('.fold'),function(f){f.open=wide.matches;});}
+// labelling focus: the study folds everything above the photo behind one button, remembered in this browser
+
+function lfocus(init){var on=true;try{if(init)on=localStorage.getItem('wtid-foodweb-focus')!=='off';}catch(e){}
+  if(!init)on=!document.body.classList.contains('focus');
+  document.body.classList.toggle('focus',on);var b=$('focusb');if(b){b.textContent=on?'Show filters and options':'Hide filters and options';b.setAttribute('aria-expanded',String(!on));}
+  if(!init)try{localStorage.setItem('wtid-foodweb-focus',on?'on':'off');}catch(e){}}
+if($('focusb'))$('focusb').onclick=function(){lfocus(false);};
 // the move into the labelling list waits for the model's file: a failed fetch leaves the page as it was
 function arrange(){var st=document.querySelector('.st2'),f=st.querySelector('.fold');$('cand').before($('classes'),$('groups'),st,$('picked'));f.open=false;
   $('s2').replaceChildren('Pick a predator or prey from the food web grid');}
