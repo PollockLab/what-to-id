@@ -86,6 +86,7 @@
 /* Identify (not Batches) on a wide screen: a larger map first, the suggestions in a column beside it */
 @media(min-width:761px){
   body:not(.bt) #pwhere:has(#sgwhere:not(:empty)){width:min(860px,calc(100vw - 24px));display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:0 16px;align-items:start}
+  #pwhere #prow{grid-column:1/-1}  /* the national province row spans, or it takes the map's wide column */
   body:not(.bt) #pwhere .wbox:not(.big) iframe{height:min(520px,56vh)}
   #pwhere .sg{margin:0}
 }

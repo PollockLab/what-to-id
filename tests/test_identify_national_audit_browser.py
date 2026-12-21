@@ -152,3 +152,25 @@ def test_french_lots_and_login_strings_have_entries_and_the_singular_lot(browser
     for english, want in words.items():
         assert page.evaluate("s => I18N.tr(s)", english) == want
     page.close()
+
+
+def test_the_wide_where_panel_gives_the_map_the_wide_column_under_the_province_row(
+    browser, national
+):
+    page = ib.open_identify(browser, national, "", size=(1280, 800))
+    page.wait_for_function("__identify.ids().length > 0")
+    page.click("#bwhere")
+    # pin the layout whatever this build loaded: the province row shown and a suggestions column
+    page.evaluate(
+        "prow.hidden=false;if(!sgwhere.children.length)sgwhere.innerHTML='<p>Suggested places</p>'"
+    )
+
+    def box(sel):
+        return page.evaluate(
+            f"(r=>({{x:r.x,y:r.y,w:r.width,b:r.bottom}}))(document.querySelector('{sel}').getBoundingClientRect())"
+        )
+
+    prow, wbox, sg = box("#prow"), box("#wbox"), box("#sgwhere")
+    assert prow["b"] <= wbox["y"] and prow["b"] <= sg["y"]
+    # no page.errors check: the map in the panel loads its library from a CDN, which CI can miss
+    assert wbox["x"] < sg["x"] and wbox["w"] > 2 * sg["w"]
