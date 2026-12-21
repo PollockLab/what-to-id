@@ -119,12 +119,10 @@ def test_provinces_reach_the_map_plane_with_the_export_counts(tmp_path):
     )
     rows = seed_map_pool.export_rows(path, place="British Columbia", since="2025-01-01")
     assert rows["admin1"].isna().sum() == 1  # kept, not dropped
-    assert rows["admin1"].value_counts().to_dict() == {
-        "Ontario": 2,
-        "Quebec": 1,
-        "Nunavut": 1,
-        "California": 1,
-    }
+    assert rows["admin1"].value_counts().to_dict() == {"Ontario": 2, "Quebec": 1, "Nunavut": 1}
+    # California is dropped from the national pool; put it back to check the plane still labels it
+    far = rows.iloc[[0]].assign(id=106, admin1="California", lat=36.0, lon=-120.0)
+    rows = pd.concat([rows, far], ignore_index=True)
     cols = {"observed_on": "2025-06-01", "iconic_taxon": "Aves", "taxon_name": "a"}
     bc = FRESH.assign(lat=49.2, lon=-123.1, **cols)
     # a record since 2025 with no province of its own, nearest the Quebec row, and BC's 200 again
@@ -156,6 +154,15 @@ def test_provinces_reach_the_map_plane_with_the_export_counts(tmp_path):
     # the map opens on the provinces' records: California and the unlabelled one stretch only bbox
     assert meta["view"] == [-123.1, 44.0, -72.0, 70.0]
     assert meta["bbox"] == [-123.1, 36.0, -60.0, 70.0]
+
+
+def test_the_national_export_keeps_canada_and_unknown_and_drops_outside_canada(tmp_path):
+    path = _export_file(tmp_path, place_admin1_name=[None, "California"])
+    got = seed_map_pool.export_rows(path, place="British Columbia", since="2025-01-01")
+    assert list(got["id"]) == [100]  # Unknown kept, Outside Canada dropped
+    path = _export_file(tmp_path, place_admin1_name=["British Columbia", "Ontario"])
+    got = seed_map_pool.export_rows(path, place="British Columbia", since="2025-01-01")
+    assert list(got["id"]) == [150]  # the fresh place is still left to the fresh pools
 
 
 def test_the_opening_view_ignores_one_far_record_in_a_thousand():
