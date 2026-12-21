@@ -179,10 +179,11 @@ function swap(li){
     rows.splice(k,0,rows.splice(drawn-1,1)[0]);li.replaceWith(end);if(on)end.focus({preventScroll:true});}
   return null;
 }
-// build() for a list that stays on screen (the files that land late): with cards refilled in place, the cards drawn stay first, so Show more does not draw their replacements twice.
+// build() for a list that stays on screen (the files that land late): the cards drawn stay first, even one the new list dropped, so drawn stays the head of the list and Show more draws no card twice.
 function rebuild(){
-  var g=SW&&!FROM?[].map.call($('grid').querySelectorAll('.card'),function(c){return +c.dataset.i;}):[];build();var r=view[LV];
-  if(g.length&&Array.isArray(r)&&!r.size&&!(MINE[LV]>=0)&&g.every(function(i){return r.indexOf(i)>=0;})){
+  var o=view[LV],g=!FROM?[].map.call($('grid').querySelectorAll('.card'),function(c){return +c.dataset.i;}):[];build();var r=view[LV];
+  if(!Array.isArray(o)||g.some(function(i){return o.indexOf(i)<0||o.indexOf(i)>=g.length;}))g=[];  // only cards that head the list as drawn (refills may reorder them): a grid left over from another list is not kept
+  if(g.length&&Array.isArray(r)&&!r.size&&!(MINE[LV]>=0)){
     var s=new Set(g),t=g.concat(r.filter(function(i){return !s.has(i);}));for(var k=0;k<t.length;k++)r[k]=t[k];}
 }
 // a removed card leaves the list, so the caption, Show more and the batches count only cards that can show
