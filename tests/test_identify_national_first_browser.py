@@ -133,6 +133,41 @@ def test_a_first_card_that_left_is_refilled_before_the_records_land(browser, nat
 
 
 @pytest.mark.parametrize(
+    "conn, early",
+    [
+        ("{effectiveType:'4g',downlink:10,saveData:false}", True),
+        ("{effectiveType:'4g',saveData:false}", True),  # no downlink reported
+        ("{effectiveType:'3g',downlink:10,saveData:false}", False),
+        ("{effectiveType:'4g',downlink:2,saveData:false}", False),
+        ("{effectiveType:'4g',downlink:10,saveData:true}", False),
+    ],
+)
+def test_the_pool_bytes_start_early_only_on_a_fast_line(browser, national, conn, early):
+    base, _ = national
+    page = browser.new_page(viewport={"width": 380, "height": 800})
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.add_init_script(
+        f"Object.defineProperty(navigator,'connection',{{value:{conn},configurable:true}})"
+    )
+    eb.stub_inat(page, None)
+    photos, shards = [], []
+    page.route("https://static.inaturalist.org/**", lambda r: photos.append(r))  # held open
+    page.on("request", lambda r: re.search(r"/pool-\d+\.\w+\.bin", r.url) and shards.append(r))
+    page.goto(f"{base}/identify.html")
+    page.wait_for_function("document.querySelectorAll('#grid .card').length > 0")
+    page.wait_for_timeout(500)  # past the first paint, the 2 s cap not reached
+    assert photos and bool(shards) == early
+    assert page.evaluate("window.__identify") is None  # the decode waits for the photos either way
+    page.wait_for_timeout(1000)
+    assert page.evaluate("window.__identify") is None
+    for r in photos:
+        r.fulfill(body=eb.PNG, content_type="image/png")
+    page.wait_for_function("window.__identify")
+    assert page.errors == []
+
+
+@pytest.mark.parametrize(
     "hash_", ["#look=nobody", "#risk=1", "#prov=Quebec", "#groups=Aves", "#months=9"]
 )
 def test_another_state_waits_for_the_records(browser, national, hash_):
