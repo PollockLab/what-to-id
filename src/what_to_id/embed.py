@@ -15,6 +15,7 @@ import importlib.util
 import json
 import tempfile
 import time
+import zipfile
 from collections import deque
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -387,17 +388,37 @@ def emb_cache_path(cache_dir: Path, group: str, backbone: str) -> Path:
     return Path(cache_dir) / f"emb_{safe}_{backbone}.npz"
 
 
+def _savez_compressed_blocks(staged: Path, arrays: dict) -> None:
+    """np.savez_compressed, byte for byte, with the (npy path, n) member read a block at a time."""
+    with zipfile.ZipFile(staged, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as zipf:
+        for key, val in arrays.items():
+            with zipf.open(key + ".npy", "w", force_zip64=True) as fid:
+                if not isinstance(val, tuple):
+                    np.lib.format.write_array(fid, np.asanyarray(val), allow_pickle=False)
+                    continue
+                scratch, n = val
+                dim = np.load(scratch, mmap_mode="r").shape[1]
+                np.lib.format.write_array_header_1_0(
+                    fid, {"descr": "<f4", "fortran_order": False, "shape": (n, dim)}
+                )
+                for start in range(0, n, 8192):  # a fresh map per block keeps the pages out of RSS
+                    fid.write(
+                        np.load(scratch, mmap_mode="r")[start : min(start + 8192, n)].tobytes()
+                    )
+
+
 def save_embeddings(
     path: Path,
     *,
     ids: np.ndarray,
-    E: np.ndarray,
+    E: np.ndarray | tuple[Path, int],
     lat: np.ndarray,
     lon: np.ndarray,
     backbone: str,
     emb_device: str,
     failed_ids: Sequence[int],
 ) -> None:
+    """Write the npz. E may be (npy path, n): its first n float32 rows, copied in blocks."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     model_id = BACKBONES[backbone][1] if backbone in BACKBONES else backbone
@@ -410,15 +431,18 @@ def save_embeddings(
     }
     with tempfile.TemporaryDirectory(prefix=f".{path.name}-", dir=path.parent) as temporary:
         staged = Path(temporary) / path.name
-        np.savez_compressed(
-            staged,
-            ids=np.asarray(ids, dtype=np.int64),
-            E=np.asarray(E, dtype=np.float32),
-            lat=np.asarray(lat, dtype=float),
-            lon=np.asarray(lon, dtype=float),
-            backbone=backbone,
-            emb_device=emb_device,
-        )
+        arrays = {
+            "ids": np.asarray(ids, dtype=np.int64),
+            "E": E if isinstance(E, tuple) else np.asarray(E, dtype=np.float32),
+            "lat": np.asarray(lat, dtype=float),
+            "lon": np.asarray(lon, dtype=float),
+            "backbone": backbone,
+            "emb_device": emb_device,
+        }
+        if isinstance(E, tuple):
+            _savez_compressed_blocks(staged, arrays)
+        else:
+            np.savez_compressed(staged, **arrays)
         metadata = staged.with_suffix(".json")
         metadata.write_text(json.dumps(sidecar, indent=1))
         staged.replace(path)

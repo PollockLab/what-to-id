@@ -116,11 +116,12 @@ _NPY_HEADERS = {
 
 
 def load_embeddings(
-    path: Path, keep: np.ndarray | None = None
+    path: Path, keep: np.ndarray | None = None, *, vectors: bool = True
 ) -> tuple[np.ndarray, np.ndarray, str]:
     """Return (ids int64, E float32 unit rows, backbone) from an npz written by the embed step.
 
-    Every row is validated; ``keep`` returns only the rows of those ids.
+    Every row is validated; ``keep`` returns only the rows of those ids. ``vectors=False`` returns
+    all ids and no rows (an empty E of the right width), for callers that need only ids or width.
     """
     with np.load(path, allow_pickle=False) as z:
         raw_ids = np.asarray(z["ids"])
@@ -143,7 +144,7 @@ def load_embeddings(
                 raise ValueError(f"{path}: E shape {shape} does not match {ids.shape[0]} ids")
             if shape[1] == 0:
                 raise ValueError(f"{path}: embeddings must have at least one dimension")
-            n_kept = len(ids) if kept is None else int(kept.sum())
+            n_kept = 0 if not vectors else len(ids) if kept is None else int(kept.sum())
             E = np.empty((n_kept, shape[1]), dtype=np.float32)
             filled = 0
             # Read and validate a block at a time: a group's matrix is several GB, and neither
@@ -162,13 +163,15 @@ def load_embeddings(
                     raise ValueError(
                         f"{path}: embedding rows must have unit norm (zero rows are invalid)"
                     )
+                if not vectors:
+                    continue
                 if kept is not None:
                     rows = rows[kept[start : start + 8192]]
                 E[filled : filled + len(rows)] = rows
                 filled += len(rows)
     if len(np.unique(ids)) != len(ids):
         raise ValueError(f"{path}: duplicate ids")
-    return ids if kept is None else ids[kept], E, backbone
+    return ids if kept is None or not vectors else ids[kept], E, backbone
 
 
 class _EmbeddingStore:

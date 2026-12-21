@@ -1,4 +1,5 @@
 import weakref
+import zipfile
 
 import numpy as np
 import pandas as pd
@@ -6,6 +7,7 @@ import pytest
 
 from what_to_id.arms import Novelty, Similarity, _EmbeddingStore, load_embeddings
 from what_to_id.batches import build_batches
+from what_to_id.embed import save_embeddings
 from what_to_id.signals import batch_signals
 
 from .conftest import make_pool
@@ -127,3 +129,36 @@ def test_multigroup_selection_and_signals_match_separate_group_builds(tmp_path):
             expected.sort_values(order).reset_index(drop=True),
             check_exact=True,
         )
+
+
+@pytest.mark.parametrize("n", [0, 1, 8192, 8193])
+def test_blockwise_save_is_byte_identical_to_saving_the_array(tmp_path, n):
+    E = np.random.default_rng(1).normal(size=(8200, 3)).astype(np.float32)
+    np.lib.format.open_memmap(tmp_path / "scratch.npy", mode="w+", dtype=np.float32, shape=E.shape)[
+        :
+    ] = E  # the scratch holds more rows than n, as after compaction
+    ids, lat = np.arange(n), np.zeros(n)
+    kwargs = dict(ids=ids, lat=lat, lon=lat, backbone="b", emb_device="d", failed_ids=[])
+    save_embeddings(tmp_path / "a.npz", E=E[:n], **kwargs)
+    save_embeddings(tmp_path / "b.npz", E=(tmp_path / "scratch.npy", n), **kwargs)
+    with zipfile.ZipFile(tmp_path / "a.npz") as a, zipfile.ZipFile(tmp_path / "b.npz") as b:
+        # members, not file bytes: zip entries carry a timestamp
+        fields = [
+            [(i.filename, i.compress_type, i.CRC, i.compress_size) for i in z.infolist()]
+            for z in (a, b)
+        ]
+        assert fields[0] == fields[1]
+        assert a.read("E.npy") == b.read("E.npy")
+
+
+def test_ids_only_load_keeps_ids_and_width_and_still_validates(tmp_path):
+    path = tmp_path / "e.npz"
+    E = np.eye(3, dtype=np.float32)
+    np.savez(path, ids=[7, 5, 9], E=E)
+    ids, empty, _ = load_embeddings(path, vectors=False)
+    np.testing.assert_array_equal(ids, [7, 5, 9])
+    assert empty.shape == (0, 3)
+    E[1] = 0
+    np.savez(path, ids=[7, 5, 9], E=E)
+    with pytest.raises(ValueError, match="unit norm"):
+        load_embeddings(path, vectors=False)
