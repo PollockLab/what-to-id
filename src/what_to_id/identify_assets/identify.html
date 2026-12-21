@@ -44,7 +44,7 @@ ol{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px;
 .card:hover{border-color:var(--muted)}
 .card .ph{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;font-size:12px;
   border-radius:6px;background:var(--chip);color:var(--muted);overflow:hidden;text-align:center}
-.first{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:13px;color:var(--muted)}.embed .first{display:none}
+.first{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:13px;color:var(--muted)}.first button{flex:none;white-space:nowrap}/* French "Compris" is wider than its 44 px */.embed .first{display:none}
 .card .ph.bad{flex-direction:column;gap:4px}
 /* a box still waiting on its photo breathes, so a slow phone reads as loading, not empty */
 .card .ph:not(.bad):not(.in){animation:wait 1.4s ease-in-out infinite alternate}
@@ -80,6 +80,7 @@ ol{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px;
 .tog{margin-right:10px;white-space:nowrap}#prog.ok progress{accent-color:var(--good)}
 #sort .segnote{margin:0}
 .hint{color:var(--muted)}.hint summary{cursor:pointer;min-height:24px}.hint .segnote,.hint p{margin:2px 0}
+#hint:not(:has(#hintbody>*,#keys:not([hidden]))){display:none}/* nothing to expand: no range note without range maps, and the keys show on one level only */
 .card .links{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .card .range{flex:1 1 8em;min-width:0;font-size:12px;color:var(--muted)}
 .card .badge{align-self:flex-start;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 4px}
@@ -133,7 +134,8 @@ __IDENTIFY_SUGGEST_CSS__
   a:is(.lnk,.sga),.cptools a{display:inline-flex;align-items:center}.cpwhen,.cplike{display:flex;align-items:center}
   :is(.btn,.arrow,.wshare:not(.flip),.gx,.gap,.gapx,.conf,p a,span[data-explain]){position:relative}
   :is(.btn,.arrow,.flip,.cpflip,.rx,.wshare,.gx,.gap,.gapx,.conf,p a,span[data-explain])::after{content:"";position:absolute;inset:min(0px,(100% - var(--tap))/2)}
-  .qchips:empty{min-height:calc(var(--tap) + 2px)}.flip.shr{width:var(--tap);height:var(--tap)}.sortpop .pdual{height:var(--tap)}.sortpop .pw{grid-template-columns:var(--tap) 96px minmax(0,1fr) 40px}
+  .sugg li{min-height:var(--tap)}
+  .qchips:empty{min-height:calc(var(--tap) + 2px)}.flip.shr{width:var(--tap);height:var(--tap)}.sortpop .pdual{height:var(--tap)}.sortpop .pw{grid-template-columns:var(--tap) 96px minmax(0,1fr) minmax(40px,max-content)}
 }
 </style></head><body>
 __SITE_NAV__<main id="main-content">

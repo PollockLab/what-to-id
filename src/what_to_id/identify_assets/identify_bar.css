@@ -56,7 +56,7 @@
 .bpanel p{margin:6px 0}
 .bpanel .gbar{margin:8px 0}
 .bpanel .gscope{margin:8px 0 0;font-size:12px}.gscope:empty{display:none}
-.bpanel .gl{max-height:46vh;overflow:auto}
+.bpanel .gl{max-height:46vh;overflow:auto}.bpanel .gl .nm{white-space:normal}/* a long French name wraps rather than ending in an ellipsis */
 .bpanel .chips{display:flex;flex-wrap:wrap;gap:4px}
 .bpanel .chips button,.tseg button{border:1px solid var(--line);background:var(--chip);color:var(--ink);font:inherit;font-size:12px;padding:3px 9px;
   min-height:28px;cursor:pointer;border-radius:999px}

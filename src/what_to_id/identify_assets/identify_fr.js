@@ -79,7 +79,7 @@ var words={
 "October":"octobre","November":"novembre","December":"décembre",
 // levels, tabs, sorting
 "Level":"Niveau","Easy confirms":"Confirmations faciles","Might be wrong":"Peut-être erroné","Narrow it down":"À préciser","All needing ID":"Toutes à identifier","Every record that needs an ID, with a level or not, newest first.":"Toutes les observations qui attendent une identification, avec ou sans niveau, les plus récentes d'abord.","Batches":"Lots",
-"vs":"contre","Might be mislabelled":"Peut-être mal étiquetées","Odd shots":"Photos inhabituelles","Close calls":"Cas limites","Kind":"Genre","Kind:":"Genre :",
+"vs":"contre","Might be mislabelled":"Peut-être mal étiquetées","Odd shots":"Photos inhabituelles","Close calls":"Cas limites","Close call":"Cas limite","Fair margin":"Marge correcte","Clear margin":"Marge nette","from":"de","iNaturalist lists no similar species for it.":"iNaturalist ne liste aucune espèce semblable pour celle-ci.","Kind":"Genre","Kind:":"Genre :",
 "Kind of possible error":"Genre d'erreur possible","Observer-days in the 25 km cell, one person recording on one day, where about 30 make a complete checklist.":"Jours-observateur dans la cellule de 25 km, une personne qui enregistre un jour donné; environ 30 donnent une liste complète.",
 "These match their label best among their species. Confirm many in one go.":"Celles-ci correspondent à leur étiquette mieux qu'à toute autre espèce de leur groupe. Confirmez-en plusieurs d'un coup.",
 "The photo is a hard shot, or another species matches it about as well or better. Check whether the label is right.":"La photo est difficile, ou une autre espèce lui correspond à peu près aussi bien, voire mieux. Vérifiez si l'étiquette est juste.",
@@ -173,7 +173,7 @@ R('first # in # batches of #, in the order shown',function(m,a,n,k){return 'les 
 R('# cards to ID \\(# records((?:, [^;]+)?); (up to|all) # per suggested species\\)',function(m,c,r,t,u,k){
   return c+' '+pl(c,'carte','cartes')+' à identifier ('+r+' '+pl(r,'observation','observations')+t.replace('Best ','meilleurs ').replace(/the most confident (\d+) ?% of /,'les $1 % les plus sûres sur ').replace('in range',"dans l'aire")+'; '+(u==='all'?'toutes':"jusqu'à "+k)+' par espèce suggérée)';}),
 R('# to identify','$1 à identifier'),
-R('# in a survey gap',"$1 dans une lacune d'inventaire"),
+R('# in a survey gap',"$1 dans une lacune"),
 R('# at risk','$1 à risque'),
 R('# introduced',function(m,n){return n+' '+pl(n,'introduite','introduites');}),
 R('# out of range',"$1 hors de l'aire"),
