@@ -208,9 +208,9 @@ function more(){
   if(!drawn&&MINE[LV]>0)ol.appendChild(sep(MINE[LV],1));
   var skipped=0;
   for(var j=drawn;j<to;j++){
-    if(!KEPT[j]&&!(MINE[LV]>=0)&&left(rows[j],LV===6?LEVEL[rows[j]]:LV)){rows.splice(j,1);if(rows.n)rows.n--;to=Math.min(rows.length,shown);j--;skipped=1;continue;}  // answered gone: never drawn
+    if(!KEPT[j]&&!(MINE[LV]>=0)&&left(rows[j],LV===6&&LEVEL?LEVEL[rows[j]]:LV===6?0:LV)){rows.splice(j,1);if(rows.n)rows.n--;to=Math.min(rows.length,shown);j--;skipped=1;continue;}  // answered gone: never drawn
     if(j===MINE[LV])ol.appendChild(sep(j));
-    if(rows.size&&CMP&&looksOf(rows[j])!==(j>FROM?looksOf(rows[j-1]):null))ol.appendChild(IdentifyNarrow.head(looksOf(rows[j]),rows.size.get(looksOf(rows[j])),CMP.ref));var li=card(rows[j],LV===6?LEVEL[rows[j]]:LV,0,KEPT[j]);if(j-FROM<nc)CARD.eager(li);if(!KEPT[j])ol.appendChild(li);lis.push(li);}
+    if(rows.size&&CMP&&looksOf(rows[j])!==(j>FROM?looksOf(rows[j-1]):null))ol.appendChild(IdentifyNarrow.head(looksOf(rows[j]),rows.size.get(looksOf(rows[j])),CMP.ref));var li=card(rows[j],LV===6&&LEVEL?LEVEL[rows[j]]:LV===6?0:LV,0,KEPT[j]);if(j-FROM<nc)CARD.eager(li);if(!KEPT[j])ol.appendChild(li);lis.push(li);}
   drawn=to;KEPT=[];if(CMP)CMP.ring(lis);
   b.hidden=rows.length<=to;b.textContent='Show more ('+nf.format(rows.length-to)+' left)';if(skipped)recount();
   if(lis.length){photos(lis,rows.slice(to,to+Math.min(24,lis.length)).map(function(r){return P.id[r];}));if(CMP&&LOOKS){CMP.fill(lis);lis.forEach(CARD.paint);}}
@@ -363,9 +363,10 @@ function firstOf(F){
 // beside a phone it is hidden and posts ''. Any other selection waits for the records.
 // Level 3 with the varied file waits too: the default order weighs variety there, which the first cards do not.
 function early(){
-  var h=location.hash.slice(1),b=FIRST.bbox,I=VIEW&&SpaceMask.areaIndex(VIEW),
-    s=IdentifyList.saved(CFG.levels)!==6&&!(IdentifyList.saved(CFG.levels)===3&&META.files.varied)&&!AREA&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|prov|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
+  var h=location.hash.slice(1),b=FIRST.bbox,I=VIEW&&SpaceMask.areaIndex(VIEW),sv=IdentifyList.saved(CFG.levels),six=(sv||CFG.levels[0][0])===6,
+    s=(!six||!CFG.bc&&!VIEW&&!PIDS&&IdentifyList.plain(h))&&!(sv===3&&META.files.varied)&&!AREA&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|prov|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
       return MapArea.inside(I,b[c[0]],b[c[1]]);}))&&FIRST.s[sel()]||null;
+  if(six&&s&&!s.rows[6])s=null;  // All needing ID: the national default's list only, and only a first file that holds it
   if(s===SHOWN)return;SHOWN=s;P=s&&FIRST.P;
   if(!s){view=[];$('grid').textContent='';$('none').hidden=$('more').hidden=$('batch').hidden=true;
     [].forEach.call($('tabs').querySelectorAll('[data-lv] b'),function(t){t.textContent='';});status('Loading all the records for this selection…');return;}

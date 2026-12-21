@@ -26,5 +26,7 @@ function spread(rows,L){
   for(j=0;out.length<rows.length;j++)cells.forEach(function(c){if(j<c.length)out.push(c[j]);});
   return out;
 }
-return {keep:keep,level:level,saved:saved,first:first,spread:spread};
+// Whether the address and the kept login leave every record in the national default list the first file holds (a plain state: no area, province, project, Who, At risk or Introduced).
+function plain(h){var u=null;try{u=localStorage.getItem('wtid.user');}catch(e){}return !u&&!/(^|&)(area|park|bcpark|projects|prov|out|rg|risk|inv|look)=/.test(h);}
+return {keep:keep,level:level,saved:saved,first:first,spread:spread,plain:plain};
 })();

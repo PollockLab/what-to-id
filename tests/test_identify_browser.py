@@ -35,11 +35,11 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def serve(root, frame, score, projects=None, totals=None, ranges=None):
+def serve(root, frame, score, projects=None, totals=None, ranges=None, levels=None):
     """Writes the map, levels and Identify pages for these pool rows and scores, and serves them;
     `projects` is a pool-projects.bin path for the map's Projects, `totals` the all-record counts
     as page_map.fetch_totals returns them, written as the map's totals file; `ranges` makes the
-    `level_ranges` tables dir from (root, pts)."""
+    `level_ranges` tables dir from (root, pts); `levels` one level per row instead of the mix."""
     blobs, meta = encode_points(frame, TREE)
     if totals is not None:
         gz = gzip.compress(json.dumps(align_totals(totals, meta)).encode())
@@ -60,7 +60,9 @@ def serve(root, frame, score, projects=None, totals=None, ranges=None):
         {
             "id": pts["id"].to_numpy(np.int64),
             "taxon_id": pts["taxon_id"].to_numpy(np.int64),
-            "level": np.where(i % 6 == 0, 0, 1 + (i * 7) % 4).astype("int8"),
+            "level": np.where(i % 6 == 0, 0, 1 + (i * 7) % 4).astype("int8")
+            if levels is None
+            else levels,
             "score": score,
             "score2": (i % 5 * 0.012).astype("float32"),  # close, fair and clear margins
             "looks_like": pd.Series([LOOKS[k % 3] for k in i], dtype="category"),
@@ -71,7 +73,8 @@ def serve(root, frame, score, projects=None, totals=None, ranges=None):
             "rare": (i * 29 % 200).astype("uint8"),  # a rarity unlike the varied place
         }
     )[[*IDENTIFY_COLUMNS, "runner_up", "varied", "rare"]]
-    scored.loc[scored.index[scored["level"] == 4][0], "level"] = 5  # the one mislabel
+    if levels is None:
+        scored.loc[scored.index[scored["level"] == 4][0], "level"] = 5  # the one mislabel
     scored.to_parquet(root / "identify.parquet")
     pool_levels.build(root, parquet=root / "identify.parquet", ranges=ranges and ranges(root, pts))
     page_identify.build(root)
