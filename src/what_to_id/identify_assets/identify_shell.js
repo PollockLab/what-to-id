@@ -21,6 +21,7 @@ function count(){
   var ck=document.body.dataset.checking,bad=/^Could not/.test(st);  // ck: lookups pending that hide cards (identify_www.js)
   $('count').textContent=ck?'Checking '+ck+' species…':n?n+' cards':/^(Loading|Could not)/.test(st)?st:busy?'Loading records…':'';$('count').title=cap;  // raw English, translated when it lands
   if(n&&rel&&!ck){var r=document.createElement('span');r.className='rel';r.textContent=rel;$('count').appendChild(r);}  // a phone keeps the short heading
+  if(/^(Showing the top records|Reading the provinces)/.test(st)){var l=document.createElement('span');l.className='ld';l.textContent=st;$('count').appendChild(l);}  // the pool or the province file is still coming: the status sits in the help sheet
   if(bad&&(n||ck)){var e=document.createElement('span');e.className='bad';e.textContent=st;$('count').appendChild(e);}  // a load error stays beside the count
   $('pshow').textContent=n?'Show '+n+' cards':'Close';
   [].forEach.call(document.querySelectorAll('.sdone .n'),function(s){s.textContent=n||'0';});

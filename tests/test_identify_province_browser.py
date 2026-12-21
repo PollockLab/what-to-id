@@ -195,6 +195,10 @@ def test_another_filter_while_the_province_file_is_held_never_draws_another_prov
     group = page.evaluate("location.hash").split("groups=")[1].split("&")[0]
     assert page.evaluate("document.getElementById('grid').getAttribute('aria-busy')") == "true"
     assert not set(page.evaluate("[...__cards]")) & set(range(1010, 1060))
+    for _ in range(50):  # the route handler runs after the page has gone busy
+        if held:
+            break
+        page.wait_for_timeout(100)
     assert len(held) == 1 and len(asked) == 1
     held[0].continue_()
     page.wait_for_function("__identify.view()[6].length > 0 && __identify.view()[6].length < 10")
