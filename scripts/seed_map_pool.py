@@ -72,8 +72,10 @@ def export_rows(path: Path, *, place: str, since: str) -> pd.DataFrame:
         columns={**EXPORT_COLS, **OPTIONAL_COLS}
     )
     observed = pd.to_datetime(df["observed_on"], errors="coerce")
-    # the national grid keeps a province or territory or none named (Unknown), not Outside Canada
-    in_canada = df["admin1"].isin([*ADMIN1, "Québec"]) | df["admin1"].isna()
+    # the national grid keeps a province or territory, or none named (Unknown: at sea) near Canada
+    # shortcut: a box, so unnamed records off Alaska or New England stay; a polygon if that matters
+    near = df["lat"].between(41.6, 83.2) & df["lon"].between(-141.1, -52.5)
+    in_canada = df["admin1"].isin([*ADMIN1, "Québec"]) | (df["admin1"].isna() & near)
     df = df[in_canada & (df["admin1"] != place) & (observed < pd.Timestamp(since))]
     df = df[df["lat"].notna() & df["lon"].notna()].drop_duplicates("id").copy()
     df["observed_on"] = observed[df.index].dt.strftime("%Y-%m-%d")
@@ -84,6 +86,31 @@ def export_rows(path: Path, *, place: str, since: str) -> pd.DataFrame:
         df["created_at"] = stamp.dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     df["admin1"] = df["admin1"].replace("Québec", "Quebec")  # ADMIN1's spelling
     return df
+
+
+def foreign_points(path: Path) -> np.ndarray:
+    """lon, lat of the export's records that name a province or state outside Canada."""
+    df = pd.read_parquet(path, columns=["longitude", "latitude", "place_admin1_name"]).dropna()
+    return df[~df["place_admin1_name"].isin([*ADMIN1, "Québec"])].iloc[:, :2].to_numpy(dtype=float)
+
+
+def nearer_canada(pool: pd.DataFrame, foreign: np.ndarray) -> np.ndarray:
+    """False for a record without a province that lies nearer a ``foreign`` point than a named one:
+    at sea off Washington, Saint-Pierre or Greenland, not off Canada."""
+
+    def xyz(lonlat):  # on the unit sphere, so nearer is nearer on the ground at any latitude
+        lon, lat = np.radians(lonlat).T
+        return np.c_[np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)]
+
+    keep = np.ones(len(pool), dtype=bool)
+    known = pool["admin1"].isin(ADMIN1).to_numpy()
+    todo = pool["admin1"].isna().to_numpy()
+    if len(foreign) and known.any() and todo.any():
+        at = xyz(pool[["lon", "lat"]].to_numpy(dtype=float))
+        keep[todo] = (
+            cKDTree(at[known]).query(at[todo])[0] <= cKDTree(xyz(foreign)).query(at[todo])[0]
+        )
+    return keep
 
 
 def created_from_ids(ids: np.ndarray, fresh: pd.DataFrame) -> np.ndarray:
@@ -113,7 +140,11 @@ def nearest_admin1(pool: pd.DataFrame, fresh: pd.Series) -> pd.Series:
 
 
 def seed(
-    export: pd.DataFrame, fresh: list[pd.DataFrame], tree: dict, place: str | None = None
+    export: pd.DataFrame,
+    fresh: list[pd.DataFrame],
+    tree: dict,
+    place: str | None = None,
+    foreign: np.ndarray | None = None,
 ) -> pd.DataFrame:
     """The fresh pools, then the export rows they lack, in the fresh pools' columns; with
     ``place`` (the first fresh pool's province) and an export that has it, plus admin1."""
@@ -128,7 +159,10 @@ def seed(
     add["rank"] = add["taxon_id"].map(lambda t: (tree.get(str(int(t))) or [None] * 4)[3], "ignore")
     out = pd.concat([base, add.reindex(columns=base.columns)], ignore_index=True)
     out = out.astype(base.dtypes.to_dict()).sort_values("id").reset_index(drop=True)
-    return out.assign(admin1=nearest_admin1(out, base["id"])) if "admin1" in out else out
+    if "admin1" not in out:
+        return out
+    out = out.assign(admin1=nearest_admin1(out, base["id"]))
+    return out if foreign is None else out[nearer_canada(out, foreign)].reset_index(drop=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -143,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
     tree = json.loads(a.tree.read_text())["taxa"] if a.tree else {}
     rows = export_rows(a.export, place=a.fresh_place, since=a.fresh_since)
     fresh = [pd.read_parquet(p) for p in a.fresh]
-    pool = seed(rows, fresh, tree, a.fresh_place)
+    pool = seed(rows, fresh, tree, a.fresh_place, foreign_points(a.export))
     pool.to_parquet(a.out, index=False)
     kept = int(pool["id"].isin(rows["id"]).sum()) - sum(
         int(f["id"].isin(rows["id"]).sum()) for f in fresh
