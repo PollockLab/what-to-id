@@ -1,4 +1,4 @@
-name: daily-ca
+name: daily-ca-dry-run # not daily-ca: map.yml's workflow_run must not fire on this run
 
 # The Canada study's daily build: the same steps as daily.yml for the needs-ID pool of all Canada, BC
 # included (place 6712), cut into taxon group shards because one runner cannot hold it. It keeps
@@ -32,7 +32,7 @@ permissions:
 
 # Its own group: a first pull of hours never holds up the BC builds.
 concurrency:
-  group: daily-ca
+  group: daily-ca-dry-run
   cancel-in-progress: false
 
 env:
@@ -45,56 +45,7 @@ env:
   WHAT_TO_ID_USER_AGENT: what-to-id daily build, Canada (https://github.com/PollockLab/what-to-id)
 
 jobs:
-  pull:
-    # The schedule stays off until the repository variable DAILY_CA_ENABLED is "true".
-    if: github.event_name == 'workflow_dispatch' || vars.DAILY_CA_ENABLED == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 350
-    permissions:
-      contents: write
-    outputs:
-      today: ${{ steps.today.outputs.today }}
-    env:
-      GH_TOKEN: ${{ github.token }}
-      FULL_PULL: ${{ inputs.full_pull }}
-      TIME: "%C took %e s, peak %M KB"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ vars.CODE_REF_CA || github.sha }}
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.11"
-          cache: pip
-          cache-dependency-path: requirements.lock
-      - run: pip install --require-hashes -r requirements.lock
-      # One build date for every job, even if the pull crosses midnight UTC.
-      - id: today
-        run: |
-          echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-          echo "TODAY=$(date -u +%F)" >> "$GITHUB_ENV"
-      # A pull cut short (the time limit, an iNaturalist outage) resumes on the next run.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: state/pool.parquet.parts
-          key: daily-ca-pull-parts-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: daily-ca-pull-parts-
-      - run: /usr/bin/time scripts/daily.sh pull
-        timeout-minutes: 330 # leaves the job time to save the checkpoints
-      - if: always() && hashFiles('state/pool.parquet.parts/params.json') != ''
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: state/pool.parquet.parts
-          key: daily-ca-pull-parts-${{ github.run_id }}-${{ github.run_attempt }}
-      # The shards do not update the pool, so bring it up to date here, once, for all of them.
-      - name: Update the pool and put it on the release
-        run: |
-          scripts/daily.sh fetch
-          /usr/bin/time scripts/daily.sh update
-          scripts/daily.sh publish-pool
-
   shard:
-    needs: pull
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     strategy:
@@ -103,20 +54,14 @@ jobs:
         # Provisional: one comma list of taxon groups per shard; change the shards here and nowhere else.
         groups:
           - Plantae
-          - Insecta
-          - Fungi
-          - Actinopterygii,Amphibia,Arachnida,Aves,Mammalia,Mollusca,Reptilia
-          # Unknown is the records with no taxon group (tests/test_shards.py checks every group has a shard).
-          - Animalia,Chromista,Protozoa,Unknown
     env:
       GH_TOKEN: ${{ github.token }}
-      TODAY: ${{ needs.pull.outputs.today }}
       SHARD_GROUPS: ${{ matrix.groups }}
       BLITZ_D1: ${{ vars.BLITZ_D1_CA || '2026-11-01' }}
       WTB_DIR: wtb/cluster_results/ca
       # ARMS_CA=recency,gap_first runs a pilot with no vectors until the embedding base exists. Changing the
       # number of lists reassigns every record, so rotate WHAT_TO_ID_KEY_CA when going back to four.
-      ARMS: ${{ vars.ARMS_CA || 'recency,gap_first,similarity,novelty' }}
+      ARMS: recency,gap_first,similarity,novelty # dry run: all four arms, not vars.ARMS_CA
       EMBEDDING_REPO: ${{ vars.EMBEDDING_REPO || github.repository }}
       EMBEDDING_BUNDLE: data/embedding-bundle
       TIME: "%C took %e s, peak %M KB" # format for /usr/bin/time on each daily.sh step
@@ -150,7 +95,12 @@ jobs:
             echo "::error::Repository secret WHAT_TO_ID_KEY_CA is not set"
             exit 1
           fi
+      - run: echo "TODAY=$(date -u +%F)" >> "$GITHUB_ENV"
+      - name: Disk before fetch
+        run: df -h /
       - run: /usr/bin/time scripts/daily.sh fetch
+      # the pilot's served log was made with the old key; the dry run starts from an empty one
+      - run: rm -f state/served.parquet
       - name: Assemble the shard's embedding bundle from the base release and the atlas deltas
         if: contains(env.ARMS, 'similarity') || contains(env.ARMS, 'novelty')
         run: /usr/bin/time scripts/daily.sh fetch-embeddings
@@ -158,43 +108,6 @@ jobs:
         env:
           WHAT_TO_ID_KEY: ${{ secrets.WHAT_TO_ID_KEY_CA }}
         run: /usr/bin/time scripts/daily.sh build
-      # Only out/shard: its files name no list. out/ also holds the manifest, which maps letters to lists.
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: shard-${{ strategy.job-index }}
-          path: out/shard
-          if-no-files-found: error
-          retention-days: 3
-
-  combine:
-    needs: [pull, shard]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      TODAY: ${{ needs.pull.outputs.today }}
-      TIME: "%C took %e s, peak %M KB"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ vars.CODE_REF_CA || github.sha }}
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.11"
-          cache: pip
-          cache-dependency-path: requirements.lock
-      - run: pip install --require-hashes -r requirements.lock
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: shard-*
-          path: shards
-      # The pool the pull job put on the release is the one every shard started from; combine checks it.
-      - run: /usr/bin/time scripts/daily.sh fetch
-      - name: Combine the shards, check for leaks
-        env:
-          WHAT_TO_ID_KEY: ${{ secrets.WHAT_TO_ID_KEY_CA }}
-        run: |
-          SHARD_DIRS="$(printf '%s ' shards/*)" /usr/bin/time scripts/daily.sh combine
-      - run: /usr/bin/time scripts/daily.sh save
+      - name: Disk after build
+        if: always()
+        run: df -h /
