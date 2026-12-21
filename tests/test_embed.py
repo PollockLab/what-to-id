@@ -29,9 +29,10 @@ def _pool(ids, taxon="Aves"):
 
 
 class _Resp:
-    def __init__(self, content=b"", status=200):
+    def __init__(self, content=b"", status=200, headers=None):
         self.content = content
         self.status_code = status
+        self.headers = headers or {}
 
     def raise_for_status(self):
         if self.status_code >= 400:
@@ -43,6 +44,12 @@ def no_sleep(monkeypatch):
     slept = []
     monkeypatch.setattr(embed.time, "sleep", slept.append)
     return slept
+
+
+@pytest.fixture(autouse=True)
+def unpaced(monkeypatch):
+    """Keep the real clock out of tests; pacing has its own tests with a fake clock."""
+    monkeypatch.setattr(embed, "_STATIC_PACER", embed._HostPacer(0.0))
 
 
 def _fake_get(script):
@@ -57,6 +64,8 @@ def _fake_get(script):
             raise outcome
         if isinstance(outcome, int):
             return _Resp(status=outcome)
+        if isinstance(outcome, tuple):
+            return _Resp(status=outcome[0], headers=outcome[1])
         return _Resp(outcome)
 
     get.calls = calls
@@ -134,14 +143,76 @@ def test_stage_images_moved_inat_photo_uses_other_host(
 
 
 def test_stage_images_inat_both_hosts_fail_names_both(tmp_path, monkeypatch, no_sleep):
-    script = {STATIC: [403, 403], S3: [403, 403]}
+    n = embed.REFUSAL_RETRIES + 1
+    script = {STATIC: [403] * n, S3: [403] * n}
     out, get = _stage_one(tmp_path, monkeypatch, STATIC, script, retries=2)
 
     ((obs_id, err),) = out.attrs["failed"]
     assert obs_id == 9
     assert STATIC in err and S3 in err
     assert not embed.photo_path(tmp_path, 9, STATIC).exists()
-    assert get.calls == {STATIC: 2, S3: 2}
+    assert get.calls == {STATIC: n, S3: n}
+
+
+def test_static_403_then_200_waits_and_succeeds(tmp_path, monkeypatch, no_sleep):
+    out, get = _stage_one(tmp_path, monkeypatch, STATIC, {STATIC: [403, b"jpg"], S3: [404]})
+
+    assert out.attrs["failed"] == []
+    assert embed.photo_path(tmp_path, 9, STATIC).read_bytes() == b"jpg"
+    assert get.calls == {STATIC: 2, S3: 1}
+    assert no_sleep == [5.0]
+
+
+def test_static_repeated_403_fails_after_bound_with_backoff(tmp_path, monkeypatch, no_sleep):
+    n = embed.REFUSAL_RETRIES + 1
+    out, get = _stage_one(tmp_path, monkeypatch, STATIC, {STATIC: [403] * n, S3: [404] * n})
+
+    ((obs_id, err),) = out.attrs["failed"]
+    assert obs_id == 9 and "403" in err
+    assert get.calls == {STATIC: n, S3: n}
+    assert no_sleep == [5.0, 10.0, 20.0, 40.0]
+
+
+def test_static_429_retries_and_honours_retry_after(tmp_path, monkeypatch, no_sleep):
+    script = {STATIC: [(429, {"Retry-After": "7"}), (429, {"Retry-After": "9999"}), b"jpg"]}
+    out, get = _stage_one(tmp_path, monkeypatch, STATIC, script)
+
+    assert out.attrs["failed"] == []
+    assert get.calls == {STATIC: 3}
+    assert no_sleep == [7.0, embed.REFUSAL_WAIT_CAP]
+
+
+def test_static_404_is_not_refusal_retried(tmp_path, monkeypatch, no_sleep):
+    out, get = _stage_one(tmp_path, monkeypatch, STATIC, {STATIC: [404] * 3, S3: [404] * 3})
+
+    assert [i for i, _ in out.attrs["failed"]] == [9]
+    assert get.calls == {STATIC: 3, S3: 3}  # only the ordinary 0.5 s, 1 s error retries
+    assert no_sleep == [0.5, 1.0]
+
+
+def test_pacer_spaces_requests_across_threads():
+    waits = []
+    pacer = embed._HostPacer(1.0, clock=lambda: 100.0, sleep=waits.append)
+    with embed.ThreadPoolExecutor(max_workers=4) as ex:
+        list(ex.map(lambda _: pacer.wait(), range(8)))
+
+    assert sorted(waits) == [float(k) for k in range(1, 8)]
+
+
+def test_only_static_host_is_paced(tmp_path, monkeypatch, no_sleep):
+    waits = []
+    monkeypatch.setattr(
+        embed, "_STATIC_PACER", embed._HostPacer(1.0, clock=lambda: 0.0, sleep=waits.append)
+    )
+    urls = [f"https://inaturalist-open-data.s3.amazonaws.com/photos/{i}/medium.jpg" for i in (1, 2)]
+    urls += [f"https://static.inaturalist.org/photos/{i}/medium.jpg" for i in (3, 4)]
+    monkeypatch.setattr(embed.requests, "get", _fake_get({u: [b"x"] for u in urls}))
+    pool = _pool([1, 2, 3, 4])
+    pool["photo_url"] = urls
+    out = embed.stage_images(pool, tmp_path, workers=1, log=lambda _: None)
+
+    assert out.attrs["failed"] == []
+    assert waits == [1.0]  # the second static request only
 
 
 def test_stage_images_non_inat_403_makes_no_alternate_request(tmp_path, monkeypatch, no_sleep):

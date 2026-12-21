@@ -21,6 +21,8 @@ export PYTHONPATH="$RUN/src${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONUNBUFFERED=1
 export OMP_NUM_THREADS=2
 export OPENBLAS_NUM_THREADS=2
+# Minimum seconds between requests to static.inaturalist.org per array task (all workers share it); the host refused ~31 photos/s.
+export WHAT_TO_ID_STATIC_INTERVAL="${WHAT_TO_ID_STATIC_INTERVAL:-1.0}"
 export PIP_NO_INDEX=1
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 cd "$SLURM_TMPDIR"

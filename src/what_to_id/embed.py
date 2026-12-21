@@ -13,7 +13,9 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 import tempfile
+import threading
 import time
 import zipfile
 from collections import deque
@@ -202,6 +204,45 @@ def _alternate_photo_url(url: str) -> str | None:
     return urlunsplit(parts._replace(netloc=other))
 
 
+class _HostPacer:
+    """Minimum interval between requests, shared by the worker threads of one process."""
+
+    def __init__(self, interval: float, clock=time.monotonic, sleep=lambda s: time.sleep(s)):
+        self.interval, self.clock, self.sleep = interval, clock, sleep
+        self._lock = threading.Lock()
+        self._next = 0.0
+
+    def wait(self) -> None:
+        with self._lock:
+            now = self.clock()
+            slot = max(now, self._next)
+            self._next = slot + self.interval
+        if slot > now:
+            self.sleep(slot - now)
+
+
+# static.inaturalist.org refused ~20k of 3.4M photos at ~31/s; it served 200/200 at 1/s.
+# The real limit is unknown; one request per second per process is a guess.
+STATIC_HOST = _INAT_PHOTO_HOSTS[0]
+_STATIC_PACER = _HostPacer(float(os.environ.get("WHAT_TO_ID_STATIC_INTERVAL", "1.0")))
+REFUSAL_RETRIES = 4  # waits 5, 10, 20, 40 s, or Retry-After, each capped at REFUSAL_WAIT_CAP
+REFUSAL_WAIT_CAP = 60.0
+
+
+def _get_photo(url: str, timeout: float):
+    if urlsplit(url).hostname == STATIC_HOST:
+        _STATIC_PACER.wait()
+    return requests.get(url, timeout=timeout, headers={"User-Agent": USER_AGENT})
+
+
+def _refusal_wait(resp, n: int) -> float:
+    try:
+        wait = float(resp.headers["Retry-After"])
+    except (AttributeError, KeyError, TypeError, ValueError):
+        wait = 5.0 * 2**n
+    return min(max(wait, 0.0), REFUSAL_WAIT_CAP)
+
+
 def _fetch_one(
     obs_id: int,
     url: str,
@@ -211,20 +252,28 @@ def _fetch_one(
     retries: int,
     sleep: Callable[[float], None],
 ) -> tuple[int, str | None]:
-    """Download url to dest with exponential backoff. Returns (id, error or None)."""
+    """Download url to dest with exponential backoff. Returns (id, error or None).
+
+    A 403/429 from static.inaturalist.org is rate limiting: wait and retry up to
+    REFUSAL_RETRIES times, separately from the ``retries`` for other errors.
+    """
     if dest.exists():
         return obs_id, None
     if not isinstance(url, str) or not url:
         return obs_id, "no photo_url"
     err = "no attempts"
-    for attempt in range(max(1, retries)):
+    attempt = refusals = 0
+    while True:
+        refused = None
         try:
-            r = requests.get(url, timeout=timeout, headers={"User-Agent": USER_AGENT})
+            r = _get_photo(url, timeout)
+            if urlsplit(url).hostname == STATIC_HOST and r.status_code in (403, 429):
+                refused = r
             alt = _alternate_photo_url(url)
             if r.status_code in (403, 404) and alt is not None:
                 first = r.status_code
                 try:
-                    r = requests.get(alt, timeout=timeout, headers={"User-Agent": USER_AGENT})
+                    r = _get_photo(alt, timeout)
                     r.raise_for_status()
                 except Exception as alt_exc:
                     raise RuntimeError(
@@ -239,9 +288,16 @@ def _fetch_one(
             return obs_id, None
         except Exception as exc:  # network and disk errors are both retryable here
             err = f"{type(exc).__name__}: {exc}"
-            if attempt + 1 < retries:
+            if refused is not None:
+                if refusals == REFUSAL_RETRIES:
+                    return obs_id, err
+                sleep(_refusal_wait(refused, refusals))
+                refusals += 1
+            elif attempt + 1 < max(1, retries):
                 sleep(0.5 * (2**attempt))
-    return obs_id, err
+                attempt += 1
+            else:
+                return obs_id, err
 
 
 def stage_images(
