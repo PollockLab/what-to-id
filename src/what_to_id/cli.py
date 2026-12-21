@@ -200,7 +200,7 @@ def build(args: argparse.Namespace) -> Path:
     backbone = None
     if emb:
         first = next(iter(sorted(emb.values(), key=str)))
-        backbone = load_embeddings(first)[2] or None
+        backbone = load_embeddings(first, vectors=False)[2] or None
     signals: dict[str, dict] = {}
     if emb:
         sig_df = batch_signals(batches_df, emb, ref or None)
