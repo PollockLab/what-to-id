@@ -191,7 +191,9 @@ def test_answering_the_last_photo_of_a_chosen_order_falls_back_to_the_whole_clas
     page.wait_for_function("document.querySelectorAll('#cards li').length === 1")
     page.keyboard.press("2")
     page.wait_for_function(f"{ANSWERED} === 1")
-    assert page.inner_text("#cand") == "2 photos left here."  # not "Pick All classes to widen it"
+    assert (
+        page.inner_text("#cand") == "2 photos left for Birds."
+    )  # not "Pick All classes to widen it"
     assert page.locator("#groups [aria-checked=true]").get_attribute("data-q") == ""
     assert page.errors == []
 

@@ -206,10 +206,11 @@ def test_study_predator_picker_replaces_the_grid_and_a_fox_the_metaweb_lacks_get
     chips = page.locator("#preds .pc").evaluate_all("b => b.map(x => x.getAttribute('aria-label'))")
     assert chips[0] == "All 3 predators, 3 photos, 0 answered"
     assert "Red Fox, 1 photo, 0 answered" in chips
+    page.click("#focusb")  # the picker folds behind one button while labelling
     assert page.locator("#preds .pnow").is_hidden()
     page.locator("#preds .pc", has_text="Red Fox").click()
     page.wait_for_function("document.querySelectorAll('#cards li').length === 1")
-    assert page.locator("#cand").inner_text() == "1 photo left here."
+    assert page.locator("#cand").inner_text() == "1 photo left for Red Fox."
     now = page.locator("#preds .pnow span").inner_text()
     assert now == "Labelling Red Fox: 1 photo, 0 answered"
     page.locator("#preds .pnow button").click()
@@ -429,7 +430,7 @@ def test_a_class_filter_counts_the_shown_photos_as_left_to_answer(browser, tmp_p
     page.locator("#classes a", has_text="Birds").click()
     page.wait_for_selector("#cards li")
     left = len(page.evaluate("FoodLoop.left()")) + page.locator("#cards li").count()
-    assert left == 399 and page.inner_text("#cand") == "399 photos left here."
+    assert left == 399 and page.inner_text("#cand") == "399 photos left for Birds."
     assert page.inner_text("#classes a[aria-checked=true]") == "Birds (399)"  # not the answered one
     page.queue = {"done": page.evaluate("FoodLoop.left()")[-2:], "more": []}  # Sheet-retired
     page.reload()

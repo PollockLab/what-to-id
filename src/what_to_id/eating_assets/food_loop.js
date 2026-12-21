@@ -250,14 +250,15 @@ function photo(o,a){
 function inzoom(img,a){
   var z=1;img.classList.add('zable');
   function at(e){var r=a.getBoundingClientRect();img.style.transformOrigin=(100*(e.clientX-r.left)/r.width)+'% '+(100*(e.clientY-r.top)/r.height)+'%';}
-  function set(v){z=v;a.classList.toggle('zin',z>1);img.style.transform=z>1?'scale('+z+')':'';}
+  function esc(e){if(e.key==='Escape'){e.stopPropagation();set(1);}}
+  function set(v){z=v;a.classList.toggle('zin',z>1);img.style.transform=z>1?'scale('+z+')':'';document[z>1?'addEventListener':'removeEventListener']('keydown',esc,true);}  // on the document: a clicked photo has no focus
   img.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();
     if(z>1){set(1);return;}
     if(!img.dataset.big){img.dataset.big=1;var o=img.src,b=o.replace(/\/(medium|large|small)\./,'/original.');if(b!==o){var t=new Image();t.onload=function(){if(img.src===o)img.src=b;};t.src=b;}}
     at(e);set(3);});
-  img.addEventListener('mousemove',function(e){if(z>1)at(e);});
+  img.addEventListener('pointermove',function(e){if(z>1)at(e);});  // a finger drags it too: touch-action is off while zoomed
   img.addEventListener('wheel',function(e){if(z<=1)return;e.preventDefault();at(e);set(Math.min(8,Math.max(1.5,z*(e.deltaY<0?1.2:1/1.2))));},{passive:false});
-  a.addEventListener('keydown',function(e){if(e.key==='Escape'&&z>1){e.stopPropagation();set(1);}});
+  img.unzoom=function(){if(z>1)set(1);};
 }
 // an observation's photos (medium), fetched from iNaturalist on the first flip or zoom only; the card's one photo if that fails
 function pics(c){
@@ -379,7 +380,7 @@ function meter(){
   if(ready&&n&&!deck.length)setTimeout(function(){if(!deck.length)draw(true);},0);
   var shown=deck.filter(function(c){return !c.ans;}).length;  // shown and not yet answered: still left
   $('draw').hidden=!n||!ready;  // the first photos come on their own, so the button only ever offers more
-  $('cand').textContent=(S.part&&S.part[1]>1?'Your share: part '+S.part[0]+' of '+S.part[1]+'. ':'')+(H&&ready?(n||deck.some(function(c){return !c.ans;})?(S.cls||S.sp||Q.x||Q.y?E.pl(n+deck.filter(function(c){return !c.ans;}).length,'photo')+' left here.':done()+' of '+(done()+n+deck.filter(function(c){return !c.ans;}).length)+' photos answered.'):S.cls||S.sp||Q.x||Q.y?(S.cls?'No photos to answer in this class. Pick All classes to widen it.':'No photos left for this pick. Go back to the full list.'):'All photos answered. Thank you.')+(LATE.size?' '+E.pl(LATE.size,'answer')+' not sent yet. '+(LOST?'Not kept in this browser, so keep this tab open.':'Kept in this browser and sent again later.'):''):!ready?E.pl(n,CAND)+' so far. Searching descriptions and tags.':n?got+(Q.x||Q.y?' for this question.':' across the whole web.'):deck.length?(deck.length>1?'All '+E.pl(deck.length,'card')+' for this question are shown.':'The one card for this question is shown.'):Q.x&&Q.y&&!S.cls?W.nophoto||'No photo of this pair yet. Ask X eats or eats Y to see what there is.':W.noquestion||'No photo for this question yet. Try another class or source.');
+  $('cand').textContent=(S.part&&S.part[1]>1?'Your share: part '+S.part[0]+' of '+S.part[1]+'. ':'')+(H&&ready?(n||deck.some(function(c){return !c.ans;})?(S.cls||S.sp||Q.x||Q.y?E.pl(n+deck.filter(function(c){return !c.ans;}).length,'photo')+' left'+(S.sp||S.grp||S.cls?' for '+(S.sp||S.grp?E.label(S.sp||S.grp):CLASSES.filter(function(k){return k[0]===S.cls;})[0][1]):' here')+'.':done()+' of '+(done()+n+deck.filter(function(c){return !c.ans;}).length)+' photos answered.'):S.cls||S.sp||Q.x||Q.y?(S.cls?'No photos to answer in this class. Pick All classes to widen it.':'No photos left for this pick. Go back to the full list.'):'All photos answered. Thank you.')+(LATE.size?' '+E.pl(LATE.size,'answer')+' not sent yet. '+(LOST?'Not kept in this browser, so keep this tab open.':'Kept in this browser and sent again later.'):''):!ready?E.pl(n,CAND)+' so far. Searching descriptions and tags.':n?got+(Q.x||Q.y?' for this question.':' across the whole web.'):deck.length?(deck.length>1?'All '+E.pl(deck.length,'card')+' for this question are shown.':'The one card for this question is shown.'):Q.x&&Q.y&&!S.cls?W.nophoto||'No photo of this pair yet. Ask X eats or eats Y to see what there is.':W.noquestion||'No photo for this question yet. Try another class or source.');
   $('cand').classList.toggle('err',!!(H&&LATE.size));  // an answer that did not reach the sheet must not pass for a count
 }
 // the three answers of a mark: a saved single mark (yes, no, unsure) is the same answer to all three
@@ -407,7 +408,7 @@ function status(c){
 }
 function next(){for(var k=1;k<=deck.length;k++){var i=(cur+k)%deck.length;if(!S.ann[deck[i].r.o.id]){focus(i);return;}}draw();}
 function focus(i,quiet){
-  cur=i;deck.forEach(function(c,j){c.li.classList.toggle('cur',j===i);});if($('pos'))$('pos').textContent=deck[i]?'Photo '+(i+1):'';if(deck[i])deck[i].t0=deck[i].t0||Date.now();
+  cur=i;deck.forEach(function(c,j){c.li.classList.toggle('cur',j===i);var zi=j!==i&&c.li.querySelector('.ph img');if(zi&&zi.unzoom)zi.unzoom();});if($('pos'))$('pos').textContent=deck[i]?'Photo '+(i+1):'';if(deck[i])deck[i].t0=deck[i].t0||Date.now();
   if($('prev'))$('prev').disabled=i<1;  // nothing before the first photo; the k and left-arrow keys stop there too
   var nx=deck.slice(i+1).filter(function(c){return !S.ann[c.r.o.id];})[0],im=nx&&nx.li.querySelector('.ph img');if(im)im.loading='eager';  // the next photo loads now, not when Next shows it
   if(deck[i]&&!quiet)deck[i].li.scrollIntoView({block:study(deck[i])?'start':'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
@@ -454,9 +455,11 @@ function which(c){
   // the iNaturalist field value for the animal picked, to copy before Confirm
   function value(n){box.querySelector('.ev').textContent=(eat?'Eating':'Eaten by')+' = '+E.label(n);box.querySelector('.cs').textContent='';compare(n);}
   // research-grade photos of the animal picked, within 50 km of this photo when it has a place, to compare look-alikes
-  function compare(n){var a=box.querySelector('.cmp');if(!a)return;a.hidden=!n;if(!n)return;var ll=o.ll;
-    a.href='https://www.inaturalist.org/observations?photos=true&quality_grade=research&taxon_name='+encodeURIComponent(n)+(ll?'&lat='+ll[0]+'&lng='+ll[1]+'&radius=50':'');
-    a.textContent='Compare photos of '+E.label(n)+(ll?' near here':'');}
+  // and, by species, of its relatives there (the parent in the taxon table, else a binomial's genus): the other squirrels beside the one picked
+  function compare(n){var as=box.querySelectorAll('.cmp'),ll=o.ll,up=n&&(M.parent&&M.parent[n]||(n.indexOf(' ')>0?n.split(' ')[0]:''));
+    function to(a,t,txt,sp){a.hidden=!t;if(!t)return;a.textContent=txt+(ll?' near here':'');
+      a.href='https://www.inaturalist.org/observations?photos=true&quality_grade=research&taxon_name='+encodeURIComponent(t)+(sp?'&view=species':'')+(ll?'&lat='+ll[0]+'&lng='+ll[1]+'&radius=50':'');}
+    to(as[0],n,'Compare photos of '+E.label(n),n&&n.indexOf(' ')<0);to(as[1],up,'Its relatives ('+E.label(up)+')',1);}
   box.querySelector('.cp').onclick=function(){copy(E.label(pick),box.querySelector('.cs'));};
   function uniq(l){return Array.from(new Set(l));}
   fill(uniq((eat?E.preys(known):E.preds(known)).map(function(q){return q[eat?1:0];})));
@@ -501,7 +504,7 @@ function card(c){
     if(sd){var df=x[0].replace(/\[P\]/g,P)+': '+x[1].replace(/\[P\]/g,P);k.title=df;k.setAttribute('aria-description',df);k.append(E.el('kbd',null,i+1),' ',E.el('b',null,x[4].replace(/\[P\]/g,P)));}else k.append(E.el('kbd',null,i+1));k.onclick=function(){k.blur();focus(deck.indexOf(c));answer(c,i);};b.append(k);});
   var w=E.el('div','which'),pk=E.el('div','pk'),all=E.el('button','lnk all','Not in this list'),ok=E.el('button','ok','Confirm');
   w.hidden=true;all.type=ok.type='button';
-  var cmp=E.el('a','cmp');cmp.target='_blank';cmp.rel='noopener';cmp.hidden=true;
+  var cmp=E.el('span','cmps');[0,1].forEach(function(){var a=E.el('a','cmp');a.target='_blank';a.rel='noopener';a.hidden=true;cmp.append(a);});
   w.append(E.el('span','lab','Which '+(o.k==='by'?'predator':'prey')+'?'),pk,E.el('span','ev'),E.el('button','cp','Copy'),E.el('span','cs'),ok,all,cmp);
   w.querySelector('.cp').type='button';w.querySelector('.cs').setAttribute('aria-live','polite');
   // the hand-off: the page never writes to iNaturalist, so a confirmed mark sends the reader to add the field there
