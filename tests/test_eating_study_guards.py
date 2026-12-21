@@ -185,6 +185,7 @@ def test_answering_the_last_photo_of_a_chosen_order_falls_back_to_the_whole_clas
         {"model": "t", "obs": {str(i): {"p": 0.9, "prey": []} for i in (1, 2, 3)}},
     )
     page = open_page(browser, next(build_site(tmp_path)), study=True)
+    page.click("#focusb")  # the filters fold behind one button while labelling
     page.click("#classes [data-q=Aves]")
     page.click("#groups [data-q=Accipitriformes]")  # the hawk is the one photo of its order
     page.wait_for_function("document.querySelectorAll('#cards li').length === 1")
@@ -208,6 +209,7 @@ def test_the_order_chips_are_a_keyboard_radiogroup_that_keeps_focus(browser, tmp
         {"model": "t", "obs": {str(i): {"p": 0.9, "prey": []} for i in (1, 2, 3)}},
     )
     page = open_page(browser, next(build_site(tmp_path)), study=True)
+    page.click("#focusb")  # the filters fold behind one button while labelling
     page.click("#classes [data-q=Aves]")
     page.wait_for_selector("#groups:not([hidden])")
     pick = "document.querySelector('#groups [aria-checked=true]').dataset.q"
