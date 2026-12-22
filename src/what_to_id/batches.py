@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import atexit
 import hashlib
 import json
 import pickle
 import tempfile
+import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from urllib.parse import urlencode
@@ -16,6 +18,10 @@ import pandas as pd
 
 from what_to_id.arms import Arm
 from what_to_id.inat import PLACE
+
+# dry run only: printed sorted by list name at exit, so the log order says nothing about letters
+_TIMES: list = []
+atexit.register(lambda: print("ORDER_TIMES", sorted(_TIMES), flush=True))
 
 IDENTIFY_URL = "https://www.inaturalist.ca/observations/identify"
 EXPLORE_URL = "https://www.inaturalist.ca/observations"
@@ -80,7 +86,9 @@ def _order(
                 return order
         except (OSError, ValueError, TypeError, KeyError, EOFError, BadZipFile):
             pass  # An absent or interrupted cache is a miss, never an input to selection.
+    t0 = time.monotonic()
     order = np.asarray(arm.order(sub, seed=seed))
+    _TIMES.append((arm.name, round(time.monotonic() - t0), round(len(sub), -4)))
     if not _valid_order(order, len(sub)):
         raise ValueError(f"arm {arm.name!r} returned an invalid permutation")
     order = order.astype(np.int64)
