@@ -14,7 +14,7 @@ bad=0
 
 check() {
   local rest
-  rest="$(jq -c "$2" "$dir/$1")" || { echo "::error::$1 is not the shape its builder writes"; exit 1; }
+  rest="$(jq -c "$2" "$dir/$1")" && [ -n "$rest" ] || { echo "::error::$1 is not the shape its builder writes"; exit 1; }
   if grep -qiE 'recency|gap_first|gap first|similarity|novelty|surprise' <<<"$rest"; then
     echo "::error::a list name leaked into the national $1"; bad=1
   fi

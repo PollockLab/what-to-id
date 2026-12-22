@@ -323,3 +323,9 @@ def test_leak_check_fails_a_list_name_outside_them(tmp_path, file, leak):
     }
     leak(docs[file])
     assert leak_check(tmp_path, **docs) == 1
+
+
+def test_leak_check_fails_an_empty_file(tmp_path):
+    leak_check(tmp_path)
+    (tmp_path / page_eating.POLLINATION_OBS).write_text("")
+    assert subprocess.run([LEAK_CHECK, tmp_path], capture_output=True).returncode == 1
