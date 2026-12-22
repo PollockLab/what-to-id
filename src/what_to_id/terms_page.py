@@ -16,6 +16,7 @@ from pathlib import Path
 
 from what_to_id import page_identify, page_nav, terms_methods
 from what_to_id.glossary import GLOSSARY
+from what_to_id.inat import PLACE_ID
 from what_to_id.page_method import METHOD_CSS, METHOD_JS
 from what_to_id.page_rotation import read_study
 
@@ -158,8 +159,10 @@ def _cut(source: str, pattern: str) -> str:
     return m.group(1).strip()
 
 
-def views(dates: dict | None = None) -> list[tuple[str, str, str]]:
-    """(id, heading, html) of each explanation, copied from its page's template."""
+def views(dates: dict | None = None, region: str = "BC") -> list[tuple[str, str, str]]:
+    """(id, heading, html) of each explanation, copied from its page's template. The national
+    page (`region` Canada) marks the views only BC has."""
+    bc = "" if region == "BC" else " (BC)"
     identify = _cut(
         page_identify.render(dates=dates),
         r'<details class="about" id="about"><summary>About</summary>(.*?)</details>',
@@ -170,7 +173,7 @@ def views(dates: dict | None = None) -> list[tuple[str, str, str]]:
     )
     confusion = re.sub(r"<dt>Built</dt><dd>__BUILT__</dd>\s*", "", confusion)  # set per build
     tree = _cut((HERE / "tree_assets/tree.html").read_text(), r'<p id="about" hidden>(.*?)</p>')
-    tree = tree.replace("__POOL_DATE__", "").replace("__REGION__", "BC")  # set per build
+    tree = tree.replace("__POOL_DATE__", "").replace("__REGION__", region)  # set per build
     space = _cut(
         (HERE / "embeddings_assets/embeddings.html").read_text(),
         r'<p class="note" id="honest">(.*?)</p>',
@@ -178,9 +181,9 @@ def views(dates: dict | None = None) -> list[tuple[str, str, str]]:
     space = space.replace('<span id="fid"></span> ', "")  # filled by the page's script
     return [
         ("identify", "Identify", identify),
-        ("confused-pairs-method", "Confused pairs: how this list is made", confusion),
+        ("confused-pairs-method", f"Confused pairs{bc}: how this list is made", confusion),
         ("taxonomy-about", "Taxonomy", f"<p>{tree}</p>"),
-        ("photo-space-honest", "Photo space", f"<p>{space}</p>"),
+        ("photo-space-honest", f"Photo space{bc}", f"<p>{space}</p>"),
     ]
 
 
@@ -191,13 +194,15 @@ def render(
     study: dict | None = None,
 ) -> str:
     """The page; ``study`` (page_rotation's study.json) adds the test's fold under The study."""
+    region = "BC" if PLACE_ID == 7085 else "Canada"
     terms = []
     for group, keys in GROUPS.items():
         items = []
         for k in keys:
-            definition, use = GLOSSARY[k]
-            text = escape(definition) + (f" {escape(use)}" if use else "")
-            items.append(f'<dt id="{k}">{escape(label(k))}</dt><dd>{text}</dd>')
+            use = GLOSSARY[k][1]
+            text = escape(page_nav.worded(k, region)) + (f" {escape(use)}" if use else "")
+            name = label(k).replace("All of BC", f"All of {region}")
+            items.append(f'<dt id="{k}">{escape(name)}</dt><dd>{text}</dd>')
         terms.append(f"<h3>{escape(group)}</h3>\n<dl>{''.join(items)}</dl>")
     fold = (
         # the fold's heading and references ids would repeat the Methods section's
@@ -210,7 +215,8 @@ def render(
         else ""
     )
     how = "\n".join(
-        f'<section id="{i}"><h3>{escape(h)}</h3>\n{body}</section>' for i, h, body in views(dates)
+        f'<section id="{i}"><h3>{escape(h)}</h3>\n{body}</section>'
+        for i, h, body in views(dates, region)
     )
     body = (
         '<h1 class="vh">How it works</h1>\n'
@@ -226,23 +232,25 @@ def render(
         '<p id="find-n" role="status"></p></div>\n'
         f'<div id="glossary-list">{chr(10).join(terms)}</div>\n'
         f"{STUDY.replace('__SIGN_IN__', SIGN_IN if page_identify.INAT_CLIENT_ID else '')}\n{fold}\n"
-        f'<h2 id="methods">Methods</h2>\n{terms_methods.render(manifest, data_url, dates)}\n'
+        '<h2 id="methods">Methods</h2>\n'
+        f"{terms_methods.render(manifest, data_url, dates, region)}\n"
         f'<p>Planning a bioblitz? See <a href="{page_nav.BLITZ}" target="_blank" rel="noopener">'
         'Where to Blitz\u00a0<span aria-hidden="true">\u2197</span>'
         '<span class="site-vh"> (opens in a new tab)</span></a>.</p>\n'
     )
     body, toc = index(body)
-    return (
+    html = (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
         "<title>How it works</title>\n"
         f"<style>\n{page_nav.CSS}\n{page_nav.HELP_CSS}\n{CSS}\n</style></head>"
         "<body data-anchors>\n"
-        f'{page_nav.nav(PAGE_NAME)}<div class="doc">\n'
+        f'{page_nav.nav(PAGE_NAME, region=region)}<div class="doc">\n'
         f'<details id="toc"><summary>On this page</summary><nav aria-label="On this page">{toc}'
         f'</nav></details>\n<main id="main-content">\n{body}</main></div>\n'
         f"{page_nav.footer()}<script>{TOC_JS}</script></body></html>\n"
     )
+    return html if region == "BC" else page_nav.bc_links(html)
 
 
 def build(

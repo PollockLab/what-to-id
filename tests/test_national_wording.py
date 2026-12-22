@@ -74,3 +74,22 @@ def test_the_bc_identify_at_risk_wording_is_unchanged(monkeypatch):
     html = identify_html(monkeypatch, 7085)
     assert '"threatened":["A species at risk, listed in Canada or BC S1-S3."' in html
     assert "Une espèce à risque, inscrite au Canada ou classée S1-S3 en C.-B." in html
+
+
+def test_the_national_how_it_works_says_canada_and_labels_what_stays_bcs(monkeypatch):
+    from what_to_id import terms_page
+
+    for module in (terms_page, page_identify):  # one place per build: its About is Identify's
+        monkeypatch.setattr(module, "PLACE_ID", 6712)
+    html = terms_page.render()
+    # BC's own: its pages' views, and the photo-space sample and evaluation it was measured on
+    own = re.compile(r"(?:Confused pairs|Photo space) \(BC\)|BC sample|evaluation is BC only")
+    assert not stray_bc(own.sub("", html))
+    assert "every iNaturalist observation in Canada" in html and "British Columbia" not in html
+    assert "scripts/at_risk_ca_taxa.py" in html and "ranks it N1 or N2" in html
+    assert '<dt id="all-of-bc">All of Canada</dt>' in html
+    for module in (terms_page, page_identify):
+        monkeypatch.setattr(module, "PLACE_ID", 7085)
+    html = terms_page.render()
+    assert "every iNaturalist observation in British Columbia" in html and "(BC)" not in html
+    assert "scripts/at_risk_bc_taxa.py" in html and '<dt id="all-of-bc">All of BC</dt>' in html

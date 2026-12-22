@@ -33,6 +33,21 @@ LEVEL_NAMES = {
     "mislabel": "Might be mislabelled",
 }
 MISSING = "(not in this build)"  # a build without an index still gets the text
+# the national build's wording: its pool, its N-ranked and introduced lists (the fetch scripts'
+# _ca_ output); the evaluation and the photo-space sample stay BC's and say so
+NATIONAL = (
+    ("in British Columbia", "in Canada"),
+    ("needing ID in BC", "needing ID in Canada"),
+    ("the BC Needs ID taxa", "the Canada Needs ID taxa"),
+    (
+        "NatureServe ranks it S1 or S2 in BC, tier 3 when S3",
+        "NatureServe Canada ranks it N1 or N2, tier 3 when N3",
+    ),
+    ("wild BC observations", "wild Canada observations"),
+    ("observed in BC", "observed in Canada"),
+    ("the\nBC pool", "the\nCanada pool"),
+    ("_bc_taxa", "_ca_taxa"),
+)
 
 
 def fetch_manifest(data_url: str) -> dict:
@@ -180,11 +195,11 @@ def temperature(fit: dict) -> str:
     )
 
 
-def reference_lists() -> dict[str, str]:
+def reference_lists(region: str = "bc") -> dict[str, str]:
     """Placeholders for the at-risk and introduced lists, from the fetch scripts' output."""
     out = {}
-    for key, name in (("AT_RISK", "at_risk_bc_taxa.json"), ("INTRODUCED", "invasive_bc_taxa.json")):
-        doc = json.loads((TEMPLATE.parent.parent / name).read_text())
+    for key, name in (("AT_RISK", "at_risk"), ("INTRODUCED", "invasive")):
+        doc = json.loads((TEMPLATE.parent.parent / f"{name}_{region}_taxa.json").read_text())
         out[f"__{key}_N__"] = f"{len(doc['taxa']):,}"
         out[f"__{key}_FETCHED__"] = doc["fetched"]
     return out
@@ -245,12 +260,24 @@ def evaluation(data_url: str | None = None) -> dict[str, str]:
 
 
 def render(
-    manifest: dict | None = None, data_url: str | None = None, dates: dict | None = None
+    manifest: dict | None = None,
+    data_url: str | None = None,
+    dates: dict | None = None,
+    region: str = "BC",
 ) -> str:
     html = TEMPLATE.read_text()
+    for bc, ca in NATIONAL if region != "BC" else ():
+        if bc not in html:
+            raise ValueError(f"terms_methods: methods.html no longer says {bc!r}")
+        html = html.replace(bc, ca)
     base = (dates or {}).get("scored")  # pool_levels.scoring_dates: built_at of the full run
     extra = {"__BASE_RUN__": f"on {base}" if base else f"on a date {MISSING}"}
-    for key, text in (values(manifest) | evaluation(data_url) | reference_lists() | extra).items():
+    for key, text in (
+        values(manifest)
+        | evaluation(data_url)
+        | reference_lists("bc" if region == "BC" else "ca")
+        | extra
+    ).items():
         html = html.replace(key, text)
     if "__" in html:
         raise ValueError("terms_methods: a placeholder in methods.html has no value")
