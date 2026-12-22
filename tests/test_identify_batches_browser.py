@@ -548,7 +548,7 @@ def test_without_a_map_the_page_opens_on_batches_with_no_level_tabs(browser, nom
     page.wait_for_function("document.querySelectorAll('#sgroup option').length>1")
     assert page.evaluate("document.body.classList.contains('bt')")
     assert page.is_visible("#study") and not page.is_visible("#tabs")
-    assert page.is_visible(".lede") and "Batches only" not in page.inner_text("main")
+    assert page.is_visible("#intro") and "Batches only" not in page.inner_text("main")
     assert "Could not" not in page.inner_text("#status")
     page.select_option("#sgroup", "Aves")
     page.wait_for_function("document.querySelectorAll('#sgrid .card').length>0")
@@ -594,14 +594,25 @@ def test_empty_batches_screen_hints_and_the_group_list_follows_the_language(brow
     eb.stub_inat(page, None)
     page.goto(f"{nomap_site}/identify.html?lang=en")
     page.wait_for_function("document.querySelectorAll('#sgroup option').length>1")
-    assert page.is_visible("#spick") and "Pick a group to get a batch" in page.inner_text("#spick")
     assert page.inner_text("#sgroup option >> nth=0") == "Pick a group"
-    page.select_option("#sgroup", "Aves")
-    assert not page.is_visible("#spick")
     page.goto(f"{nomap_site}/identify.html?lang=fr")
     page.wait_for_function("document.querySelectorAll('#sgroup option').length>1")
     assert page.eval_on_selector_all("#sgroup option", "o=>o.map(x=>x.textContent)") == [
         "Choisir un groupe",
         "Oiseaux (Aves)",
     ]
-    assert "Choisissez un groupe" in page.inner_text("#spick")
+
+
+def test_batches_shows_only_its_own_controls_and_keeps_them_in_reach(browser, site):
+    page = open_batches(browser, site[0], size=(390, 844))
+    page.select_option("#sgroup", "Aves")
+    page.wait_for_selector("#sgrid .card")
+    for sel in ("#cats", "#mix", "#bar", "#tabs"):  # the level filters do nothing to a batch
+        assert not page.is_visible(sel), sel
+    first = page.locator("#sgrid .card").first.bounding_box()
+    assert page.locator("#sall").bounding_box()["y"] < first["y"]
+    page.add_style_tag(content="#sgrid{padding-bottom:3000px}")
+    page.evaluate("scrollTo(0, 2000)")
+    for sel in ("#sall", "#snext"):
+        assert 0 <= page.locator(sel).bounding_box()["y"] < 200, sel
+    assert page.errors == []

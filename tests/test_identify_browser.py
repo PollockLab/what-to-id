@@ -583,7 +583,7 @@ def test_touch_targets_on_a_phone_are_at_least_44px(browser, site):
     base, _ = site
     page = open_identify(browser, base, "#lvl=1", size=(390, 844), touch=True)
     page.wait_for_selector("#grid .card .sp", state="attached")
-    for sel in ("#grid .card .wshare", "#grid .card .sp", "#firstx"):
+    for sel in ("#grid .card .wshare", "#grid .card .sp", "#intro summary"):
         box = page.locator(sel).first.bounding_box()
         assert box["width"] >= 44 and box["height"] >= 44, (sel, box)
 

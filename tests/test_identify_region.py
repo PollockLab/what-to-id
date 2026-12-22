@@ -30,7 +30,7 @@ def test_canada_has_no_bc_copy(monkeypatch):
     # the shared map pieces (user box, glossary) still say "in BC"; this page's own copy does not
     assert not re.search(r"\bBC records|· BC\b", html)
     assert "not built yet" not in html  # no developer note on canada/
-    assert 'class="lede"' in html and 'href="../identify.html"' in html
+    assert 'id="intro"' in html and 'href="../identify.html"' in html
 
 
 def test_bc_has_no_canada_top(monkeypatch):

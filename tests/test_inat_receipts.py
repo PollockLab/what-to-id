@@ -202,7 +202,7 @@ def test_a_failed_query_changes_nothing_and_says_nothing(browser, project_site):
 def test_clicking_a_batch_link_on_the_identify_page_writes_a_receipt(browser, identify_site):
     page = batches.open_batches(browser, identify_site, "")
     page.wait_for_selector("#go[href]")
-    assert "count for the project" in page.inner_text("#first")
+    assert "count for the project" in page.text_content("#intro")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     href = page.get_attribute("#go", "href")
     ids = [int(i) for i in href.split("&id=")[1].split(",")]

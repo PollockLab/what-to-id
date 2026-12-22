@@ -52,9 +52,8 @@ function popovers(){
   });
 }
 // the first-step line under the bar: gone for good once dismissed (the page's own script drops it before first paint)
-function first(){var t=$('first');if(t)$('firstx').onclick=function(){t.remove();try{localStorage.setItem('wtid-tip','1');}catch(e){}};}
 function start(){
-  popovers();first();
+  popovers();
   sheets();labels();count();
   var mo=new MutationObserver(function(){labels();count();});
   ['cap','status'].forEach(function(id){mo.observe($(id),{childList:true,characterData:true,subtree:true});});
