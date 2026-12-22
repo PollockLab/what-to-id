@@ -214,9 +214,8 @@ jobs:
               --taxa "$taxa" --no-scavenging --out "$w/pollination-metaweb.json"
             python -m what_to_id.foodweb_obs --kind pollination --out "$w/pollination-obs.json"
           fi
-          if grep -il -E 'recency|gap_first|gap first|similarity|novelty|surprise' "${files[@]/#/$w/}"; then
-            echo "::error::a list name leaked into the national pollination files"; exit 1
-          fi
+          # not a grep of the files: they hold observers' place names, and one in Saskatchewan says "surprise"
+          scripts/pollination_leak_check.sh "$w"
           cp "${files[@]/#/$w/}" out/national/
           python -m what_to_id.page_eating out/national
           if find out/national -type f ! -name '*.html' ! -name 'pool*.bin' ! -name bc-parks.bin ! -name map-meta.json \

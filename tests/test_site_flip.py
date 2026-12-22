@@ -99,6 +99,13 @@ def test_the_search_pages_under_bc_may_say_similarity(tmp_path):
     flip("redirects", site)
 
 
+def test_the_national_pollination_files_may_hold_a_place_that_says_surprise(tmp_path):
+    site = bc_build(tmp_path / "_site")
+    flip("move", site)
+    (site / "pollination-obs.json").write_text('{"obs":[{"at":"Surprise Valley, SK"}]}')
+    flip("redirects", site)  # pollination_leak_check.sh read it in canada-map
+
+
 def test_the_national_map_takes_its_pages_and_canada_keeps_answering_for_them(tmp_path):
     site = bc_build(tmp_path / "_site")
     flip("move", site)

@@ -280,3 +280,46 @@ def test_export_names_the_province_and_a_switch_repicks_the_species(browser, sit
         page.click("#exportnet")
     head = [r for r in Path(d.value.path()).read_text().splitlines() if r.startswith("# ")]
     assert head[1] == "# province: Alberta" and page.errors == []
+
+
+LEAK_CHECK = Path(__file__).parents[1] / "scripts" / "pollination_leak_check.sh"
+WEB = {"eats": {"Bombus": [["Rosa", 2, "visits"]]}, "eatenBy": {"Rosa": [["Bombus", 2]]}, "n": 2}
+
+
+def leak_check(tmp_path, web=WEB, meta=POLLEN, obs=POLLEN_OBS):
+    files = (page_eating.POLLINATION_METAWEB, meta), (page_eating.POLLINATION_OBS, obs)
+    for name, doc in (("pollination.json", web), *files):
+        (tmp_path / name).write_text(json.dumps(doc))
+    return subprocess.run([LEAK_CHECK, tmp_path], capture_output=True, text=True).returncode
+
+
+def test_leak_check_passes_other_peoples_words(tmp_path):
+    obs, meta = copy.deepcopy(POLLEN_OBS), copy.deepcopy(POLLEN)
+    obs["obs"][0] |= {"at": "Surprise Valley No. 9, SK, CA", "ph": "https://x/novelty.jpg"}
+    obs["obs"][0]["t"] = ["Lycoris squamigera", 1, "Surprise Lily"]
+    obs["obs"][2]["x"] = "a surprise visitor"
+    meta["common"]["Lycoris squamigera"] = "Surprise Lily"
+    web = {**WEB, "eats": {"Novelty bee": [["Surprise lily", 1, "visits"]]}}
+    assert leak_check(tmp_path, web, meta, obs) == 0
+
+
+@pytest.mark.parametrize(
+    "file,leak",
+    [
+        ("obs", lambda d: d["obs"][0].update(arm="gap_first")),
+        ("obs", lambda d: d["obs"][0].update(novelty=0.4)),
+        ("obs", lambda d: d["n"].update(similarity=3)),
+        ("meta", lambda d: d.update(source="GloBI, ranked by Recency")),
+        ("meta", lambda d: d["pairs"][0].append("surprise")),
+        ("web", lambda d: d.update(order="gap first")),
+        ("web", lambda d: d.pop("eats")),  # not the builder's shape: nothing was checked
+    ],
+)
+def test_leak_check_fails_a_list_name_outside_them(tmp_path, file, leak):
+    docs = {
+        "web": copy.deepcopy(WEB),
+        "meta": copy.deepcopy(POLLEN),
+        "obs": copy.deepcopy(POLLEN_OBS),
+    }
+    leak(docs[file])
+    assert leak_check(tmp_path, **docs) == 1
