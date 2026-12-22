@@ -269,24 +269,37 @@ class Similarity:
         if embedded.size == 0:
             return _recency_order(pool)
 
+        _mem(f"similarity start, bundle {E_all.shape} {E_all.dtype}")
         X = E_all[pos_in_emb[embedded]]
         k = min(math.ceil(embedded.size / self.batch_size), embedded.size)
+        _mem("similarity list matrix copied")
         picks = CoreSet(seed=seed).select(X, labeled=np.array([], dtype=int), k=k).picks
         import time  # dry run only: old against new growth on the real list, first pass only
 
         t0 = time.monotonic()
-        member_of, member_sim = self._grow(X, picks)
+        grow = self._grow_old if os.environ.get("GROW_OLD") else self._grow
+        member_of, member_sim = grow(X, picks)
         t1 = time.monotonic()
         global _COMPARED
         if not _COMPARED and os.environ.get("GROW_COMPARE"):
             _COMPARED = True
             old_of, old_sim = self._grow_old(X, picks)
-            print("GROW_COMPARE rows", len(X), "new_s", round(t1 - t0), "old_s",
-                  round(time.monotonic() - t1), "member_of identical",
-                  bool(np.array_equal(old_of, member_of)), "member_sim identical",
-                  old_sim.tobytes() == member_sim.tobytes(), flush=True)
+            print(
+                "GROW_COMPARE rows",
+                len(X),
+                "new_s",
+                round(t1 - t0),
+                "old_s",
+                round(time.monotonic() - t1),
+                "member_of identical",
+                bool(np.array_equal(old_of, member_of)),
+                "member_sim identical",
+                old_sim.tobytes() == member_sim.tobytes(),
+                flush=True,
+            )
         else:
             print("GROW new_s", round(t1 - t0), "rows", len(X), flush=True)
+        _mem("after similarity growth")
 
         if "cell_score" in pool.columns:
             cs = pool["cell_score"].to_numpy(dtype=np.float64)[embedded]
@@ -441,6 +454,15 @@ class Similarity:
 _GROW_CANDIDATES = 1024
 _GROW_SLACK = 1e-9
 _COMPARED = False
+
+
+def _mem(where: str) -> None:
+    # dry run only: current and peak resident memory of this process
+    with open("/proc/self/status") as f:
+        rows = dict(x.split(":") for x in f if x.startswith(("VmRSS", "VmHWM")))
+    print("MEM", where, {k: int(v.split()[0]) >> 10 for k, v in rows.items()}, "MB", flush=True)
+
+
 # Squeeze taken rows out of the scanned matrix once fewer than this share of it is still free.
 _GROW_LIVE = 0.8
 

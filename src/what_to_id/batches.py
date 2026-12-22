@@ -88,6 +88,9 @@ def _order(
             pass  # An absent or interrupted cache is a miss, never an input to selection.
     t0 = time.monotonic()
     order = np.asarray(arm.order(sub, seed=seed))
+    from what_to_id.arms import _mem
+
+    _mem("after one list ordering")
     _TIMES.append((arm.name, round(time.monotonic() - t0), round(len(sub), -4)))
     if not _valid_order(order, len(sub)):
         raise ValueError(f"arm {arm.name!r} returned an invalid permutation")
