@@ -261,11 +261,11 @@ def bc_base() -> str:
 
 def bc_links(html: str) -> str:
     """A national page with its links to BC's pages one up from canada/, or at bc/ labelled (BC)."""
+    ca = {"confusion.html"} if os.environ.get("NATIONAL_CONFUSION") == "true" else set()  # map.yml
     for page, label, _ in HELP_LINKS:
-        if page not in NATIONAL_PAGES:  # no href=: the glossary's JSON (More links) too
+        if page not in NATIONAL_PAGES | ca:  # no href=: the glossary's JSON (More links) too
             html = html.replace(f'"{page}', f'"{bc_base()}{page}')
-            bc = " (BC)" if root_is_canada() else ""
-            html = html.replace(f">{label}</a>", f">{label}{bc}</a>")
+            html = html.replace(f">{label}</a>", f">{label}{' (BC)' * root_is_canada()}</a>")
     return html
 
 

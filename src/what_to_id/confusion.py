@@ -77,9 +77,7 @@ TABLE_COLUMNS = (
     "built_at",
 )
 SCORE_COLUMNS = ("id", "taxon_name", "own", "other", "other_name")
-# Pool columns carried onto the scores when present; admin1 (the national pool's province) also
-# splits the tables by province.
-POOL_EXTRA = ("iconic_taxon", "photo_url", "admin1")
+POOL_EXTRA = ("iconic_taxon", "photo_url", "admin1")  # carried when the pool has them
 TEXT_COLUMNS = ("text_own", "text_other", "text_other_name", "text_margin")
 
 
@@ -223,9 +221,9 @@ def fir_scores(
 ) -> pd.DataFrame:
     """Text-margin scores per species-ranked pool row that has an embedding row in `ids`.
 
-    Columns: id, taxon_id, taxon_name, own, other, margin, other_name, plus the `POOL_EXTRA`
-    columns the pool has. `E` may be a memory map: rows are read in `FIR_SLICE`
-    slices in file order. Rows with no text prototype for their name have a NaN margin.
+    Columns: id, taxon_id, taxon_name, own, other, margin, other_name, plus the pool's `POOL_EXTRA`
+    columns. `E` may be a memory map: rows are read in `FIR_SLICE` slices in file order. Rows with
+    no text prototype for their name have a NaN margin.
     """
     extra = [c for c in POOL_EXTRA if c in pool.columns]
     p = pool.loc[pool["rank"] == "species", ["id", "taxon_id", "taxon_name", *extra]].dropna(
@@ -377,30 +375,11 @@ def current_scores(state: pd.DataFrame, pool: pd.DataFrame) -> pd.DataFrame:
     return out.assign(taxon_id=out["taxon_id"].astype(np.int64), margin=out["own"] - out["other"])
 
 
-def regional_tables(scores: pd.DataFrame, built_at: str) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(pairs, records) from `fir_scores`, split by province when the scores carry `admin1`.
-
-    Split, the pairs table gains `admin1`: null on the national rows, a province on the rows that
-    `fir_table` gives for that province's scores alone. The records are the national worst per
-    pair and each province's worst per province pair, one row per record, each with its province.
-    """
-    pairs = fir_table(scores, built_at)
-    records = fir_records(scores, pairs)
-    if "admin1" not in scores:
-        return pairs, records
-    parts, recs = [pairs.assign(admin1=None)], [records]
-    for name, s in scores.groupby("admin1"):
-        p = fir_table(s, built_at)
-        parts.append(p.assign(admin1=name))
-        recs.append(fir_records(s, p))
-    records = pd.concat(recs, ignore_index=True).drop_duplicates("id")
-    records = records.sort_values(["taxon_id", "margin", "id"]).reset_index(drop=True)
-    return pd.concat(parts, ignore_index=True), records
-
-
 def write_tables(atlas_dir: str | Path, manifest: dict, state: pd.DataFrame, scores: pd.DataFrame):
     """Write the pairs, records and per-record score tables and register them in `manifest`."""
     built_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    from what_to_id.confusion_regions import regional_tables  # it imports this module
+
     out, records = regional_tables(scores, built_at)
     atlas = Path(atlas_dir)
     files = {

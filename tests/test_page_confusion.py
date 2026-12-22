@@ -139,6 +139,20 @@ def test_identify_links_take_the_builds_place(monkeypatch):
     assert "__PLACE__" not in html
 
 
+def test_national_page_says_canada_and_sends_bcs_pages_to_bc(monkeypatch):
+    monkeypatch.setenv("ROOT_IS_CANADA", "true")
+    bc = page_confusion.render("d.bin")
+    assert "· BC</span>" in bc and "(BC)" not in bc and '"bc/' not in bc
+    monkeypatch.setattr(page_confusion, "PLACE_ID", 6712)
+    monkeypatch.setenv("NATIONAL_CONFUSION", "true")  # as map.yml's step that builds it
+    html = page_confusion.render("d.bin")
+    assert "· Canada</span>" in html and "· BC</span>" not in html
+    assert 'href="bc/predation.html"' in html and ">Predation (BC)</a>" in html
+    assert html.count(" (BC)</a>") == 1
+    for page in ("identify.html", "confusion.html", "pollination.html", "terms.html"):
+        assert f'href="{page}"' in html and f'"bc/{page}' not in html
+
+
 def test_pairs_only_build_writes_the_pairs_and_the_note(tmp_path):
     out = write(tmp_path, records=False)
     head, cols = decode((out / "confusion-data.bin").read_bytes())

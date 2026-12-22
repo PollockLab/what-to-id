@@ -23,10 +23,10 @@ The header holds ``taxa`` (index -> [taxon_id or null, name, group index or null
 ``hosts`` and ``exts``. Records run by taxon, worst margin first. A photo URL is
 ``hosts[meta // len(exts)] + photo + "/medium." + exts[meta % len(exts)]``; meta 255 has none.
 
-National tables carry ``admin1`` (confusion.regional_tables). Then the header adds ``regions``
-([province, iNaturalist place id] by name), each pair row a fifth element (its region index, -1 for
-the national pairs), and the records a trailing column ``reg u8[n]`` (the record's region, 255
-none). Without ``admin1`` the file is as above.
+National tables carry ``admin1`` (confusion_regions.regional_tables). Then the header adds
+``regions`` ([province, iNaturalist place id] by name), each pair row a fifth element (its region
+index, -1 for the national pairs), and the records a trailing column ``reg u8[n]`` (the record's
+region, 255 none). Without ``admin1`` the file is as above.
 """
 
 from __future__ import annotations
@@ -46,6 +46,7 @@ import pandas as pd
 from what_to_id import page_nav
 from what_to_id.confusion import RECORD_COLUMNS
 from what_to_id.inat import PLACE_ID
+from what_to_id.map_points import PROVINCES
 from what_to_id.page import group_name
 from what_to_id.page_lookalike import _fetch
 
@@ -65,23 +66,6 @@ SCRIPTS = {
     "__CONFUSION_APP__": ASSETS / "confusion_app.js",
 }
 NO_RECORDS = "Per-record rows arrive with the next build; until then each pair links to Identify."
-# iNaturalist place ids of the provinces and territories, by map_points.ADMIN1 name, checked against
-# /v1/places/autocomplete (admin_level 10, inside Canada 6712) on 2026-12-22
-PLACES = {
-    "Alberta": 6834,
-    "British Columbia": 7085,
-    "Manitoba": 7590,
-    "New Brunswick": 7587,
-    "Newfoundland and Labrador": 7289,
-    "Northwest Territories": 9079,
-    "Nova Scotia": 6853,
-    "Nunavut": 13335,
-    "Ontario": 6883,
-    "Prince Edward Island": 9116,
-    "Quebec": 13336,
-    "Saskatchewan": 7953,
-    "Yukon": 13337,
-}
 
 
 def _keys(ids: pd.Series, names: pd.Series) -> np.ndarray:
@@ -147,7 +131,7 @@ def encode(pairs: pd.DataFrame, records: pd.DataFrame | None, built_at: str = ""
         pp["n_species_photos"].to_numpy(),
     ]
     regions = sorted(pp["admin1"].dropna().unique()) if "admin1" in pp else []
-    if unknown := [r for r in regions if r not in PLACES]:
+    if unknown := [r for r in regions if r not in PROVINCES]:
         raise ValueError(f"no iNaturalist place for {', '.join(map(str, unknown))}")
     reg_ix = {r: k for k, r in enumerate(regions)}
     if "admin1" in pp:
@@ -172,7 +156,7 @@ def encode(pairs: pd.DataFrame, records: pd.DataFrame | None, built_at: str = ""
         "exts": exts,
     }
     if "admin1" in pp:
-        head["regions"] = [[r, PLACES[r]] for r in regions]
+        head["regions"] = [[r, PROVINCES[r]] for r in regions]
         if len(recs) and "admin1" not in recs:
             raise ValueError("the pairs carry admin1 but the records do not")
         reg = recs.get("admin1", pd.Series(dtype=object)).map(reg_ix).fillna(NO_REGION)
@@ -200,10 +184,11 @@ def encode(pairs: pd.DataFrame, records: pd.DataFrame | None, built_at: str = ""
 def render(data_url: str, built_at: str = "", has_records: bool = True) -> str:
     html = (ASSETS / PAGE_NAME).read_text()
     built = escape(built_at[:10]) if built_at else "unknown"
+    bc = PLACE_ID == 7085
     note = "" if has_records else f'<p class="note" id="norecords">{escape(NO_RECORDS)}</p>'
     for key, value in {
         "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}",
-        "__SITE_NAV__": page_nav.nav(PAGE_NAME),
+        "__SITE_NAV__": page_nav.nav(PAGE_NAME, region="BC" if bc else "Canada"),
         "__CONFIG__": json.dumps({"data": data_url}).replace("<", "\\u003c"),
         "__BUILT__": built,
         "__RECORDS_NOTE__": note,
@@ -211,7 +196,8 @@ def render(data_url: str, built_at: str = "", has_records: bool = True) -> str:
         html = html.replace(key, value)
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
-    return html.replace("__PLACE__", str(PLACE_ID))  # last: the app script carries the token
+    html = html.replace("__PLACE__", str(PLACE_ID))  # last: the app script carries the token
+    return html if bc else page_nav.bc_links(html)
 
 
 def build(

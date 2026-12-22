@@ -14,9 +14,9 @@ from what_to_id.confusion import (
     main,
     prototype_scores,
     read_taxa_vectors,
-    regional_tables,
     text_scores,
 )
+from what_to_id.confusion_regions import regional_tables
 
 
 def _unit(v):

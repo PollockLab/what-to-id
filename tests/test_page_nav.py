@@ -112,6 +112,16 @@ def test_a_national_page_keeps_its_own_links_and_sends_the_rest_to_bc(monkeypatc
     assert html.count(" (BC)</a>") == (2 if root else 0)
 
 
+def test_confused_pairs_is_canadas_only_where_its_page_was_built(monkeypatch):
+    monkeypatch.setenv("ROOT_IS_CANADA", "true")
+    html = page_nav.bc_links(nav("explore.html", menu=True, region="Canada"))
+    assert 'href="bc/confusion.html"' in html and "Confused pairs (BC)</a>" in html
+    monkeypatch.setenv("NATIONAL_CONFUSION", "true")
+    html = page_nav.bc_links(nav("explore.html", menu=True, region="Canada"))
+    assert 'href="confusion.html"' in html and "Confused pairs</a>" in html
+    assert '"bc/confusion.html' not in html and html.count(" (BC)</a>") == 1
+
+
 def test_the_provinces_are_canadas_thirteen_with_their_inaturalist_places():
     from what_to_id.map_points import ADMIN1, PROVINCES
 

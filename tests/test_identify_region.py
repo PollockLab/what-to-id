@@ -94,4 +94,7 @@ def test_canada_links_root_only_pages_from_every_place_it_writes_them(monkeypatc
     html = render(monkeypatch, 6712)
     assert '"terms.html#' in html and '"../terms.html#' not in html
     assert '"../confusion.html' in html and '"confusion.html' not in html
+    monkeypatch.setenv("NATIONAL_CONFUSION", "true")  # Canada's Confused pairs was built
+    html = render(monkeypatch, 6712)
+    assert '"confusion.html' in html and '"../confusion.html' not in html
     assert '"terms.html#' in render(monkeypatch, 7085)  # BC's own root page
