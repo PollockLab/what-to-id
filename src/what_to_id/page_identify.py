@@ -278,6 +278,7 @@ def render(
                 "map": has_map,
                 "keys": "" if bc else "-ca",  # Batches storage key suffix
                 "bc": bc,  # off: the BC-only lists (at risk, introduced, parks) are hidden
+                "place": PLACE_ID,
                 "mapUrl": map_url,
                 "levels": (*LEVELS, ALL_TAB) if levelled else (ALL_TAB,),
                 "merge": MERGE,

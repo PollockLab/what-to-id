@@ -64,8 +64,8 @@
   .cpbig{max-height:min(62vh,620px)}
   .cpbar{position:static}
 }
-/* no map built: no look-alikes to set beside the record, and no photo search to link to */
-.nomap .cpr,.nomap .cplike{display:none}.nomap .cpbody{display:flex}
+/* Batches read no pool: no range maps, and no photo search to link to */
+.bt :is(.cplike,.cpmap){display:none}.bt .cprow{grid-template-columns:minmax(0,1fr)}
 @media (max-width:600px){.cpbig{max-height:32vh}.cprow{grid-template-columns:minmax(0,1fr) 92px}}  /* after the base rules, so it wins */
 @media (prefers-reduced-motion:reduce){.cpbig{transition:none}}
 /* Add ID: the bar's first row; its list opens upward, the bar sits at the bottom */

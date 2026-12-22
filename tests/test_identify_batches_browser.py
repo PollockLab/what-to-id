@@ -19,6 +19,11 @@ from .test_identify_browser import serve
 
 browser = eb.browser
 N = 300
+# the group list in Batches, which reads no pool; the whole pool elsewhere
+READY = (
+    "document.body.classList.contains('bt')"
+    "?document.querySelectorAll('#sgroup option').length>1:window.__identify"
+)
 WORDS = ("recency", "gap first", "gap_first", "similarity", "novelty", "surprise")
 
 
@@ -114,7 +119,7 @@ def open_batches(browser, base, hash_="#lvl=b", signed_in=False, size=(600, 900)
         user = json.dumps({"jwt": "test-token", "user": {"id": 7, "login": "me"}})
         page.add_init_script(f"localStorage.setItem('wtid-inat', {json.dumps(user)})")
     page.goto(f"{base}/identify.html{hash_}")
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(READY)
     return page
 
 
@@ -155,6 +160,33 @@ def test_lvl_b_opens_the_batches_and_next_batch_serves_each_in_turn(browser, sit
     assert page.errors == []
 
 
+def test_the_batches_never_read_the_pool(browser, site):
+    """The pool is 68 MB for Canada: a phone on a trail opens Batches without it."""
+    base, _ = site
+    page = browser.new_page()
+    asked = []
+    page.on("request", lambda r: asked.append(r.url))
+    eb.stub_inat(page, None)
+    page.goto(f"{base}/identify.html#lvl=b")
+    page.wait_for_function("document.querySelectorAll('#sgroup option').length>1")
+    page.select_option("#sgroup", "Aves")
+    page.wait_for_selector("#sgrid .card .ph img")
+    page.wait_for_timeout(2500)  # the levels start the bulk 2 s in at the latest
+    assert not [u for u in asked if "pool-0" in u or "taxa." in u.split("/")[-1]]
+    assert not page.evaluate("!!window.__identify")
+    # the panel still sets the record beside its taxon's reference photos, asked of iNaturalist
+    page.click("#sgrid .card .ph")
+    page.wait_for_selector("#cpanel .cpref h3")
+    assert page.locator("#cpanel .cpref").first.inner_text().startswith("Label")
+    assert "→" not in page.inner_text("#cphead")
+    assert not page.is_visible(".cplike") and not page.is_visible(".cpmap")
+    # the open record is in the address: a reload stays in Batches and opens it again
+    assert "record=" in page.url
+    page.reload()
+    page.wait_for_selector("#cpanel:not([hidden]) #cpobs img")
+    assert page.evaluate("document.body.classList.contains('bt')")
+
+
 def test_a_new_build_says_so_in_french(browser, site):
     base, _ = site
     page = open_batches(browser, base)
@@ -185,7 +217,6 @@ def test_the_default_is_easy_confirms_and_the_mode_control_has_no_batches(browse
 def test_the_batches_hide_all_needing_id(browser, site):
     base, _ = site
     page = open_batches(browser, base)
-    page.wait_for_function("window.__identify && __identify.total()[6] > 0")
     assert page.evaluate("document.body.classList.contains('bt')")
     assert page.is_hidden("#tab6")
     assert "All needing ID" not in page.inner_text("body")
@@ -258,7 +289,6 @@ def test_the_search_suggestions_are_hidden_in_the_batches(browser, site):
 def test_batches_show_no_clear_filters(browser, site):
     base, _ = site
     page = open_batches(browser, base, "#lvl=b&months=6")
-    page.wait_for_function("window.__identify")
     assert page.locator("#fclear").count() == 1 and page.locator("#fclear").is_hidden()
 
 
@@ -270,7 +300,7 @@ def test_the_batches_line_says_who_ids_post_as_and_the_header_signs_in(browser, 
     page = open_batches(browser, keyed_site, signed_in=True)
     line = page.inner_text("#study .sin")
     assert line.startswith("IDs you add here are posted as me on iNaturalist.")
-    assert "Check Your IDs to see if someone disagreed or commented." in line
+    assert line.endswith("See replies to your IDs")
     assert page.inner_text("#acct summary") == "me"
 
 
@@ -283,7 +313,7 @@ def test_a_long_login_fits_a_phone_header_and_its_menu_stays_on_screen(browser, 
         "sessionStorage.setItem('wtid-inat-n', '12')"
     )
     page.reload()
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(READY)
     assert page.inner_text("#acct summary").startswith(login)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.click("#acct summary")
@@ -314,12 +344,16 @@ def test_the_sign_in_line_counts_unseen_replies_and_drops_them_at_sign_out(brows
         ),
     )
     page.reload()
-    page.wait_for_selector("#study .sin b")
-    assert page.inner_text("#study .sin b") == "1 new reply to your IDs"
-    assert page.locator("#rep").is_visible()
+    page.wait_for_selector("#study .sin a.new")
+    assert page.inner_text("#study .sin a.new") == "1 new reply to your IDs"
+    assert page.locator("#rep").is_hidden()  # its button opens the Who panel, which Batches hides
+    page.route("https://www.inaturalist.org/**", lambda r: r.fulfill(body="home"))
+    page.click("#study .sin a.new")  # seen once opened
+    page.wait_for_function("!document.querySelector('#study .sin a.new')")
+    assert page.inner_text("#study .sin a") == "See replies to your IDs"
     page.click("#acct summary")
     page.click("#acct .acctp button")
-    page.wait_for_function("!document.querySelector('#study .sin b')")
+    page.wait_for_function("!document.querySelector('#study .sin a')")
     assert "Sign in at the top right" in page.inner_text("#study .sin")
     assert page.locator("#rep").is_hidden()
 
@@ -585,10 +619,8 @@ def test_without_a_map_a_card_opens_the_panel_and_a_record_link_opens_its_card(b
     page.focus("#sgrid .card")
     page.keyboard.press("Enter")
     page.wait_for_selector("#cpanel:not([hidden]) #cpobs img")
-    # the way to iNaturalist, and nothing that needs the map's files or the photo search
-    assert (
-        page.is_visible("#cpo") and not page.is_visible(".cpr") and not page.is_visible(".cplike")
-    )
+    # the way to iNaturalist and the look-alikes, and no link to the photo search
+    assert page.is_visible("#cpo") and page.is_visible(".cpr") and not page.is_visible(".cplike")
     assert page.inner_text("#cphead").startswith("Taxon 1")
     # the address keeps the open record (#record=<id>): a reload opens on it, in its batch
     head, n = page.inner_text("#cphead"), page.locator("#sgrid .card").count()

@@ -68,6 +68,8 @@ return function(ctx){
     var i=+li.dataset.i,l=ctx.look(i),pr=pair(i);
     return pr?T[pr[1]]:l!=null?[l,'',0]:ctx.tax[i]<T.length?T[ctx.tax[i]]:null;
   }
+  // a batch record comes without the pool: the taxon iNaturalist gives it, in a taxa row's shape
+  function held(li){var o=!li.dataset.i&&(ctx.obs(+li.dataset.id)||own.get(+li.dataset.id)),t=o&&o.taxon;return t?[t.name,t.preferred_common_name||'',t.id]:null;}
   function build(){
     box=el('aside');box.id='cpanel';box.setAttribute('role','dialog');box.setAttribute('aria-labelledby','cphead');box.tabIndex=-1;box.hidden=true;
     box.innerHTML='<div class="cptop"><h2 id="cphead"></h2><span id="cpat" class="muted"></span>'+
@@ -82,7 +84,7 @@ return function(ctx){
     document.body.appendChild(box);
     WtidCarry.share(box.querySelector('#cpsh'),function(){return cur?['record='+cur.dataset.id]:[];});
     if(matchMedia('(pointer: coarse)').matches){box.querySelector('#cpo').textContent='Identify';box.querySelector('#cpkeys').hidden=true;}  // no Enter key on touch
-    else box.querySelector('#cpkeys').textContent=TXT.keys;
+    else box.querySelector('#cpkeys').append(TXT.keys,ctx.range?' ':'',ctx.range?el('span',null,TXT.dot):'');
     box.querySelector('#cprefs').addEventListener('click',function(e){var c=e.target.closest('.cpref');if(c)pick_(rows.indexOf(c));});
     var redraw=function(){if(box&&!box.hidden)RF.repaint();};  // the maps read the theme's colours when drawn
     matchMedia('(prefers-color-scheme:dark)').addEventListener('change',redraw);
@@ -154,9 +156,9 @@ return function(ctx){
     return rivals.get(name);
   }
   function why(li){return li.dataset.lv==='3'&&ctx.why?ctx.why(+li.dataset.i):null;}
-  function role(li){return li.dataset.lv==='3'?TXT.role.suggested:li.dataset.lv==='1'?TXT.role.label:TXT.role.lookalike;}
+  function role(li){return li.dataset.lv==='3'?TXT.role.suggested:li.dataset.lv==='1'||!li.dataset.i?TXT.role.label:TXT.role.lookalike;}
   function refs(li){
-    var t=named(li),r=box.querySelector('#cprefs'),id=li.dataset.id,y=why(li),i=+li.dataset.i;r.replaceChildren();rows=[];
+    var t=named(li)||held(li),r=box.querySelector('#cprefs'),id=li.dataset.id,y=why(li),i=+li.dataset.i;r.replaceChildren();rows=[];
     if(!t){r.append(el('p','muted',TXT.noSpecies));return;}
     r.append(el('p','muted',TXT.loading));
     Promise.all([similar(t),y&&rival(y[0])]).then(function(d){if(!cur||cur.dataset.id!==id)return;
@@ -168,14 +170,14 @@ return function(ctx){
         if(list.length===1&&!rv&&t[2])r.append(el('p','muted',TXT.noSimilar));
         pick_(0);
         cards().slice(cards().indexOf(li)+1,cards().indexOf(li)+1+AHEAD).forEach(function(n){  // the next cards', ahead
-          var nt=named(n),ny=why(n);if(nt)similar(nt);if(ny)rival(ny[0]);});});
+          var nt=named(n)||held(n),ny=why(n);if(nt)similar(nt);if(ny)rival(ny[0]);});});
   }
   // the observation the cards' request has not brought (yet): asked on the panel's own queue, null once iNaturalist has none
   var own=new Map();
   function fetchObs(li){
     var id=+li.dataset.id;if(own.has(id))return;own.set(id,undefined);
     now('observations?id='+id).then(function(j){own.set(id,(j.results||[])[0]||null);},function(){own.set(id,null);})
-      .then(function(){if(cur===li)obs(li);});
+      .then(function(){if(cur===li){obs(li);if(!li.dataset.i)refs(li);}});
   }
   // Add ID: any taxon, under the bar when signed in (/ focuses it).
   // Agree (a): the card's own Agree, mirrored while it posts; signed out, Sign in to agree. Hidden without the app or a taxon.

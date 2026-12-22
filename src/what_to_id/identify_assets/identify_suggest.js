@@ -67,6 +67,7 @@ var S=o.S,META=o.META,MF=o.mf,G=META.groups,box={},bt=function(){return document
 var TOP=document.getElementById('topids'),TN=document.getElementById('topn'),MY=document.getElementById('myids'),REP=document.getElementById('rep'),MINE={},LOOK={};
 if(TOP){TN.value=get(STORE.topn)||'5';if(!TN.value)TN.value='5';TOP.addEventListener('toggle',who);TN.onchange=function(){put(STORE.topn,TN.value);who();};}
 if(MY){MY.addEventListener('toggle',yours);document.addEventListener('wtid-person',yours);
+  document.addEventListener('wtid-replies-seen',function(){var s=get(STORE.seen)||{},me=person();s[me]=Date.now();put(STORE.seen,s);drawCount(me);});  // opened from Batches
   REP.querySelector('button').onclick=function(){MY.open=true;o.show();MY.scrollIntoView({block:'nearest'});};}
 
 // Recently used: the last groups and taxa picked, newest first, kept on this device
