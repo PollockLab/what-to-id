@@ -32,13 +32,12 @@ permissions:
 
 # Its own group: a first pull of hours never holds up the BC builds.
 concurrency:
-  group: daily-ca-dry-run
+  group: daily-ca-dry-run-clean
   cancel-in-progress: false
 
 env:
   D1: "2025-01-01" # earliest observed_on in the pool, as for BC
   STATE_TAG: pool-state-ca
-  GROW_COMPARE: "1"
   ATLAS_TAG: atlas-state-ca
   MAP_TAG: pool-state-ca # the pool the atlas job embeds: every row of it must be covered
   EMBEDDING_RELEASE: ${{ vars.EMBEDDING_RELEASE_CA }}
