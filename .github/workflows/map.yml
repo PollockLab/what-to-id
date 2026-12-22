@@ -276,7 +276,7 @@ jobs:
        !startsWith(github.event.workflow_run.display_title, 'dry run')) ||
       (github.event_name == 'schedule' && vars.MAP_DAILY_ENABLED == 'true')
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120 # an hour for the build, and the wait for canada-map (see Add the national map)
     permissions:
       actions: read
       contents: write
@@ -559,14 +559,15 @@ jobs:
           cp _site/identify.html _site/index.html
       # The national map from the canada-map job, which runs beside this one, goes under canada/ next to the Canada
       # Identify page (at the root with ROOT_IS_CANADA); wait for it only now, so its time counts against this job only
-      # when it is the slower of the two.
+      # when it is the slower of the two. Up to 60 min: with a pollination fetch canada-map ends 37 to 45 min in and
+      # this step starts from 11 min in; canada-map's own 90 min limit ends the wait before this job's 120.
       - name: Add the national map
         if: vars.CANADA_MAP_ENABLED == 'true'
         continue-on-error: true
         run: |
           set -euo pipefail
           state=running
-          for _ in $(seq 160); do
+          for _ in $(seq 240); do
             state="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" -q '[.jobs[]|select(.name=="canada-map")|.conclusion // "running"][0] // "running"')"
             [ "$state" = running ] || break
             sleep 15
