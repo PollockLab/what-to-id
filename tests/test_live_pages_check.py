@@ -35,13 +35,13 @@ def test_pages_not_there_are_skipped_and_a_broken_one_fails(tmp_path):
     assert done.returncode == 0, done.stdout + done.stderr
     assert done.stdout.count("skipped, not there (404") == 4
     (tmp_path / "terms.html").write_text(
-        '<!doctype html><span class="site-bc"> · BC</span><a href="bc/explore.html">x</a>'
+        '<!doctype html><span class="site-bc"> · BC</span><a href="bc/terms.html">x</a>'
+        '<a href="bc/confusion.html">y</a>'
     )
     done = run(tmp_path)
     assert done.returncode == 1
-    assert (
-        "terms.html: the header says" in done.stdout and "links to bc/explore.html" in done.stdout
-    )
+    assert "terms.html: the header says" in done.stdout and "links to bc/terms.html" in done.stdout
+    assert "bc/confusion.html" not in done.stdout  # not built here, so BC's is the page to link
     assert "explore.html: skipped" in done.stdout
 
 

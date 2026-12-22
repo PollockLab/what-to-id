@@ -214,6 +214,19 @@ def test_national_build_carries_the_regions(tmp_path):
     assert cols["reg"].tolist() == [0, 1, 0, 0, 1, page_confusion.NO_REGION]  # Quebec: no pair
 
 
+def test_a_province_look_alike_without_an_id_takes_canadas():
+    """A look-alike with no photo in the province has no id on that province's rows."""
+    pairs, records = national_frames()
+    row = pd.DataFrame(
+        [(1, "Aus bus", None, "Cus dus", 1, 4, 0.25, "Ontario")], columns=pairs.columns
+    )
+    pairs = pd.concat([pairs, row], ignore_index=True).astype({"looks_like_taxon_id": "Int64"})
+    head, _ = decode(page_confusion.encode(pairs, records))
+    taxa = head["taxa"]
+    assert [t[1] for t in taxa].count("Cus dus") == 1
+    assert {taxa[lk][0] for _, lk, *_ in head["pairs"] if taxa[lk][1] == "Cus dus"} == {2}
+
+
 def test_national_build_without_province_records_or_place_fails():
     pairs, records = national_frames()
     with pytest.raises(ValueError, match="records do not"):

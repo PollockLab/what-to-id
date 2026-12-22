@@ -17,6 +17,12 @@ PAGES = ("explore.html", "leaderboard.html", "terms.html", "confusion.html")
 PICK = "British Columbia"
 
 
+def there(page, address, timeout):
+    """Whether the national page is at this address: not a 404, not site_flip's redirect to bc/."""
+    got = page.request.get(address, timeout=timeout)
+    return got.status != 404 and "location.replace('bc/" not in got.text()
+
+
 def check(browser, url, name, timeout):
     """The problems one page shows, empty when none; None when it is not there."""
     page = browser.new_page(viewport={"width": 1280, "height": 800})
@@ -24,8 +30,7 @@ def check(browser, url, name, timeout):
     page.on("pageerror", lambda e: errors.append(str(e)))
     try:
         # read without running it: the redirect leaves before a loaded page's body can be read
-        got = page.request.get(url + name, timeout=timeout)
-        if got.status == 404 or "location.replace('bc/" in got.text():
+        if not there(page, url + name, timeout):
             page.close()
             return None
         page.goto(url + name, timeout=timeout)
@@ -34,7 +39,12 @@ def check(browser, url, name, timeout):
             problems.append(f"the header says {brand!r}")
         hrefs = page.eval_on_selector_all("a[href]", "a => a.map(x => x.getAttribute('href'))")
         problems += [
-            f"links to {h}" for h in hrefs if h.split("?")[0].endswith(PAGES) and "bc/" in h
+            f"links to {h}"
+            for h in dict.fromkeys(hrefs)
+            # a page that was not built is BC's: its link to bc/ is the right one
+            if (to := h.split("?")[0].split("#")[0]).endswith(PAGES)
+            and "bc/" in h
+            and there(page, url + to.rsplit("/", 1)[-1], timeout)
         ]
         pick = (
             page.frame_locator("#map").locator("#prov")
