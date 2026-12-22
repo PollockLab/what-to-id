@@ -30,11 +30,11 @@ def test_explore_header_carries_the_page_links_in_place_of_the_switcher():
     # the views come before the help, and the list shows without the button from 900 px
     assert (
         html.index('href="confusion.html"')
-        < html.index('href="food-web.html"')
+        < html.index('href="predation.html"')
         < html.index('href="terms.html"')
     )
     # Identify is built before the Food web page, so the menu probes for it rather than skipping it
-    assert 'href="food-web.html" data-drop' in page_nav.help_bar()
+    assert 'href="predation.html" data-drop' in page_nav.help_bar()
     assert "@media (min-width:900px){.hm>button{display:none}" in page_nav.HELP_CSS
 
 
@@ -54,11 +54,12 @@ def test_the_pages_inside_explore_mark_identify(current):
     assert "Photo space<" not in html and ">Map<" not in html and ">Taxonomy<" not in html
 
 
-def test_the_tabs_are_identify_look_alikes_food_web_leaderboard_methods_and_the_site_link():
+def test_the_tabs_are_identify_look_alikes_predation_pollination_leaderboard_and_methods():
     assert [label for _, label in PAGES] == [
         "Identify",
         "Confused pairs",
-        "Food web",
+        "Predation",
+        "Pollination",
         "Leaderboard",
         "How it works",
     ]

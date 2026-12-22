@@ -398,7 +398,13 @@ def test_canada_page_has_no_map_and_its_own_storage_keys_and_bc_is_unchanged(mon
     assert (
         "What to ID\u00a0· Canada</a>" in html and '<span class="site-bc">' not in html
     )  # no phone-hidden span
-    for page in ("explore", "confusion", "food-web", "leaderboard"):  # site-root pages
+    for page in (
+        "explore",
+        "confusion",
+        "predation",
+        "pollination",
+        "leaderboard",
+    ):  # site-root pages
         assert f'href="{page}.html' not in html and f'href="../{page}.html' in html
     assert "preload" not in html.split("</head>")[0].replace(
         'rel="preconnect"', ""

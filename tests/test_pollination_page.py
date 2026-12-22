@@ -71,8 +71,8 @@ def sites(tmp_path_factory):
         (page_eating.POLLINATION_METAWEB, POLLEN),
     ):
         (root / name).write_text(json.dumps(data))
-    assert page_eating.build(root).name == "food-web.html"
-    yield next(serve(root, "pollination.html")), next(serve(root, "food-web.html"))
+    assert page_eating.build(root).name == "predation.html"
+    yield next(serve(root, "pollination.html")), next(serve(root, "predation.html"))
 
 
 def test_the_pollination_page_asks_about_visits_and_leaves_the_cards_out(browser, sites):
@@ -89,14 +89,11 @@ def test_the_pollination_page_asks_about_visits_and_leaves_the_cards_out(browser
     assert "—" not in page.inner_text("body") and page.errors == []
 
 
-def test_the_toggle_swaps_between_the_two_pages(browser, sites):
-    page = open_page(browser, sites[0])
-    assert page.locator("#kind [aria-checked=true]").inner_text() == "Pollination"
-    page.click("#kind [data-q='food-web.html']")
-    page.wait_for_url("**/food-web.html")
-    page.wait_for_function("window.__food")
-    assert page.locator("h1").inner_text() == "Food web in BC"
-    assert page.locator("#kind [aria-checked=true]").inner_text() == "Predation"
+def test_each_page_marks_its_own_tab_and_neither_has_the_switch(browser, sites):
+    for url, tab in zip(sites, ("Pollination", "Predation"), strict=True):
+        page = open_page(browser, url)
+        assert page.locator("nav.site-nav [aria-current=page]").inner_text() == tab
+        assert page.locator("#kind").count() == 0
 
 
 def test_likely_visitors_stay_inside_the_taxon_and_rank_by_records(browser, sites):

@@ -1,9 +1,8 @@
-"""The Food web page: feeding photos and food-word searches against the metaweb.
+"""The Predation page: feeding photos and food-word searches against the metaweb.
 
-eating.html stays as a redirect, so the page's first address and its hashes keep working.
-pollination.html is the same template on pollination-metaweb.json and the Visited flower of
-observations, with insect cards in place of the evidence cards; each page links to the other when
-both are built.
+food-web.html and eating.html stay as redirects, so the page's earlier addresses and their hashes
+keep working. pollination.html is the same template on pollination-metaweb.json and the Visited
+flower of observations, with insect cards in place of the evidence cards; each has its own tab.
 """
 
 from __future__ import annotations
@@ -15,8 +14,8 @@ from pathlib import Path
 from what_to_id import atlas_search_page, page_identify, page_nav
 
 ASSETS = Path(__file__).parent / "eating_assets"
-PAGE_NAME = "food-web.html"
-OLD_NAME = "eating.html"
+PAGE_NAME = "predation.html"
+OLD_NAMES = ("food-web.html", "eating.html")
 OBS_FILE = "foodweb-obs.json"
 TEXT_FILE = "foodweb-text.json"
 VLM_FILE = "foodweb-vlm.json"
@@ -28,10 +27,10 @@ POLLINATION_NAME = "pollination.html"
 POLLINATION_METAWEB = "pollination-metaweb.json"
 POLLINATION_OBS = "pollination-obs.json"
 REDIRECT = (
-    '<!doctype html><meta charset="utf-8"><title>Food web</title>'
+    '<!doctype html><meta charset="utf-8"><title>Predation</title>'
     f'<meta http-equiv="refresh" content="0;url={PAGE_NAME}">'
-    f"<script>location.replace('{PAGE_NAME}'+location.hash)</script>"
-    f'<a href="{PAGE_NAME}">Food web</a>\n'
+    f"<script>location.replace('{PAGE_NAME}'+location.search+location.hash)</script>"
+    f'<a href="{PAGE_NAME}">Predation</a>\n'
 )
 
 
@@ -115,9 +114,9 @@ SWAPS = [
 ]
 
 
-def render(data_url: str = "", kind: str = "predation", toggle: bool = False) -> str:
+def render(data_url: str = "", kind: str = "predation") -> str:
     """The page; a `data_url` (the atlas index, as for search.html) adds "Search photos".
-    kind "pollination" is the other page; `toggle` adds the link between the two."""
+    kind "pollination" is the other page."""
     html = (ASSETS / "food_web.html").read_text()
     cfg = {
         "obs": OBS_FILE,
@@ -141,12 +140,12 @@ def render(data_url: str = "", kind: str = "predation", toggle: bool = False) ->
     # returns to the page that started it, so the cards can post IDs
     cfg["oauth"] = page_identify.oauth()
     inat = (page_identify.ASSETS / "identify_inat.js").read_text()
-    if toggle:
-        cfg["page"] = POLLINATION_NAME if kind == "pollination" else PAGE_NAME
     config = json.dumps(cfg).replace("<", "\\u003c")
     for key, value in {
         "__SITE_CSS__": page_nav.CSS,
-        "__SITE_NAV__": page_nav.nav(PAGE_NAME, account=True),
+        "__SITE_NAV__": page_nav.nav(
+            POLLINATION_NAME if kind == "pollination" else PAGE_NAME, account=True
+        ),
         "__EATING_CSS__": (ASSETS / "eating.css").read_text().rstrip(),
         "__CONFIG__": config,
         "__MAP_GROUPS__": (ASSETS.parent / "map_assets" / "map_groups.js").read_text(),
@@ -162,17 +161,18 @@ def render(data_url: str = "", kind: str = "predation", toggle: bool = False) ->
 
 
 def build(out_dir: str | Path, data_url: str = "") -> Path | None:
-    """food-web.html and the eating.html redirect in `out_dir`; None without both data files.
-    pollination.html joins them, with a link each way, when its two data files are there."""
+    """predation.html and the food-web.html and eating.html redirects in `out_dir`; None without
+    both data files. pollination.html joins them when its two data files are there."""
     out = Path(out_dir)
     if not (out / OBS_FILE).exists() or not (out / METAWEB_FILE).exists():
         return None
-    (out / OLD_NAME).write_text(REDIRECT)
+    for old in OLD_NAMES:
+        (out / old).write_text(REDIRECT)
     pollen = (out / POLLINATION_OBS).exists() and (out / POLLINATION_METAWEB).exists()
     if pollen:
-        (out / POLLINATION_NAME).write_text(render(kind="pollination", toggle=True))
+        (out / POLLINATION_NAME).write_text(render(kind="pollination"))
     target = out / PAGE_NAME
-    target.write_text(render(data_url, toggle=pollen))
+    target.write_text(render(data_url))
     return target
 
 

@@ -118,8 +118,8 @@ def build_site(root, vlm=True, data_url="", study=None):
         (root / page_eating.VLM_FILE).write_text(json.dumps(VLM))
     if study:  # the frozen photo list, as foodweb_study.build writes it
         (root / page_eating.STUDY_FILE).write_text(json.dumps(study))
-    assert page_eating.build(root, data_url).name == "food-web.html"
-    return serve(root, "food-web.html")
+    assert page_eating.build(root, data_url).name == "predation.html"
+    return serve(root, "predation.html")
 
 
 # the model study is the default source; tests start on all sources unless study=True

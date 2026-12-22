@@ -75,7 +75,7 @@ def sweep_page(
     page.add_init_script(
         f"localStorage.setItem('wtid-receipts', {json.dumps(json.dumps(receipts))})"
     )
-    page.goto(site.replace("pollination.html", "food-web.html"))
+    page.goto(site.replace("pollination.html", "predation.html"))
     page.wait_for_function("window.__food && window.__text")
     return page
 

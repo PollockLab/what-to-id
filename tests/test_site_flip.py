@@ -196,4 +196,4 @@ def test_the_gate_decides_where_the_pages_point(monkeypatch):
     monkeypatch.setattr(page_identify, "PLACE_ID", 6712)
     ca = page_identify.render(has_map=False)
     assert page_identify.OLD_LINKS in ca and 'href="bc/identify.html"' in ca
-    assert ca.count(" (BC)</a></li>") == 5 and 'href="../' not in ca
+    assert ca.count(" (BC)</a></li>") == 6 and 'href="../' not in ca

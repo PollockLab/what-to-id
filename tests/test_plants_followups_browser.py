@@ -67,7 +67,7 @@ def food(tmp_path_factory):
     (root / page_eating.OBS_FILE).write_text(json.dumps(foodweb_page.OBS))
     (root / page_eating.METAWEB_FILE).write_text(json.dumps(meta))
     page_eating.build(root, "")
-    yield from foodweb_page.serve(root, "food-web.html")
+    yield from foodweb_page.serve(root, "predation.html")
 
 
 def picker_groups(browser, url):
@@ -80,10 +80,10 @@ def picker_groups(browser, url):
 
 
 def test_food_web_picker_groups_follow_the_setting(browser, food):
-    text = picker_groups(browser, food.replace("food-web.html", "food-web.html?plants=inat"))
+    text = picker_groups(browser, food.replace("predation.html", "predation.html?plants=inat"))
     assert "Plants" in text and not [s for s in SPLIT if s in text]
     assert "Vascular plants" in picker_groups(
-        browser, food.replace("food-web.html", "food-web.html?plants=split")
+        browser, food.replace("predation.html", "predation.html?plants=split")
     )
 
 

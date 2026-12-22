@@ -20,12 +20,25 @@ def base(tmp_path_factory):
     yield from build_site(tmp_path_factory.mktemp("eating-site"), vlm=False)
 
 
-def test_eating_html_redirects_to_the_food_web_page_with_its_hash(browser, base):
+@pytest.mark.parametrize("old", ["food-web", "eating"])
+def test_the_old_addresses_redirect_to_the_predation_page_with_their_query_and_hash(
+    browser, base, old
+):
     page = browser.new_page()
-    page.goto(base.replace("food-web", "eating") + "#q=eats&x=Strix")
-    page.wait_for_url("**/food-web.html#q=eats&x=Strix")
+    page.goto(base.replace("predation", old) + "?plants=inat#q=eats&x=Strix")
+    page.wait_for_url("**/predation.html?plants=inat#q=eats&x=Strix")
     assert page.locator("h1").inner_text() == "Food web in BC"
-    assert [a.inner_text() for a in page.locator("nav.site-nav a").all()].count("Food web") == 1
+    assert [a.inner_text() for a in page.locator("nav.site-nav a").all()].count("Predation") == 1
+
+
+@pytest.mark.parametrize("old", page_eating.OLD_NAMES)
+def test_the_redirect_pages_keep_the_query_and_the_hash(tmp_path, old):
+    for f in (page_eating.OBS_FILE, page_eating.METAWEB_FILE):
+        (tmp_path / f).write_text("{}")
+    page_eating.build(tmp_path)
+    html = (tmp_path / old).read_text()
+    assert "location.replace('predation.html'+location.search+location.hash)" in html
+    assert "<title>Predation</title>" in html and ">Predation</a>" in html
 
 
 def test_a_matrix_cell_click_asks_does_x_eat_y_and_highlights_the_cell(browser, base):
@@ -273,14 +286,15 @@ def test_no_taxon_id_is_ever_visible(browser, base, hash_):
     assert page.errors == []
 
 
-def test_the_page_is_the_food_web_tab(base):
+def test_the_page_is_the_predation_tab_and_has_no_kind_switch(base):
     html = page_eating.render()
     assert (
         "<title>Food web:" in html
         and "<h1>Food web in BC</h1>" in html
         and not re.search(r"__[A-Z_]+__", html)
     )
-    assert 'href="food-web.html" aria-current="page" data-optional' in html
+    assert 'href="predation.html" aria-current="page" data-optional' in html
+    assert 'id="kind"' not in html and "$('kind')" not in html
 
 
 def test_the_page_paints_before_the_food_word_file_arrives(browser, base):

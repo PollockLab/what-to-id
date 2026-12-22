@@ -35,7 +35,7 @@ def base(tmp_path_factory):
     for name, data in (("OBS_FILE", obs), ("METAWEB_FILE", meta), ("TEXT_FILE", TEXT)):
         (root / getattr(page_eating, name)).write_text(json.dumps(data))
     page_eating.build(root)
-    yield from serve(root, "food-web.html")
+    yield from serve(root, "predation.html")
 
 
 def checked(page):

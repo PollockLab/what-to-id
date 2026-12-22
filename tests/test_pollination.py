@@ -97,16 +97,20 @@ def test_slim_reads_the_visited_flower_of_field():
     assert "f" not in foodweb_obs.slim(other, "visit")  # the Eating field is not this field
 
 
-def test_the_page_builds_only_with_its_data_and_links_the_two_pages(tmp_path):
+def test_the_page_builds_only_with_its_data_and_has_its_own_tab(tmp_path):
     (tmp_path / page_eating.OBS_FILE).write_text(json.dumps(OBS))
     (tmp_path / page_eating.METAWEB_FILE).write_text(json.dumps(META))
     page_eating.build(tmp_path)
     assert not (tmp_path / page_eating.POLLINATION_NAME).exists()
-    assert '"page": ' not in (tmp_path / page_eating.PAGE_NAME).read_text()
+    assert 'id="kind"' not in (tmp_path / page_eating.PAGE_NAME).read_text()
     for f in (page_eating.POLLINATION_OBS, page_eating.POLLINATION_METAWEB):
         (tmp_path / f).write_text("{}")
     page_eating.build(tmp_path)
     html = (tmp_path / page_eating.POLLINATION_NAME).read_text()
     assert "Pollination in BC" in html and "pollination-metaweb.json" in html
-    assert '"page": "pollination.html"' in html and "—" not in html
-    assert '"page": "food-web.html"' in (tmp_path / page_eating.PAGE_NAME).read_text()
+    assert 'id="kind"' not in html and "—" not in html
+    assert 'href="pollination.html" aria-current="page"' in html
+    assert (
+        'href="predation.html" aria-current="page"'
+        in (tmp_path / page_eating.PAGE_NAME).read_text()
+    )
