@@ -2,7 +2,8 @@
 """Check the live national Explore, Leaderboard and How it works pages: each loads without a page
 error, its header says Canada, and its links to these three stay on the national site. Explore's
 map and the Leaderboard offer the provinces, and a pick reaches the address as prov=. A page that
-is not there (404: its build failed and the root redirects it to bc/) is skipped, not failed.
+is not there (its build failed: a 404, or at the root site_flip's redirect to bc/) is skipped, not
+failed.
 
     python scripts/live_pages_check.py [URL]
 """
@@ -22,10 +23,12 @@ def check(browser, url, name, timeout):
     errors, problems = [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
     try:
-        response = page.goto(url + name, timeout=timeout)
-        if response and response.status == 404:
+        # read without running it: the redirect leaves before a loaded page's body can be read
+        got = page.request.get(url + name, timeout=timeout)
+        if got.status == 404 or "location.replace('bc/" in got.text():
             page.close()
             return None
+        page.goto(url + name, timeout=timeout)
         brand = page.locator(".site-bc").first.inner_text(timeout=timeout)
         if "Canada" not in brand:
             problems.append(f"the header says {brand!r}")
@@ -59,7 +62,7 @@ def main():
         for name in PAGES:
             problems = check(browser, url, name, args.timeout * 1000)
             if problems is None:
-                print(f"{name}: skipped, not there (404)")
+                print(f"{name}: skipped, not there (404 or a redirect to bc/)")
                 continue
             print(f"{name}: {'; '.join(problems) or 'ok'}")
             failed |= bool(problems)
