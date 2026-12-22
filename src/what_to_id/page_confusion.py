@@ -22,6 +22,11 @@ The header holds ``taxa`` (index -> [taxon_id or null, name, group index or null
 ``score`` ([lo, hi]: score s is margin lo + s / 255 * (hi - lo)),
 ``hosts`` and ``exts``. Records run by taxon, worst margin first. A photo URL is
 ``hosts[meta // len(exts)] + photo + "/medium." + exts[meta % len(exts)]``; meta 255 has none.
+
+National tables carry ``admin1`` (confusion_regions.regional_tables). Then the header adds
+``regions`` ([province, iNaturalist place id] by name), each pair row a fifth element (its region
+index, -1 for the national pairs), and the records a trailing column ``reg u8[n]`` (the record's
+region, 255 none). Without ``admin1`` the file is as above.
 """
 
 from __future__ import annotations
@@ -41,6 +46,7 @@ import pandas as pd
 from what_to_id import page_nav
 from what_to_id.confusion import RECORD_COLUMNS
 from what_to_id.inat import PLACE_ID
+from what_to_id.map_points import PROVINCES
 from what_to_id.page import group_name
 from what_to_id.page_lookalike import _fetch
 
@@ -50,6 +56,8 @@ PAGE_NAME = "confusion.html"
 TAXA_NAME = "confusion-taxa.json"
 DATA_NAME = "confusion-data.bin"
 NO_PHOTO = 255
+NO_REGION = 255
+TAXON, LOOKS_LIKE = ("taxon_id", "taxon_name"), ("looks_like_taxon_id", "looks_like_name")
 PHOTO = r"^(https?://.+/)(\d+)/medium\.([A-Za-z0-9]+)(?:\?.*)?$"
 SCRIPTS = {
     "__MAP_GROUPS__": HERE / "map_assets" / "map_groups.js",
@@ -92,6 +100,17 @@ def encode(pairs: pd.DataFrame, records: pd.DataFrame | None, built_at: str = ""
     if missing:
         raise ValueError(f"the records table lacks {', '.join(missing)}")
     recs = recs.sort_values(["taxon_id", "margin", "id"], kind="stable").reset_index(drop=True)
+    if "admin1" in pairs:
+        # a province's look-alike with no photo there has no id on its rows; Canada's rows have it
+        both = pd.concat([pairs, recs])
+        known = pd.concat(
+            [both[[i, n]].set_axis(["id", "name"], axis=1) for i, n in (TAXON, LOOKS_LIKE)]
+        ).dropna()
+        known = known.drop_duplicates("name").set_index("name")["id"]
+        pairs, recs = (
+            d.assign(**{LOOKS_LIKE[0]: d[LOOKS_LIKE[0]].fillna(d[LOOKS_LIKE[1]].map(known))})
+            for d in (pairs, recs)
+        )
     sides = [
         (pairs["taxon_id"], pairs["taxon_name"]),
         (recs["taxon_id"], recs["taxon_name"]),
@@ -117,14 +136,19 @@ def encode(pairs: pd.DataFrame, records: pd.DataFrame | None, built_at: str = ""
         for i, n in zip(named["id"], named["name"], strict=True)
     ]
     pp = pairs.sort_values("n_photos", ascending=False, kind="stable")
-    pair_rows = np.column_stack(
-        [
-            ix(pp["taxon_id"], pp["taxon_name"]),
-            ix(pp["looks_like_taxon_id"], pp["looks_like_name"]),
-            pp["n_photos"].to_numpy(),
-            pp["n_species_photos"].to_numpy(),
-        ]
-    ).astype(int)
+    cols = [
+        ix(pp["taxon_id"], pp["taxon_name"]),
+        ix(pp["looks_like_taxon_id"], pp["looks_like_name"]),
+        pp["n_photos"].to_numpy(),
+        pp["n_species_photos"].to_numpy(),
+    ]
+    regions = sorted(pp["admin1"].dropna().unique()) if "admin1" in pp else []
+    if unknown := [r for r in regions if r not in PROVINCES]:
+        raise ValueError(f"no iNaturalist place for {', '.join(map(str, unknown))}")
+    reg_ix = {r: k for k, r in enumerate(regions)}
+    if "admin1" in pp:
+        cols.append(pp["admin1"].map(reg_ix).fillna(-1).to_numpy())
+    pair_rows = np.column_stack(cols).astype(int)
     ids = recs["id"].to_numpy(np.int64)
     if len(ids) and (ids.min() <= 0 or ids.max() > 0xFFFFFFFF):
         raise ValueError("record ids must be positive and fit 32 bits")
@@ -143,6 +167,14 @@ def encode(pairs: pd.DataFrame, records: pd.DataFrame | None, built_at: str = ""
         "hosts": hosts,
         "exts": exts,
     }
+    if "admin1" in pp:
+        head["regions"] = [[r, PROVINCES[r]] for r in regions]
+        if len(recs) and "admin1" not in recs:
+            raise ValueError("the pairs carry admin1 but the records do not")
+        reg = recs.get("admin1", pd.Series(dtype=object)).map(reg_ix).fillna(NO_REGION)
+        reg = reg.to_numpy().astype("u1").tobytes()
+    else:
+        reg = b""
     header = json.dumps(head, separators=(",", ":")).encode()
     body = b"".join(
         [
@@ -155,6 +187,7 @@ def encode(pairs: pd.DataFrame, records: pd.DataFrame | None, built_at: str = ""
             ix(recs["looks_like_taxon_id"], recs["looks_like_name"]).astype("<u2").tobytes(),
             score.astype("u1").tobytes(),
             meta.astype("u1").tobytes(),
+            reg,
         ]
     )
     return gzip.compress(body, 9, mtime=0)
@@ -163,10 +196,11 @@ def encode(pairs: pd.DataFrame, records: pd.DataFrame | None, built_at: str = ""
 def render(data_url: str, built_at: str = "", has_records: bool = True) -> str:
     html = (ASSETS / PAGE_NAME).read_text()
     built = escape(built_at[:10]) if built_at else "unknown"
+    bc = PLACE_ID == 7085
     note = "" if has_records else f'<p class="note" id="norecords">{escape(NO_RECORDS)}</p>'
     for key, value in {
         "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}",
-        "__SITE_NAV__": page_nav.nav(PAGE_NAME),
+        "__SITE_NAV__": page_nav.nav(PAGE_NAME, region="BC" if bc else "Canada"),
         "__CONFIG__": json.dumps({"data": data_url}).replace("<", "\\u003c"),
         "__BUILT__": built,
         "__RECORDS_NOTE__": note,
@@ -174,7 +208,8 @@ def render(data_url: str, built_at: str = "", has_records: bool = True) -> str:
         html = html.replace(key, value)
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
-    return html.replace("__PLACE__", str(PLACE_ID))  # last: the app script carries the token
+    html = html.replace("__PLACE__", str(PLACE_ID))  # last: the app script carries the token
+    return html if bc else page_nav.bc_links(html)
 
 
 def build(

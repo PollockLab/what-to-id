@@ -16,6 +16,7 @@ from what_to_id.confusion import (
     read_taxa_vectors,
     text_scores,
 )
+from what_to_id.confusion_regions import regional_tables
 
 
 def _unit(v):
@@ -344,3 +345,29 @@ def test_fir_records_need_iconic_taxon_and_photo_url():
     pool, E, ids, taxa, T = _fir_inputs(["G a"], [5], [[0, 1, 0]], text)
     with pytest.raises(ValueError, match="iconic_taxon"):
         _records(pool.drop(columns="iconic_taxon"), E, ids, taxa, T)
+
+
+def test_regional_tables_add_province_pairs_and_records():
+    text = {"G a": [1, 0, 0], "G b": [0, 1, 0]}
+    pool, E, ids, taxa, T = _fir_inputs(["G a", "G b"], [8, 4], [[1, 0, 0], [0, 1, 0]], text)
+    # G a's 4 BC photos look like G b, its 4 Ontario photos do not: a pair nationally (4 of 8) and
+    # in BC (4 of 4), none in Ontario. Each record is listed once, with its province.
+    E = _unit([[0, 1, 0]] * 4 + [[1, 0, 0]] * 4 + [[0, 1, 0]] * 4)
+    bc, on = "British Columbia", "Ontario"
+    pool["admin1"] = [bc] * 4 + [on] * 4 + [bc] * 4
+    scores = fir_scores(pool, E, ids, taxa, T)
+    pairs, records = regional_tables(scores, BUILT)
+    got = pairs[["taxon_name", "admin1", "n_photos", "n_species_photos"]]
+    assert got.values.tolist() == [["G a", None, 4, 8], ["G a", bc, 4, 4]]
+    assert records["id"].tolist() == [100, 101, 102, 103]
+    assert records["admin1"].eq(bc).all()
+
+
+def test_regional_tables_without_admin1_are_the_national_tables():
+    text = {"G a": [1, 0, 0], "G b": [0, 1, 0]}
+    pool, E, ids, taxa, T = _fir_inputs(["G a", "G b"], [5, 4], [[0, 1, 0], [0, 1, 0]], text)
+    scores = fir_scores(pool, E, ids, taxa, T)
+    pairs, records = regional_tables(scores, BUILT)
+    pd.testing.assert_frame_equal(pairs, fir_table(scores, BUILT))
+    pd.testing.assert_frame_equal(records, fir_records(scores, pairs))
+    assert list(records.columns) == list(RECORD_COLUMNS)

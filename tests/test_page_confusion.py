@@ -6,6 +6,7 @@ import json
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from what_to_id import page_confusion
 
@@ -39,6 +40,22 @@ def records_frame():
     )
 
 
+def national_frames():
+    """Canada tables: national pairs (admin1 null), a BC and an Ontario pair, records by region."""
+    bc, on = "British Columbia", "Ontario"
+    pairs = pairs_frame().drop(index=2).assign(admin1=None)
+    extra = pd.DataFrame(
+        [
+            (1, "Aus bus", None, "Gus hus", 2, 4, 0.5, bc),
+            (7, "Eus fus", 2, "Cus dus", 5, 6, 0.8, on),
+        ],
+        columns=pairs.columns,
+    )
+    pairs = pd.concat([pairs, extra], ignore_index=True).astype({"looks_like_taxon_id": "Int64"})
+    records = records_frame().assign(admin1=[bc, bc, on, bc, on, "Quebec"])
+    return pairs, records
+
+
 def decode(blob):
     """The header and record columns of confusion-data.bin, as the page reads them."""
     raw = gzip.decompress(blob)
@@ -51,6 +68,9 @@ def decode(blob):
     ]:
         cols[name] = np.frombuffer(raw, dt, n, o)
         o += n * np.dtype(dt).itemsize
+    if "regions" in head:
+        cols["reg"] = np.frombuffer(raw, "u1", n, o)
+        o += n
     assert o == len(raw)
     return head, cols
 
@@ -119,6 +139,20 @@ def test_identify_links_take_the_builds_place(monkeypatch):
     assert "__PLACE__" not in html
 
 
+def test_national_page_says_canada_and_sends_bcs_pages_to_bc(monkeypatch):
+    monkeypatch.setenv("ROOT_IS_CANADA", "true")
+    bc = page_confusion.render("d.bin")
+    assert "· BC</span>" in bc and "(BC)" not in bc and '"bc/' not in bc
+    monkeypatch.setattr(page_confusion, "PLACE_ID", 6712)
+    monkeypatch.setenv("NATIONAL_CONFUSION", "true")  # as map.yml's step that builds it
+    html = page_confusion.render("d.bin")
+    assert "· Canada</span>" in html and "· BC</span>" not in html
+    assert 'href="bc/predation.html"' in html and ">Predation (BC)</a>" in html
+    assert html.count(" (BC)</a>") == 1
+    for page in ("identify.html", "confusion.html", "pollination.html", "terms.html"):
+        assert f'href="{page}"' in html and f'"bc/{page}' not in html
+
+
 def test_pairs_only_build_writes_the_pairs_and_the_note(tmp_path):
     out = write(tmp_path, records=False)
     head, cols = decode((out / "confusion-data.bin").read_bytes())
@@ -162,3 +196,46 @@ def test_records_without_pairs_file_is_an_error(tmp_path, capsys):
     args = ["--out", str(tmp_path), "--records-parquet", str(tmp_path / "r.parquet")]
     assert page_confusion.main(args) == 1
     assert "--records-parquet needs --parquet" in capsys.readouterr().err
+
+
+def test_national_build_carries_the_regions(tmp_path):
+    pairs, records = national_frames()
+    head, cols = decode(page_confusion.encode(pairs, records))
+    assert head["regions"] == [["British Columbia", 7085], ["Ontario", 6883]]
+    taxa = head["taxa"]
+    named = [(taxa[t][1], taxa[lk][1], n, r) for t, lk, n, _, r in head["pairs"]]
+    assert named == [
+        ("Eus fus", "Cus dus", 9, -1),
+        ("Eus fus", "Cus dus", 5, 1),
+        ("Aus bus", "Cus dus", 3, -1),
+        ("Aus bus", "Gus hus", 2, 0),
+    ]
+    assert cols["id"].tolist() == [102, 103, 104, 101, 201, 202]
+    assert cols["reg"].tolist() == [0, 1, 0, 0, 1, page_confusion.NO_REGION]  # Quebec: no pair
+
+
+def test_a_province_look_alike_without_an_id_takes_canadas():
+    """A look-alike with no photo in the province has no id on that province's rows."""
+    pairs, records = national_frames()
+    row = pd.DataFrame(
+        [(1, "Aus bus", None, "Cus dus", 1, 4, 0.25, "Ontario")], columns=pairs.columns
+    )
+    pairs = pd.concat([pairs, row], ignore_index=True).astype({"looks_like_taxon_id": "Int64"})
+    head, _ = decode(page_confusion.encode(pairs, records))
+    taxa = head["taxa"]
+    assert [t[1] for t in taxa].count("Cus dus") == 1
+    assert {taxa[lk][0] for _, lk, *_ in head["pairs"] if taxa[lk][1] == "Cus dus"} == {2}
+
+
+def test_national_build_without_province_records_or_place_fails():
+    pairs, records = national_frames()
+    with pytest.raises(ValueError, match="records do not"):
+        page_confusion.encode(pairs, records.drop(columns="admin1"))
+    with pytest.raises(ValueError, match="no iNaturalist place for Atlantis"):
+        page_confusion.encode(pairs.assign(admin1="Atlantis"), records)
+
+
+def test_bc_build_has_no_regions():
+    head, cols = decode(page_confusion.encode(pairs_frame(), records_frame()))
+    assert "regions" not in head and "reg" not in cols
+    assert {len(p) for p in head["pairs"]} == {4}

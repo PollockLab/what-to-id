@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Check the live national Explore, Leaderboard and How it works pages: each loads without a page
-error, its header says Canada, and its links to these three stay on the national site. Explore's
-map and the Leaderboard offer the provinces, and a pick reaches the address as prov=. A page that
-is not there (its build failed: a 404, or at the root site_flip's redirect to bc/) is skipped, not
-failed.
+"""Check the live national Explore, Leaderboard, How it works and Confused pairs pages: each loads
+without a page error, its header says Canada, and its links to these four stay on the national
+site. Explore's map, the Leaderboard and Confused pairs offer the provinces, and a pick reaches the
+address as prov=. A page that is not there (its build failed or had no data: a 404, or at the root
+site_flip's redirect to bc/) is skipped, not failed.
 
     python scripts/live_pages_check.py [URL]
 """
@@ -13,8 +13,14 @@ import sys
 
 from playwright.sync_api import Error, sync_playwright
 
-PAGES = ("explore.html", "leaderboard.html", "terms.html")
+PAGES = ("explore.html", "leaderboard.html", "terms.html", "confusion.html")
 PICK = "British Columbia"
+
+
+def there(page, address, timeout):
+    """Whether the national page is at this address: not a 404, not site_flip's redirect to bc/."""
+    got = page.request.get(address, timeout=timeout)
+    return got.status != 404 and "location.replace('bc/" not in got.text()
 
 
 def check(browser, url, name, timeout):
@@ -24,8 +30,7 @@ def check(browser, url, name, timeout):
     page.on("pageerror", lambda e: errors.append(str(e)))
     try:
         # read without running it: the redirect leaves before a loaded page's body can be read
-        got = page.request.get(url + name, timeout=timeout)
-        if got.status == 404 or "location.replace('bc/" in got.text():
+        if not there(page, url + name, timeout):
             page.close()
             return None
         page.goto(url + name, timeout=timeout)
@@ -34,7 +39,12 @@ def check(browser, url, name, timeout):
             problems.append(f"the header says {brand!r}")
         hrefs = page.eval_on_selector_all("a[href]", "a => a.map(x => x.getAttribute('href'))")
         problems += [
-            f"links to {h}" for h in hrefs if h.split("?")[0].endswith(PAGES) and "bc/" in h
+            f"links to {h}"
+            for h in dict.fromkeys(hrefs)
+            # a page that was not built is BC's: its link to bc/ is the right one
+            if (to := h.split("?")[0].split("#")[0]).endswith(PAGES)
+            and "bc/" in h
+            and there(page, url + to.rsplit("/", 1)[-1], timeout)
         ]
         pick = (
             page.frame_locator("#map").locator("#prov")
