@@ -58,7 +58,7 @@ return function(ctx){
     var label=txt(t,'.name i'),look=txt(t,'.look i'),com=txt(t,'.com'),m=/(close call|fair margin|clear margin)$/.exec(txt(t,'.why')),
       run=t.querySelector('.why [data-la]'),old=t.querySelector('.face'),f=el('div','face'),hl=el('div','hl'),from=el('div','from');
     if(place!=null)li.dataset.place=place;place=li.dataset.place||'';
-    hl.appendChild(look||label?I18N.nm(look||label):el('i',null,'Loading…'));if(look)hl.append('?');
+    hl.appendChild(look||label?I18N.nm(look||label):el('span',null,'Loading…'));if(look)hl.append('?');
     from.append(look?'from ':'',look?I18N.nm(label):I18N.names==='common'?'':com,(look||com&&I18N.names!=='common')&&place?' · ':'',place);
     f.append(hl,from);if(old)old.replaceWith(f);else t.append(f);
     var tg=c.querySelector('.tag');tg.hidden=!m;tg.textContent=m?m[1].charAt(0).toUpperCase()+m[1].slice(1):'';

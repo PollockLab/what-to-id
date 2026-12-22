@@ -20,7 +20,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0 4px 0 0;vertical-align:midd
 .about p{margin:6px 0}
 .about dt{font-weight:600;margin-top:6px}
 .about dd{margin:0 0 0 1em}
-#status{margin:6px 0;font-size:13px}
+#status{margin:6px 0;font-size:13px}#serr:empty{display:none}
 .tabs{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border:1px solid var(--line);border-radius:20px;background:var(--panel)}
 .tab{min-width:0;display:flex;align-items:baseline;gap:6px;padding:6px 12px;font:inherit;font-size:var(--fs-label);line-height:1.2;color:var(--ink);background:none;
   border:0;border-radius:999px;cursor:pointer;white-space:nowrap}
@@ -208,6 +208,7 @@ __SITE_NAV__<main id="main-content">
 <span id="sprog" class="muted" aria-live="polite"></span>
 <a id="sall" class="btn" target="_blank" rel="noopener" hidden></a>
 <button type="button" id="snext" class="btn" aria-keyshortcuts="n" title="Next batch (N)">Next batch</button></div>
+<p id="serr" class="muted" role="status"></p>
 <p id="sdone" class="muted" hidden>You have seen every batch in this group. <button type="button" id="sover" class="lnk">Start over</button></p>
 <ol id="sgrid"></ol>
 <p class="srow snote muted"><span>These batches are served in a rotation. <a href="terms.html#study" target="_blank">About</a></span>

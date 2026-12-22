@@ -53,7 +53,10 @@ def test_photos_say_unavailable_when_inat_fails_and_retry_recovers(browser, site
     page.locator("#grid .card .ph.bad button").first.click()
     page.wait_for_selector("#grid .card .ph img")
     assert page.locator("#grid .card").first.locator(".ph img").count() == 1
-    assert page.locator("#grid .card .ph.bad").count() > 0  # only the retried card asked again
+    page.wait_for_function(
+        "!document.querySelector('#grid .card .ph.bad')"
+    )  # one press, every card
+    assert "Could not load" not in page.inner_text("#count")
     assert page.errors == []
 
 
