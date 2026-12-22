@@ -60,6 +60,17 @@ SPACE_NOTES = (
     " and the photo space's lasso",
     ", or the photo space's points when the map is hidden",
 )
+# the box's photo-search words, dropped on a site without a search index; the map's picks stay
+PHOTO_SEARCH = (
+    ('aria-label="Search taxa and photos"', 'aria-label="Search taxa, places and people"'),
+    (
+        'placeholder="Taxon, or describe a photo" title="A taxon name, or a photo described in '
+        'words, as a hummingbird at a flower"',
+        'placeholder="Taxon, place or person"',
+    ),
+    ('<button type="submit">Search</button>', ""),
+    (", the photo search", ""),
+)
 BACK = '<a id="xback" class="back" href="identify.html">Show cards</a>'
 BAR = (
     '<div class="xbar" id="xbar">'
@@ -92,11 +103,12 @@ def build(
     out_dir: str | Path,
     map_url: str = "map.html",
     space_url: str = "embeddings.html",
-    data_url: str = "atlas/",
+    data_url: str | None = "atlas/",
     tree_url: str = "tree.html",
     identify_url: str = "identify.html",
 ) -> Path:
-    """Write ``explore.html`` and the ``split.html``, ``levels.html`` forwards."""
+    """Write ``explore.html`` and the ``split.html``, ``levels.html`` forwards; ``data_url`` None
+    for a site with no photo-search index."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     html = (ASSETS / "split.html").read_text()
@@ -109,6 +121,8 @@ def build(
     bar = bar if has_identify else bar.replace(IDENTIFY_BUTTON, "").replace(BACK, "")
     for drop in () if has_space else (SPACE_BUTTON, *SPACE_NOTES):
         bar = bar.replace(drop, "")
+    for old, new in () if data_url else PHOTO_SEARCH:
+        bar = bar.replace(old, new)
     bc = PLACE_ID == 7085  # the national build (canada-map) links BC's own pages, built elsewhere
     for key, value in {
         "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}",
@@ -136,7 +150,9 @@ def build(
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m what_to_id.split_page", description=__doc__)
     parser.add_argument("--out", type=Path, required=True, help="Output directory")
-    parser.add_argument("--data-url", default="atlas/", help="Static photo-search index base URL")
+    parser.add_argument(
+        "--data-url", help="Static photo-search index base URL; without it, no photo search"
+    )
     args = parser.parse_args()
     print(build(args.out, data_url=args.data_url))
 

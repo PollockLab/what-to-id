@@ -3,6 +3,10 @@ this runs with -m network. The basemap is a blank style, so no tiles load."""
 
 import functools
 import http.server
+import os
+import shutil
+import subprocess
+import sys
 import threading
 
 import pytest
@@ -45,11 +49,30 @@ def site(tmp_path_factory):
     (root / "map.html").write_text(render_map(meta, freeze=None))
     tree_page.build(root)
     split_page.build(root)
+    yield from serve(root)
+
+
+def serve(root):
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_port}"
     server.shutdown()
+
+
+@pytest.fixture(scope="module")
+def national(site, tmp_path_factory):
+    """The same site with explore.html built as map.yml's canada-map does: place 6712, no index."""
+    root = tmp_path_factory.mktemp("split-map-national")
+    src = max(
+        tmp_path_factory.getbasetemp().glob("split-map[0-9]*"), key=lambda p: p.stat().st_mtime
+    )
+    shutil.copytree(src, root, dirs_exist_ok=True)
+    env = {**os.environ, "WHAT_TO_ID_PLACE_ID": "6712"}
+    subprocess.run(
+        [sys.executable, "-m", "what_to_id.split_page", "--out", str(root)], env=env, check=True
+    )
+    yield from serve(root)
 
 
 @pytest.mark.parametrize(("name", "points"), [("Taxon 6", SPREAD), ("Taxon 4", [ONE])])
@@ -145,7 +168,7 @@ def test_the_tree_counts_what_the_map_keeps_as_its_dates_change(browser, site):
     page.close()
 
 
-def explore(browser, site):
+def explore(browser, site, query=""):
     page = browser.new_page(viewport={"width": 1400, "height": 900})
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
@@ -153,7 +176,9 @@ def explore(browser, site):
     page.add_init_script(HOOK)
     page.route("https://api.inaturalist.org/v1/users/**", lambda r: r.fulfill(json={"results": []}))
     page.route("https://basemaps.cartocdn.com/**", lambda r: r.fulfill(body=BLANK))
-    page.goto(f"{site}/explore.html")
+    page.asked = []
+    page.on("request", lambda r: page.asked.append(r.url))
+    page.goto(f"{site}/explore.html{query}")
     page.wait_for_function(
         "() => { const d = document.getElementById('map')?.contentDocument;"
         " return d && /^300 of 300/.test(d.getElementById('count').textContent); }",
@@ -176,6 +201,20 @@ def test_the_search_box_picks_a_taxon_in_the_map_as_its_own_box_does(browser, si
     assert page.locator("#sq").input_value() == ""
     assert left.locator("#selbar li", has_text="Photo search").count() == 0
     assert page.errors == []
+    page.close()
+
+
+def test_without_an_index_the_box_keeps_the_map_picks_and_drops_the_photo_search(browser, national):
+    page, left = explore(browser, national, "?q=hummingbird")  # an old link with a photo search
+    assert page.locator("#sf button[type=submit]").count() == 0
+    assert "describe a photo" not in page.content() and page.locator("#sm").inner_text() == ""
+    page.fill("#sq", "taxon 6")
+    page.locator("#sg li").first.wait_for()
+    assert "Taxon 6" in page.locator("#sg li").first.inner_text()
+    assert "Photos like" not in page.locator("#sg").inner_text()
+    page.press("#sq", "Enter")
+    page.wait_for_function("location.hash.includes('taxa=1006')")
+    assert not [u for u in page.asked if "/atlas/" in u] and page.errors == []
     page.close()
 
 
