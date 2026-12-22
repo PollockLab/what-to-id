@@ -11,6 +11,7 @@ from what_to_id.manifest import (
     code_commit,
     key_fingerprint,
     key_from_env,
+    machine_facts,
     read_manifest,
     sha256_file,
     validate_manifest,
@@ -198,3 +199,25 @@ def test_code_commit_names_the_checkout_not_the_trigger(monkeypatch):
         pytest.skip("not a git checkout")
     monkeypatch.setenv("GITHUB_SHA", "0" * 40)
     assert code_commit() == head.stdout.strip()
+
+
+def test_machine_facts_are_non_empty_strings():
+    facts = machine_facts()
+    assert set(facts) == {"cpu_model", "machine", "numpy", "blas", "blas_threads"}
+    assert all(isinstance(v, str) and v for v in facts.values())
+
+
+def test_machine_facts_fall_back_when_the_cpu_model_cannot_be_read(monkeypatch):
+    def unreadable(self):
+        raise OSError
+
+    monkeypatch.setattr(Path, "read_text", unreadable)
+    monkeypatch.setattr("platform.processor", lambda: "")
+    assert machine_facts()["cpu_model"] == "unknown"
+    monkeypatch.setattr("platform.processor", lambda: "arm")
+    assert machine_facts()["cpu_model"] == "arm"
+
+
+def test_machine_facts_fall_back_when_numpy_config_is_unreadable(monkeypatch):
+    monkeypatch.setattr("numpy.show_config", lambda mode=None: {})
+    assert machine_facts()["blas"] == "unknown"

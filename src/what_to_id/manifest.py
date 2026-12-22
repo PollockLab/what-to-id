@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import os
+import platform
 import subprocess
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
@@ -126,6 +127,7 @@ class Manifest:
     key_fingerprint: str | None = None
     where_to_blitz_grid: str | None = None
     code_commit: str | None = None
+    machine: dict | None = None
     input_files: dict[str, dict] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
@@ -217,7 +219,41 @@ PUBLIC_BUILD_RECORD_FIELDS = (
     "input_files",
     "labelfirst",
     "backbone",
+    "machine",
 )
+_THREAD_VARS = ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS")
+
+
+def _cpu_model() -> str:
+    """The processor model: /proc/cpuinfo on Linux, else platform.processor(), else unknown."""
+    try:
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.lower().startswith(("model name", "hardware")) and ":" in line:
+                return line.split(":", 1)[1].strip() or "unknown"
+    except OSError:
+        pass
+    return platform.processor() or "unknown"
+
+
+def machine_facts() -> dict[str, str]:
+    """What the build's float math depends on: processor, numpy and its BLAS. Never raises.
+
+    Read from numpy's build configuration, so it names the library numpy was built with (the
+    wheel's bundled one), not one found at run time. Provenance only: nothing compares it.
+    """
+    try:
+        blas = np.show_config(mode="dicts")["Build Dependencies"]["blas"]
+        library = f"{blas.get('name') or 'unknown'} {blas.get('version') or 'unknown'}"
+    except (KeyError, TypeError, AttributeError):
+        library = "unknown"
+    threads = next((os.environ[k] for k in _THREAD_VARS if os.environ.get(k)), "unset")
+    return {
+        "cpu_model": _cpu_model(),
+        "machine": platform.machine() or "unknown",
+        "numpy": np.__version__,
+        "blas": library,
+        "blas_threads": threads,
+    }
 
 
 def code_commit() -> str | None:

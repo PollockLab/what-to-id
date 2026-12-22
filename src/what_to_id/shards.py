@@ -46,6 +46,7 @@ PER_SHARD = {
     "embeddings_sha256",
     "reference_sha256",
     "backbone",
+    "machine",  # shards may run on different runners
 }
 
 
@@ -73,6 +74,15 @@ def _input_files(records: list[dict]) -> dict[str, dict]:
 
 def _sha_if_single(files: dict[str, dict]) -> str | None:
     return next(iter(files.values()))["sha256"] if len(files) == 1 else None
+
+
+def _machines(records: list[dict]) -> dict | None:
+    """The shards' machine block when they agree, else the distinct blocks under "shards"."""
+    blocks = [r["machine"] for r in records if r.get("machine")]
+    distinct = [b for i, b in enumerate(blocks) if b not in blocks[:i]]
+    if len(distinct) > 1:
+        return {"shards": distinct}
+    return distinct[0] if distinct else None
 
 
 def combine(shards: list[Path], state: Path, site: Path, freeze: str, key: bytes) -> Manifest:
@@ -152,6 +162,7 @@ def combine(shards: list[Path], state: Path, site: Path, freeze: str, key: bytes
         backbone=next((f["backbone"] for f in embeddings.values()), None),
         batches=batches,
         labelfirst_commit=str(labelfirst.get("commit") or "") if labelfirst else "",
+        machine=_machines(records),
     )
     with open(days / f"build-{freeze}.json", "w") as fh:
         json.dump(build_record(m), fh, indent=1, sort_keys=True)

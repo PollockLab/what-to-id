@@ -135,6 +135,30 @@ def test_combine_drops_the_records_each_shard_closed(inputs, webapp_dir, tmp_pat
     assert set(pool["id"]) - set(left["id"]) == {insecta["id"].iloc[0]}
 
 
+def test_combine_accepts_shards_from_different_machines(inputs, webapp_dir, tmp_path):
+    dirs = build_shards(inputs, webapp_dir, tmp_path)
+    state = start_state(inputs[0], dirs, tmp_path)
+    here = json.loads((dirs[0] / "build.json").read_text())["machine"]
+    other = {**here, "cpu_model": "another cpu"}
+    for d, machine in ((dirs[0], here), (dirs[1], other)):
+        record = json.loads((d / "build.json").read_text())
+        (d / "build.json").write_text(json.dumps({**record, "machine": machine}))
+    shards.combine(dirs, state, tmp_path / "site", DAY, KEY)
+    record = json.loads((state / f"days/build-{DAY}.json").read_text())
+    assert record["machine"] == {"shards": [here, other]}
+
+
+def test_combine_accepts_shard_records_without_a_machine_block(inputs, webapp_dir, tmp_path):
+    dirs = build_shards(inputs, webapp_dir, tmp_path)
+    state = start_state(inputs[0], dirs, tmp_path)
+    for d in dirs[:2]:
+        record = json.loads((d / "build.json").read_text())
+        del record["machine"]
+        (d / "build.json").write_text(json.dumps(record))
+    shards.combine(dirs, state, tmp_path / "site", DAY, KEY)
+    assert json.loads((state / f"days/build-{DAY}.json").read_text())["machine"] is None
+
+
 def test_combine_refuses_shards_that_do_not_fit(inputs, webapp_dir, tmp_path, monkeypatch):
     dirs = build_shards(inputs, webapp_dir, tmp_path)
     state = start_state(inputs[0], dirs, tmp_path)
