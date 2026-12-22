@@ -58,6 +58,8 @@ name: map
 # and user_id. The taxon
 # tree for it lives in the Actions cache (canada-tree-*), filled at one request per 5 s; the first run
 # takes about 25 minutes of it, later runs only ask for new taxa.
+# A dry run of daily-ca.yml does not deploy: it titles itself "dry run daily-ca" (run-name), the one thing
+# workflow_run exposes of the run's inputs.
 on:
   schedule:
     - cron: "47 13 * * *" # morning refresh of the map; the study's batches follow each daily run through workflow_run below
@@ -93,7 +95,8 @@ jobs:
     if: >-
       vars.CANADA_MAP_ENABLED == 'true' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && vars.DAILY_ENABLED == 'true') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && vars.DAILY_ENABLED == 'true' &&
+       !startsWith(github.event.workflow_run.display_title, 'dry run')) ||
       (github.event_name == 'schedule' && vars.MAP_DAILY_ENABLED == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -208,7 +211,8 @@ jobs:
   refresh:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && vars.DAILY_ENABLED == 'true') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && vars.DAILY_ENABLED == 'true' &&
+       !startsWith(github.event.workflow_run.display_title, 'dry run')) ||
       (github.event_name == 'schedule' && vars.MAP_DAILY_ENABLED == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
