@@ -56,6 +56,7 @@ PLANT = (
     "Angiosperm",
 )
 PAGE = 4096
+RETRY_PAUSE = 20.0  # seconds before asking GloBI again
 
 
 def _name(r: dict, side: str) -> str | None:
@@ -131,9 +132,17 @@ def fetch(
         p = [("bbox", bbox), ("type", "json.v2"), ("limit", PAGE), ("offset", off)]
         p += [("interactionType", t) for t in types] + [("field", f) for f in fields]
         p += [("accordingTo", according)] if according else []
-        r = requests.get(API, params=p, timeout=180)
-        r.raise_for_status()
-        page = r.json()
+        # a national fetch is some 250 requests, and GloBI drops one now and then
+        for left in range(3, -1, -1):
+            try:
+                r = requests.get(API, params=p, timeout=180)
+                r.raise_for_status()
+                page = r.json()
+                break
+            except (requests.RequestException, ValueError):
+                if not left:
+                    raise
+                time.sleep(RETRY_PAUSE)
         rows += page
         if len(page) < PAGE:
             return rows

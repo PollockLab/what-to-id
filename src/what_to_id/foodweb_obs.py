@@ -153,11 +153,18 @@ def slim(o: dict, kind: str) -> dict | None:
 
 
 def _get(params: dict):
-    """One iNaturalist observations request; a rate-limit reply (429) is waited out three times."""
+    """One iNaturalist observations request; a rate-limit reply (429) or a dropped connection is
+    waited out three times."""
     import requests
 
     for wait in (10, 30, 60, None):
-        r = requests.get(API, params=params, timeout=60, headers={"User-Agent": "what-to-id"})
+        try:
+            r = requests.get(API, params=params, timeout=60, headers={"User-Agent": "what-to-id"})
+        except requests.RequestException:
+            if wait is None:
+                raise
+            time.sleep(wait)
+            continue
         if wait is None or getattr(r, "status_code", 200) != 429:
             break
         time.sleep(wait)
