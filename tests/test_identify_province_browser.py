@@ -69,6 +69,16 @@ def test_a_province_filters_the_cards_and_stays_in_the_address(browser, national
     assert page.inner_text("#bwhere b") == "Anywhere" and page.errors == []
 
 
+def test_the_maps_province_beside_it_filters_the_cards_and_clears(browser, national):
+    page = ib.open_identify(browser, national, "#lvl=all")
+    assert len(_ids(page)) == 60
+    send = "n => postMessage({type: 'wtid-prov', prov: n}, location.origin)"
+    for name, n in (("Quebec", 10), ("Atlantis", 60), ("British Columbia", 30), ("", 60)):
+        page.evaluate(send, name)
+        page.wait_for_function(f"__identify.view()[6].length === {n}")
+    assert page.errors == []
+
+
 def test_clear_filters_drops_the_province(browser, national):
     page = ib.open_identify(browser, national, "#lvl=all&prov=Manitoba")
     assert _ids(page) == list(range(1010, 1020))

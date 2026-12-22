@@ -23,6 +23,9 @@ CENTRES = {"Quebec": (-71.2, 46.8), "Manitoba": (-98.0, 50.0), "British Columbia
 
 ALL = r"^(60 of 60|\d+ in view of 60) records"  # all 60 records, in view or not
 
+# the Identify pane beside Explore's map lists n records (whatever the map's view, which it follows)
+CARDS = "n => document.getElementById('identify')?.contentWindow.__identify?.ids().length === n"
+
 
 class Hooked:
     """A browser whose pages expose every MapLibre map as window.__map."""
@@ -192,8 +195,10 @@ def test_explores_map_picks_the_province_and_its_chip_resets_the_pick(browser, n
     counted(page, "10 of 60")
     page.wait_for_function("location.hash.includes('prov=Quebec')")
     framed(map_frame(page), "Quebec")
+    page.wait_for_function(CARDS, arg=10)  # Identify beside it lists that province alone
     page.frame_locator("#map").locator("#selbar .schip", has_text="Quebec").locator(".x").click()
     counted(page, ALL)
+    page.wait_for_function(CARDS, arg=60)
     assert pick.input_value() == ""
     page.wait_for_function("!location.hash.includes('prov=')")
     page.reload()
@@ -201,4 +206,5 @@ def test_explores_map_picks_the_province_and_its_chip_resets_the_pick(browser, n
     assert page.errors == []
     page = explore(browser, national, "#prov=Manitoba")  # a shared link sets the pick
     counted(page, "10 of 60")
+    page.wait_for_function(CARDS, arg=10)
     assert page.frame_locator("#map").locator("#prov").input_value() == "Manitoba"

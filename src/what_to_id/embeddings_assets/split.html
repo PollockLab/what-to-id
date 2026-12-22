@@ -311,7 +311,7 @@ WtidCarry.own(function(){var k=MapFilter.KEYS;
 // Clear filters (carry.js): the address without them, each pane made again on it; the focus stays on the bar
 WtidCarry.clear(document.getElementById('sbx'),function(t){
   last=MapFilter.tokens(t.join('&'));rest=rest.filter(function(x){return t.indexOf(x)>=0||!WtidCarry.take(x).length;});
-  ['wtid-area','wtid-projects','wtid-keep','wtid-matches'].forEach(function(k){delete late[k];});addr();
+  ['wtid-area','wtid-projects','wtid-prov','wtid-keep','wtid-matches'].forEach(function(k){delete late[k];});addr();
   var v=view;SB.close();Object.keys(frames).forEach(function(n){frames[n].remove();delete frames[n];});view=null;setView(v);
   document.getElementById('sbf').focus();});
 // The photo space's view tokens (life=look, clade=), kept for a reload, a shared link and a frame made later.
@@ -326,7 +326,7 @@ addEventListener('message',function(e){
 // A picked record and its closest matches are mirrored by id in the other frame, as are the map's area and
 // the photo space's lasso, to every other frame shown; the last of each (late) also goes to a frame that shows up later.
 // The counts per taxon go to the tree: the map's, or the photo space's when the map is hidden; with neither, none.
-var rec=+((/(?:^|&)id=(\d+)(?:&|$)/.exec(location.hash.slice(1))||[])[1])||null,late={},cnt={},src,RELAY=['wtid-record','wtid-matches','wtid-focus','wtid-area','wtid-view','wtid-keep','wtid-projects','wtid-reset','wtid-counts'];
+var rec=+((/(?:^|&)id=(\d+)(?:&|$)/.exec(location.hash.slice(1))||[])[1])||null,late={},cnt={},src,RELAY=['wtid-record','wtid-matches','wtid-focus','wtid-area','wtid-view','wtid-keep','wtid-projects','wtid-prov','wtid-reset','wtid-counts'];
 addEventListener('message',function(e){
   var n=Object.keys(frames).filter(function(k){return frames[k].contentWindow===e.source;})[0],d=e.data;
   if(!n||e.origin!==location.origin||!d||RELAY.indexOf(d.type)<0||d.type==='wtid-view'&&!visible(n))return;

@@ -67,7 +67,7 @@ function rowOf(id){return MapShard.rowOf(P,id);}
 var SUB=null,SUBL='',SUBV=0;  // the split view's photo search: a Set of ids, its label, a version for PD_KEY
 var ADM=null;function pvi(){return ADM&&META.admin1?META.admin1.indexOf(S.prov):-1;}  // ADM: pool-admin1.bin (national only), an index into META.admin1 per record; pvi: the province's, -1 for none
 var ST_KEEP=MF.ST_KEEP,ST_INEXACT=MF.ST_INEXACT,PD=null,PD_KEY=null,PD_GONE=-1,PD_CAT=0,PD_UK=0,
-  OUT=new Uint8Array(0),RC=null,PJW=null,FK=null,FKV=0,FKM=null,PJP='',KV=0,CNP='',CNT=0,LERR='';  // LERR: a failed records load, which render() leaves in the count
+  OUT=new Uint8Array(0),RC=null,PJW=null,FK=null,FKV=0,FKM=null,PJP='',PVP='',KV=0,CNP='',CNT=0,LERR='';  // LERR: a failed records load, which render() leaves in the count
 // The photo space's lasso: the ids it keeps, or null; the mask is built once per list and shard count.
 function fmask(n){
   if(!FKM||FKM.v!==FKV||FKM.m.length!==n){var m=new Uint8Array(n);projMask(P.id,[FK],m,0,n);FKM={v:FKV,m:m};}
@@ -131,8 +131,8 @@ function recount(){CT=0;
   for(var d=0;d<META.days;d++)CUM[d+1]=CUM[d]+PER[d];
   TC=MapHist.tc(TOT,S,MF,g,AREA.on()||PJ.active()||UF.active()||FK||pvi()>=0);
   if(SEL>=0&&!KEEP[SEL])closeCard();
-  // the photo space beside the map keeps the records the projects keep; it has no project file of its own
-  if(parent!==window&&PJP!==PJ.key()+':'+n){PJP=PJ.key()+':'+n;parent.postMessage({type:'wtid-projects',ids:PJ.ids(P)},location.origin);}
+  // Identify beside the map keeps its province, the photo space the records the projects keep; it has no project file of its own
+  var pn=pvi()>=0?S.prov:'';if(parent!==window&&PVP!==pn){PVP=pn;parent.postMessage({type:'wtid-prov',prov:pn},location.origin);}if(parent!==window&&PJP!==PJ.key()+':'+n){PJP=PJ.key()+':'+n;parent.postMessage({type:'wtid-projects',ids:PJ.ids(P)},location.origin);}
   render();
   fitNew();
 }
