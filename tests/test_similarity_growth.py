@@ -69,9 +69,10 @@ def test_growth_matches_original(dtype, case):
         np.testing.assert_array_equal(before, after)
 
 
+@pytest.mark.parametrize("live", [0.0, 0.8, 1.0])  # never, the default, and every batch
 @pytest.mark.parametrize("candidates", [1, 4, 32])
 @pytest.mark.parametrize("case", ["clustered", "ties"])
-def test_growth_from_kept_candidates_matches_original(monkeypatch, candidates, case):
+def test_growth_from_kept_candidates_matches_original(monkeypatch, candidates, case, live):
     rng = np.random.default_rng(7)
     if case == "clustered":
         centres = rng.normal(size=(6, 8))
@@ -80,6 +81,7 @@ def test_growth_from_kept_candidates_matches_original(monkeypatch, candidates, c
     else:
         X = np.tile(np.eye(4, dtype=np.float32), (150, 1))
     monkeypatch.setattr("what_to_id.arms._GROW_CANDIDATES", candidates)
+    monkeypatch.setattr("what_to_id.arms._GROW_LIVE", live)
     arm = Similarity("unused.npz", batch_size=50)
     picks = rng.choice(len(X), 12, replace=False)
     expected = baseline_grow(arm, X, picks)
