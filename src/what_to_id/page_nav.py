@@ -34,6 +34,7 @@ PAGES = (
     ("terms.html", "How it works"),
 )
 OPTIONAL = {"confusion.html", "predation.html", "pollination.html", "leaderboard.html"}
+NATIONAL_PAGES = {"explore.html", "leaderboard.html", "terms.html"}  # the menu's, built for Canada
 EXPLORE = "identify.html"
 BLITZ = "https://pollocklab.github.io/where-to-blitz/"
 SITE = ("https://openbiodiversity.ca/", "openbiodiversity.ca")  # the top-right link
@@ -258,6 +259,16 @@ def bc_base() -> str:
     return "bc/" if root_is_canada() else "../"
 
 
+def bc_links(html: str) -> str:
+    """A national page with its links to BC's pages one up from canada/, or at bc/ labelled (BC)."""
+    for page, label, _ in HELP_LINKS:
+        if page not in NATIONAL_PAGES:  # no href=: the glossary's JSON (More links) too
+            html = html.replace(f'"{page}', f'"{bc_base()}{page}')
+            bc = " (BC)" if root_is_canada() else ""
+            html = html.replace(f">{label}</a>", f">{label}{bc}</a>")
+    return html
+
+
 def build_info() -> tuple[str, str]:
     """(git short sha or "", build date as YYYY-MM-DD in UTC) at build time.
 
@@ -293,19 +304,19 @@ NATIONAL = {
 }
 
 
-def explain(region: str = "BC") -> str:
-    """The toggletips' style, the glossary as JSON and the script, for the end of the header.
+def worded(key: str, region: str = "BC") -> str:
+    """A glossary definition naming `region` where it says BC (the national pages pass Canada)."""
+    d = GLOSSARY[key][0]
+    return (region == "Canada" and NATIONAL.get(key)) or (
+        d if key in BC_ONLY else re.sub(r"\bBC\b", region, d)
+    )
 
-    `region` names the pool's place where an entry says BC (the national pages pass Canada).
-    """
+
+def explain(region: str = "BC") -> str:
+    """The toggletips' style, the glossary as JSON and the script, for the end of the header."""
     linked = {
-        k: (
-            (NATIONAL.get(k) if region == "Canada" else None)
-            or (d if k in BC_ONLY else re.sub(r"\bBC\b", region, d)),
-            u,
-            MORE_LINKS.get(k, f"terms.html#{k}"),
-        )
-        for k, (d, u) in GLOSSARY.items()
+        k: (worded(k, region), u, MORE_LINKS.get(k, f"terms.html#{k}"))
+        for k, (_, u) in GLOSSARY.items()
     }
     data = json.dumps(linked, separators=(",", ":")).replace("<", "\\u003c")
     return (

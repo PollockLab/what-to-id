@@ -89,7 +89,9 @@ def test_phones_find_the_region_link_in_the_menu(monkeypatch):
 
 
 def test_canada_links_root_only_pages_from_every_place_it_writes_them(monkeypatch):
-    """The toggletips' More links sit in the glossary JSON, not in an href (a 404 on canada/)."""
+    """The toggletips' More links sit in the glossary JSON, not in an href: Canada's own terms.html,
+    the BC-only pages one up."""
     html = render(monkeypatch, 6712)
-    assert '"../terms.html#' in html and '"terms.html#' not in html
+    assert '"terms.html#' in html and '"../terms.html#' not in html
+    assert '"../confusion.html' in html and '"confusion.html' not in html
     assert '"terms.html#' in render(monkeypatch, 7085)  # BC's own root page

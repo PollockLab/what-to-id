@@ -301,13 +301,9 @@ def render(
         html = html.replace(key, value)
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
-    if not bc:  # these pages are BC's only: one folder up from canada/, or under bc/ at the root
-        for page in ("terms", "explore", "confusion", "predation", "pollination", "leaderboard"):
-            # no href=: the glossary's JSON ("terms.html#x", the toggletips' More link) too
-            html = html.replace(f'"{page}.html', f'"{page_nav.bc_base()}{page}.html')
+    if not bc:
+        html = page_nav.bc_links(html)
         if page_nav.root_is_canada():
-            for _, label, _ in page_nav.HELP_LINKS:  # the menu says where they lead
-                html = html.replace(f">{label}</a></li>", f">{label} (BC)</a></li>")
             html = html.replace("<title>", OLD_LINKS + "<title>", 1)
     html = html.replace(LANGS, LANGS + region_link(bc), 1)
     menu = '<ul id="hmenu" hidden>'
