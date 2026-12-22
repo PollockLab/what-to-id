@@ -165,6 +165,17 @@ jobs:
           python scripts/seed_map_pool.py --export state-ca/export/export-needs-id.parquet \
             --fresh state-ca/bc/pool.parquet --fresh state-ca/ca/pool.parquet \
             --tree state-ca/taxonomy.json --out state-ca/pool.parquet
+      # confusion.html for Canada, with a province select: the tables on the confusion-ca release (manifest.json
+      # and the parquets it names, from the fir job in scripts/confusion_ca_fir.sbatch), apart from the study's index.
+      - name: Add the national confused pairs page
+        continue-on-error: true
+        env:
+          WHAT_TO_ID_PLACE_ID: "6712"
+        run: |
+          set -euo pipefail
+          if ! gh release view confusion-ca >/dev/null 2>&1; then echo "no confusion-ca release; no national confused pairs page"; exit 0; fi
+          python -m what_to_id.page_confusion --out out/national \
+            --data-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/confusion-ca/"
       - name: Build the national map and tree
         env:
           WHAT_TO_ID_PLACE_ID: "6712" # Canada's at-risk and introduced lists (at_risk_ca_taxa.json, invasive_ca_taxa.json)
@@ -173,8 +184,9 @@ jobs:
           python -m what_to_id.page_map --pool state-ca/pool.parquet --out out/national --totals --place-id 6712 \
             --freeze "$(date -u +%F)" --tree state-ca/taxonomy.json
           python -m what_to_id.tree_page --out out/national
-          if find out/national -type f ! -name '*.html' ! -name 'pool*.bin' ! -name bc-parks.bin ! -name map-meta.json | grep -q .; then
-            echo "::error::the national map must hold only HTML pages, pool*.bin files, bc-parks.bin and map-meta.json"; exit 1
+          if find out/national -type f ! -name '*.html' ! -name 'pool*.bin' ! -name bc-parks.bin ! -name map-meta.json \
+            ! -name confusion-data.bin ! -name confusion-taxa.json | grep -q .; then
+            echo "::error::the national map must hold only HTML pages, pool*.bin files, bc-parks.bin, map-meta.json and the confused pairs data"; exit 1
           fi
           if grep -ril -E 'recency|gap_first|gap first|similarity|novelty|surprise' out/national; then
             echo "::error::a list name leaked into the national map"; exit 1
