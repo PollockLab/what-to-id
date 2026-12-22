@@ -211,10 +211,12 @@ jobs:
           set -euo pipefail
           data=(); if [ -n "$ATLAS_HF_REPO_CA" ]; then data=(--data-url "https://huggingface.co/datasets/${ATLAS_HF_REPO_CA}/resolve/main/"); fi
           study=(); if [ -s state-ca/study.json ]; then study=(--study state-ca/study.json); fi
-          python -m what_to_id.page_leaderboard out/national
-          python -m what_to_id.terms_page --out out/national "${data[@]}" "${study[@]}"
-          python -m what_to_id.split_page --out out/national "${data[@]}"
-          if grep -il -E 'recency|gap_first|gap first|similarity|novelty|surprise' out/national/{explore,split,levels,leaderboard,terms}.html; then
+          # each on its own: a page that fails is left out, and site_flip sends its address to bc/
+          python -m what_to_id.page_leaderboard out/national || echo "::warning::no national Leaderboard"
+          python -m what_to_id.terms_page --out out/national "${data[@]}" "${study[@]}" || echo "::warning::no national How it works"
+          python -m what_to_id.split_page --out out/national "${data[@]}" || echo "::warning::no national Explore"
+          built=(); for f in out/national/{explore,split,levels,leaderboard,terms}.html; do [ -f "$f" ] && built+=("$f"); done
+          if [ ${#built[@]} -gt 0 ] && grep -il -E 'recency|gap_first|gap first|similarity|novelty|surprise' "${built[@]}"; then
             echo "::error::a list name leaked into the national pages"; exit 1
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

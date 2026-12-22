@@ -1,0 +1,45 @@
+"""scripts/live_pages_check.py on a local site: a page that is not there is skipped, a page that is
+there and broken fails the check."""
+
+import functools
+import http.server
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+from . import test_leaderboard_browser as lb
+
+browser = lb.browser  # skips the module without Chromium, as the other browser tests do
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "live_pages_check.py"
+
+
+def run(root):
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), url, "--timeout", "5"], capture_output=True, text=True
+        )
+    finally:
+        server.shutdown()
+
+
+@pytest.mark.usefixtures("browser")
+def test_pages_not_there_are_skipped_and_a_broken_one_fails(tmp_path):
+    done = run(tmp_path)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout.count("skipped, not there (404)") == 3
+    (tmp_path / "terms.html").write_text(
+        '<!doctype html><span class="site-bc"> · BC</span><a href="bc/explore.html">x</a>'
+    )
+    done = run(tmp_path)
+    assert done.returncode == 1
+    assert (
+        "terms.html: the header says" in done.stdout and "links to bc/explore.html" in done.stdout
+    )
+    assert "explore.html: skipped" in done.stdout

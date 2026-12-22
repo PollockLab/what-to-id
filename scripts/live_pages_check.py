@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Check the live national Explore, Leaderboard and How it works pages: each loads without a page
 error, its header says Canada, and its links to these three stay on the national site. Explore's
-map and the Leaderboard offer the provinces, and a pick reaches the address as prov=.
+map and the Leaderboard offer the provinces, and a pick reaches the address as prov=. A page that
+is not there (404: its build failed and the root redirects it to bc/) is skipped, not failed.
 
     python scripts/live_pages_check.py [URL]
 """
@@ -16,12 +17,15 @@ PICK = "British Columbia"
 
 
 def check(browser, url, name, timeout):
-    """The problems one page shows, empty when none."""
+    """The problems one page shows, empty when none; None when it is not there."""
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     errors, problems = [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
     try:
-        page.goto(url + name, timeout=timeout)
+        response = page.goto(url + name, timeout=timeout)
+        if response and response.status == 404:
+            page.close()
+            return None
         brand = page.locator(".site-bc").first.inner_text(timeout=timeout)
         if "Canada" not in brand:
             problems.append(f"the header says {brand!r}")
@@ -54,6 +58,9 @@ def main():
         browser = p.chromium.launch()
         for name in PAGES:
             problems = check(browser, url, name, args.timeout * 1000)
+            if problems is None:
+                print(f"{name}: skipped, not there (404)")
+                continue
             print(f"{name}: {'; '.join(problems) or 'ok'}")
             failed |= bool(problems)
         browser.close()
