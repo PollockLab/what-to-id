@@ -292,10 +292,11 @@ console.log(JSON.stringify({same: JSON.stringify(state) === before, reset: reset
 """
     )
     assert out["same"], "startOver changed its input"
+    assert out["reset"]["dealt"] == {"A": 2, "B": 1}, "the balance over lists outlives a restart"
     assert "G" not in out["reset"]["progress"] and out["reset"]["progress"]["H"]["served"] == 1
     assert out["reset"]["cur"] == {"H": {"label": "A", "index": 0}}
     assert out["reset"]["perm"] == ["A", "B"] and out["reset"]["build"] == "d1"
-    assert (out["ids"], out["n"]) == ([1], 1)
+    assert (out["ids"], out["n"]) == ([3], 1)  # B, dealt least
 
 
 def test_group_progress_counts_all_lists_together(node_available):
@@ -337,8 +338,38 @@ console.log(JSON.stringify({first: first, same: same, next: next, unworked: unwo
     assert 0 <= first["offsets"]["B"]["G"] < 3 and first["offsets"]["C"]["G"] == 0
     assert same["renewed"] is False and same["state"]["progress"]["G"]["served"] == 1
     assert nxt["renewed"] is True and nxt["state"]["perm"] == first["perm"]
+    assert nxt["state"]["dealt"] == same["state"]["dealt"] and len(nxt["state"]["dealt"]) == 1
     assert nxt["state"]["progress"] == {} and nxt["state"]["build"] == "day2"
     assert out["unworked"] is False
+
+
+def test_lists_stay_even_over_groups_and_builds(node_available):
+    """One batch in each of several groups, on several days, must not all come from one list."""
+    out = _node(
+        """
+var data = {}, state = null, seen = [];
+["A", "B", "C", "D"].forEach(function(l){data[l] = {};
+  ["G", "H", "I"].forEach(function(g){data[l][g] = [[1], [2], [3]];});});
+["d1", "d2", "d3", "d4"].forEach(function(day){
+  state = S.fresh(state, data, day, Math.random).state;
+  ["G", "H", "I"].forEach(function(g){
+    var r = S.nextBatch(state, data, g); state = r.state; seen.push(r.label);});});
+console.log(JSON.stringify(seen));
+"""
+    )
+    for i in range(0, 12, 4):
+        assert sorted(out[i : i + 4]) == ["A", "B", "C", "D"], out
+
+
+def test_cut_keeps_every_record_in_order_inside_its_built_batch(node_available):
+    out = _node(
+        """
+var b = [], i; for (i = 0; i < 74; i++) b.push(i);
+console.log(JSON.stringify(S.cut({A: {G: [b, [90, 91]], H: []}}, 30)));
+"""
+    )
+    assert [len(b) for b in out["A"]["G"]] == [30, 30, 14, 2]
+    assert sum(out["A"]["G"], []) == [*range(74), 90, 91] and out["A"]["H"] == []
 
 
 def test_a_new_list_set_draws_a_new_turn_order(node_available):

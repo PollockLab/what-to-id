@@ -231,7 +231,7 @@ function turn(){
   $('grid').textContent='';drawn=FROM;shown=FROM+LIMIT;KEPT=[];more();
 }
 function study(){return SP=SP||fetch(CFG.study).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(d){
-  return ST=IdentifyStudy.tab({data:d,draw:drawIds,count:function(){},active:function(){return BT;},track:function(n){track('study-'+n);}});});}
+  return ST=IdentifyStudy.tab({data:d,size:CFG.deal,draw:drawIds,count:function(){},active:function(){return BT;},track:function(n){track('study-'+n);}});});}
 // Draws the chosen level from its first card; STAY (the records replacing the first list) keeps the cards drawn and the scroll.
 function paint(){
   if(BAR)BAR.update();
