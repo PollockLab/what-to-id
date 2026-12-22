@@ -30,6 +30,11 @@ description and tags kept (k "text"). The evidence search ranks them against the
 prey. Comments are not searchable through the API. A description that links another iNaturalist
 observation (the observer's own record of the prey) keeps that observation's taxon as lk:
 [name, id, common].
+
+With WHAT_TO_ID_PLACE_ID=6712 the searches are of Canada (place 6712), and each record keeps its
+province or territory as pv, read from the observation's place_ids (PROVINCES); a record in none
+(offshore) has no pv. A search with more results than iNaturalist pages through (LIMIT) is read
+by id instead (order_by=id, id_above).
 """
 
 from __future__ import annotations
@@ -44,10 +49,27 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
+from what_to_id.foodweb import BC_PLACE_ID, PLACE_ID
 from what_to_id.site_files import publish
 
 API = "https://api.inaturalist.org/v1/observations"
-BC_PLACE_ID = 7085
+# Canada's provinces and territories by iNaturalist place id (admin level 10 under 6712, checked
+# 2026-12-22), named as map_points.ADMIN1 names them, which the page's prov= uses
+PROVINCES = {
+    6834: "Alberta",
+    7085: "British Columbia",
+    7590: "Manitoba",
+    7587: "New Brunswick",
+    7289: "Newfoundland and Labrador",
+    9079: "Northwest Territories",
+    6853: "Nova Scotia",
+    13335: "Nunavut",
+    6883: "Ontario",
+    9116: "Prince Edward Island",
+    13336: "Quebec",
+    7953: "Saskatchewan",
+    13337: "Yukon",
+}
 FIELDS = {
     "eating": ("Eating", 13),
     "by": ("Eaten by", 879),
@@ -112,6 +134,10 @@ def slim(o: dict, kind: str) -> dict | None:
         "ph": ph.replace("/square.", "/medium."),
         "np": len(o["photos"]),
     }
+    if PLACE_ID != BC_PLACE_ID:
+        pv = [PROVINCES[i] for i in o.get("place_ids") or () if i in PROVINCES]
+        if pv:
+            r["pv"] = pv[0]
     for f in mine[:1]:
         if f.get("taxon"):
             if feeding and not animal(f["taxon"]):
@@ -140,24 +166,29 @@ def _get(params: dict):
 
 
 def fetch(kind: str, pause: float = 1.0, name: str = "") -> list[dict]:
-    """The BC observations with one field: FIELDS[kind]'s, or the feeding field called `name`."""
-    out, page = [], 1
+    """The region's observations with one field: FIELDS[kind]'s, or the feeding field called
+    `name`. Past LIMIT results the search starts again by id, which has no limit."""
+    out, page, after = [], 1, None
     while True:
-        p = {
-            "place_id": BC_PLACE_ID,
-            f"field:{name or FIELDS[kind][0]}": "",
-            "per_page": PER_PAGE,
-            "page": page,
-        }
-        r = _get(p)
-        res = r.json()["results"]
+        p = {"place_id": PLACE_ID, f"field:{name or FIELDS[kind][0]}": "", "per_page": PER_PAGE}
+        by_id = {"order_by": "id", "order": "asc", "id_above": after}
+        p |= {"page": page} if after is None else by_id
+        body = _get(p).json()
+        res = body["results"]
+        if after is None and page == 1 and body.get("total_results", 0) > LIMIT:
+            out, after = [], 0  # the first page is read again in id order
+            time.sleep(pause)
+            continue
         out += [x for x in (slim(o, kind) for o in res) if x]
         if len(res) < PER_PAGE:
             return out
-        if (page + 1) * PER_PAGE > LIMIT:
+        if after is not None:
+            after = max(o["id"] for o in res)
+        elif (page + 1) * PER_PAGE > LIMIT:
             print(f"{kind}: cut at iNaturalist's {LIMIT} result limit", file=sys.stderr)
             return out
-        page += 1
+        else:
+            page += 1
         time.sleep(pause)
 
 
@@ -311,7 +342,7 @@ def fetch_text(preds: set[str], pause: float = 1.0, fams: set[int] = frozenset()
         page = 1
         while True:
             p = {
-                "place_id": BC_PLACE_ID,
+                "place_id": PLACE_ID,
                 "q": word,
                 "search_on": search_on,
                 "per_page": PER_PAGE,

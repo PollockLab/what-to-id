@@ -99,7 +99,7 @@ jobs:
        !startsWith(github.event.workflow_run.display_title, 'dry run')) ||
       (github.event_name == 'schedule' && vars.MAP_DAILY_ENABLED == 'true'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONPATH: src
@@ -179,6 +179,49 @@ jobs:
           if grep -ril -E 'recency|gap_first|gap first|similarity|novelty|surprise' out/national; then
             echo "::error::a list name leaked into the national map"; exit 1
           fi
+      # pollination.html for Canada: GloBI's pollinator-plant pairs in a box around Canada (quartered where a box holds
+      # more than GloBI returns), joined to the national taxa, and iNaturalist's observations in place 6712, each with
+      # its province for the page's select. Predation is the BC study's page and stays BC only. The national menus link
+      # it (page_nav.NATIONAL_PAGES); without it site_flip sends its address to bc/.
+      # A fetch took 27 min locally (GloBI 253 requests, iNaturalist 260 pages); without one, seconds. So it fetches only
+      # when asked (inputs.fetch), on the Monday scheduled run (`date -u +%u` = 1), or when a live file is missing or
+      # has no provinces; every other run rebuilds the page from the live files.
+      - name: Add the national Pollination page
+        continue-on-error: true
+        timeout-minutes: 35
+        env:
+          WHAT_TO_ID_PLACE_ID: "6712"
+          FETCH: ${{ inputs.fetch == true }}
+          SCHEDULED: ${{ github.event_name == 'schedule' }}
+          CANADA_PATH: ${{ vars.ROOT_IS_CANADA == 'true' && '' || 'canada/' }}
+        run: |
+          set -euo pipefail
+          files=(pollination.json pollination-metaweb.json pollination-obs.json)
+          w=state-ca/web; mkdir -p "$w"
+          if [ "$SCHEDULED" = true ] && [ "$(date -u +%u)" = 1 ]; then FETCH=true; fi
+          # without a fetch, the live national files; any missing, or observations without a province, means fetching
+          kept=false
+          if [ "$FETCH" != true ]; then
+            live="$(gh api "repos/$GITHUB_REPOSITORY/pages" -q .html_url || true)"
+            kept=true
+            for f in "${files[@]}"; do curl -fsSL -o "$w/$f" "${live%/}/${CANADA_PATH}$f" || kept=false; done
+            jq -e '[.obs[]|select(.pv)]|length>0' "$w/pollination-obs.json" >/dev/null || kept=false
+          fi
+          if [ "$kept" != true ]; then
+            taxa="out/national/$(jq -r .taxa out/national/map-meta.json)"
+            python -m what_to_id.foodweb --kind pollination --split 6 --out "$w/pollination.json"
+            python -m what_to_id.metaweb --foodweb "$w/pollination.json" --meta out/national/map-meta.json \
+              --taxa "$taxa" --no-scavenging --out "$w/pollination-metaweb.json"
+            python -m what_to_id.foodweb_obs --kind pollination --out "$w/pollination-obs.json"
+          fi
+          # not a grep of the files: they hold observers' place names, and one in Saskatchewan says "surprise"
+          scripts/pollination_leak_check.sh "$w"
+          cp "${files[@]/#/$w/}" out/national/
+          python -m what_to_id.page_eating out/national
+          if find out/national -type f ! -name '*.html' ! -name 'pool*.bin' ! -name bc-parks.bin ! -name map-meta.json \
+            ! -name 'pollination*.json' | grep -q .; then
+            echo "::error::the national map must hold only HTML pages, pool*.bin files, bc-parks.bin, map-meta.json and pollination*.json"; exit 1
+          fi
       # The full Identify page on the national map, as the BC one (refresh puts it in canada/ over the Batches-only page).
       # Its levels come from the identify table that the atlas manifest at ATLAS_HF_REPO_CA names, once the Canada
       # embeddings are scored; until then an empty table gives every record level 0, and the page shows All needing ID
@@ -215,7 +258,7 @@ jobs:
           python -m what_to_id.page_leaderboard out/national || echo "::warning::no national Leaderboard"
           python -m what_to_id.terms_page --out out/national "${data[@]}" "${study[@]}" || echo "::warning::no national How it works"
           python -m what_to_id.split_page --out out/national "${data[@]}" || echo "::warning::no national Explore"
-          built=(); for f in out/national/{explore,split,levels,leaderboard,terms}.html; do [ -f "$f" ] && built+=("$f"); done
+          built=(); for f in out/national/{explore,split,levels,leaderboard,terms,pollination}.html; do [ -f "$f" ] && built+=("$f"); done
           if [ ${#built[@]} -gt 0 ] && grep -il -E 'recency|gap_first|gap first|similarity|novelty|surprise' "${built[@]}"; then
             echo "::error::a list name leaked into the national pages"; exit 1
           fi
@@ -233,7 +276,7 @@ jobs:
        !startsWith(github.event.workflow_run.display_title, 'dry run')) ||
       (github.event_name == 'schedule' && vars.MAP_DAILY_ENABLED == 'true')
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120 # an hour for the build, and the wait for canada-map (see Add the national map)
     permissions:
       actions: read
       contents: write
@@ -414,12 +457,20 @@ jobs:
         timeout-minutes: 30
         run: |
           set -euo pipefail
-          # without a fetch, the live site's data; any file missing there means fetching after all
+          # without a fetch, the live site's data; any file missing there means fetching after all. `live` falls back
+          # from bc/ to the root, which holds Canada's files of the same names: provinces (.pv), a capped count or a
+          # Canada source in one of them mark it as Canada's, and BC's is fetched instead
           kept=false
           if [ "$FETCH" != true ]; then
             live="$(gh api "repos/$GITHUB_REPOSITORY/pages" -q .html_url || true)"
             kept=true
             scripts/site_flip.sh live "$live" _site pollination.json pollination-metaweb.json pollination-obs.json || kept=false
+            if [ "$kept" = true ] && { jq -e '[.obs[]|select(.pv)]|length>0' _site/pollination-obs.json \
+              || jq -e 'has("capped")' _site/pollination.json || jq -e '.source|test("Canada")' _site/pollination-metaweb.json; } >/dev/null; then
+              echo "the live pollination files are Canada's, not BC's; fetching BC's"; kept=false
+              # gone now: a BC fetch that fails must not leave Canada's files for BC's page
+              rm -f _site/pollination.json _site/pollination-metaweb.json _site/pollination-obs.json
+            fi
           fi
           if [ "$kept" != true ]; then
             python -m what_to_id.foodweb --kind pollination --out _site/pollination.json
@@ -508,14 +559,15 @@ jobs:
           cp _site/identify.html _site/index.html
       # The national map from the canada-map job, which runs beside this one, goes under canada/ next to the Canada
       # Identify page (at the root with ROOT_IS_CANADA); wait for it only now, so its time counts against this job only
-      # when it is the slower of the two.
+      # when it is the slower of the two. Up to 60 min: with a pollination fetch canada-map ends 37 to 45 min in and
+      # this step starts from 11 min in; canada-map's own 90 min limit ends the wait before this job's 120.
       - name: Add the national map
         if: vars.CANADA_MAP_ENABLED == 'true'
         continue-on-error: true
         run: |
           set -euo pipefail
           state=running
-          for _ in $(seq 160); do
+          for _ in $(seq 240); do
             state="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" -q '[.jobs[]|select(.name=="canada-map")|.conclusion // "running"][0] // "running"')"
             [ "$state" = running ] || break
             sleep 15
@@ -628,6 +680,11 @@ jobs:
           PAGE_URL: ${{ needs.refresh.outputs.page_url }}
           CANADA_PATH: ${{ vars.ROOT_IS_CANADA == 'true' && '' || 'canada/' }}
       - run: python scripts/live_pages_check.py "${PAGE_URL%/}/${CANADA_PATH}"
+        env:
+          PAGE_URL: ${{ needs.refresh.outputs.page_url }}
+          CANADA_PATH: ${{ vars.ROOT_IS_CANADA == 'true' && '' || 'canada/' }}
+      # the national Pollination page: data loads, Canada in the heading, the province select narrows
+      - run: python scripts/live_pollination_check.py "${PAGE_URL%/}/${CANADA_PATH}"
         env:
           PAGE_URL: ${{ needs.refresh.outputs.page_url }}
           CANADA_PATH: ${{ vars.ROOT_IS_CANADA == 'true' && '' || 'canada/' }}

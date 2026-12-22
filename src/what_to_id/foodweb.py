@@ -16,18 +16,29 @@ plant to its pollinators. Each pair carries a third element, "pollinates" when a
 else "visits" (only visitsFlowersOf), and the pollinates pairs sort before the visits ones. The
 records count covers both types. GloBI's json.v2 rows hold no study citation for these types, so
 sources cannot be counted.
+
+With WHAT_TO_ID_PLACE_ID=6712 the box is one around Canada, which takes in the northern US (GloBI's
+rows carry no place, so no closer cut is possible). GloBI answers at most CAP rows a query, whatever
+limit and offset ask, so `--split N` quarters a box that hits the cap and asks again, N times at
+most; "capped" in the file counts the boxes still at the cap after that.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from collections import Counter, defaultdict
 
 API = "https://api.globalbioticinteractions.org/interaction"
 BC_BBOX = "-139.06,48.30,-114.03,60.00"  # w,s,e,n around British Columbia
+# the region, as inat.PLACE_ID: BC by default, Canada with WHAT_TO_ID_PLACE_ID=6712
+PLACE_ID = int(os.environ.get("WHAT_TO_ID_PLACE_ID", "7085"))
+BC_PLACE_ID = 7085
+BBOX = {BC_PLACE_ID: BC_BBOX, 6712: "-141.01,41.67,-52.62,83.11"}
+CAP = 1024  # GloBI's most rows a query (2026-12-22: limit and offset are ignored)
 TYPES = ("eats", "preysOn")
 FILE = "foodweb.json"  # beside identify.html; page_identify turns the filter on when it is there
 POLLINATION = ("pollinates", "visitsFlowersOf")
@@ -130,20 +141,43 @@ def fetch(
         time.sleep(pause)
 
 
+def tiled(bbox: str, split: int, pause: float = 1.0, **kw) -> tuple[list[dict], int]:
+    """fetch() over the box, a box at GloBI's CAP quartered and asked again `split` times at most;
+    with the number of boxes still at the cap."""
+    # shortcut: a record on a line between quarters is read twice (rows have no id), drop by
+    # GloBI's record id if GloBI starts returning one
+    rows = fetch(bbox, pause, **kw)
+    if len(rows) < CAP or split <= 0:
+        return rows, int(len(rows) >= CAP)
+    w, s, e, n = map(float, bbox.split(","))
+    mx, my = (w + e) / 2, (s + n) / 2
+    out, capped = [], 0
+    for q in ((w, s, mx, my), (mx, s, e, my), (w, my, mx, n), (mx, my, e, n)):
+        time.sleep(pause)
+        r, c = tiled(",".join(f"{v:.4f}" for v in q), split - 1, pause, **kw)
+        out, capped = out + r, capped + c
+    return out, capped
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", required=True)
     ap.add_argument("--kind", choices=("predation", "pollination"), default="predation")
     ap.add_argument("--rows", help="a saved GloBI JSON response instead of the API")
+    ap.add_argument("--split", type=int, default=0, help="quarter a box at GloBI's cap, N times")
     a = ap.parse_args(argv)
+    bbox, capped = BBOX[PLACE_ID], 0
     if a.rows:
         with open(a.rows) as f:
             rows = json.load(f)
     else:
-        rows = fetch(types=POLLINATION if a.kind == "pollination" else TYPES)
+        types = POLLINATION if a.kind == "pollination" else TYPES
+        rows, capped = tiled(bbox, a.split, types=types)
     t = pairs(rows, a.kind)
     if not a.rows and a.kind == "predation":  # how much of the web is iNaturalist observations
-        t["inat"] = pairs(fetch(according=INATURALIST))["n"]
+        t["inat"] = pairs(tiled(bbox, a.split, according=INATURALIST)[0])["n"]
+    if a.split:
+        t["capped"] = capped
     if not t["n"]:
         print(f"no {a.kind} records read", file=sys.stderr)
         return 1

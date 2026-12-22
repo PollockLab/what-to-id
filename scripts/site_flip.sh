@@ -48,7 +48,8 @@ case "$mode" in
       if [ -e "$f" ] && [ ! -e "$site/$name" ]; then page "$site/$name" "bc/$name"; fi
     done
     # the root pages get map.yml's leak check; bc/ had it before the move (its search pages, added later, say "similarity")
-    if grep -ril --exclude-dir=bc -E 'recency|gap_first|gap first|similarity|novelty|surprise' "$site"; then
+    # and the national pollination files had pollination_leak_check.sh (they hold observers' place names)
+    if grep -ril --exclude-dir=bc --exclude='pollination*.json' -E 'recency|gap_first|gap first|similarity|novelty|surprise' "$site"; then
       echo "::error::a list name leaked into the site"; exit 1
     fi
     ;;

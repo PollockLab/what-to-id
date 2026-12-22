@@ -109,7 +109,7 @@ def test_a_national_page_keeps_its_own_links_and_sends_the_rest_to_bc(monkeypatc
         assert f'href="{page}"' in html
     label = " (BC)" if root else ""
     assert f'href="{page_nav.bc_base()}predation.html"' in html and f"Predation{label}</a>" in html
-    assert html.count(" (BC)</a>") == (3 if root else 0)
+    assert html.count(" (BC)</a>") == (2 if root else 0)
 
 
 def test_the_provinces_are_canadas_thirteen_with_their_inaturalist_places():

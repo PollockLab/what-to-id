@@ -34,7 +34,7 @@ PAGES = (
     ("terms.html", "How it works"),
 )
 OPTIONAL = {"confusion.html", "predation.html", "pollination.html", "leaderboard.html"}
-NATIONAL_PAGES = {"explore.html", "leaderboard.html", "terms.html"}  # the menu's, built for Canada
+NATIONAL_PAGES = {"explore.html", "leaderboard.html", "pollination.html", "terms.html"}
 EXPLORE = "identify.html"
 BLITZ = "https://pollocklab.github.io/where-to-blitz/"
 SITE = ("https://openbiodiversity.ca/", "openbiodiversity.ca")  # the top-right link
