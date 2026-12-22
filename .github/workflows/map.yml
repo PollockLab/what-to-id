@@ -468,6 +468,8 @@ jobs:
             if [ "$kept" = true ] && { jq -e '[.obs[]|select(.pv)]|length>0' _site/pollination-obs.json \
               || jq -e 'has("capped")' _site/pollination.json || jq -e '.source|test("Canada")' _site/pollination-metaweb.json; } >/dev/null; then
               echo "the live pollination files are Canada's, not BC's; fetching BC's"; kept=false
+              # gone now: a BC fetch that fails must not leave Canada's files for BC's page
+              rm -f _site/pollination.json _site/pollination-metaweb.json _site/pollination-obs.json
             fi
           fi
           if [ "$kept" != true ]; then

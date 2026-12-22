@@ -106,6 +106,39 @@ def test_the_national_pollination_files_may_hold_a_place_that_says_surprise(tmp_
     flip("redirects", site)  # pollination_leak_check.sh read it in canada-map
 
 
+def test_a_failed_bc_fetch_leaves_no_canada_pollination_file(tmp_path, live):
+    """map.yml's Add the Pollination data step as written; `live` finds only Canada's files."""
+    yaml = pytest.importorskip("yaml")
+    jobs = yaml.safe_load(SCRIPT.parents[1].joinpath(".github/workflows/map.yml").read_text())[
+        "jobs"
+    ]
+    (step,) = (s for s in jobs["refresh"]["steps"] if s.get("name") == "Add the Pollination data")
+    root, url = live
+    root.mkdir()
+    names = ("pollination.json", "pollination-metaweb.json", "pollination-obs.json")
+    for name in names:
+        (root / name).write_text('{"obs":[{"pv":"Quebec"}],"source":"GloBI, Canada"}')
+    work = tmp_path / "work"
+    (work / "_site").mkdir(parents=True)
+    (work / "scripts").symlink_to(SCRIPT.parent)
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    for name, body in (("gh", f"echo {url}"), ("python", "exit 1")):  # the BC fetch fails
+        (stubs / name).write_text(f"#!/bin/sh\n{body}\n")
+        (stubs / name).chmod(0o755)
+    env = {
+        **os.environ,
+        "PATH": f"{stubs}:{os.environ['PATH']}",
+        "FETCH": "false",
+        "GITHUB_REPOSITORY": "o/r",
+    }
+    done = subprocess.run(
+        ["bash", "-c", step["run"]], cwd=work, env=env, capture_output=True, text=True
+    )
+    assert done.returncode != 0 and "Canada's, not BC's" in done.stdout
+    assert not [n for n in names if (work / "_site" / n).exists()]
+
+
 def test_the_national_map_takes_its_pages_and_canada_keeps_answering_for_them(tmp_path):
     site = bc_build(tmp_path / "_site")
     flip("move", site)
