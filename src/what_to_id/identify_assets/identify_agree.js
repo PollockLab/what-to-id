@@ -35,7 +35,10 @@ return function(ctx){
   function signin(){
     var box=document.querySelector('#study .sin'),u=IN.user();if(!box)return;
     box.textContent='';if(!IN.on)return;
-    box.append(el('span','muted',u?'IDs you add here are posted as '+u.login+' on iNaturalist. Check Your IDs to see if someone disagreed or commented.':'Sign in at the top right to add IDs from here.'),RT?' ':'',RT?el('b',null,RT):'');
+    box.append(el('span','muted',u?'IDs you add here are posted as '+u.login+' on iNaturalist.':'Sign in at the top right to add IDs from here.'));if(!u)return;
+    // the replies are on iNaturalist's own dashboard: the Who panel that lists them is not on Batches
+    var a=el('a',RT?'new':'',RT||'See replies to your IDs');a.href='https://www.inaturalist.org/home';IdentifyFlow.link(a);
+    a.addEventListener('click',function(){document.dispatchEvent(new Event('wtid-replies-seen'));});box.append(' ',a);
   }
   return {acts:acts,signin:signin};
 };

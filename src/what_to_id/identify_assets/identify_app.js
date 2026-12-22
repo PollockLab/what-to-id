@@ -3,7 +3,7 @@
 // the area and the lasso's ids (SpaceMask). Up to PER_SPECIES cards per species, best first, are drawn at view time;
 // their photos come from iNaturalist 200 ids to a request as the cards are drawn, a batch at a time as the list scrolls.
 // With the study (CFG.study, the URL of the one file every viewer fetches) a Batches tab comes first and is the default: it draws the study's batches (identify_study.js)
-// as the same cards, pool or not (CFG.map off: no pool at all, Batches only), and a viewer signed in with iNaturalist (identify_inat.js) can post an ID from a card; the sign in line points to Your IDs (identify_suggest.js), the records others replied to, and says how many replies are unseen.
+// as the same cards and never reads the pool (CFG.map off: Batches only), and a viewer signed in with iNaturalist (identify_inat.js) can post an ID from a card; the sign in line links to the replies to their IDs and says how many are unseen (identify_suggest.js).
 (function(){
 'use strict';
 var CFG=IDENTIFY_CONFIG,L=EmbeddingsLayout,Meta=AtlasSearchMeta,PER_SPECIES=3,LIMIT=12,STEPS=16,NO_LOOK=65535,IO=null,T=0,TK=0,AB=null,D=IdentifyDecode;
@@ -196,14 +196,14 @@ IN.account(document.getElementById('acct'));
 // the batch or what a card can show (the pool, the look-alikes, the ranges, the sign in) changed.
 function find(id){var lo=0,hi=P.n-1,m,v;while(lo<=hi){m=(lo+hi)>>1;v=P.id[BYID[m]];if(v===id)return BYID[m];if(v<id)lo=m+1;else hi=m-1;}return -1;}
 function drawIds(ids){
-  if(!CFG.map&&WANT&&ids.indexOf(WANT)<0)ids=[WANT].concat(ids);  // a shared record no batch here holds: its card joins them
+  if(BT&&WANT&&ids.indexOf(WANT)<0)ids=[WANT].concat(ids);  // a shared record no batch here holds: its card joins them
   var k=ids.join()+[!!BYID,!!LOOKS,!!R,!!IN.user()].join();if(k===SK)return;SK=k;
   if(AB)AB.abort();AB=new AbortController();
   var ol=$('sgrid'),lis=IdentifyLinks.order(ids).map(function(id){var i=BYID?find(id):-1;return i>=0?card(i,LEVEL[i]):card(-1,0,id);});
   ol.replaceChildren.apply(ol,lis);
   if(CMP)CMP.ring(lis);
   if(lis.length){photos(lis);if(CMP&&LOOKS){CMP.fill(lis);lis.forEach(CARD.paint);}}
-  var wl=!CFG.map&&WANT&&ol.querySelector('.card[data-id="'+WANT+'"]');if(wl){WANT=null;CMP.open(wl);}
+  var wl=BT&&WANT&&ol.querySelector('.card[data-id="'+WANT+'"]');if(wl){WANT=null;CMP.open(wl);}
 }
 function mode(b){BT=b;document.body.classList.toggle('bt',b);if(!b)SK='';}  // leaving aborts the batch's photos
 // Where the user's genera end in the list, under My taxa first: after n cards, or before the first when none are theirs.
@@ -514,12 +514,15 @@ function start(){
   var rec=/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1));
   if(CFG.study){
     // Batches only when the link names them (#lvl=b), never as the default
-    if(!CFG.map||!rec&&/(?:^|&)lvl=b(?:&|$)/.test(location.hash.slice(1))){mode(true);paint();}
+    if(!CFG.map||/(?:^|&)lvl=b(?:&|$)/.test(location.hash.slice(1))){mode(true);paint();}
   }
-  if(!CFG.map){document.body.classList.add('nomap');
-    // the panel without the pool: the record's photos and the way to iNaturalist; #record=<id> (a shared link) opens on its card
-    CMP=IdentifyCompare({inat:IN,taxa:[],tax:[],look:function(){return null;},obs:function(id){return CACHE.get(id);},lend:CARD.lend});if(rec)WANT=+rec[1];
-    status(CFG.study?'':'No records to show yet.');return;}  // no map or levels built: Batches alone, from the study and the iNaturalist API
+  if(!CFG.map)document.body.classList.add('nomap');
+  if(BT||!CFG.map){
+    // Batches never read the pool (68 MB for Canada): the panel compares with the taxon iNaturalist gives the record; #record=<id> (a shared link) opens on its card
+    CMP=IdentifyCompare({inat:IN,place:CFG.place,taxa:[],tax:[],look:function(){return null;},obs:function(id){return CACHE.get(id);},lend:CARD.lend});if(rec)WANT=+rec[1];
+    // the replies to the viewer's IDs, counted in the sign in line; its rows need the pool, so only the person is handed over
+    IdentifySuggest({S:{},META:{},user:function(){var u=IN.user();return u?u.login:'';}});document.dispatchEvent(new Event('wtid-person'));
+    status(CFG.study?'':'No records to show yet.');return;}
   $('grid').setAttribute('aria-busy','true');load().catch(function(e){$('grid').removeAttribute('aria-busy');status('Could not load the records: '+e.message,1);});  // busy until the first cards, the empty state or an error: the count says Loading
 }
 if(IN.on&&/[?&](code|error)=/.test(location.search))IN.finish().then(function(left){if(!left)start();});else start();
