@@ -326,6 +326,7 @@ def test_build_writes_a_public_build_record(tmp_path, webapp_dir, monkeypatch):
         "reference_sha256",
         "created_at",
         "code_commit",
+        "machine",
     ):
         assert key in record
 

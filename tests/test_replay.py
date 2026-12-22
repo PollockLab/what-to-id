@@ -86,6 +86,22 @@ def test_replay_reports_mismatch_when_pool_edited_after_build(tmp_path, webapp_d
     assert rc == 1
 
 
+def test_replay_ignores_the_machine_block(tmp_path, webapp_dir, monkeypatch):
+    day1, _, o1, _, log_path = _two_day_builds(tmp_path, webapp_dir, monkeypatch)
+    record_path = o1 / "build_record.json"
+    record = json.loads(record_path.read_text())
+    assert all(isinstance(v, str) and v for v in record["machine"].values())
+    key = bytes.fromhex(KEY)
+
+    record["machine"] = {"cpu_model": "another cpu", "blas": "other 1"}
+    record_path.write_text(json.dumps(record))
+    assert replay(day1, record_path, log_path, webapp_dir, key=key).ok
+
+    del record["machine"]  # a record from before the block existed
+    record_path.write_text(json.dumps(record))
+    assert replay(day1, record_path, log_path, webapp_dir, key=key).ok
+
+
 def test_compare_refuses_duplicate_multiplicity():
     from what_to_id.replay import _compare
     from what_to_id.served_log import COLUMNS
