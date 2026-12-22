@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -270,14 +271,22 @@ class Similarity:
 
         X = E_all[pos_in_emb[embedded]]
         k = min(math.ceil(embedded.size / self.batch_size), embedded.size)
-        import time  # dry run only
+        picks = CoreSet(seed=seed).select(X, labeled=np.array([], dtype=int), k=k).picks
+        import time  # dry run only: old against new growth on the real list, first pass only
 
         t0 = time.monotonic()
-        picks = CoreSet(seed=seed).select(X, labeled=np.array([], dtype=int), k=k).picks
-        t1 = time.monotonic()
         member_of, member_sim = self._grow(X, picks)
-        print("SIM_SPLIT seeds_s", round(t1 - t0), "grow_s", round(time.monotonic() - t1),
-              "k", k, "dim", X.shape[1], X.dtype, flush=True)
+        t1 = time.monotonic()
+        global _COMPARED
+        if not _COMPARED and os.environ.get("GROW_COMPARE"):
+            _COMPARED = True
+            old_of, old_sim = self._grow_old(X, picks)
+            print("GROW_COMPARE rows", len(X), "new_s", round(t1 - t0), "old_s",
+                  round(time.monotonic() - t1), "member_of identical",
+                  bool(np.array_equal(old_of, member_of)), "member_sim identical",
+                  old_sim.tobytes() == member_sim.tobytes(), flush=True)
+        else:
+            print("GROW new_s", round(t1 - t0), "rows", len(X), flush=True)
 
         if "cell_score" in pool.columns:
             cs = pool["cell_score"].to_numpy(dtype=np.float64)[embedded]
@@ -301,6 +310,72 @@ class Similarity:
         return np.concatenate([head, tail]).astype(np.int64)
 
     def _grow(self, X: np.ndarray, picks: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Grow one batch per seed: repeatedly add the free row nearest the running centroid.
+
+        Returns (batch index per row, cosine of each row to its batch's final centroid). Seeds
+        that were already absorbed by an earlier batch are replaced by the nearest free row.
+        """
+        n = X.shape[0]
+        # Mixed-dtype matmul otherwise converts the whole matrix on every growth step.
+        # A copy even when X is float64 already: its taken rows get squeezed out below.
+        X64 = np.array(X, dtype=np.float64)
+        # x.u moves by at most |x| |u - u_ref| when the centroid direction moves from u_ref to u.
+        # In blocks: the norm of the whole matrix at once squares it into a second copy.
+        max_norm = max(
+            (float(np.linalg.norm(X64[s : s + 8192], axis=1).max()) for s in range(0, n, 8192)),
+            default=0.0,
+        )
+        free = np.ones(n, dtype=bool)
+        n_free = n
+        # Full scans read only the rows in `live`: the taken ones are squeezed out as they pile up.
+        live = np.arange(n)
+        member_of = np.full(n, -1, dtype=np.int64)
+        for c, p in enumerate(picks):
+            if not n_free:
+                break
+            if n_free < _GROW_LIVE * live.size:
+                X64, live = _keep_rows(X64, free[live]), live[free[live]]
+            if not free[p]:
+                cand = np.flatnonzero(free)
+                p = cand[(X[cand] @ X[p]).argmax()]
+            members = [int(p)]
+            free[p] = False
+            n_free -= 1
+            centroid = X[p].astype(np.float64).copy()
+            near = X_near = u_ref = None
+            rest_best = -np.inf
+            while len(members) < self.batch_size and n_free:
+                u = centroid / max(np.linalg.norm(centroid), 1e-12)
+                q = -1
+                if near is not None:
+                    # The nearest rows of the last full scan, in row order so ties pick as before.
+                    sims = X_near @ u
+                    sims[~free[near]] = -np.inf
+                    i = int(sims.argmax())
+                    drift = max_norm * float(np.linalg.norm(u - u_ref)) + _GROW_SLACK
+                    if sims[i] > rest_best + drift:
+                        q = int(near[i])
+                if q < 0:
+                    sims = X64 @ u
+                    sims[~free[live]] = -np.inf
+                    q = int(live[sims.argmax()])
+                    rows, rest_best = _nearest_rows(sims, _GROW_CANDIDATES)
+                    near, X_near, u_ref = live[rows], X64[rows], u
+                members.append(q)
+                free[q] = False
+                n_free -= 1
+                centroid += X[q]
+            member_of[members] = c
+        # Any rows left when seeds ran out join the last batch.
+        member_of[member_of < 0] = len(picks) - 1
+        member_sim = np.empty(n, dtype=np.float64)
+        for c in np.unique(member_of):
+            rows = np.flatnonzero(member_of == c)
+            centroid = X[rows].mean(axis=0)
+            member_sim[rows] = X[rows] @ (centroid / max(np.linalg.norm(centroid), 1e-12))
+        return member_of, member_sim
+
+    def _grow_old(self, X: np.ndarray, picks: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Grow one batch per seed: repeatedly add the free row nearest the running centroid.
 
         Returns (batch index per row, cosine of each row to its batch's final centroid). Seeds
@@ -365,6 +440,19 @@ class Similarity:
 # Rows kept from each full similarity scan, and a margin over float rounding in the drift bound.
 _GROW_CANDIDATES = 1024
 _GROW_SLACK = 1e-9
+_COMPARED = False
+# Squeeze taken rows out of the scanned matrix once fewer than this share of it is still free.
+_GROW_LIVE = 0.8
+
+
+def _keep_rows(X: np.ndarray, keep: np.ndarray) -> np.ndarray:
+    """The rows of X where keep is set, moved to the front in place; a view, no second copy."""
+    w = 0
+    for s in range(0, len(X), 8192):
+        block = X[s : s + 8192][keep[s : s + 8192]]
+        X[w : w + len(block)] = block
+        w += len(block)
+    return X[:w]
 
 
 def _nearest_rows(sims: np.ndarray, k: int) -> tuple[np.ndarray, float]:
