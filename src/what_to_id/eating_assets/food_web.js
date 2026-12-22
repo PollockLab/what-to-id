@@ -190,8 +190,8 @@ function netCsv(h){
       before=E.R.all.filter(function(x){return x.pred&&x.prey&&E.hit(x.pred,r[0])&&E.hit(x.prey,r[1]);}).length;
     return [q(r[0]),E.taxonId(r[0]),q(r[1]),E.taxonId(r[1]),STATUS[L.state(r[0],r[1])]||(L.searched(r[0],r[1])?'nothing_found':'not_searched'),yes.length,ex('no'),ex('unsure'),
       q(yes.map(function(a){return a.id;}).join(';')),before,E.p(r[0],r[1])].join(',');});
-  return ['# question: '+ask,'# metaweb: '+M.source+'; '+M.rule,'# date: '+new Date().toISOString().slice(0,10),'# shown: '+L.shown(),
-    'predator,predator_taxon_id,prey,prey_taxon_id,status,shows_it,not_visible,cant_tell,shows_it_observation_ids,prior_records,metaweb_p'].concat(rows).join('\n')+'\n';
+  return ['# question: '+ask].concat(C.provinces?['# province: '+(P||'All of Canada')]:[],['# metaweb: '+M.source+'; '+M.rule,'# date: '+new Date().toISOString().slice(0,10),'# shown: '+L.shown(),
+    'predator,predator_taxon_id,prey,prey_taxon_id,status,shows_it,not_visible,cant_tell,shows_it_observation_ids,prior_records,metaweb_p']).concat(rows).join('\n')+'\n';
 }
 function exportNet(){
   var u=URL.createObjectURL(new Blob([netCsv(resolve(hash()))],{type:'text/csv'})),a=el('a');a.href=u;a.download=C.csv||'food-web-network.csv';document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},1000);
@@ -253,7 +253,9 @@ linked();study();ticked($('classes'),L.cls());
 Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true),C.study?get(C.study,true):null]).then(function(d){
   D=d;P=prov(hash().prov);data();L.hints(d[2]);L.photos(d[3]);L.init(E,again);$('exportnet').onclick=exportNet;
   HAS=!!(d[2]||d[3]);FLOW.inert=false;  // the guess gives way to what loaded
-  if($('prov'))$('prov').onchange=function(){var h=resolve(hash());P=prov(this.value);data();L.reload();go(h);};
+  // a species with no observation in the new province gives way to that province's default
+  if($('prov'))$('prov').onchange=function(){var h=resolve(hash());P=prov(this.value);data();L.reload();
+    [['x','pred'],['y','prey']].forEach(function(k){if(h[k[0]]&&!E.R.all.some(function(r){return r[k[1]]&&E.hit(r[k[1]],h[k[0]]);}))delete h[k[0]];});go(h);};
   var tr=$('try');TRY.forEach(function(x){var h={};Object.keys(x[2]).forEach(function(k){h[k]=k==='q'?x[2][k]:E.find(x[2][k],ALL);});
     if(Object.keys(h).some(function(k){return !h[k];}))return;
     var b=el('button','chip');b.type='button';b.onclick=function(){go(h);};b.append(el('span',null,x[0]),el('em',null,x[1]));tr.append(b);$('tryw').hidden=false;});

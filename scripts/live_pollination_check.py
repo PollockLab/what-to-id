@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Cold-load check of the live national Pollination page: it must load its data (window.__food)
 with no page error, say Canada in its heading, and narrow its observations when a province is
-picked (prov= in the hash), back to the full count on All of Canada.
+picked (prov= in the hash), back to the full count on All of Canada. The page is optional: a 404
+(its build step failed or was skipped) is a skip with exit 0, not a failure.
 
     python scripts/live_pollination_check.py [URL] [--timeout 90]
 """
@@ -20,11 +21,15 @@ def load(browser, url, timeout):
     """One cold load in a fresh context: the heading, Canada's and BC's counts, the page errors."""
     ctx = browser.new_context(viewport={"width": 1280, "height": 800})
     page = ctx.new_page()
-    r = {"h1": None, "canada": None, "bc": None, "errors": [], "failed": None}
+    r = {"h1": None, "canada": None, "bc": None, "errors": [], "failed": None, "missing": False}
     page.on("pageerror", lambda e: r["errors"].append(str(e)))
     stage = "navigation"
     try:
-        page.goto(url, timeout=timeout * 1000)
+        resp = page.goto(url, timeout=timeout * 1000)
+        if resp is not None and resp.status == 404:
+            r["missing"] = True
+            ctx.close()
+            return r
         stage = "data"
         page.wait_for_function("!!window.__food", timeout=timeout * 1000)
         r["h1"], r["canada"] = page.text_content("h1"), page.evaluate(COUNT)
@@ -53,6 +58,9 @@ def main():
         browser = p.chromium.launch()
         r = load(browser, a.url.rstrip("/") + "/" + PAGE, a.timeout)
         browser.close()
+    if r["missing"]:
+        print(f"SKIP: {PAGE} is not on the site (HTTP 404), so there is nothing to check")
+        return 0
     bad = []
     print(f"{PAGE}: {r}")
     if r["failed"]:

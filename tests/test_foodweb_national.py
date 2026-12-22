@@ -3,6 +3,9 @@
 import copy
 import json
 import re
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -13,6 +16,7 @@ from .foodweb_page import META, OBS, open_page, serve
 from .test_pollination_page import POLLEN, POLLEN_OBS
 
 browser = eb.browser
+CHECK = Path(__file__).parents[1] / "scripts" / "live_pollination_check.py"
 
 
 @pytest.fixture
@@ -141,10 +145,11 @@ def test_national_build_is_pollination_only(canada, tmp_path):
 
 def test_national_pollination_page_says_canada(canada):
     html = page_eating.render(kind="pollination")
-    main = html[html.index("<main") : html.index("</main>")]  # the shared menu is page_nav's
+    main = html[html.index("<main") : html.index("</main>")]
     assert "<h1>Pollination in Canada</h1>" in main and not re.search(r"\bBC\b", main)
     assert "British Columbia" not in main.replace('"British Columbia">British Columbia<', "")
     assert 'class="about"' not in main and "in a box around Canada" in main
+    assert "\u00a0· Canada</span>" in html and "· BC" not in html
     cfg = json.loads(re.search(r"var EATING_CONFIG=(.*?);</script>", html).group(1))
     assert cfg["provinces"] == list(map_points.ADMIN1)
     assert main.count("<option") == 14 and '<option value="">All of Canada</option>' in main
@@ -224,3 +229,37 @@ def test_page_without_provinces_ignores_prov(browser, tmp_path):
         page = open_page(browser, site + "pollination.html#prov=Alberta")
         assert page.query_selector("#prov") is None and src(page) == n
         assert "prov=" not in page.evaluate("location.hash") and page.errors == []
+
+
+def check(url):
+    run = [sys.executable, str(CHECK), url, "--timeout", "10"]
+    return subprocess.run(run, capture_output=True, text=True, timeout=120)
+
+
+def test_live_check_passes_a_good_page_and_skips_a_missing_one(browser, site, tmp_path):
+    good = check(site)
+    assert good.returncode == 0 and "FAIL" not in good.stderr and "SKIP" not in good.stdout
+    (tmp_path / "none").mkdir()
+    for url in serve(tmp_path / "none", ""):  # the step that builds the page did not run
+        gone = check(url)
+        assert gone.returncode == 0 and "SKIP: pollination.html is not on the site" in gone.stdout
+
+
+def test_live_check_fails_a_broken_page(browser, tmp_path):
+    (tmp_path / "pollination.html").write_text("<h1>Pollination in BC</h1>")  # no data, no select
+    for url in serve(tmp_path, ""):
+        bad = check(url)
+        assert bad.returncode == 1 and "FAIL: no data within" in bad.stderr
+
+
+def test_export_names_the_province_and_a_switch_repicks_the_species(browser, site):
+    page = open_page(browser, site + "pollination.html#q=eats&x=Apis%20mellifera")
+    page.select_option("#prov", "Alberta")  # Alberta's one observation is of Bombus, none of Apis
+    page.wait_for_function("location.hash.indexOf('prov=Alberta')>=0")
+    h = page.evaluate("location.hash")
+    assert "q=eats&x=" in h and "x=Apis" not in h
+    page.wait_for_selector("#net line.e.before", state="attached")
+    with page.expect_download() as d:
+        page.click("#exportnet")
+    head = [r for r in Path(d.value.path()).read_text().splitlines() if r.startswith("# ")]
+    assert head[1] == "# province: Alberta" and page.errors == []

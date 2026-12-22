@@ -123,7 +123,6 @@ SWAPS = [
 CANADA = [
     (" in BC</h1>", " in Canada</h1>"),
     ("visiting which flowers in BC.", "visiting which flowers in Canada."),
-    ('class="num">BC observations</th>', 'class="num">Observations</th>'),
     ("records of pollinates and visitsFlowersOf in British Columbia,",
      "records of pollinates and visitsFlowersOf in a box around Canada (it takes in the northern "
      "US),"),
@@ -172,7 +171,9 @@ def render(data_url: str = "", kind: str = "predation") -> str:
     for key, value in {
         "__SITE_CSS__": page_nav.CSS,
         "__SITE_NAV__": page_nav.nav(
-            POLLINATION_NAME if kind == "pollination" else PAGE_NAME, account=True
+            POLLINATION_NAME if kind == "pollination" else PAGE_NAME,
+            account=True,
+            region="Canada" if "provinces" in cfg else "BC",
         ),
         "__EATING_CSS__": (ASSETS / "eating.css").read_text().rstrip(),
         "__CONFIG__": config,
