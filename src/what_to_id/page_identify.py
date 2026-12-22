@@ -123,13 +123,21 @@ def region_link(bc: bool) -> str:
     )
 
 
-# With the root Canada's, its Identify page was BC's: a link to it with a BC filter or level tab
-# in its hash goes on to bc/, with its query. A bare link, Batches (lvl=b) and a record link stay.
-OLD_LINKS = (
-    "<script>if(/[#&](lvl=(?!b(&|$))|(by|from|to|months|groups|only|acc|taxa|user|umode|umin|area"
-    "|park|bcpark|projects|risk|inv|conf|rg)=)/.test(location.hash))"
-    "location.replace('bc/identify.html'+location.search+location.hash);</script>\n"
-)
+# The root's Identify page was BC's, and links to it live on: one that asks for what the Canada page
+# lacks goes on to bc/, with its query. That is a level tab, and every filter when it has no map.
+def old_links(has_map: bool, levelled: bool) -> str:
+    if has_map and levelled:
+        return ""
+    keys = "lvl=[1-5]"
+    if not has_map:
+        keys += (
+            "|lvl=all|(by|from|to|months|groups|only|acc|taxa|user|umode|umin|area|park|bcpark"
+            "|projects|risk|inv|conf|rg)="
+        )
+    return (
+        f"<script>if(/[#&]({keys})/.test(location.hash))"
+        "location.replace('bc/identify.html'+location.search+location.hash);</script>\n"
+    )
 
 
 def oauth() -> dict:
@@ -301,7 +309,7 @@ def render(
     if not bc:
         html = page_nav.bc_links(html)
         if page_nav.root_is_canada():
-            html = html.replace("<title>", OLD_LINKS + "<title>", 1)
+            html = html.replace("<title>", old_links(has_map, levelled) + "<title>", 1)
     html = html.replace(LANGS, LANGS + region_link(bc), 1)
     menu = '<ul id="hmenu" hidden>'
     html = html.replace(menu, f'{menu}<li class="rgnm">{region_a(bc)}</li>', 1)

@@ -3,6 +3,7 @@ pages keep the query (French) and the hash, each region keeps its own Batches st
 iNaturalist sign in, which always returns to the root's identify.html, ends where it began."""
 
 import json
+import re
 import shutil
 from urllib.parse import parse_qs
 
@@ -87,6 +88,22 @@ def test_a_bare_link_and_batches_stay_on_the_canada_page(browser, base, stays):
     assert [text for _, text in menu] == (
         ["C.-B.", "Explorer", "Comment ça marche"] if fr else ["BC", "Explore", "How it works"]
     )
+
+
+@pytest.mark.parametrize(
+    ("hash_", "goes"),
+    [
+        *(("lvl=5", True), ("taxa=3&lvl=1", True), ("lvl=all", False), ("lvl=all&record=7", False)),
+        *(("taxa=3", False), ("area=1", False), ("lvl=b", False)),
+    ],
+)
+def test_with_a_map_the_canada_page_keeps_its_own_links(browser, base, hash_, goes):
+    old = page_identify.old_links(True, False)
+    page = browser.new_page()
+    page.route(re.compile(r"/own\.html"), lambda r: r.fulfill(body=old, content_type="text/html"))
+    page.goto(f"{base}/own.html#{hash_}")
+    page.wait_for_url(f"{base}/{'bc/identify' if goes else 'own'}.html#{hash_}")
+    assert ("/bc/" in page.url) == goes
 
 
 def test_redirect_pages_keep_french_and_the_hash(browser, base):

@@ -232,10 +232,15 @@ def test_the_gate_decides_where_the_pages_point(monkeypatch):
     assert page_nav.bc_base() == "bc/"
     bc = page_identify.render()
     assert 'href="../identify.html"' in bc and 'href="canada/identify.html"' not in bc
-    assert page_identify.OLD_LINKS not in bc and "(BC)" not in bc
+    assert "location.replace('bc/" not in bc and "(BC)" not in bc
     monkeypatch.setattr(page_identify, "PLACE_ID", 6712)
     ca = page_identify.render(has_map=False)
-    assert page_identify.OLD_LINKS in ca and 'href="bc/identify.html"' in ca
+    # with no map every filter goes to BC, with one the level tabs alone, with levels nothing
+    assert page_identify.old_links(False, True) in ca and "taxa" in ca.split("<title>")[0]
+    ca_map = page_identify.render(levelled=False).split("<title>")[0]
+    assert "lvl=[1-5]" in ca_map and "taxa" not in ca_map
+    assert page_identify.old_links(True, True) == ""
+    assert 'href="bc/identify.html"' in ca
     assert ca.count(" (BC)</a></li>") == 2 and 'href="../' not in ca
     # the pages built for Canada too stay beside it, unlabelled
     for page in page_nav.NATIONAL_PAGES:
