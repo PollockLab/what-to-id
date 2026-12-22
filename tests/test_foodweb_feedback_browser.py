@@ -82,8 +82,11 @@ def test_a_finger_zooms_with_a_tap_and_pans_with_a_drag(browser, tmp_path, monke
         viewport={"width": 390, "height": 800},
     )  # fmt: skip
     img = page.locator("#cards li.cur .ph img")
+    hint = "getComputedStyle(document.querySelector('#cards li.cur .ph a'), '::after').content"
+    assert "Tap photo to zoom" in page.evaluate(hint)  # a finger has no hover title to read
     img.tap(position={"x": 30, "y": 30})
     assert page.evaluate(ZOOM) == "scale(3)"
+    page.wait_for_function(f"!{hint}.includes('Tap')")  # said once, then out of the way
     # the drag reaches the photo instead of scrolling the page
     assert img.evaluate("i => getComputedStyle(i).touchAction") == "none"
     before = img.evaluate("i => i.style.transformOrigin")
@@ -139,4 +142,15 @@ def test_the_folded_page_keeps_the_place_note_and_names_the_pick_it_hides(
     page.click("#focusb")  # folded again: the status line still says whose photos these are
     assert page.locator("#preds").is_hidden()
     assert page.locator("#cand").inner_text() == "3 photos left for Barred Owl."
+    assert (
+        page.locator("#legend").get_attribute("open") is not None
+    )  # a first visit reads the answers
+    page.keyboard.press("2")
+    page.wait_for_function("Object.keys(FoodLoop.S.ann).length === 1")
+    page.reload()
+    page.wait_for_selector("#cards li.cur .ph img")
+    assert (
+        page.locator("#legend").get_attribute("open") is None
+    )  # a return visit starts on the photo
+    assert page.locator("#legend > summary").is_visible()
     assert page.errors == []

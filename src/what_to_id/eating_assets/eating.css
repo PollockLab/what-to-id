@@ -230,4 +230,7 @@ body:not(.study) .focusbar{display:none}.focusbar{margin:0 0 var(--s1)}
 body.study.focus #kind,body.study.focus .top .lead:not(.slead),body.study.focus .about,body.study.focus #classes,body.study.focus #groups,body.study.focus #preds,body.study.focus .st2,body.study.focus .back{display:none}
 /* zoom in the card: the photo grows under the pointer; a click or Escape puts it back */
 .cards .ph a.zin{overflow:hidden;cursor:zoom-out}.cards .ph img{transition:transform .12s}.cards .ph a.zin img{will-change:transform;touch-action:none}.cards .ph img.zable{cursor:zoom-in}
+.cards .ph a.zld::after,.cards .ph a:has(.zable)::after{position:absolute;right:var(--s2);bottom:var(--s2);padding:2px var(--s2);border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;pointer-events:none}
+.cards .ph a.zld::after{content:'Loading full size…'}
+@media (pointer:coarse){body:not(.zk) .cards .ph a:has(.zable):not(.zld)::after{content:'Tap photo to zoom'}}
 .which .cmp{font-size:13px;margin-left:var(--s1)}@media (pointer:coarse){.which .cmp{display:flex;align-items:center;min-height:44px}.which .cmp[hidden]{display:none}}.cards .pre{font-size:12px;color:var(--muted)}

@@ -254,8 +254,8 @@ function inzoom(img,a){
   function set(v){z=v;a.classList.toggle('zin',z>1);img.style.transform=z>1?'scale('+z+')':'';document[z>1?'addEventListener':'removeEventListener']('keydown',esc,true);}  // on the document: a clicked photo has no focus
   img.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();
     if(z>1){set(1);return;}
-    if(!img.dataset.big){img.dataset.big=1;var o=img.src,b=o.replace(/\/(medium|large|small)\./,'/original.');if(b!==o){var t=new Image();t.onload=function(){if(img.src===o)img.src=b;};t.src=b;}}
-    at(e);set(3);});
+    if(!img.dataset.big){img.dataset.big=1;var o=img.src,b=o.replace(/\/(medium|large|small)\./,'/original.');if(b!==o){var t=new Image();a.classList.add('zld');t.onerror=function(){a.classList.remove('zld');};t.onload=function(){t.onerror();if(img.src===o)img.src=b;};t.src=b;}}
+    at(e);set(3);document.body.classList.add('zk');});
   img.addEventListener('pointermove',function(e){if(z>1)at(e);});  // a finger drags it too: touch-action is off while zoomed
   img.addEventListener('wheel',function(e){if(z<=1)return;e.preventDefault();at(e);set(Math.min(8,Math.max(1.5,z*(e.deltaY<0?1.2:1/1.2))));},{passive:false});
   img.unzoom=function(){if(z>1)set(1);};
@@ -576,7 +576,7 @@ function legend(){
   var box=$('legend');if(!box||W.cards===false)return;var ol=E.el('ol');
   STUDY.forEach(function(x,i){var g=function(t){return t.replace(/^no \[P\]/,'no predator').replace(/a \[P\]/g,'that predator').replace(/\[P\]/g,'the predator');},li=E.el('li');
     li.append(E.el('kbd',null,i+1),E.el('b',null,g(x[0])),E.el('span',null,g(x[1])));ol.append(li);});
-  box.append(ol);box.open=!matchMedia('(max-width:700px)').matches;box.hidden=false;  // open on a wide screen, closed on a phone so the first photo is not below the fold; set once, the reader's toggle wins
+  box.append(ol);box.open=!matchMedia('(max-width:700px)').matches&&!Object.keys(S.ann).length;box.hidden=false;  // open on a wide screen for a first visit; closed on a phone, or once this browser holds an answer, so the photo is not below the fold; set once, the reader's toggle wins
 }
 function init(core,onChange){
   E=core;change=onChange;load();legend();
