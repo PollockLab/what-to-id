@@ -216,7 +216,6 @@ window.addEventListener('hashchange',paint);
 function get(u,soft){if(!u)return Promise.resolve(null);return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' '+r.status);return r.json();}).catch(function(e){if(soft)return null;throw e;});}
 // what needs no data is laid out before the data lands, so the page does not jump when it does: the rows of buttons, the folds, the study's layout
 var HAS=!!(C.vlm||C.study),FLOW=document.querySelector('.flow');FLOW.inert=true;FLOW.classList.add('wait');  // nothing answers a click before the data; wait holds room for what the data fills
-if(C.page){$('kind').hidden=false;seg($('kind'),[['food-web.html','Predation','Predation: who eats whom'],['pollination.html','Pollination','Pollination: who visits flowers of what']],function(u){location.href=u;},function(u){return u;});ticked($('kind'),C.page);}
 seg($('modes'),MODES,function(q){go(q?{q:q}:{});},function(q){return '#'+here(q?{q:q}:{},sc(L.cls(),true));});
 // the predator's class limits the cards; ticked() on the click too, as the hash does not change
 seg($('classes'),L.CLASSES.map(function(c){return [c[0],c[1],c[0]?c[1]+' ('+c[0]+')':'Predators of any class'];}),function(c){L.setClass(c);ticked($('classes'),c);said();sync();repick();},function(c){return '#'+here(resolve(hash()),sc(c,true));});

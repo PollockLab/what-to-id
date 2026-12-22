@@ -1,6 +1,6 @@
 """Build the Food web page from this checkout against the live data files, and serve it.
 
-    PYTHONPATH=src python scripts/preview_food_web.py          # http://127.0.0.1:8765/food-web.html
+    PYTHONPATH=src python scripts/preview_food_web.py          # http://127.0.0.1:8765/predation.html
     PYTHONPATH=src python scripts/preview_food_web.py --port 9000 --refresh
 
 The data files are fetched once from id.openbiodiversity.ca into out/preview (--refresh fetches
@@ -44,7 +44,7 @@ def main() -> None:
     page = page_eating.build(out)
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(out))
     with http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
-        print(f"built {page}\nopen http://127.0.0.1:{args.port}/food-web.html  (Ctrl-C stops)")
+        print(f"built {page}\nopen http://127.0.0.1:{args.port}/predation.html  (Ctrl-C stops)")
         server.serve_forever()
 
 

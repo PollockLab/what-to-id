@@ -302,7 +302,7 @@ def render(
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
     if not bc:  # these pages are BC's only: one folder up from canada/, or under bc/ at the root
-        for page in ("terms", "explore", "confusion", "food-web", "leaderboard"):
+        for page in ("terms", "explore", "confusion", "predation", "pollination", "leaderboard"):
             # no href=: the glossary's JSON ("terms.html#x", the toggletips' More link) too
             html = html.replace(f'"{page}.html', f'"{page_nav.bc_base()}{page}.html')
         if page_nav.root_is_canada():

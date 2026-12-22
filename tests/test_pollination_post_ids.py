@@ -139,7 +139,7 @@ def test_a_confirm_card_agrees_with_its_taxon(browser, site):
 
 
 def food_web(browser, site, init=None):
-    page = open_page(browser, site.replace("pollination.html", "food-web.html"), init=init)
+    page = open_page(browser, site.replace("pollination.html", "predation.html"), init=init)
     page.wait_for_function("document.querySelectorAll('#cards > li').length > 0")
     return page
 
@@ -375,7 +375,7 @@ def two_tabs(browser, site):
     tabs = []
     for _ in range(2):
         tab = ctx.new_page()
-        tab.goto(site.replace("pollination.html", "food-web.html"))
+        tab.goto(site.replace("pollination.html", "predation.html"))
         tab.wait_for_function("document.querySelectorAll('#cards > li').length > 0")
         tabs.append(tab)
         if len(tabs) == 1:
