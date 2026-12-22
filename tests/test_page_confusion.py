@@ -6,6 +6,7 @@ import json
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from what_to_id import page_confusion
 
@@ -39,6 +40,22 @@ def records_frame():
     )
 
 
+def national_frames():
+    """Canada tables: national pairs (admin1 null), a BC and an Ontario pair, records by region."""
+    bc, on = "British Columbia", "Ontario"
+    pairs = pairs_frame().drop(index=2).assign(admin1=None)
+    extra = pd.DataFrame(
+        [
+            (1, "Aus bus", None, "Gus hus", 2, 4, 0.5, bc),
+            (7, "Eus fus", 2, "Cus dus", 5, 6, 0.8, on),
+        ],
+        columns=pairs.columns,
+    )
+    pairs = pd.concat([pairs, extra], ignore_index=True).astype({"looks_like_taxon_id": "Int64"})
+    records = records_frame().assign(admin1=[bc, bc, on, bc, on, "Quebec"])
+    return pairs, records
+
+
 def decode(blob):
     """The header and record columns of confusion-data.bin, as the page reads them."""
     raw = gzip.decompress(blob)
@@ -51,6 +68,9 @@ def decode(blob):
     ]:
         cols[name] = np.frombuffer(raw, dt, n, o)
         o += n * np.dtype(dt).itemsize
+    if "regions" in head:
+        cols["reg"] = np.frombuffer(raw, "u1", n, o)
+        o += n
     assert o == len(raw)
     return head, cols
 
@@ -162,3 +182,33 @@ def test_records_without_pairs_file_is_an_error(tmp_path, capsys):
     args = ["--out", str(tmp_path), "--records-parquet", str(tmp_path / "r.parquet")]
     assert page_confusion.main(args) == 1
     assert "--records-parquet needs --parquet" in capsys.readouterr().err
+
+
+def test_national_build_carries_the_regions(tmp_path):
+    pairs, records = national_frames()
+    head, cols = decode(page_confusion.encode(pairs, records))
+    assert head["regions"] == [["British Columbia", 7085], ["Ontario", 6883]]
+    taxa = head["taxa"]
+    named = [(taxa[t][1], taxa[lk][1], n, r) for t, lk, n, _, r in head["pairs"]]
+    assert named == [
+        ("Eus fus", "Cus dus", 9, -1),
+        ("Eus fus", "Cus dus", 5, 1),
+        ("Aus bus", "Cus dus", 3, -1),
+        ("Aus bus", "Gus hus", 2, 0),
+    ]
+    assert cols["id"].tolist() == [102, 103, 104, 101, 201, 202]
+    assert cols["reg"].tolist() == [0, 1, 0, 0, 1, page_confusion.NO_REGION]  # Quebec: no pair
+
+
+def test_national_build_without_province_records_or_place_fails():
+    pairs, records = national_frames()
+    with pytest.raises(ValueError, match="records do not"):
+        page_confusion.encode(pairs, records.drop(columns="admin1"))
+    with pytest.raises(ValueError, match="no iNaturalist place for Atlantis"):
+        page_confusion.encode(pairs.assign(admin1="Atlantis"), records)
+
+
+def test_bc_build_has_no_regions():
+    head, cols = decode(page_confusion.encode(pairs_frame(), records_frame()))
+    assert "regions" not in head and "reg" not in cols
+    assert {len(p) for p in head["pairs"]} == {4}

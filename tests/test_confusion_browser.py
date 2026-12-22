@@ -8,7 +8,7 @@ from what_to_id import page_confusion
 
 from . import test_embeddings_browser as eb
 from .test_atlas_search_browser import PNG
-from .test_page_confusion import pairs_frame, records_frame
+from .test_page_confusion import national_frames, pairs_frame, records_frame
 from .test_tree_browser import serve
 
 browser = eb.browser
@@ -19,8 +19,11 @@ def site_for(tmp_path_factory, records, pairs=None):
     root = tmp_path_factory.mktemp("confusion-site")
     pq, rq = root / "c.parquet", root / "r.parquet"
     (pairs_frame() if pairs is None else pairs).to_parquet(pq)
-    if records:
-        records_frame().to_parquet(rq)
+    if records is True:
+        records = records_frame()
+    if records is not False:
+        records.to_parquet(rq)
+        records = True
     page_confusion.build(root, None, pq, rq if records else None)
     server, url = serve(root)
     yield url
@@ -37,6 +40,12 @@ def tiny_site(tmp_path_factory):
     tiny = pd.DataFrame([(7, "Eus fus", None, "Gus hus", 2, 2, 1.0)], columns=pairs_frame().columns)
     both = pd.concat([pairs_frame(), tiny]).astype({"looks_like_taxon_id": "Int64"})
     yield from site_for(tmp_path_factory, False, both)
+
+
+@pytest.fixture(scope="module")
+def national_site(tmp_path_factory):
+    pairs, records = national_frames()
+    yield from site_for(tmp_path_factory, records, pairs)
 
 
 @pytest.fixture(scope="module")
@@ -261,3 +270,43 @@ def test_range_filter_hides_pairs_outside_the_bounds(browser, site):
     page.fill("#hi", "250")  # out of range: the bound stays
     page.press("#hi", "Enter")
     assert page.locator("#hi").input_value() == "100"
+
+
+def test_bc_page_has_no_province_select(browser, site):
+    page = open_page(browser, site)
+    assert page.locator("#prow").is_hidden() and page.errors == []
+
+
+def test_province_select_follows_pairs_counts_and_hash(browser, national_site):
+    page = open_page(browser, national_site)
+    sel = page.locator("#prov")
+    assert sel.locator("option").all_inner_texts() == [
+        "All of Canada",
+        "British Columbia",
+        "Ontario",
+    ]
+    assert pair_names(page) == ["Eus fus → looks like Cus dus", "Aus bus → looks like Cus dus"]
+    assert page.locator("#tabs button").first.inner_text() == "All 4"
+    sel.select_option(label="British Columbia")
+    assert pair_names(page) == ["Aus bus → looks like Gus hus"]
+    assert page.locator("#tabs button").first.inner_text() == "All 3"
+    assert "prov=British%20Columbia" in page.url
+    assert "in British Columbia" in page.locator("#status").inner_text()
+    sel.select_option(label="All of Canada")
+    assert pair_names(page) == ["Eus fus → looks like Cus dus", "Aus bus → looks like Cus dus"]
+    assert "prov=" not in page.url
+    assert page.errors == []
+
+
+def test_province_pair_shows_its_province_records_and_place(browser, national_site):
+    page = open_page(browser, national_site, "#prov=Ontario&t=7&l=2")
+    page.wait_for_selector("#cards .card")
+    assert obs_links(page) == [OBS + "201"]  # 202 is in Quebec
+    assert page.locator("#prov").input_value() == "1"
+    assert "place_id=6883&" in page.locator("#act a.all").get_attribute("href")
+    page.locator("#prov").select_option(label="All of Canada")
+    assert obs_links(page) == [OBS + "201", OBS + "202"]
+    assert "place_id=7085&" in page.locator("#act a.all").get_attribute("href")  # the build's place
+    page.locator("#prov").select_option(label="British Columbia")
+    assert page.locator("#rec-title").inner_text() == "Choose a pair"  # no such pair in BC
+    assert page.errors == []
