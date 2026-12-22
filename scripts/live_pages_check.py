@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Check the live national Explore, Leaderboard and How it works pages: each loads without a page
-error, its header says Canada, and its links to these three stay on the national site. Explore's
-map and the Leaderboard offer the provinces, and a pick reaches the address as prov=. A page that
-is not there (its build failed: a 404, or at the root site_flip's redirect to bc/) is skipped, not
-failed.
+"""Check the live national Explore, Leaderboard, How it works and Confused pairs pages: each loads
+without a page error, its header says Canada, and its links to these four stay on the national
+site. Explore's map, the Leaderboard and Confused pairs offer the provinces, and a pick reaches the
+address as prov=. A page that is not there (its build failed or had no data: a 404, or at the root
+site_flip's redirect to bc/) is skipped, not failed.
 
     python scripts/live_pages_check.py [URL]
 """
@@ -13,7 +13,7 @@ import sys
 
 from playwright.sync_api import Error, sync_playwright
 
-PAGES = ("explore.html", "leaderboard.html", "terms.html")
+PAGES = ("explore.html", "leaderboard.html", "terms.html", "confusion.html")
 PICK = "British Columbia"
 
 
