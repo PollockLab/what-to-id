@@ -13,7 +13,17 @@ var TRY=W.tries||[['Barred Owl','expanding west',{q:'eats',x:'Barred Owl'}],['No
 function hash(){var h={};location.hash.slice(1).split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)try{h[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1));}catch(e){}});return h;}
 // the class as an address token: only when chosen, or (all) spelled out, as a link needs
 function sc(cls,all){var t=[];if(all||cls)t.push('class='+(cls||'all'));return t;}
-function here(h,t){return Object.keys(h).filter(function(k){return h[k];}).map(function(k){return k+'='+encodeURIComponent(h[k]);}).concat(t||sc(L.cls())).join('&');}
+function here(h,t){return Object.keys(h).filter(function(k){return h[k];}).map(function(k){return k+'='+encodeURIComponent(h[k]);}).concat(t||sc(L.cls())).concat(P?['prov='+encodeURIComponent(P)]:[]).join('&');}
+// the national page's province (C.provinces): only its observations count, and every address keeps it
+var P='',D=null,T=null;
+function prov(v){return (C.provinces||[]).indexOf(v)>=0?v:'';}
+function inP(f){if(!f||!P)return f;var o=f.obs.filter(function(r){return r.pv===P;}),fl={};o.forEach(function(r){if(r.fn)fl[r.fn]=(fl[r.fn]||0)+1;});
+  return Object.assign({},f,{obs:o,n:typeof f.n==='number'?o.length:{obs:o.length,named:o.filter(function(r){return r.f;}).length,fields:fl}});}
+// the observations of the province (all of them without one) into the core, the source note and the fields table
+function data(){
+  var f=inP(D[1]),t=inP(T);E.init(D[0],f,t);M=E.M();ALL=E.all();$('src').textContent=E.how(f,t);
+  var fl=E.fields(f),ft=$('flds');if(ft)ft.hidden=!fl.length;if(ft)ft.tBodies[0].replaceChildren.apply(ft.tBodies[0],fl.map(function(f){var tr=el('tr');tr.append(el('td',null,f[0]),el('td',null,E.ro(f[0])),el('td','num',f[1].toLocaleString('en-CA')));return tr;}));
+}
 function go(h){location.hash=here(h);}
 // a link's class wins over the stored one; an old link's src= is ignored
 function linked(){var h=hash(),c=h['class']==='all'?'':h['class'];if(c!=null&&c!==L.cls())L.setClass(c);}
@@ -197,6 +207,7 @@ function sentence(h){
   if(h.q==='does')b.append('Does ',pk('x',W.pred,h.x,pn,'pred',W.pred),' '+W.eat+' ',pk('y',W.prey,h.y,yn,'prey',W.prey),'?');
 }
 function paint(){
+  var p=prov(hash().prov);if(D&&p!==P){P=p;data();L.reload();}if($('prov'))$('prov').value=P;
   linked();study();
   var h=resolve(hash()),now=here(h);
   if(now!==location.hash.slice(1)&&(now||location.hash.length>1))history.replaceState(null,'','#'+now);  // a blank or unknown taxon shows as the default
@@ -240,15 +251,15 @@ function arrange(){var st=document.querySelector('.st2'),f=st.querySelector('.fo
 linked();study();ticked($('classes'),L.cls());
 // the 1.4 MB food-word file loads after the first paint; the evidence stage fills in when it lands
 Promise.all([get(C.metaweb),get(C.obs),get(C.vlm,true),C.study?get(C.study,true):null]).then(function(d){
-  E.init(d[0],d[1],null);M=E.M();ALL=E.all();L.hints(d[2]);L.photos(d[3]);L.init(E,again);$('exportnet').onclick=exportNet;$('src').textContent=E.how(d[1],null);
+  D=d;P=prov(hash().prov);data();L.hints(d[2]);L.photos(d[3]);L.init(E,again);$('exportnet').onclick=exportNet;
   HAS=!!(d[2]||d[3]);FLOW.inert=false;  // the guess gives way to what loaded
-  var fl=E.fields(d[1]),ft=$('flds');if(ft)ft.hidden=!fl.length;if(ft)ft.tBodies[0].replaceChildren.apply(ft.tBodies[0],fl.map(function(f){var tr=el('tr');tr.append(el('td',null,f[0]),el('td',null,E.ro(f[0])),el('td','num',f[1].toLocaleString('en-CA')));return tr;}));
+  if($('prov'))$('prov').onchange=function(){var h=resolve(hash());P=prov(this.value);data();L.reload();go(h);};
   var tr=$('try');TRY.forEach(function(x){var h={};Object.keys(x[2]).forEach(function(k){h[k]=k==='q'?x[2][k]:E.find(x[2][k],ALL);});
     if(Object.keys(h).some(function(k){return !h[k];}))return;
     var b=el('button','chip');b.type='button';b.onclick=function(){go(h);};b.append(el('span',null,x[0]),el('em',null,x[1]));tr.append(b);$('tryw').hidden=false;});
   study();$('draw').parentNode.append($('export'));if(HAS)arrange();  // the export button sits by the photos, where the confirmed network's panel is hidden
   paint();window.__food=true;
-  Promise.all([get(C.text,true),L.go()]).then(function(v){var t=v[0];FLOW.classList.remove('wait');if(t){E.init(d[0],d[1],t);M=E.M();ALL=E.all();L.reload();$('src').textContent=E.how(d[1],t);}
+  Promise.all([get(C.text,true),L.go()]).then(function(v){var t=v[0];FLOW.classList.remove('wait');if(t){T=t;data();L.reload();}
     paint();window.__text=true;});
 },function(e){$('src').textContent='Could not load the data ('+e.message+').';$('cand').textContent='The page needs its data and could not load it. Reload to try again.';$('cand').classList.add('err');
   $('mx').replaceChildren(el('p','muted','No data.'));$('net').replaceChildren(el('p','muted','No data.'));});

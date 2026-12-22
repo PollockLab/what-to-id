@@ -24,9 +24,13 @@ import re
 import sys
 from pathlib import Path
 
+from what_to_id import foodweb
+
 VERTEBRATES = {"Actinopterygii", "Amphibia", "Aves", "Mammalia", "Reptilia"}
 RULE = "p = 1 - 0.5^records; drop a mollusc predator of a vertebrate (scavenging)"
 RULE_PLAIN = "p = 1 - 0.5^records"  # pollination: no scavenging to drop
+# where the stand-in's records are, by foodweb.PLACE_ID (Canada's box: foodweb.BBOX)
+REGION = {7085: "British Columbia", 6712: "a box around Canada that takes in the northern US"}
 
 
 def groups(taxa: list, group_ids: dict) -> dict[str, str]:
@@ -77,12 +81,22 @@ def build(
                 break
             parent[taxa[row][0]] = up
             row = taxa[row][4]
-    rank = {n: ranks[taxa[at[n]][3]] for n in {*parent, *parent.values()} if ranks and n in at}
+    rank = {  # a taxon with no rank holds taxonomy.NO_RANK (255), past the end of `ranks`
+        n: ranks[taxa[at[n]][3]]
+        for n in {*parent, *parent.values()}
+        if ranks and n in at and taxa[at[n]][3] < len(ranks)
+    }
     return {
-        "source": "GloBI, British Columbia (stand-in)"
+        "source": f"GloBI, {REGION[foodweb.PLACE_ID]} (stand-in)"
         + (
             f"; {web['inat']} of its {web['n']} records are iNaturalist observations"
             if web.get("inat")
+            else ""
+        )
+        + (
+            f"; {web['capped']} areas hold more records than GloBI returns for one, so only part"
+            " of theirs is read"
+            if web.get("capped")
             else ""
         ),
         "rule": RULE if scavenging else RULE_PLAIN,

@@ -3,6 +3,10 @@
 food-web.html and eating.html stay as redirects, so the page's earlier addresses and their hashes
 keep working. pollination.html is the same template on pollination-metaweb.json and the Visited
 flower of observations, with insect cards in place of the evidence cards; each has its own tab.
+
+With WHAT_TO_ID_PLACE_ID=6712 only pollination.html is built, as Canada's: the text says Canada and
+a province select narrows the observations (prov= in the hash). Predation is the BC study's page and
+stays BC only.
 """
 
 from __future__ import annotations
@@ -11,7 +15,8 @@ import json
 import re
 from pathlib import Path
 
-from what_to_id import atlas_search_page, page_identify, page_nav
+from what_to_id import atlas_search_page, foodweb, page_identify, page_nav
+from what_to_id.foodweb_obs import PROVINCES
 
 ASSETS = Path(__file__).parent / "eating_assets"
 PAGE_NAME = "predation.html"
@@ -114,6 +119,22 @@ SWAPS = [
 ]
 
 
+# (BC text, Canada's), after the pollination SWAPS; the note on the photos is the BC study's
+CANADA = [
+    (" in BC</h1>", " in Canada</h1>"),
+    ("visiting which flowers in BC.", "visiting which flowers in Canada."),
+    ('class="num">BC observations</th>', 'class="num">Observations</th>'),
+    ("records of pollinates and visitsFlowersOf in British Columbia,",
+     "records of pollinates and visitsFlowersOf in a box around Canada (it takes in the northern "
+     "US),"),
+]  # fmt: skip
+STUDY_ONLY = r'<details class="about">.*?</details>\n'
+PROV = (
+    '<p class="prov"><label for="prov">Province or territory</label> <select id="prov">'
+    '<option value="">All of Canada</option>{}</select></p>\n'
+)
+
+
 def render(data_url: str = "", kind: str = "predation") -> str:
     """The page; a `data_url` (the atlas index, as for search.html) adds "Search photos".
     kind "pollination" is the other page."""
@@ -136,6 +157,13 @@ def render(data_url: str = "", kind: str = "predation") -> str:
     elif data_url:
         cfg["search"] = {"dataUrl": data_url}
         search = "\n".join(p.read_text() for p in [*SEARCH_SCRIPTS, ASSETS / "food_search.js"])
+    if kind == "pollination" and foodweb.PLACE_ID != foodweb.BC_PLACE_ID:
+        cfg["provinces"] = list(PROVINCES.values())
+        for old, new in CANADA:
+            html = html.replace(old, new)
+        html = re.sub(STUDY_ONLY, "", html, flags=re.S)
+        opts = "".join(f'<option value="{n}">{n}</option>' for n in cfg["provinces"])
+        html = html.replace('<div class="flow', PROV.format(opts) + '<div class="flow', 1)
     # Identify's iNaturalist app: its redirect page (identify.html) finishes the sign in and
     # returns to the page that started it, so the cards can post IDs
     cfg["oauth"] = page_identify.oauth()
@@ -162,8 +190,14 @@ def render(data_url: str = "", kind: str = "predation") -> str:
 
 def build(out_dir: str | Path, data_url: str = "") -> Path | None:
     """predation.html and the food-web.html and eating.html redirects in `out_dir`; None without
-    both data files. pollination.html joins them when its two data files are there."""
+    both data files. pollination.html joins them when its two data files are there. Outside BC
+    only pollination.html, or None without its data files."""
     out = Path(out_dir)
+    if foodweb.PLACE_ID != foodweb.BC_PLACE_ID:
+        if not (out / POLLINATION_OBS).exists() or not (out / POLLINATION_METAWEB).exists():
+            return None
+        (target := out / POLLINATION_NAME).write_text(render(kind="pollination"))
+        return target
     if not (out / OBS_FILE).exists() or not (out / METAWEB_FILE).exists():
         return None
     for old in OLD_NAMES:
