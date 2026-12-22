@@ -37,7 +37,10 @@ def check(browser, url, name, timeout):
         brand = page.locator(".site-bc").first.inner_text(timeout=timeout)
         if "Canada" not in brand:
             problems.append(f"the header says {brand!r}")
-        hrefs = page.eval_on_selector_all("a[href]", "a => a.map(x => x.getAttribute('href'))")
+        hrefs = page.eval_on_selector_all(
+            "a[href]:not(#since a)",  # Confused pairs' note points at BC's page on purpose
+            "a => a.map(x => x.getAttribute('href'))",
+        )
         problems += [
             f"links to {h}"
             for h in dict.fromkeys(hrefs)
