@@ -186,7 +186,7 @@ def render(data_url: str = "", kind: str = "predation") -> str:
         "__EATING_JS__": (ASSETS / "food_web.js").read_text(),
     }.items():
         html = html.replace(key, value)
-    return html
+    return page_nav.bc_links(html) if "provinces" in cfg else html
 
 
 def build(out_dir: str | Path, data_url: str = "") -> Path | None:

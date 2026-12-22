@@ -2,7 +2,8 @@
 """Cold-load check of the live national Pollination page: it must load its data (window.__food)
 with no page error, say Canada in its heading, and narrow its observations when a province is
 picked (prov= in the hash), back to the full count on All of Canada. The page is optional: a 404
-(its build step failed or was skipped) is a skip with exit 0, not a failure.
+or site_flip's redirect to bc/ (its build step failed or was skipped) is a skip with exit 0, not a
+failure.
 
     python scripts/live_pollination_check.py [URL] [--timeout 90]
 """
@@ -25,11 +26,13 @@ def load(browser, url, timeout):
     page.on("pageerror", lambda e: r["errors"].append(str(e)))
     stage = "navigation"
     try:
-        resp = page.goto(url, timeout=timeout * 1000)
-        if resp is not None and resp.status == 404:
+        # read without running it: the redirect leaves before a loaded page's body can be read
+        got = ctx.request.get(url, timeout=timeout * 1000)
+        if got.status == 404 or "location.replace('bc/" in got.text():
             r["missing"] = True
             ctx.close()
             return r
+        page.goto(url, timeout=timeout * 1000)
         stage = "data"
         page.wait_for_function("!!window.__food", timeout=timeout * 1000)
         r["h1"], r["canada"] = page.text_content("h1"), page.evaluate(COUNT)
@@ -59,7 +62,7 @@ def main():
         r = load(browser, a.url.rstrip("/") + "/" + PAGE, a.timeout)
         browser.close()
     if r["missing"]:
-        print(f"SKIP: {PAGE} is not on the site (HTTP 404), so there is nothing to check")
+        print(f"SKIP: {PAGE} is not on the site (404 or a redirect to bc/): nothing to check")
         return 0
     bad = []
     print(f"{PAGE}: {r}")

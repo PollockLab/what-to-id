@@ -74,7 +74,8 @@ def test_metaweb_skips_a_taxon_with_no_rank():
 
 
 def test_provinces_are_the_map_names():
-    assert list(foodweb_obs.PROVINCES.values()) == list(map_points.ADMIN1)
+    # two tables: foodweb_obs runs without numpy and pandas, which map_points imports
+    assert [(n, i) for i, n in foodweb_obs.PROVINCES.items()] == list(map_points.PROVINCES.items())
     assert foodweb_obs.PROVINCES[foodweb.BC_PLACE_ID] == "British Columbia"
 
 
@@ -156,6 +157,16 @@ def test_national_pollination_page_says_canada(canada):
     # the predation page keeps its BC study page whatever the place
     bc = page_eating.render()
     assert "<h1>Food web in BC</h1>" in bc and 'id="prov"' not in bc
+
+
+def test_national_pollination_page_sends_bcs_pages_to_bc(canada, monkeypatch):
+    monkeypatch.setenv("ROOT_IS_CANADA", "true")
+    html = page_eating.render(kind="pollination")
+    assert 'href="bc/predation.html"' in html and ">Predation (BC)</a>" in html
+    assert 'href="bc/confusion.html"' in html and ">Confused pairs (BC)</a>" in html
+    assert html.count(" (BC)</a>") == 2 and "\u00a0· Canada</span>" in html
+    for page in ("identify.html", "pollination.html", "leaderboard.html", "terms.html"):
+        assert f'href="{page}"' in html and f'"bc/{page}' not in html
 
 
 def test_bc_pages_have_no_province_select():
@@ -243,6 +254,12 @@ def test_live_check_passes_a_good_page_and_skips_a_missing_one(browser, site, tm
     for url in serve(tmp_path / "none", ""):  # the step that builds the page did not run
         gone = check(url)
         assert gone.returncode == 0 and "SKIP: pollination.html is not on the site" in gone.stdout
+    (tmp_path / "flip" / "bc").mkdir(parents=True)  # no national page: the root's leads to BC's
+    (tmp_path / "flip" / "bc" / "pollination.html").write_text("<h1>Pollination in BC</h1>")
+    subprocess.run([str(CHECK.parent / "site_flip.sh"), "redirects", tmp_path / "flip"], check=True)
+    for url in serve(tmp_path / "flip", ""):
+        sent = check(url)
+        assert sent.returncode == 0 and "SKIP: pollination.html is not on the site" in sent.stdout
 
 
 def test_live_check_fails_a_broken_page(browser, tmp_path):

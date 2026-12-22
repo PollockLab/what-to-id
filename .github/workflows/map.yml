@@ -181,8 +181,8 @@ jobs:
           fi
       # pollination.html for Canada: GloBI's pollinator-plant pairs in a box around Canada (quartered where a box holds
       # more than GloBI returns), joined to the national taxa, and iNaturalist's observations in place 6712, each with
-      # its province for the page's select. Predation is the BC study's page and stays BC only. No menu links it yet;
-      # without it the national site ships as before.
+      # its province for the page's select. Predation is the BC study's page and stays BC only. The national menus link
+      # it (page_nav.NATIONAL_PAGES); without it site_flip sends its address to bc/.
       # A fetch took 27 min locally (GloBI 253 requests, iNaturalist 260 pages); without one, seconds. So it fetches only
       # when asked (inputs.fetch), on the Monday scheduled run (`date -u +%u` = 1), or when a live file is missing or
       # has no provinces; every other run rebuilds the page from the live files.
@@ -259,7 +259,7 @@ jobs:
           python -m what_to_id.page_leaderboard out/national || echo "::warning::no national Leaderboard"
           python -m what_to_id.terms_page --out out/national "${data[@]}" "${study[@]}" || echo "::warning::no national How it works"
           python -m what_to_id.split_page --out out/national "${data[@]}" || echo "::warning::no national Explore"
-          built=(); for f in out/national/{explore,split,levels,leaderboard,terms}.html; do [ -f "$f" ] && built+=("$f"); done
+          built=(); for f in out/national/{explore,split,levels,leaderboard,terms,pollination}.html; do [ -f "$f" ] && built+=("$f"); done
           if [ ${#built[@]} -gt 0 ] && grep -il -E 'recency|gap_first|gap first|similarity|novelty|surprise' "${built[@]}"; then
             echo "::error::a list name leaked into the national pages"; exit 1
           fi

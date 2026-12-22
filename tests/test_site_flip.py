@@ -196,7 +196,7 @@ def test_the_gate_decides_where_the_pages_point(monkeypatch):
     monkeypatch.setattr(page_identify, "PLACE_ID", 6712)
     ca = page_identify.render(has_map=False)
     assert page_identify.OLD_LINKS in ca and 'href="bc/identify.html"' in ca
-    assert ca.count(" (BC)</a></li>") == 3 and 'href="../' not in ca
+    assert ca.count(" (BC)</a></li>") == 2 and 'href="../' not in ca
     # the pages built for Canada too stay beside it, unlabelled
     for page in page_nav.NATIONAL_PAGES:
         assert f'href="{page}' in ca and f'href="bc/{page}' not in ca
