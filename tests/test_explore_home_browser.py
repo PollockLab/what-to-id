@@ -43,6 +43,7 @@ def site(tmp_path_factory):
     levels = gzip.compress((np.arange(N) % 6).astype("u1").tobytes())
     site_files.publish(root, "levels", "pool-levels.bin", levels)
     (root / "identify.html").write_text(IDENTIFY)
+    (root / "embeddings.html").write_text("<!doctype html><title>Photo space</title>")
     split_page.build(root)
     served = []
 

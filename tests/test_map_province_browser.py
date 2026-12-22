@@ -179,4 +179,26 @@ def test_a_pool_without_provinces_has_no_control_and_ignores_prov(browser, provi
     page = explore(browser, provincial, "#prov=Quebec")
     counted(page, ALL)
     assert page.frame_locator("#map").locator("#selbar .schip").count() == 0
+    assert page.frame_locator("#map").locator("#provsec").is_hidden()
     assert page.errors == []
+
+
+def test_explores_map_picks_the_province_and_its_chip_resets_the_pick(browser, national):
+    page = explore(browser, national)
+    counted(page, ALL)
+    pick = page.frame_locator("#map").locator("#prov")
+    assert pick.input_value() == ""
+    pick.select_option(label="Quebec")
+    counted(page, "10 of 60")
+    page.wait_for_function("location.hash.includes('prov=Quebec')")
+    framed(map_frame(page), "Quebec")
+    page.frame_locator("#map").locator("#selbar .schip", has_text="Quebec").locator(".x").click()
+    counted(page, ALL)
+    assert pick.input_value() == ""
+    page.wait_for_function("!location.hash.includes('prov=')")
+    page.reload()
+    counted(page, ALL)
+    assert page.errors == []
+    page = explore(browser, national, "#prov=Manitoba")  # a shared link sets the pick
+    counted(page, "10 of 60")
+    assert page.frame_locator("#map").locator("#prov").input_value() == "Manitoba"

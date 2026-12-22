@@ -237,12 +237,12 @@ def test_meta_cannot_close_the_script():
     assert "</script><b>" not in render_map(meta, freeze=None)
 
 
-def test_national_map_menu_leads_to_the_bc_pages_one_up():
+def test_national_map_menu_keeps_its_own_pages_and_leads_to_the_bc_ones_one_up():
     _, meta = encode_points(make_pool(3))
     assert 'href="explore.html"' in render_map(meta, freeze=None)
     html = render_map(meta, freeze=None, place_id=6712)
-    assert 'href="../explore.html"' in html and 'href="../terms.html"' in html
-    assert 'href="explore.html"' not in html
+    assert 'href="explore.html"' in html and 'href="terms.html"' in html
+    assert 'href="../explore.html"' not in html and 'href="../confusion.html"' in html
     assert html.count("Records that need an ID in Canada") == 2  # the title and the heading
     assert "Records that need an ID in BC" in render_map(meta, freeze=None)
 
@@ -255,7 +255,7 @@ def test_the_national_build_env_still_titles_the_map_for_canada(tmp_path):
     subprocess.run([*cmd, "--out", str(tmp_path / "o"), "--place-id", "6712"], env=env, check=True)
     html = (tmp_path / "o" / "map.html").read_text()
     assert html.count("Records that need an ID in Canada") == 2
-    assert 'href="../explore.html"' in html
+    assert 'href="explore.html"' in html
     assert "\u00a0· Canada</span>" in html and "All of Canada" in html
     assert "All of BC" not in html  # comments in the inlined scripts too
     assert "All of BC" not in html  # comments in the inlined scripts too

@@ -4,7 +4,8 @@ Each page runs in an iframe (``?embed=1`` hides its header) and reports selectio
 page by postMessage; this page relays them to the other frames, which apply them in place. A click
 on a pane's button shows or hides it beside the others (a phone shows one at a time). With no
 ``?view=`` it opens Identify and the map, or without ``identify.html`` in ``out_dir`` the map and
-the tree, or without ``tree.html`` too the map and the photo space, so build those pages first.
+the tree, or without ``tree.html`` too the map and the photo space (with ``embeddings.html``),
+so build those pages first.
 It writes ``explore.html``, plus ``split.html`` and ``levels.html``, which forward old links to it.
 """
 
@@ -16,6 +17,7 @@ from pathlib import Path
 
 from what_to_id import page_nav
 from what_to_id.embeddings_page import ASSETS, HERE
+from what_to_id.inat import PLACE_ID
 from what_to_id.page_identify import LEVELS, MERGE
 
 PAGE_NAME = "explore.html"
@@ -50,6 +52,14 @@ SCRIPTS = {
 # One toggle per pane; a phone holds one pane, so there a toggle picks it.
 IDENTIFY_BUTTON = '<button type="button" data-p="identify">Identify</button>'
 TREE_BUTTON = '<button type="button" data-p="tree" data-explain="taxonomy">Taxonomy</button>'
+SPACE_BUTTON = (
+    '<button type="button" data-p="space" data-explain="photo-space">Photo space</button>'
+)
+# the note's words about the photo space, which a site built without it drops
+SPACE_NOTES = (
+    " and the photo space's lasso",
+    ", or the photo space's points when the map is hidden",
+)
 BACK = '<a id="xback" class="back" href="identify.html">Show cards</a>'
 BAR = (
     '<div class="xbar" id="xbar">'
@@ -64,9 +74,7 @@ BAR = (
     '<button type="submit">Search</button></form>'
     '<span id="sm" class="counts" aria-live="polite"></span>'
     f'<span class="seg" role="group" aria-label="View">{IDENTIFY_BUTTON}'
-    '<button type="button" data-p="map">Map</button>'
-    '<button type="button" data-p="space" data-explain="photo-space">Photo space</button>'
-    f"{TREE_BUTTON}</span>"
+    f'<button type="button" data-p="map">Map</button>{SPACE_BUTTON}{TREE_BUTTON}</span>'
     '<button type="button" class="infob" id="i" aria-expanded="false" aria-controls="note" '
     'aria-label="About this view"><svg viewBox="0 0 24 24" aria-hidden="true">'
     '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg></button>'
@@ -94,16 +102,22 @@ def build(
     html = (ASSETS / "split.html").read_text()
     has_tree = (out / tree_url).exists()
     has_identify = (out / identify_url).exists()
+    has_space = (out / space_url).exists()
     # explore.html is written last, so an optional page missing here is missing from the site
     pages = {p for p, _ in page_nav.PAGES if p not in page_nav.OPTIONAL or (out / p).exists()}
     bar = BAR if has_tree else BAR.replace(TREE_BUTTON, "")
     bar = bar if has_identify else bar.replace(IDENTIFY_BUTTON, "").replace(BACK, "")
+    for drop in () if has_space else (SPACE_BUTTON, *SPACE_NOTES):
+        bar = bar.replace(drop, "")
+    bc = PLACE_ID == 7085  # the national build (canada-map) links BC's own pages, built elsewhere
     for key, value in {
         "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}",
-        "__SITE_NAV__": page_nav.nav(PAGE_NAME, pages, extra=bar, menu=True),
+        "__SITE_NAV__": page_nav.nav(
+            PAGE_NAME, pages if bc else None, extra=bar, menu=True, region="BC" if bc else "Canada"
+        ),
         "__IDENTIFY_FILE__": json.dumps(identify_url if has_identify else None),
         "__MAP_FILE__": json.dumps(map_url),
-        "__SPACE_FILE__": json.dumps(space_url),
+        "__SPACE_FILE__": json.dumps(space_url if has_space else None),
         "__TREE_FILE__": json.dumps(tree_url if has_tree else None),
         "__DATA_URL__": json.dumps(data_url),
         # [tab, name, the levels it shows]: the map colours and picks dots by Identify's tabs
@@ -113,7 +127,7 @@ def build(
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
     target = out / PAGE_NAME
-    target.write_text(html)
+    target.write_text(html if bc else page_nav.bc_links(html))
     (out / OLD_NAME).write_text(FORWARD)
     (out / LEVELS_NAME).write_text(LEVELS_FORWARD)
     return target
