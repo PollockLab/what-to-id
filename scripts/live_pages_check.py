@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Check the live national Explore, Leaderboard and How it works pages: each loads without a page
+error, its header says Canada, and its links to these three stay on the national site. Explore's
+map and the Leaderboard offer the provinces, and a pick reaches the address as prov=.
+
+    python scripts/live_pages_check.py [URL]
+"""
+
+import argparse
+import sys
+
+from playwright.sync_api import Error, sync_playwright
+
+PAGES = ("explore.html", "leaderboard.html", "terms.html")
+PICK = "British Columbia"
+
+
+def check(browser, url, name, timeout):
+    """The problems one page shows, empty when none."""
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    errors, problems = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        page.goto(url + name, timeout=timeout)
+        brand = page.locator(".site-bc").first.inner_text(timeout=timeout)
+        if "Canada" not in brand:
+            problems.append(f"the header says {brand!r}")
+        hrefs = page.eval_on_selector_all("a[href]", "a => a.map(x => x.getAttribute('href'))")
+        problems += [
+            f"links to {h}" for h in hrefs if h.split("?")[0].endswith(PAGES) and "bc/" in h
+        ]
+        pick = (
+            page.frame_locator("#map").locator("#prov")
+            if name == PAGES[0]
+            else page.locator("#prov")
+        )
+        if name != PAGES[2]:
+            pick.select_option(label=PICK, timeout=timeout)
+            page.wait_for_function("location.hash.includes('prov=')", timeout=timeout)
+    except Error as e:
+        problems.append(str(e).splitlines()[0])
+    page.close()
+    return problems + [f"page error: {e}" for e in errors]
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("url", nargs="?", default="https://id.openbiodiversity.ca/")
+    ap.add_argument("--timeout", type=float, default=60.0, help="seconds per step")
+    args = ap.parse_args()
+    url = args.url.rstrip("/") + "/"
+    failed = False
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        for name in PAGES:
+            problems = check(browser, url, name, args.timeout * 1000)
+            print(f"{name}: {'; '.join(problems) or 'ok'}")
+            failed |= bool(problems)
+        browser.close()
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
