@@ -1,4 +1,6 @@
 name: daily-ca
+# The title of a dry run says so: map.yml's workflow_run trigger reads it (the event carries no inputs) and does not deploy.
+run-name: ${{ inputs.dry_run && 'dry run daily-ca' || 'daily-ca' }}
 
 # The Canada study's daily build: the same steps as daily.yml for the needs-ID pool of all Canada, BC
 # included (place 6712), cut into taxon group shards because one runner cannot hold it. It keeps
@@ -15,6 +17,9 @@ name: daily-ca
 # letters to lists. The manifest, batches.parquet and assign.parquet stay in out/ and are never uploaded.
 # Set the repository variable EMBEDDING_RELEASE_CA to the embedding-base-ca-<date> release tag, and
 # DAILY_CA_ENABLED to "true" to turn the schedule on. Optional: BLITZ_D1_CA, CODE_REF_CA.
+# A manual run with dry_run builds without saving anything to a release and without a site deploy (the title
+# starts "dry run", which map.yml skips). groups limits it to the shards holding those taxon groups, and arms
+# replaces vars.ARMS_CA and starts from an empty served log in the runner (the release is not touched).
 # That release holds base_<group>.npz (or .N.npz parts), base_manifest.json and the Research Grade reference
 # sample emb_<group>_bioclip25.npz that the novelty list needs, for the Canada pool.
 on:
@@ -26,6 +31,18 @@ on:
         description: "Pull the whole pool (hours) instead of the records created since the last run"
         type: boolean
         default: false
+      dry_run:
+        description: Build without saving to a release or deploying the site
+        type: boolean
+        default: false
+      only_groups:
+        description: "Dry run only: comma list of taxon groups; builds the shards that hold them (for example Plantae)"
+        type: string
+        default: ""
+      arms:
+        description: "Dry run only: comma list of lists instead of vars.ARMS_CA, from an empty served log"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -59,6 +76,16 @@ jobs:
       FULL_PULL: ${{ inputs.full_pull }}
       TIME: "%C took %e s, peak %M KB"
     steps:
+      - name: Check the dry run inputs
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          GROUPS_IN: ${{ inputs.only_groups }}
+          ARMS_IN: ${{ inputs.arms }}
+        run: |
+          if [ "$DRY_RUN" != true ] && { [ -n "$GROUPS_IN" ] || [ -n "$ARMS_IN" ]; }; then
+            echo "::error::only_groups and arms are for a dry run only: tick dry_run, or leave them empty"
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ vars.CODE_REF_CA || github.sha }}
@@ -79,15 +106,18 @@ jobs:
           path: state/pool.parquet.parts
           key: daily-ca-pull-parts-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: daily-ca-pull-parts-
-      - run: /usr/bin/time scripts/daily.sh pull
+      # A dry run does not pull or update the pool: the shards build from the pool on the release as it is.
+      - if: ${{ !inputs.dry_run }}
+        run: /usr/bin/time scripts/daily.sh pull
         timeout-minutes: 330 # leaves the job time to save the checkpoints
-      - if: always() && hashFiles('state/pool.parquet.parts/params.json') != ''
+      - if: always() && !inputs.dry_run && hashFiles('state/pool.parquet.parts/params.json') != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: state/pool.parquet.parts
           key: daily-ca-pull-parts-${{ github.run_id }}-${{ github.run_attempt }}
       # The shards do not update the pool, so bring it up to date here, once, for all of them.
       - name: Update the pool and put it on the release
+        if: ${{ !inputs.dry_run }}
         run: |
           scripts/daily.sh fetch
           /usr/bin/time scripts/daily.sh update
@@ -116,33 +146,55 @@ jobs:
       WTB_DIR: wtb/cluster_results/ca
       # ARMS_CA=recency,gap_first runs a pilot with no vectors until the embedding base exists. Changing the
       # number of lists reassigns every record, so rotate WHAT_TO_ID_KEY_CA when going back to four.
-      ARMS: ${{ vars.ARMS_CA || 'recency,gap_first,similarity,novelty' }}
+      ARMS: ${{ inputs.arms || vars.ARMS_CA || 'recency,gap_first,similarity,novelty' }}
       EMBEDDING_REPO: ${{ vars.EMBEDDING_REPO || github.repository }}
       EMBEDDING_BUNDLE: data/embedding-bundle
       TIME: "%C took %e s, peak %M KB" # format for /usr/bin/time on each daily.sh step
+      # What one shard job may use; shard_budget.py warns, never fails, past a bar.
+      BUDGET_WALL_MIN: "180"
+      BUDGET_PEAK_GB: "12"
+      BUDGET_DISK_GB: "85"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A dry run with only_groups builds only the shards that hold one of them; the others stop here.
+      - name: Start the clock, pick the shards of a dry run
+        env:
+          GROUPS_IN: ${{ inputs.only_groups }}
+        run: |
+          echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+          [ -n "$GROUPS_IN" ] || exit 0
+          for g in ${GROUPS_IN//,/ }; do
+            case ",$SHARD_GROUPS," in *",$g,"*) exit 0 ;; esac
+          done
+          echo "SKIP_SHARD=true" >> "$GITHUB_ENV"
+          echo "shard $SHARD_GROUPS holds none of $GROUPS_IN: skipped"
+      - if: env.SKIP_SHARD != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ vars.CODE_REF_CA || github.sha }}
-      - uses: ./.github/actions/labelfirst
+      - if: env.SKIP_SHARD != 'true'
+        uses: ./.github/actions/labelfirst
         with:
           ssh-key: ${{ secrets.LABELFIRST_DEPLOY_KEY }}
       - name: Verify the real LabelFirst integration
+        if: env.SKIP_SHARD != 'true'
         env:
           PYTHONPATH: src
         run: python -m pytest -m labelfirst tests/test_labelfirst_integration.py
       - name: Read the where-to-blitz commit the code expects
         id: wtb
+        if: env.SKIP_SHARD != 'true'
         run: |
           sha=$(PYTHONPATH=src python -c "from what_to_id.manifest import WHERE_TO_BLITZ_REF as r; print(r.split('@')[1])")
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.SKIP_SHARD != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: PollockLab/where-to-blitz
           ref: ${{ steps.wtb.outputs.sha }}
           path: wtb
           sparse-checkout: cluster_results/ca
       - name: Check the list key is set
+        if: env.SKIP_SHARD != 'true'
         env:
           WHAT_TO_ID_KEY: ${{ secrets.WHAT_TO_ID_KEY_CA }}
         run: |
@@ -150,23 +202,36 @@ jobs:
             echo "::error::Repository secret WHAT_TO_ID_KEY_CA is not set"
             exit 1
           fi
-      - run: /usr/bin/time scripts/daily.sh fetch
+      - if: env.SKIP_SHARD != 'true'
+        run: /usr/bin/time scripts/daily.sh fetch
+      # arms replaces the lists, so the served log of letters on the release no longer fits; drop the runner's copy only.
+      - if: env.SKIP_SHARD != 'true' && inputs.arms != ''
+        run: rm -f state/served.parquet
       - name: Assemble the shard's embedding bundle from the base release and the atlas deltas
-        if: contains(env.ARMS, 'similarity') || contains(env.ARMS, 'novelty')
+        if: env.SKIP_SHARD != 'true' && (contains(env.ARMS, 'similarity') || contains(env.ARMS, 'novelty'))
         run: /usr/bin/time scripts/daily.sh fetch-embeddings
       - name: Build, check for leaks, replay
+        if: env.SKIP_SHARD != 'true'
         env:
           WHAT_TO_ID_KEY: ${{ secrets.WHAT_TO_ID_KEY_CA }}
-        run: /usr/bin/time scripts/daily.sh build
+        # The time line is also kept, for the budget table below.
+        run: /usr/bin/time scripts/daily.sh build 2> >(tee "$RUNNER_TEMP/build.time" >&2)
       # Only out/shard: its files name no list. out/ also holds the manifest, which maps letters to lists.
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      # Not on a dry run: nothing reads it there, and with other lists under the same key it should not be public.
+      - if: env.SKIP_SHARD != 'true' && !inputs.dry_run
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: shard-${{ strategy.job-index }}
           path: out/shard
           if-no-files-found: error
           retention-days: 3
+      - name: Budgets
+        if: always() && env.SKIP_SHARD != 'true'
+        run: scripts/shard_budget.py --start "$JOB_START" --time-log "$RUNNER_TEMP/build.time" --summary "$GITHUB_STEP_SUMMARY"
 
   combine:
+    # A dry run saves nothing to a release.
+    if: ${{ !inputs.dry_run }}
     needs: [pull, shard]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
