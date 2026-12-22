@@ -10,6 +10,7 @@ what the code does and links to it, so a reader can check each claim.
 from __future__ import annotations
 
 from what_to_id.manifest import Manifest
+from what_to_id.page_deal import DEAL
 from what_to_id.page_doc import REPO, Doc
 from what_to_id.page_methods_analysis import (
     analysis_section,
@@ -200,7 +201,8 @@ def _pipeline(manifest: Manifest, n_lists: int) -> str:
             "During the blitz",
             (
                 "You press Next batch",
-                f"each press shows up to {manifest.batch_size} records from the next list in turn",
+                f"each press shows up to {min(DEAL, manifest.batch_size)} records "
+                "from the next list in turn",
             ),
             ("You identify", "on the cards or in iNaturalist, as usual"),
         ),

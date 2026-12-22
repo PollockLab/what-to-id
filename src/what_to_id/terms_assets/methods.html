@@ -148,14 +148,14 @@ records, shown for comparison; it is narrower because it counts every record as 
 observation. Cohort: __EVAL_COHORT__ records. The script is
 <code>scripts/levels_outcome.py</code> and its output, with the input files' checksums, is
 committed beside this page's template.</p>
-<table class="eval"><thead><tr><th>Level</th><th>Records</th>
+<div class="evalwrap" tabindex="0" role="region" aria-label="Corrections by level"><table class="eval"><thead><tr><th>Level</th><th>Records</th>
 <th>Relabelled while still Needs ID, per 1,000 [observers resampled]</th>
 <th>Left Needs ID, per 1,000 [observers resampled]</th>
 <th>Relabelled, about n</th><th>Rate ratio vs no level [records resampled]</th>
 <th>Rate ratio vs no level [observers resampled]</th>
 <th>Relabelled per 1,000 minus no level [observers resampled]</th></tr></thead><tbody>
 __EVAL_ROWS__
-</tbody></table>
+</tbody></table></div>
 <p>Records in Might be mislabelled were corrected at several times the rate of records in no
 level, and Clear matches at a lower rate. The level order on the page follows these rates.
 Narrow it down is not tested: it has no species label to be corrected from. The primary outcome misses
@@ -166,12 +166,12 @@ secondary outcome counts any change of the community taxon, including records th
 Research Grade; for records that left the pool their taxon was read on __ANY_FETCHED__ and not
 at the window's end, and a record that could not be fetched counts as unchanged. The level order
 __ANY_ORDER__ under the secondary outcome.</p>
-<table class="eval"><thead><tr><th>Level</th>
+<div class="evalwrap" tabindex="0" role="region" aria-label="Any taxon change by level"><table class="eval"><thead><tr><th>Level</th>
 <th>Any taxon change, per 1,000 [observers resampled]</th>
 <th>Rate ratio vs no level [observers resampled]</th>
 <th>Minus no level, per 1,000 [observers resampled]</th></tr></thead><tbody>
 __ANY_ROWS__
-</tbody></table>
+</tbody></table></div>
 <p>The AUC intervals below resample records, not
 observers. The window overlaps
 the page's launch, so some corrections may have been prompted by the page itself. The order within
@@ -193,10 +193,10 @@ record count, by __REPL_OUTCOME_FIRST__. Labels under the bars are the bin's low
 <p>Are the levels better than a plain sort? The area under the curve (AUC) is the chance that a
 corrected record is shown before an uncorrected one; 0.5 is a random order. The first column ranks
 every species-labelled record, the second only the records the Might be wrong list holds.</p>
-<table class="eval"><thead><tr><th>Order</th><th>AUC, all records</th><th>AUC, shown records</th>
+<div class="evalwrap" tabindex="0" role="region" aria-label="Order compared by AUC"><table class="eval"><thead><tr><th>Order</th><th>AUC, all records</th><th>AUC, shown records</th>
 </tr></thead><tbody>
 __BASELINE_ROWS__
-</tbody></table>
+</tbody></table></div>
 <p>Within Close calls alone, showing the lowest margin first gives an AUC of __CLOSE_AUC__; the
 page used to show the margin nearest 0 first and was changed to this order on
 __CLOSE_CHANGED__. Across all records a plain sort by margin beats the page order, because the
@@ -205,14 +205,14 @@ records the page shows, the two tie. The levels earn their place by what they sa
 not by ranking it better than its margin would.</p>
 <p>Does the reading change a few days later? This is the same cohort, not an independent sample,
 looked up again in the pool of __REPL_OUTCOME__, __REPL_DAYS__ days after the first reading:</p>
-<table class="eval"><thead><tr><th>Level</th><th>Records</th>
+<div class="evalwrap" tabindex="0" role="region" aria-label="Corrections by level, second reading"><table class="eval"><thead><tr><th>Level</th><th>Records</th>
 <th>Relabelled while still Needs ID, per 1,000 [observers resampled]</th>
 <th>Left Needs ID, per 1,000 [observers resampled]</th>
 <th>Relabelled, about n</th><th>Rate ratio vs no level [records resampled]</th>
 <th>Rate ratio vs no level [observers resampled]</th>
 <th>Relabelled per 1,000 minus no level [observers resampled]</th></tr></thead><tbody>
 __REPL_ROWS__
-</tbody></table>
+</tbody></table></div>
 <p>Run it yourself. The scored cohort, one row per record with its level, scores, suggested
 species and outcome, is __COHORT_LINK__ on the index's data set. The script is
 <code>scripts/levels_outcome.py</code> in the repository; it takes the scores file and two pool

@@ -25,6 +25,7 @@ from urllib.parse import urljoin
 
 from what_to_id import page_nav, site_files
 from what_to_id.inat import PLACE_ID
+from what_to_id.page_deal import DEAL
 from what_to_id.page_rotation import read_study
 
 # The page's region words, for WHAT_TO_ID_PLACE_ID as the pool was built (7085 is BC, else Canada):
@@ -283,6 +284,7 @@ def render(
                 "kinds": KINDS,
                 "first": first,
                 "study": study and urljoin(map_url, study),
+                "deal": DEAL,
                 "oauth": oauth(),
                 "snap": snap or [],
             }

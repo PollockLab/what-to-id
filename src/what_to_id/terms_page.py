@@ -87,7 +87,7 @@ a{color:var(--bar)}dt{font-weight:650;margin-top:10px}dd{margin:2px 0 0}
 code{font-size:14px;word-break:break-all}ol.refs{padding-left:20px}ol.refs li{margin:4px 0}
 .use{border:1px solid var(--line);border-left:4px solid var(--bar);padding:2px 12px;margin:12px 0}
 table.eval{border-collapse:collapse;font-size:15px}
-figure{margin:12px 0;overflow-x:auto}
+figure,.evalwrap{margin:12px 0;overflow-x:auto}
 figure svg{width:100%;min-width:560px;height:auto;font-size:14px;fill:var(--ink)}
 figcaption{font-size:15px;color:var(--muted,inherit)}
 table.eval th,table.eval td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left}
@@ -101,7 +101,8 @@ dt:target{background:var(--chip);outline:2px solid var(--bar)}
 STUDY = """<h2 id="study">How Batches rotates</h2>
 <p>The Batches tab on Identify serves records in a rotation. The records are split by chance
 into lists, and each list puts its records in its own order. Your browser takes the lists in a
-random order, drawn once, and each press of Next batch shows a batch from the next list in turn.
+random order, drawn once, and each press of Next batch shows a batch from the list you have had
+least so far, over all groups and days.
 Within a list your browser starts at a random batch, also drawn once. Nothing else is
 randomized.</p>
 <p>What is recorded: the identifications people make, which are public on iNaturalist, and the

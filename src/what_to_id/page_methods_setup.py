@@ -11,6 +11,7 @@ from collections import Counter
 
 from what_to_id.manifest import Manifest
 from what_to_id.page import group_name
+from what_to_id.page_deal import DEAL
 from what_to_id.page_doc import Doc, a, codes, fold, see
 from what_to_id.page_figures import (
     CHANCE_SIMS,
@@ -372,7 +373,7 @@ def serving_section(m: Manifest, f: dict, doc: Doc) -> str:
     )
     rows = [[g["name"], _span(*g["batches"]), _span(*g["sizes"])] for g in f["groups"]]
     batches = doc.table(
-        "Batches per list in each taxon group, and records per batch, in this build. The lists "
+        "Built batches per list in each taxon group, and records in each, in this build. The lists "
         "are not named, so the table gives the range over lists.",
         ["Taxon group", "Batches per list", "Records per batch"],
         rows,
@@ -383,31 +384,35 @@ def serving_section(m: Manifest, f: dict, doc: Doc) -> str:
     batches += (
         f"<p>Across this build a batch holds {range_words(s_lo, s_hi)} records. A batch is the "
         f"next {f['batch_size']} records of the sorted list, and the last batch of a list in a "
-        "taxon group takes the records left, so it is usually smaller. How many records you see "
-        "in a batch also depends on how many of them still need an ID when you open it.</p>"
+        "taxon group takes the records left, so it is usually smaller. The page cuts "
+        f"each of these into batches of up to {DEAL}, one page of iNaturalist's Identify, so a "
+        "short visit still reaches several lists. How many records you see in a batch also "
+        "depends on how many of them still need an ID when you open it.</p>"
     )
     edges = (
-        "<li>A list with no batches left in a taxon group: the press goes to the next list in "
-        "the turn order.</li>"
+        "<li>A list with no batches left in a taxon group: the press goes to the list "
+        "you have had least among the others.</li>"
         "<li>No list with batches left: the page says you opened every batch in the group.</li>"
         "<li>A second device or browser draws its own turn order and start batches. Each one "
         "is even on its own.</li>"
         "<li>A new daily build: your place in each taxon group resets and your start batches "
-        "are drawn again. Your turn order stays.</li>"
-        "<li>Start over puts one group's batches back. The turn order and start batches "
+        "are drawn again. Your turn order and the count of batches you had from each list "
         "stay.</li>"
+        "<li>Start over puts one group's batches back. The turn order, the start "
+        "batches and the count per list stay.</li>"
         "<li>Your place is saved in this browser only.</li>"
     )
     cycle = "".join(f'<span class="n">{i}</span>' for i in range(1, k + 1))
     lead = (
-        f"<p>Each press of Next batch takes the next of {k} lists, in a turn order your browser "
-        "draws at random once, so within one build your batches split evenly over the lists "
+        f"<p>Each press of Next batch takes whichever of the {k} lists you have had least, in a "
+        "turn order your browser draws at random once. The count runs over all taxon groups and "
+        "daily builds, so your batches split evenly over the lists "
         f'while every list has batches.</p><div class="cycle" aria-hidden="true">{cycle}'
-        f"<i>&#8634;</i></div><p>So a person who opens {k} or more batches in a taxon group "
-        "within one build gets every list in turn, while every list has batches. This matters "
-        f"because a few identifiers make most of the IDs {doc.cite('hebert2026')}: if each "
-        "person kept one list, the list that drew the busiest identifier would win whatever its "
-        "order. Inside each list and taxon group your "
+        f"<i>&#8634;</i></div><p>So a person who opens {k} or more batches "
+        "gets every list in turn, whatever groups or days they are in, while every list has "
+        "batches. This matters because a few identifiers make most of the IDs "
+        f"{doc.cite('hebert2026')}: if each person kept one list, the list that drew the "
+        "busiest identifier would win whatever its order. Inside each list and taxon group your "
         "browser starts at a random batch.</p>"
         "<p>The page shows no list name or letter on a batch, only its number. Your IDs carry "
         "your name and count toward Research Grade, and Research Grade records can go on to "

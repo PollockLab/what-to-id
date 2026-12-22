@@ -144,7 +144,7 @@ def test_lvl_b_opens_the_batches_and_next_batch_serves_each_in_turn(browser, sit
         got = cards(page)
         assert got in [sorted(b) for b in batches] and got not in seen
         seen.append(got)
-        assert page.text_content("#sprog") == f"Batch {k} of 3"
+        assert page.text_content("#sprog") == f"Batch {k}"
         log = served(page)
         assert len(log) == k and sorted(log[-1]["ids"]) == got
         assert {log[-1]["group"], log[-1]["day"], log[-1]["build"]} == {"Aves", "2026-09-01", "b1"}
@@ -152,6 +152,21 @@ def test_lvl_b_opens_the_batches_and_next_batch_serves_each_in_turn(browser, sit
     assert page.get_attribute("a[href='terms.html#study']", "target") == "_blank"
     text = page.inner_text("body").lower()
     assert not [w for w in WORDS if w in text]
+    assert page.errors == []
+
+
+def test_a_new_build_says_so_in_french(browser, site):
+    base, _ = site
+    page = open_batches(browser, base)
+    page.select_option("#sgroup", "Aves")
+    cards(page)
+    page.evaluate(
+        "(()=>{const k='what-to-id-rotation',s=JSON.parse(localStorage[k]);"
+        "s.build='older';localStorage[k]=JSON.stringify(s)})()"
+    )
+    page.goto(f"{base}/identify.html?lang=fr#lvl=b")
+    cards(page)
+    assert page.text_content("#sprog") == "Nouveaux lots aujourd'hui. Lot 1"
     assert page.errors == []
 
 

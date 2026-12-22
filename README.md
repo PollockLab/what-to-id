@@ -50,7 +50,7 @@ flowchart TB
 
 The keyed hash gives every list a like mix of taxon groups and observers, so order is the one thing under test. The lists are unlabelled rather than blind: the page never names them, but a batch of look-alikes shows which list it is.
 
-**Every identifier works every list.** A few identifiers make most of the IDs. If each kept one list, the list that drew the busiest identifier would win whatever its order. So each browser draws one random cycle of the four lists and every Next batch press takes the next list in it:
+**Every identifier works every list.** A few identifiers make most of the IDs. If each kept one list, the list that drew the busiest identifier would win whatever its order. So each browser draws one random cycle of the four lists and every Next batch press takes the next list in it, across taxon groups and days. A batch on the page is 30 records, so a short visit still meets several lists:
 
 | | Their cycle | Press 1 | Press 2 | Press 3 | Press 4 | Press 5 | Press 6 | Over the blitz |
 |---|---|---|---|---|---|---|---|---|

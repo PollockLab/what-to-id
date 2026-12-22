@@ -1,11 +1,13 @@
 """Rotation design: the blind study.json that Identify serves batches from, and terms.html explains.
 
-Each click on "Next batch" in Identify advances a per-browser, per-group cycle through the blind
-list labels in a random permutation drawn once and stored in localStorage
-(identify_assets/identify_study.js). Every label gets the same share of every identifier's
-effort. Each browser also starts every list and group at its own random batch and wraps around,
-so identifiers working the same group spread over the served window instead of all opening the
-same first batches (disjoint dealing).
+Each click on "Next batch" in Identify takes the blind list label this browser has been dealt
+least, counted over all groups and builds, ties broken by a random permutation drawn once and
+stored in localStorage (identify_assets/identify_study.js). So a browser's batches differ by at
+most one between labels while every label has batches. The page cuts each built batch into pieces
+of ``page_deal.DEAL`` records, so someone who identifies a few dozen records still meets
+several labels; ``scripts/dealing_sim.py`` compares the choices. Each browser also starts every
+list and group at its own random batch and wraps around, so identifiers working the same group
+spread over the served window instead of all opening the same first batches (disjoint dealing).
 
 study.json maps opaque list labels (the same letters as manifest.arm_labels) to per-group
 ordered lists of observation ids, a list's position being the served log's ``batch_index``, so

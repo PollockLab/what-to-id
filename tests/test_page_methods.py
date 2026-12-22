@@ -296,7 +296,7 @@ def _sections(html):
 def test_facts_from_the_old_short_list_are_stated_once_in_their_home(full):
     sec = _sections(full)
     for fact, home in (
-        ("next of 5 lists", "methods-serving"),
+        ("whichever of the 5 lists you have had least", "methods-serving"),
         ("go on to GBIF", "methods-serving"),
         ("only its number", "methods-serving"),
         ("A fast identifier adds IDs to every list, not only to one", "methods-analysis"),
@@ -391,8 +391,8 @@ def test_records_say_once_this_page_is_one_build_and_the_blitz_rebuilds_daily(fu
 def test_serving_splits_the_rotation_claim_from_the_hidden_letter(full):
     serving = _sections(full)["methods-serving"]
     turn = re.search(
-        r"<p>So a person who opens 5 or more batches in a taxon group within one build gets "
-        r"every list in turn, while every list has batches\..*?</p>",
+        r"<p>So a person who opens 5 or more batches gets every list in turn, "
+        r"whatever groups or days they are in, while every list has batches\..*?</p>",
         serving,
         re.S,
     )
