@@ -183,6 +183,7 @@ function where(){var t=A&&A.term(),a=LBL!==null?LBL:t?t.label:'',p=AD&&AD[o.prov
 function visible(k){return SEG[k].p.offsetParent!==null;}
 // What's links to the full-screen photo space and taxonomy, and Where's to the map (explore.html); carry.js puts the filters on them
 var XL=$('xlinks'),XM=$('xmap');  // probes the link's own address: the national page's points at the BC site's explore.html
+if(XL&&!IDENTIFY_CONFIG.bc)$('xspace').remove();  // the photo space is BC's
 if(XL&&XM&&!o.embedded)fetch(XM.getAttribute('href').split(/[?#]/)[0],{method:'HEAD'}).then(function(r){XL.hidden=XM.hidden=!r.ok;}).catch(function(){});
 function fill(k){
   if(!visible(k))return;
