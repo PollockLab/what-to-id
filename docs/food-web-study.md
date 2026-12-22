@@ -116,6 +116,7 @@ Suggestions from the Pollock lab's first run through the page, and what changed:
 - **Photos taken outside BC.** The study's predators all live in BC, but its photos were drawn from
   all of iNaturalist, so some were taken elsewhere. Where a photo was taken does not change what it
   shows, so they stay; the line above the photos says so without unfolding anything, and each card shows the place.
+  Measured on the 3,432 model-picked observations of the frozen list (22 December 2026, from place names and coordinates): 868 (25%) were taken outside BC, from 14% for Northwestern Garter Snake to 52% for Short-eared Owl. A pooled result therefore weighs predators unevenly by place; the coordinates allow reporting inside and outside BC separately.
 - **A quieter page.** While labelling, the Predation and Pollination switch, the intro, the class
   and order filters and the predator grid fold behind one button, Show filters and options. The
   choice is remembered in the browser. The study's predator picker folds with them, and while a class, order or predator is picked the status line names it ("249 photos left for Red Fox.").

@@ -230,4 +230,4 @@ body:not(.study) .focusbar{display:none}.focusbar{margin:0 0 var(--s1)}
 body.study.focus #kind,body.study.focus .top .lead:not(.slead),body.study.focus .about,body.study.focus #classes,body.study.focus #groups,body.study.focus #preds,body.study.focus .st2,body.study.focus .back{display:none}
 /* zoom in the card: the photo grows under the pointer; a click or Escape puts it back */
 .cards .ph a.zin{overflow:hidden;cursor:zoom-out}.cards .ph img{transition:transform .12s}.cards .ph a.zin img{will-change:transform;touch-action:none}.cards .ph img.zable{cursor:zoom-in}
-.which .cmp{font-size:13px;margin-left:var(--s1)}.cards .pre{font-size:12px;color:var(--muted)}
+.which .cmp{font-size:13px;margin-left:var(--s1)}@media (pointer:coarse){.which .cmp{display:flex;align-items:center;min-height:44px}.which .cmp[hidden]{display:none}}.cards .pre{font-size:12px;color:var(--muted)}

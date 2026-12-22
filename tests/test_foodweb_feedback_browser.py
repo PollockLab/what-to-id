@@ -50,6 +50,7 @@ def test_a_click_zooms_the_photo_in_the_card_and_escape_or_an_answer_puts_it_bac
 ):
     page = _page(browser, tmp_path, monkeypatch)
     img = page.locator("#cards li.cur .ph img")
+    assert "zoom" in img.get_attribute("title")  # the pointer learns the photo zooms in place
     first = img.get_attribute("src")
     img.click(position={"x": 30, "y": 30})
     assert page.evaluate(ZOOM) == "scale(3)"
@@ -94,6 +95,15 @@ def test_a_finger_zooms_with_a_tap_and_pans_with_a_drag(browser, tmp_path, monke
     )
     assert img.evaluate("i => i.style.transformOrigin") != before
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.keyboard.press("Escape")
+    page.keyboard.press("4")
+    page.locator("#cards li.cur .which input").fill("Mus musculus")
+    page.locator("#cards li.cur .which input").press("Enter")
+    links = page.locator("#cards li.cur .cmp")  # a finger hits either compare link
+    assert links.evaluate_all("l => l.map(a => a.getBoundingClientRect().height >= 44)") == [
+        True,
+        True,
+    ]
     assert page.errors == []
 
 
