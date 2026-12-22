@@ -77,7 +77,7 @@ CLIPPED = """(sel) => [...document.querySelectorAll(sel)].filter(e => e.checkVis
 
 def test_the_french_phone_page_clips_none_of_its_buttons_or_values(browser, national):
     page = french(browser, national)
-    assert page.evaluate(CLIPPED, "#firstx") == []  # "Compris" stays whole beside the tip
+    assert page.evaluate(CLIPPED, "#intro summary") == []
     page.tap("#sortb")
     page.wait_for_selector("#sortpop:popover-open .pw b")
     assert page.evaluate(CLIPPED, ".sortpop .pw b") == []  # "désactivé" beside its slider

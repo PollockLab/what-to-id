@@ -1,6 +1,6 @@
 """Identify's first-visit and failure paths in Chromium: photos that never load say so and retry,
-a failed invasive lookup stays unknown, and the first-step line
-under the bar. iNaturalist is stubbed."""
+a failed invasive lookup stays unknown, and the intro line
+over the bar. iNaturalist is stubbed."""
 
 from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
@@ -9,9 +9,9 @@ from . import test_identify_www_browser as wb
 browser = eb.browser
 site = ib.site
 CORS = {"access-control-allow-origin": "*"}
-TIP_HEIGHT = (
+INTRO_HEIGHT = (
     "document.addEventListener('DOMContentLoaded',"
-    "()=>{window.__h=document.getElementById('first').offsetHeight;});"
+    "()=>{window.__h=document.getElementById('intro').offsetHeight;});"
 )
 
 
@@ -83,21 +83,19 @@ def test_a_failed_invasive_lookup_stays_unknown_and_asks_again(browser, site):
     assert page.errors == []
 
 
-def test_the_first_step_line_is_reserved_dismissible_and_french(browser, site):
+def test_the_intro_is_one_line_and_opens_to_the_steps_in_both_languages(browser, site):
     base, _ = site
-    page = opened(browser, base, "", init=TIP_HEIGHT)
-    tip = page.locator("#first")
-    assert tip.inner_text().startswith("Pick a tab, then open a card")
-    assert (
-        page.evaluate("__h") == tip.evaluate("e => e.offsetHeight") > 0
-    )  # no shift as the page fills in
-    tip.get_by_role("button", name="Got it").click()
-    assert page.locator("#first").count() == 0
-    assert page.evaluate("localStorage.getItem('wtid-tip')") == "1"
-    page.reload()
-    page.wait_for_function("window.__identify")
-    assert page.locator("#first").count() == 0  # dropped before first paint
-    fr = opened(browser, base, "", init="localStorage.setItem('wtid-lang','fr');" + TIP_HEIGHT)
-    assert fr.inner_text("#first").startswith("Choisissez un onglet")
-    assert "Compris" in fr.inner_text("#first")
-    assert fr.evaluate("__h") == fr.locator("#first").evaluate("e => e.offsetHeight")
+    page = opened(browser, base, "", init=INTRO_HEIGHT)
+    intro = page.locator("#intro")
+    assert intro.inner_text().split("\n") == ["Photos that need a name", "How it works"] or (
+        intro.inner_text() == "Photos that need a name How it works"
+    )
+    # no shift as the page fills in
+    assert page.evaluate("__h") == intro.evaluate("e => e.offsetHeight") > 0
+    page.click("#intro summary")
+    assert "count for the project" in intro.inner_text()
+    assert intro.locator("a").get_attribute("href") == "terms.html"
+    fr = opened(browser, base, "", init="localStorage.setItem('wtid-lang','fr');" + INTRO_HEIGHT)
+    fr.click("#intro summary")
+    text = fr.inner_text("#intro")
+    assert "Comment ça marche" in text and "Connectez-vous" in text and "guide complet" in text

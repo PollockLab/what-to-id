@@ -44,7 +44,8 @@ ol{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px;
 .card:hover{border-color:var(--muted)}
 .card .ph{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;font-size:12px;
   border-radius:6px;background:var(--chip);color:var(--muted);overflow:hidden;text-align:center}
-.first{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:13px;color:var(--muted)}.first button{flex:none;white-space:nowrap}/* French "Compris" is wider than its 44 px */.embed .first{display:none}
+.intro{margin:8px 0;max-width:65ch}.intro summary{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;min-height:28px;list-style:none;cursor:pointer}.intro summary::-webkit-details-marker{display:none}
+.intro summary span{font-size:var(--fs-title);font-weight:650}.intro u,.intro a{color:var(--bar);text-underline-offset:2px}.intro ol{display:block;list-style:decimal;margin:4px 0;padding-left:1.5em}.intro li{margin:4px 0}.intro p{margin:4px 0 12px}.embed .intro{display:none}
 .card .ph.bad{flex-direction:column;gap:4px}
 /* a box still waiting on its photo breathes, so a slow phone reads as loading, not empty */
 .card .ph:not(.bad):not(.in){animation:wait 1.4s ease-in-out infinite alternate}
@@ -102,7 +103,11 @@ ol{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px;
 button.padd{cursor:pointer;background:var(--chip)}
 #usrbox p{margin:4px 0}
 /* Batches (the study): its box replaces the level's controls and cards */
-body:not(.bt) #study,.bt #status:not(.err),.bt #unpick,.bt #desc,.bt #kind,.bt #rout,.bt #rg,.bt #sort,.bt #hint,.bt #panel,.bt #tab6,.bt #gscope,.bt #xmap,.bt #fclear{display:none!important}
+body:not(.bt) #study,.bt #status:not(.err),.bt #unpick,.bt #desc,.bt #kind,.bt #rout,.bt #rg,.bt #sort,.bt #hint,.bt #panel,.bt #tab6,.bt #gscope,.bt #xmap,.bt #fclear,.bt .catrow,.bt .mixrow,.bt #bar,.bt #qrow{display:none!important}
+.bt .top{margin:0}
+#sctl{position:sticky;top:0;z-index:5;margin:0 0 8px;padding:8px 0;background:var(--bg)}  /* 120 cards long: opening the batch and the next one stay in reach */
+#sgroup{flex:0 1 auto;min-width:0;max-width:calc(100% - 110px)}  /* the progress text beside it on a phone */
+#snext{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
 .srow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0}
 .srow select{font:inherit;min-height:30px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
 .btn:is(button){font:inherit;font-size:13px;font-weight:650;border:0;cursor:pointer}
@@ -134,13 +139,16 @@ __IDENTIFY_SUGGEST_CSS__
   a:is(.lnk,.sga),.cptools a{display:inline-flex;align-items:center}.cpwhen,.cplike{display:flex;align-items:center}
   :is(.btn,.arrow,.wshare:not(.flip),.gx,.gap,.gapx,.conf,p a,span[data-explain]){position:relative}
   :is(.btn,.arrow,.flip,.cpflip,.rx,.wshare,.gx,.gap,.gapx,.conf,p a,span[data-explain])::after{content:"";position:absolute;inset:min(0px,(100% - var(--tap))/2)}
-  #go,#prev,#next,#wexp,#xmap{min-height:var(--tap);min-width:var(--tap)}.l3 .batch{min-height:calc(2*var(--tap) + 6px)}
+  #go,#prev,#next,#wexp,#xmap,#sall,#snext{min-height:var(--tap);min-width:var(--tap)}.l3 .batch{min-height:calc(2*var(--tap) + 6px)}
   .sugg li{min-height:var(--tap)}
   .qchips:empty{min-height:calc(var(--tap) + 2px)}.flip.shr{width:var(--tap);height:var(--tap)}.sortpop .pdual{height:var(--tap)}.sortpop .pw{grid-template-columns:var(--tap) 96px minmax(0,1fr) minmax(40px,max-content)}
 }
 </style></head><body>
 __SITE_NAV__<main id="main-content">
 <h1 class="site-vh">Identify</h1>
+<details id="intro" class="intro"><summary><span>Photos that need a name</span> <u>How it works</u></summary>
+<ol><li>Sign in, so your IDs count for the project.</li><li>Pick a group you know.</li><li>Open a photo and name it, or open the whole batch on iNaturalist and come back here after.</li></ol>
+<p><a href="terms.html" target="_blank">Read the full guide</a></p></details>
 <p><button type="button" id="unpick" class="more" hidden>Clear the species filter</button></p>
 <div class="catrow"><div id="cats" class="cats" role="group" aria-label="Life forms"></div></div>
 <div class="mixrow"><div id="mix" class="mix" aria-hidden="true"></div><span id="mixn" class="mixn"></span></div>
@@ -185,8 +193,6 @@ __SITE_NAV__<main id="main-content">
 <div id="rg" class="rout qseg" hidden></div>
 </div>
 <div id="kind" class="rout" hidden></div></div>
-<p id="first" class="first"><span>Pick a tab, then open a card or identify the batch on iNaturalist. IDs you make there count for the project when you come back signed in.</span><button type="button" id="firstx" class="lnk">Got it</button></p>
-<script>try{if(localStorage.getItem('wtid-tip'))document.getElementById('first').remove();}catch(e){}</script>
 
 <dialog id="bsheet" class="sheet" aria-labelledby="bsh"><div class="shead"><h2 id="bsh">What, when, where, who</h2>
 <button type="button" class="shx" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sbody"></div>
@@ -198,14 +204,13 @@ __SITE_NAV__<main id="main-content">
 <label class="blindl"><input type="checkbox" id="blind">Hide names until I show them</label>
 <p class="muted blindn">Look at the photo and decide first. A record's name shows when you ask for it or post your own ID.</p></div>
 <div id="study" role="region" aria-label="Batches">
-<div class="srow"><label for="sgroup">Group</label><select id="sgroup"></select>
-<button type="button" id="snext" class="btn" aria-keyshortcuts="n" title="Next batch (N)">Next batch</button>
-<span id="sprog" class="muted" aria-live="polite"></span></div>
-<p class="snote muted">These batches are served in a rotation. <a href="terms.html#study" target="_blank">About</a></p>
-<p id="spick" class="snote muted">Pick a group to get a batch of photos.</p>
+<div id="sctl" class="srow"><label for="sgroup" class="site-vh">Group</label><select id="sgroup"></select>
+<span id="sprog" class="muted" aria-live="polite"></span>
+<a id="sall" class="btn" target="_blank" rel="noopener" hidden></a>
+<button type="button" id="snext" class="btn" aria-keyshortcuts="n" title="Next batch (N)">Next batch</button></div>
 <p id="sdone" class="muted" hidden>You have seen every batch in this group. <button type="button" id="sover" class="lnk">Start over</button></p>
 <ol id="sgrid"></ol>
-<p class="srow snote muted"><a id="sall" target="_blank" rel="noopener" hidden></a>
+<p class="srow snote muted"><span>These batches are served in a rotation. <a href="terms.html#study" target="_blank">About</a></span>
 <button type="button" id="sexport" class="lnk">Download my batches</button><span class="sin"></span></p>
 </div>
 <div id="panel" role="tabpanel">
