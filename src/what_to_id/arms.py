@@ -302,7 +302,8 @@ class Similarity:
         """
         n = X.shape[0]
         # Mixed-dtype matmul otherwise converts the whole matrix on every growth step.
-        X64 = np.asarray(X, dtype=np.float64)
+        # A copy even when X is float64 already: its taken rows get squeezed out below.
+        X64 = np.array(X, dtype=np.float64)
         # x.u moves by at most |x| |u - u_ref| when the centroid direction moves from u_ref to u.
         # In blocks: the norm of the whole matrix at once squares it into a second copy.
         max_norm = max(
@@ -311,10 +312,14 @@ class Similarity:
         )
         free = np.ones(n, dtype=bool)
         n_free = n
+        # Full scans read only the rows in `live`: the taken ones are squeezed out as they pile up.
+        live = np.arange(n)
         member_of = np.full(n, -1, dtype=np.int64)
         for c, p in enumerate(picks):
             if not n_free:
                 break
+            if n_free < _GROW_LIVE * live.size:
+                X64, live = _keep_rows(X64, free[live]), live[free[live]]
             if not free[p]:
                 cand = np.flatnonzero(free)
                 p = cand[(X[cand] @ X[p]).argmax()]
@@ -337,10 +342,10 @@ class Similarity:
                         q = int(near[i])
                 if q < 0:
                     sims = X64 @ u
-                    sims[~free] = -np.inf
-                    q = int(sims.argmax())
-                    near, rest_best = _nearest_rows(sims, _GROW_CANDIDATES)
-                    X_near, u_ref = X64[near], u
+                    sims[~free[live]] = -np.inf
+                    q = int(live[sims.argmax()])
+                    rows, rest_best = _nearest_rows(sims, _GROW_CANDIDATES)
+                    near, X_near, u_ref = live[rows], X64[rows], u
                 members.append(q)
                 free[q] = False
                 n_free -= 1
@@ -359,6 +364,18 @@ class Similarity:
 # Rows kept from each full similarity scan, and a margin over float rounding in the drift bound.
 _GROW_CANDIDATES = 1024
 _GROW_SLACK = 1e-9
+# Squeeze taken rows out of the scanned matrix once fewer than this share of it is still free.
+_GROW_LIVE = 0.8
+
+
+def _keep_rows(X: np.ndarray, keep: np.ndarray) -> np.ndarray:
+    """The rows of X where keep is set, moved to the front in place; a view, no second copy."""
+    w = 0
+    for s in range(0, len(X), 8192):
+        block = X[s : s + 8192][keep[s : s + 8192]]
+        X[w : w + len(block)] = block
+        w += len(block)
+    return X[:w]
 
 
 def _nearest_rows(sims: np.ndarray, k: int) -> tuple[np.ndarray, float]:
