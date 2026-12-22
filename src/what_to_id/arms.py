@@ -270,8 +270,14 @@ class Similarity:
 
         X = E_all[pos_in_emb[embedded]]
         k = min(math.ceil(embedded.size / self.batch_size), embedded.size)
+        import time  # dry run only
+
+        t0 = time.monotonic()
         picks = CoreSet(seed=seed).select(X, labeled=np.array([], dtype=int), k=k).picks
+        t1 = time.monotonic()
         member_of, member_sim = self._grow(X, picks)
+        print("SIM_SPLIT seeds_s", round(t1 - t0), "grow_s", round(time.monotonic() - t1),
+              "k", k, "dim", X.shape[1], X.dtype, flush=True)
 
         if "cell_score" in pool.columns:
             cs = pool["cell_score"].to_numpy(dtype=np.float64)[embedded]
