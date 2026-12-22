@@ -101,6 +101,24 @@ def test_base_prefixes_the_links():
     assert 'href="https://x.test/app/terms.html" aria-current="page"' in html
 
 
+@pytest.mark.parametrize("root", ["true", ""])
+def test_a_national_page_keeps_its_own_links_and_sends_the_rest_to_bc(monkeypatch, root):
+    monkeypatch.setenv("ROOT_IS_CANADA", root)
+    html = page_nav.bc_links(nav("explore.html", menu=True, region="Canada"))
+    for page in page_nav.NATIONAL_PAGES - {"explore.html"}:
+        assert f'href="{page}"' in html
+    label = " (BC)" if root else ""
+    assert f'href="{page_nav.bc_base()}predation.html"' in html and f"Predation{label}</a>" in html
+    assert html.count(" (BC)</a>") == (3 if root else 0)
+
+
+def test_the_provinces_are_canadas_thirteen_with_their_inaturalist_places():
+    from what_to_id.map_points import ADMIN1, PROVINCES
+
+    assert len(PROVINCES) == 13 and tuple(PROVINCES) == ADMIN1
+    assert PROVINCES["British Columbia"] == 7085 and len(set(PROVINCES.values())) == 13
+
+
 def test_no_forbidden_words():
     low = (CSS + nav("map.html")).lower()
     assert not [w for w in FORBIDDEN if w in low]

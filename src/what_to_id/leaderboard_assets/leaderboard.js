@@ -7,7 +7,7 @@ var LB=(function(){
 'use strict';
 var C=LEADERBOARD_CONFIG,API='https://api.inaturalist.org/v1/',KEY='wtid-lb:',TTL=300000,TOP=50,DEEP=500,MARK=10,HELP=10,WAIT=30,
   PER=[['30','Last 30 days','in the last 30 days'],['year','This year','this year'],['all','All time','to date']],
-  S={p:'30',g:'',b:false,f:null},N=0,LAST=0,TYPE=0,Q=0,NF=new Intl.NumberFormat('en-CA'),
+  S={p:'30',g:'',b:false,f:null,v:''},N=0,LAST=0,TYPE=0,Q=0,NF=new Intl.NumberFormat('en-CA'),
   IN=typeof IdentifyInat!=='undefined'&&C.oauth?IdentifyInat(C.oauth):null;
 function $(i){return document.getElementById(i);}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
@@ -32,11 +32,18 @@ function span(back){
 function base(back){
   var t=span(back),d=t[0],w;
   if(d&&S.b){w=new Date(d);w.setUTCDate(w.getUTCDate()-WAIT);w=day(w);}
-  return 'place_id='+C.place+(d?'&d1='+d:'')+(t[1]?'&d2='+t[1]:'')+(S.g?'&taxon_id='+S.g:'')+(w?'&observation_created_d2='+w:'');
+  return 'place_id='+pid()+(d?'&d1='+d:'')+(t[1]?'&d2='+t[1]:'')+(S.g?'&taxon_id='+S.g:'')+(w?'&observation_created_d2='+w:'');
 }
 function qs(cat){return base()+'&own_observation=false&category='+cat;}
 // observation side: observations made in the period (the observers and identifiers lists filter observations, not IDs)
-function oq(){var d=since();return 'place_id='+C.place+(d?'&created_d1='+d:'')+(S.g?'&taxon_id='+S.g:'');}
+function oq(){var d=since();return 'place_id='+pid()+(d?'&created_d1='+d:'')+(S.g?'&taxon_id='+S.g:'');}
+// the national board's province or territory (C.provs, [name, place id]; none for the whole build's place), kept
+// in the address as prov=<name> like Identify's
+function prov(n){return (C.provs||[]).filter(function(x){return x[0]===n;})[0];}
+function pid(){var p=prov(S.v);return p?p[1]:C.place;}
+function rgn(){return prov(S.v)?S.v:'__REGION_LONG__';}
+function hash(){var h=location.hash.slice(1).split('&').filter(function(t){return t&&!/^prov=/.test(t);});
+  if(S.v)h.push('prov='+encodeURIComponent(S.v));history.replaceState(null,'',location.pathname+location.search+(h.length?'#'+h.join('&'):''));}
 function prof(login){return 'https://www.inaturalist.org/people/'+encodeURIComponent(login);}
 // One GET, the tab's copy when it is under TTL old (unless `fresh`); real requests go C.gap ms apart. Resolves {total, rows}.
 function load(path,fresh){
@@ -195,7 +202,7 @@ function auto(q){return 'users/autocomplete?q='+encodeURIComponent(q)+'&per_page
 function find(q){
   var o=$('found'),id=++Q;
   clearTimeout(TYPE);q=q.trim().replace(/^@/,'');$('who').value=q;S.f=null;o.removeAttribute('aria-busy');o.textContent=q?'Looking up '+q+'…':'';
-  history.replaceState(null,'',q?'?user='+encodeURIComponent(q):location.pathname);
+  history.replaceState(null,'',(q?'?user='+encodeURIComponent(q):location.pathname)+location.hash);
   if(!q)return show();
   load(auto(q)).then(function(j){
     if(id!==Q)return;
@@ -222,12 +229,13 @@ function fail(e,id){
 }
 function show(fresh){
   var id=++N,s=$('status'),x={};
+  document.querySelectorAll('.rgn').forEach(function(e){e.textContent=rgn();});
   s.className='';s.removeAttribute('role');s.textContent='Loading…';$('tw').hidden=true;$('me').textContent='';
   load('identifications/identifiers?'+qs('improving')+'&per_page='+TOP,fresh).then(function(j){
     var rows=j.rows.slice().sort(function(a,b){return b.count-a.count;});
     if(id!==N)return;
     s.textContent=rows.length?'':'No improving IDs in this period.';
-    $('cap').textContent='Top '+TOP+(j.total>rows.length?' of '+NF.format(j.total):'')+' identifiers in __REGION_LONG__, '+when()+(S.g?', '+name():'')+(S.b?', on records that waited '+WAIT+' days or more':'')+', by improving IDs';
+    $('cap').textContent='Top '+TOP+(j.total>rows.length?' of '+NF.format(j.total):'')+' identifiers in '+rgn()+', '+when()+(S.g?', '+name():'')+(S.b?', on records that waited '+WAIT+' days or more':'')+', by improving IDs';
     if(rows.length)$('cap').append(el('span','hint','Open a top '+HELP+' row, or look anyone up, for who they helped and the taxa they know best.'));
     $('tw').hidden=!rows.length;build(rows);fill(rows,x);net();seek(rows,id,fresh,x);
     return mine(rows,id,fresh).then(function(){
@@ -243,6 +251,9 @@ function init(){
     b.onclick=function(){S.p=q[0];bl.disabled=q[0]==='all';if(bl.disabled)bl.checked=S.b=false;p.querySelectorAll('button').forEach(function(o){o.setAttribute('aria-pressed',String(o===b));});show();};p.append(b);});
   g.append(new Option('All groups',''));C.groups.forEach(function(q){g.append(new Option(q[0],q[1]));});
   g.onchange=function(){S.g=g.value;show();};
+  var v=$('prov'),h=new URLSearchParams(location.hash.slice(1)).get('prov');
+  if(v){C.provs.forEach(function(q){v.append(new Option(q[0],q[0]));});if(prov(h))v.value=S.v=h;
+    v.onchange=function(){S.v=v.value;hash();show();};}
   bl.onchange=function(){S.b=bl.checked;show();};
   $('net').ontoggle=net;if(IN&&IN.user())$('net').hidden=false;
   if(IN){IN.account($('acct'));document.addEventListener('wtid-account',function(){show();});}

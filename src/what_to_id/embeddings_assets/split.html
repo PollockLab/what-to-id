@@ -116,6 +116,7 @@ addEventListener('message',function(e){var m=e.data&&e.data.m;
 try{var mine=localStorage.getItem('wtid-my-groups');if(mine&&!/(^|&)groups=/.test(last))last=(last?last+'&':'')+'groups='+mine;}catch(e){}
 if(!FILES.tree)delete FILES.tree;  // a site built without the taxon tree
 if(!FILES.identify)delete FILES.identify;  // or without the Identify page
+if(!FILES.space)delete FILES.space;  // or without the photo space (the national site)
 // Identify keeps the language (wtid-lang, else the browser's, as identify_i18n.js reads it) and the other panes do not follow it
 try{var lg=localStorage.getItem('wtid-lang');if(lg!=='en'&&lg!=='fr')lg=/^fr/i.test(navigator.language||'')?'fr':'en';
   if(lg==='fr'&&FILES.identify)document.getElementById('frnote').hidden=false;}catch(e){}
@@ -128,7 +129,7 @@ try{var so=(localStorage.getItem('wtid-order')||'').split('-');
 function parse(s){var p=String(ALIAS[s]||s||'').split('-');
   return p.filter(function(n,i){return FILES[n]&&ORDER.indexOf(n)>=0&&p.indexOf(n)===i;});}
 function serialize(v){var s=v.join('-');return s==='tree'?'tree-only':s;}
-var v0=parse(want);if(!v0.length)v0=FILES.identify?['identify','map']:FILES.tree?['map','tree']:innerWidth>=1280?['map','space']:['map'];
+var v0=parse(want);if(!v0.length)v0=FILES.identify?['identify','map']:FILES.tree?['map','tree']:FILES.space&&innerWidth>=1280?['map','space']:['map'];
 // A link's order takes the places its panes had; the panes it leaves out keep theirs.
 var u=0,w0=v0;if(parse(want).length)order=order.map(function(n){return w0.indexOf(n)>=0?w0[u++]:n;});
 v0=order.filter(function(n){return v0.indexOf(n)>=0;});
@@ -359,7 +360,7 @@ function tally(force){var s=visible('map')?'map':visible('space')?'space':null;
   if(visible('tree')&&(force||s!==src)){src=s;post('tree',cnt[s]||{type:'wtid-counts',own:null});}}
 // Photo search: the query is resolved as search.html does, and its hits go to both frames as a subset of the points.
 var sub=null,sq=document.getElementById('sq'),sm=document.getElementById('sm'),idx=null,enc=null,run=0,
-  DATA=new URL(__DATA_URL__,location.href).href.replace(/\/*$/,'/');
+  DATA=__DATA_URL__&&new URL(__DATA_URL__,location.href).href.replace(/\/*$/,'/');  // null: no index, no photo search
 function setSub(ids,label){
   qs=ids?sq.value.trim():'';url();  // the search rides the link, as the filters do
   sub=ids?{type:'wtid-subset',ids:ids,label:label}:null;
@@ -385,6 +386,7 @@ async function hitsFor(st){
   return (await idx).search(q,{k:200});
 }
 async function photos(){
+  if(!DATA)return;
   var st=AtlasSearchMeta.parseInput(sq.value),r=++run;
   if(!st){sm.textContent='';setSub(null);return;}
   sm.textContent='Searching…';
@@ -406,7 +408,8 @@ function markSg(){[].forEach.call(sg.children,function(li,k){li.setAttribute('ar
   if(act>=0)sq.setAttribute('aria-activedescendant','sg'+act);else sq.removeAttribute('aria-activedescendant');}
 function drawSg(rows,q){
   opts=rows.filter(function(r){return r.exact;}).concat(rows.filter(function(r){return !r.exact;}));
-  opts.push({group:'Photos',label:'Photos like \u201c'+q+'\u201d',photo:true});
+  if(DATA)opts.push({group:'Photos',label:'Photos like \u201c'+q+'\u201d',photo:true});
+  if(!opts.length){hideSg();return;}
   act=opts[0].exact?0:opts.length-1;sg.textContent='';
   opts.forEach(function(r,k){var li=document.createElement('li'),g=li.appendChild(document.createElement('i')),
     b=li.appendChild(document.createElement('b')),sp=li.appendChild(document.createElement('span'));
@@ -426,7 +429,7 @@ function pickSg(k){var r=opts[k];if(!r)return;hideSg();
 addEventListener('message',function(e){
   var d=e.data;
   if(e.origin!==location.origin||!frames.map||e.source!==frames.map.contentWindow||!d||d.type!=='wtid-suggest'||
-    d.seq!==seq||!Array.isArray(d.rows)||sg.hidden)return;
+    d.seq!==seq||!Array.isArray(d.rows)||sg.hidden&&(DATA||document.activeElement!==sq))return;  // no index: no photo row holds the list open
   drawSg(d.rows.filter(function(r){return r&&typeof r.group==='string'&&typeof r.key==='string'&&typeof r.label==='string';})
     .map(function(r){return {group:r.group,key:r.key,label:r.label,sub:typeof r.sub==='string'?r.sub:'',count:+r.count||0,exact:!!r.exact};}),
     sq.value.trim());

@@ -394,18 +394,14 @@ def test_canada_page_has_no_map_and_its_own_storage_keys_and_bc_is_unchanged(mon
     html = page_identify.render(has_map=False)
     cfg = _config(html)
     assert cfg["map"] is False and cfg["keys"] == "-ca"
-    assert 'href="terms.html' not in html and 'href="../terms.html' in html
+    assert 'href="terms.html' in html and 'href="../terms.html' not in html
     assert (
         "What to ID\u00a0· Canada</a>" in html and '<span class="site-bc">' not in html
     )  # no phone-hidden span
-    for page in (
-        "explore",
-        "confusion",
-        "predation",
-        "pollination",
-        "leaderboard",
-    ):  # site-root pages
+    for page in ("confusion", "predation", "pollination"):  # BC's own, at the site root
         assert f'href="{page}.html' not in html and f'href="../{page}.html' in html
+    for page in ("explore", "leaderboard"):  # built for Canada beside it
+        assert f'href="{page}.html' in html and f'href="../{page}.html' not in html
     assert "preload" not in html.split("</head>")[0].replace(
         'rel="preconnect"', ""
     )  # no 404 preload

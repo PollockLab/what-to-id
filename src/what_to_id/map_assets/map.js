@@ -178,7 +178,7 @@ function render(){
     '':'matching these filters ')+'still need an ID ('+
     FB.pct(shown,all)+'). All-record counts from '+TOT.on+'.':'';
   $('hint').textContent=TC?HINT_TOT:HINT;
-  PJ.note(P.n?shown:null,ALT);FB.update();FB.groups.set(VC&&VC.g);layers();link();writeHash();counts();RS.render();
+  PJ.note(P.n?shown:null,ALT);FB.update();FB.groups.set(VC&&VC.g);PV.sync();layers();link();writeHash();counts();RS.render();
 }
 // The tree beside the map counts what the map shows: how many shown records carry each taxon, sent once the filters
 // have settled for 150 ms and only when they changed (KV counts the recounts of KEEP, which holds the months too).
@@ -277,7 +277,7 @@ var FB=FilterBar({S:S,META:META,mf:MF,nf:nf,pj:PJ,sel:sel,P:function(){return P;
     if(parent!==window)parent.postMessage({type:'wtid-reset'},location.origin);},  // the photo space beside it zooms out
   extra:function(){return (SUB?[{label:'Photo search: "'+SUBL+'" ('+SUB.size+')',
     remove:function(){parent.postMessage({type:'wtid-subset',ids:null},location.origin);}}]:[]).concat(pvi()>=0?[{label:S.prov,
-    remove:function(){S.prov='';refilter();}}]:[]);}});
+    remove:function(){S.prov='';refilter();}}]:[]);}}),PV=MapProv({S:S,META:META,changed:refilter});
 function search(){TF=TX.filter(TAXA,S.picks);SDM.sync();}
 function gname(g){return META.names[g]||g;}
 $('toggle').onclick=function(){var o=$('side').classList.toggle('open');

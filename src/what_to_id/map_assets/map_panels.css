@@ -47,3 +47,5 @@
 .htip{position:absolute;top:-4px;transform:translate(-50%,-100%);background:var(--panel);
   color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-size:12px;
   width:max-content;max-width:100%;pointer-events:none;box-shadow:var(--shadow)}
+/* the national map's province or territory pick (map_prov.js), as the other selects on the site */
+#provsec select{width:100%;font:inherit;min-height:32px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}

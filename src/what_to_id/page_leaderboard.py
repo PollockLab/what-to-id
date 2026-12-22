@@ -15,6 +15,7 @@ from pathlib import Path
 
 from what_to_id import page_identify, page_nav
 from what_to_id.inat import PLACE_ID
+from what_to_id.map_points import PROVINCES
 from what_to_id.page import GROUP_NAMES
 from what_to_id.taxonomy import GROUP_TAXA, PLANT_GROUPS
 
@@ -22,6 +23,12 @@ ASSETS = Path(__file__).parent / "leaderboard_assets"
 PAGE_NAME = "leaderboard.html"
 # the groups the other pages use, as iNaturalist taxon ids (the split plant groups stay Plantae)
 GROUPS = [[GROUP_NAMES.get(g, g), t] for g, t in GROUP_TAXA.items() if g not in PLANT_GROUPS]
+
+
+PROV = (
+    '<label>Province or territory <select id="prov"><option value="">All of Canada</option>'
+    "</select></label>\n"
+)
 
 
 def project_note() -> str:
@@ -39,12 +46,16 @@ def project_note() -> str:
 
 def render(gap: int = 1000) -> str:
     """The page. `gap` is the least wait in ms between two requests to iNaturalist."""
+    bc = PLACE_ID == 7085
     cfg = {"place": PLACE_ID, "gap": gap, "groups": sorted(GROUPS)}
     cfg["oauth"] = page_identify.oauth()
+    if not bc:  # the national board narrows to a province or territory, as Identify's Where does
+        cfg["provs"] = [[n, p] for n, p in PROVINCES.items()]
     html = (ASSETS / "leaderboard.html").read_text()
     for key, value in {
         "__SITE_CSS__": page_nav.CSS,
-        "__SITE_NAV__": page_nav.nav(PAGE_NAME, account=True),
+        "__SITE_NAV__": page_nav.nav(PAGE_NAME, account=True, region="BC" if bc else "Canada"),
+        "__PROV__": "" if bc else PROV,
         "__PROJECT__": project_note(),
         "__LB_CSS__": (ASSETS / "leaderboard.css").read_text().rstrip(),
         "__CONFIG__": json.dumps(cfg).replace("<", "\\u003c"),
@@ -52,7 +63,8 @@ def render(gap: int = 1000) -> str:
         "__LB_JS__": (ASSETS / "leaderboard.js").read_text(),
     }.items():
         html = html.replace(key, value)
-    return page_identify.fill_region(html, PLACE_ID == 7085)
+    html = page_identify.fill_region(html, bc)
+    return html if bc else page_nav.bc_links(html)
 
 
 def build(out_dir: str | Path) -> Path:

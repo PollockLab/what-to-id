@@ -56,6 +56,24 @@ def test_the_split_page_offers_identify_only_once_it_is_built(tmp_path):
     assert 'data-p="identify"' in html and 'identify:"identify.html"' in html
 
 
+def test_the_split_page_offers_the_photo_space_only_once_it_is_built(tmp_path):
+    shown = (split_page.SPACE_BUTTON, *split_page.SPACE_NOTES)
+    html = split_page.build(tmp_path).read_text()
+    assert "space:null" in html and not [x for x in shown if x in html]
+    (tmp_path / "embeddings.html").write_text("")
+    html = split_page.build(tmp_path).read_text()
+    assert 'space:"embeddings.html"' in html and all(x in html for x in shown)
+
+
+def test_the_national_explore_says_canada_and_labels_the_bc_pages(tmp_path, monkeypatch):
+    monkeypatch.setattr(split_page, "PLACE_ID", 6712)
+    monkeypatch.setenv("ROOT_IS_CANADA", "true")
+    html = split_page.build(tmp_path).read_text()
+    assert "\xa0· Canada</span>" in html and "· BC<" not in html
+    assert '<a href="bc/predation.html"' in html and "Predation (BC)</a>" in html
+    assert '<a href="terms.html"' in html and '<a href="leaderboard.html"' in html
+
+
 def explore(browser, base, query="", width=1280, hold=None):
     page = browser.new_page(viewport={"width": width, "height": 900})
     page.errors = []

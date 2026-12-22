@@ -19,12 +19,13 @@ def test_unlevelled_pool_shows_all_needing_id_alone():
 
 
 def test_the_explore_probe_follows_the_link_not_a_bare_name(monkeypatch):
-    # canada/ builds no explore.html: its links point at the BC site's, and the probe reads them
+    # the national site builds its own explore.html; the probe reads the link either way
     assert "fetch(XM.getAttribute('href')" in page_identify.render("map.html")
     monkeypatch.setattr(page_identify, "PLACE_ID", 6712)
     html = page_identify.render("map.html")
     assert "fetch('explore.html'" not in html
-    assert f'href="{page_nav.bc_base()}explore.html?view=map"' in html
+    assert 'href="explore.html?view=map"' in html
+    assert f"{page_nav.bc_base()}explore.html" not in html
 
 
 def test_levelled_reads_the_first_file(tmp_path):

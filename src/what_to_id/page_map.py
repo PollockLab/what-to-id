@@ -118,6 +118,7 @@ MAP_JS = (
     "map_time.js",
     "map_only.js",
     "filter_bar.js",
+    "map_prov.js",
     "map_suggest.js",
     "level_colour.js",
     "map_card.js",
@@ -269,10 +270,7 @@ def render_map(
         "CSS": "\n".join(
             (page_nav.CSS, page_nav.HELP_CSS, _assets(MAP_CSS), _assets(SHARED_CSS, _PKG))
         ),
-        # the national map sits beside no page of the menu: they are BC's, one up or under bc/
-        "NAV": page_nav.nav(
-            "map.html", menu=True, base="" if bc else page_nav.bc_base(), region=region
-        ),
+        "NAV": page_nav.nav("map.html", menu=True, region=region),
         "META": dump(page_meta),
         "BASEMAPS": json.dumps(BASEMAPS, sort_keys=True),
         "JS": _assets(SHARED_JS, _PKG) + "\n" + _assets(MAP_JS),
@@ -280,7 +278,7 @@ def render_map(
     html = (_ASSETS / "map.html").read_text()
     for key, value in fill.items():
         html = html.replace("{{" + key + "}}", value)
-    return html
+    return html if bc else page_nav.bc_links(html)
 
 
 def _assets(names: tuple[str, ...], base=_ASSETS) -> str:

@@ -39,22 +39,24 @@ FLAG_BITS = {"introduced": 1, "threatened": 2, "obscured": 4, "imprecise": 8}
 # 1 km, 100 m and 10 m in the two high bits: 64, 128, 192.
 ACC_BITS = (0, 8, 64, 128, 192)
 # The pool's admin1 column (the national seed fills it, scripts/seed_map_pool.py) as the names
-# META.admin1 lists: Canada's provinces and territories, then any other name, then none.
-ADMIN1 = (
-    "Alberta",
-    "British Columbia",
-    "Manitoba",
-    "New Brunswick",
-    "Newfoundland and Labrador",
-    "Northwest Territories",
-    "Nova Scotia",
-    "Nunavut",
-    "Ontario",
-    "Prince Edward Island",
-    "Quebec",
-    "Saskatchewan",
-    "Yukon",
-)
+# META.admin1 lists: Canada's provinces and territories, then any other name, then none. Each has
+# its iNaturalist place id (admin level 10 under Canada, 6712, from /v1/places/autocomplete).
+PROVINCES = {
+    "Alberta": 6834,
+    "British Columbia": 7085,
+    "Manitoba": 7590,
+    "New Brunswick": 7587,
+    "Newfoundland and Labrador": 7289,
+    "Northwest Territories": 9079,
+    "Nova Scotia": 6853,
+    "Nunavut": 13335,
+    "Ontario": 6883,
+    "Prince Edward Island": 9116,
+    "Quebec": 13336,
+    "Saskatchewan": 7953,
+    "Yukon": 13337,
+}
+ADMIN1 = tuple(PROVINCES)
 ADMIN1_NAME = "pool-admin1.bin"
 _COLS = ("id", "lat", "lon", "observed_on", "created_at", "iconic_taxon")
 
