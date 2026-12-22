@@ -42,10 +42,11 @@ return function(ctx){
     var want=ids.filter(function(id,k){return !photo.has(id)&&(q||!pend.has(id))&&ids.indexOf(id)===k;});
     for(var k=0;k<want.length;k+=MAX){var part=want.slice(k,k+MAX),ask=(q||api)('taxa/'+part.join(',')+'?preferred_place_id='+ctx.place).then(function(j){
       (j.results||[]).forEach(function(t){var d=t.default_photo;full.set(t.id,t);
-        photo.set(t.id,d&&d.square_url?{url:size(d.square_url,'small'),by:d.attribution||''}:null);});}).catch(function(){});
+        photo.set(t.id,d&&d.square_url?{url:size(d.square_url,'small'),by:d.attribution||''}:null);});
+      part.forEach(function(id){if(!photo.has(id))photo.set(id,null);});}).catch(function(){});  // after a failure they stay unknown, to be asked again
       part.forEach(function(id){pend.set(id,ask);});}
     return Promise.all(ids.map(function(id){return pend.get(id);})).then(function(){
-      ids.forEach(function(id){if(!photo.has(id))photo.set(id,null);pend.delete(id);});});
+      ids.forEach(function(id){pend.delete(id);});});
   }
   // the boxes go in at once, their size fixed, so the photos landing later do not move the card; the cards on screen ask first
   function fill(lis){
@@ -136,13 +137,13 @@ return function(ctx){
     act=k;rows.forEach(function(c,j){c.classList.toggle('on',j===k);if(j===k)c.setAttribute('aria-current','true');else c.removeAttribute('aria-current');});
     rows[k].scrollIntoView({block:'nearest'});
   }
-  // the species and its closest look-alikes, whole; the same promise for a repeat
+  // the species and its closest look-alikes, whole, in two requests; the same promise for a repeat, unless iNaturalist did not answer
   var sims=new Map();
   function similar(t){
     if(!t[2])return Promise.resolve([]);
-    if(!sims.has(t[2]))sims.set(t[2],taxa([t[2]],now).then(function(){return now('identifications/similar_species?taxon_id='+t[2]).catch(function(){return {};});})
+    if(!sims.has(t[2]))sims.set(t[2],now('identifications/similar_species?taxon_id='+t[2]).catch(function(e){if(e instanceof TypeError)sims.delete(t[2]);return {};})
       .then(function(j){var sim=(j.results||[]).slice(0,ROWS).map(function(x){return x.taxon;}).filter(Boolean);
-        return taxa(sim.map(function(x){return x.id;}),now).then(function(){return sim;});}));
+        return taxa([t[2]].concat(sim.map(function(x){return x.id;})),now).then(function(){if(!photo.has(t[2]))sims.delete(t[2]);return sim;});}));
     return sims.get(t[2]);
   }
   // the runner-up whole: from the taxa table, else iNaturalist's taxon of that exact name, else the name alone

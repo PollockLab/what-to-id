@@ -8,7 +8,7 @@ function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=c
 return function(ctx){
   var CACHE=ctx.cache,CARD=ctx.card;
   // Fills the photos of the cards just drawn (a record gone is refilled by the next one); a card whose photo is already on its way (a kept card) waits for that one.
-  // When iNaturalist does not answer, the cards that never got their observation say so and offer a retry. `next`: ids fetched in the same request, the next
+  // When iNaturalist does not answer, the cards that never got their observation say so, offer a retry and are asked again on a timer. `next`: ids fetched in the same request, the next
   // records, so a card's refill is usually answered already.
   function photos(lis,next){
     var sig=ctx.signal();lis=lis.filter(function(li){return !(li.w&&!li.w.aborted);});lis.forEach(function(li){li.w=sig;});
@@ -22,8 +22,8 @@ return function(ctx){
         if(nc.length)photos(nc);
         if(cmp&&ctx.looks()){cmp.fill(fresh);fresh.forEach(CARD.paint);}}
       if(!ctx.bt())CARD.keep(document.getElementById('grid'),CACHE);}
-    AtlasSearchMeta.fetchObservations(lis.map(function(li){return +li.dataset.id;}).concat(next||[]),function(u){return fetch(I18N.api(u),{signal:sig});},CACHE).then(land,
-      function(e){if(!(sig&&sig.aborted)){land();ctx.status('Could not load the photos: '+e.message,1);}}).then(function(){lis.forEach(function(li){li.w=null;});});
+    AtlasSearchMeta.fetchObservations(lis.map(function(li){return +li.dataset.id;}).concat(next||[]),function(u){return fetch(I18N.api(u),{signal:sig});},CACHE).then(function(){if(TRY){TRY=0;clearTimeout(TT);ctx.status('');}land();},
+      function(){if(!(sig&&sig.aborted)){land();later();}}).then(function(){lis.forEach(function(li){li.w=null;});});
   }
   // Others identify the same records meanwhile: the drawn cards are asked again when the tab is shown again or its window gets the focus back (iNaturalist open in a second window never hides the tab), at most once a minute and in one
   // request, and a record that left Needs ID since is refilled as on its first answer. ttl=-1: iNaturalist otherwise answers from a 5 minute cache.
@@ -41,10 +41,21 @@ return function(ctx){
     },function(){});
   }
   document.addEventListener('visibilitychange',recheck);addEventListener('focus',recheck);
-  // a card whose observation did not load: "Photo unavailable" and Retry, which asks again for this card alone
+  // The wait doubles each time, up to five tries, and is random within that, so people sharing one address do not all ask again together.
+  var TRY=0,TT=0;
+  function later(){
+    clearTimeout(TT);if(TRY>4)return ctx.status('Could not load the photos. iNaturalist is not answering, try again in a few minutes.',1);
+    var s=Math.round((10<<TRY++)*(1+Math.random()));ctx.status('Could not load the photos. Trying again in '+s+' s.',1);TT=setTimeout(missing,s*1000);
+  }
+  // every card still without its observation, in one request
+  function missing(){
+    clearTimeout(TT);var lis=[].slice.call(document.querySelectorAll('li.card[data-id]')).filter(function(li){return li.querySelector('.ph.bad');});
+    lis.forEach(function(li){var ph=li.querySelector('.ph');ph.classList.remove('bad','in');ph.textContent='Loading photo';});if(lis.length)photos(lis);
+  }
+  // a card whose observation did not load: "Photo unavailable" and Retry, which asks again for all such cards
   function lost(li){
     var ph=li.querySelector('.ph'),b=el('button','lnk','Retry');if(ph.querySelector('img'))return;b.type='button';
-    b.onclick=function(e){e.stopPropagation();ph.classList.remove('bad','in');ph.textContent='Loading photo';photos([li]);};
+    b.onclick=function(e){e.stopPropagation();missing();};
     ph.classList.add('bad');ph.replaceChildren(el('span',null,'Photo unavailable'),b);
   }
   // A card's photo, date and place (and a batch record's name) from its observation; a photo already shown stays.

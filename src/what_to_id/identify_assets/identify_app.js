@@ -24,7 +24,7 @@ var AG=IdentifyAgree({inat:IN,taxa:function(){return TAXA;},pair:function(i){ret
     line3:function(t){return IdentifyNarrow.line(t,S.total[3],[GP&&RK&&GP.cut(S.all3),GP&&GP.gaplabel(),R&&R.label(3)],RUN()?'all':'up to '+PER_SPECIES);}});
 function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
-function status(t,err){var s=$('status');s.textContent=t;s.classList.toggle('err',!!err);}  // an error shows on Batches too
+function status(t,err){var s=$('status');s.textContent=t;s.classList.toggle('err',!!err);$('serr').textContent=err?t:'';}  // Batches has no count line to show an error in
 // A GoatCounter event when the page has its script (page_identify --goatcounter); never a login or record id.
 function track(name){var g=window.goatcounter;if(g&&g.count&&!/[?&]code=/.test(location.search))try{g.count({path:'identify/'+name,title:name,event:true});}catch(e){}}
 function get(url){return fetchOnce(url).then(L.gunzip,function(e){

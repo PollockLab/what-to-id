@@ -663,3 +663,29 @@ def test_batches_shows_only_its_own_controls_and_keeps_them_in_reach(browser, si
     for sel in ("#sall", "#snext"):
         assert 0 <= page.locator(sel).bounding_box()["y"] < 200, sel
     assert page.errors == []
+
+
+def test_a_busy_inaturalist_is_said_once_and_asked_again_for_all_cards(browser, site):
+    page = open_batches(browser, site[0])
+    page.select_option("#sgroup", "Aves")
+    cards(page)
+    asked = []
+
+    def busy(route):
+        asked.append(route.request.url)
+        if len(asked) == 1:
+            route.fulfill(status=429, headers={"access-control-allow-origin": "*"})
+        else:
+            route.fallback()
+
+    page.route("https://api.inaturalist.org/v1/observations*", busy)
+    page.add_init_script("var T0=setTimeout;setTimeout=(f,ms)=>T0(f,ms>=1e4&&ms<=2e4?1500:ms)")
+    page.reload()
+    page.wait_for_selector("#sgrid .ph.bad")
+    assert page.inner_text("#serr").startswith("Could not load the photos. Trying again in ")
+    assert (
+        page.locator("#sgrid .hl i").count() == 0
+    )  # italics are species names, which stay untranslated
+    cards(page)
+    page.wait_for_function("!document.querySelector('#sgrid .ph.bad')")
+    assert len(asked) == 2 and page.inner_text("#serr") == "" and page.errors == []
