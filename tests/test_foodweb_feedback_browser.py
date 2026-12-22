@@ -127,6 +127,7 @@ def test_the_picked_prey_links_to_its_photos_and_its_relatives_near_the_photo(
     assert kin.inner_text().startswith("Its relatives (") and kin.inner_text().endswith("near here")
     assert "&view=species" + near in kin.get_attribute("href")  # the look-alikes side by side
     assert "taxon_name=Mus%20musculus" not in kin.get_attribute("href")
+    assert all(a.bounding_box()["height"] >= 24 for a in (one, kin))
     assert page.errors == []
 
 
