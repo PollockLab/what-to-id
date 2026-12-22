@@ -108,15 +108,16 @@ function writeHash(){
   history.replaceState(null,'',h.length?'#'+h.join('&'):location.pathname+location.search);
 }
 
+// Records per group, then all of them: a taxon may have no group, so the groups need not add up to all.
 function counts(){
-  if(!D.regions)return D.head.groups.map(function(x){return x[1];});
-  var c=D.head.groups.map(function(){return 0;});
-  for(var i=0;i<D.n;i++){var g=D.taxa[D.tax[i]][2];if(g!=null&&inRec(i))c[g]++;}
-  return c;
+  if(!D.regions)return D.head.groups.map(function(x){return x[1];}).concat(D.n);
+  var c=D.head.groups.map(function(){return 0;}),all=0;
+  for(var i=0;i<D.n;i++)if(inRec(i)){var g=D.taxa[D.tax[i]][2];all++;if(g!=null)c[g]++;}
+  return c.concat(all);
 }
 function drawTabs(){
   var box=$('tabs'),c=counts();box.textContent='';
-  [[-1,'All',c.reduce(function(a,b){return a+b;},0)]].concat(D.head.groups.map(function(x,k){return [k,tabName(x[0]),c[k]];}))
+  [[-1,'All',c[c.length-1]]].concat(D.head.groups.map(function(x,k){return [k,tabName(x[0]),c[k]];}))
     .forEach(function(a){
       var b=el('button',null,a[1]+(a[2]?' '+a[2].toLocaleString():''));b.type='button';
       b.setAttribute('aria-pressed',String(S.g===a[0]));

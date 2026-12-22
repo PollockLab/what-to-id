@@ -272,6 +272,14 @@ def test_range_filter_hides_pairs_outside_the_bounds(browser, site):
     assert page.locator("#hi").input_value() == "100"
 
 
+def test_all_counts_the_records_of_a_taxon_with_no_group(browser, tmp_path_factory):
+    records = records_frame()
+    records.loc[records["taxon_id"] == 7, "iconic_taxon"] = None
+    for url in site_for(tmp_path_factory, records):
+        page = open_page(browser, url)
+        assert page.locator("#tabs button").all_inner_texts() == ["All 6", "Plants 4"]
+
+
 def test_bc_page_has_no_province_select(browser, site):
     page = open_page(browser, site)
     assert page.locator("#prow").is_hidden() and page.errors == []
