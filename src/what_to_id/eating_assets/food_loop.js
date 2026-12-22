@@ -248,7 +248,7 @@ function photo(o,a){
 // zoom inside the card: a click zooms where it lands (the wheel goes from 1.5x to 8x, the pointer pans), loading the original photo;
 // another click, or Escape, puts it back. The card's photo link only opens iNaturalist when not zoomed.
 function inzoom(img,a){
-  var z=1;img.classList.add('zable');
+  var z=1;img.classList.add('zable');img.title='Click to zoom in, scroll to zoom further';
   function at(e){var r=a.getBoundingClientRect();img.style.transformOrigin=(100*(e.clientX-r.left)/r.width)+'% '+(100*(e.clientY-r.top)/r.height)+'%';}
   function esc(e){if(e.key==='Escape'){e.stopPropagation();set(1);}}
   function set(v){z=v;a.classList.toggle('zin',z>1);img.style.transform=z>1?'scale('+z+')':'';document[z>1?'addEventListener':'removeEventListener']('keydown',esc,true);}  // on the document: a clicked photo has no focus
