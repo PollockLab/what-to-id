@@ -329,3 +329,29 @@ def test_leak_check_fails_an_empty_file(tmp_path):
     leak_check(tmp_path)
     (tmp_path / page_eating.POLLINATION_OBS).write_text("")
     assert subprocess.run([LEAK_CHECK, tmp_path], capture_output=True).returncode == 1
+
+
+def test_fetch_asks_again_after_a_dropped_connection(monkeypatch):
+    import requests
+
+    class R:
+        raise_for_status = staticmethod(lambda: None)
+        json = staticmethod(lambda: [{"interaction_type": "pollinates"}])
+
+    calls = []
+
+    def get(*a, **k):
+        calls.append(1)
+        if len(calls) < 3:
+            raise requests.ConnectionError("reset by peer")
+        return R()
+
+    monkeypatch.setattr(requests, "get", get)
+    monkeypatch.setattr(foodweb, "RETRY_PAUSE", 0)
+    assert len(foodweb.fetch("0,0,1,1")) == 1 and len(calls) == 3
+    calls.clear()
+    monkeypatch.setattr(
+        requests, "get", lambda *a, **k: (_ for _ in ()).throw(requests.ConnectionError())
+    )
+    with pytest.raises(requests.ConnectionError):
+        foodweb.fetch("0,0,1,1")
