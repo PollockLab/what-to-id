@@ -67,6 +67,11 @@ SCRIPTS = {
     "__CONFUSION_APP__": ASSETS / "confusion_app.js",
 }
 NO_RECORDS = "Per-record rows arrive with the next build; until then each pair links to Identify."
+# the Canada photo vectors start where the national pool does (D1 in daily-ca.yml); BC's go further
+SINCE = (
+    '<p class="note" id="since">Canada\'s pairs come from records observed since 2025. '
+    'British Columbia has all years on <a href="{}confusion.html">its own page</a>.</p>'
+)
 
 
 def _keys(ids: pd.Series, names: pd.Series) -> np.ndarray:
@@ -198,6 +203,7 @@ def render(data_url: str, built_at: str = "", has_records: bool = True) -> str:
     built = escape(built_at[:10]) if built_at else "unknown"
     bc = PLACE_ID == 7085
     note = "" if has_records else f'<p class="note" id="norecords">{escape(NO_RECORDS)}</p>'
+    note += "" if bc else SINCE.format(page_nav.bc_base())
     for key, value in {
         "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}",
         "__SITE_NAV__": page_nav.nav(PAGE_NAME, region="BC" if bc else "Canada"),
