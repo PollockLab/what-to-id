@@ -86,7 +86,8 @@ def test_main_writes_id_and_surprise(tmp_path):
 
 
 def test_score_groups_by_key():
-    ref = pd.DataFrame({"key": [7] * 200, "x": RNG.normal(size=200), "y": RNG.normal(size=200)})
+    rng = np.random.default_rng(0)  # its own: about 1 draw in 60 has a point as far out as (5, 0)
+    ref = pd.DataFrame({"key": [7] * 200, "x": rng.normal(size=200), "y": rng.normal(size=200)})
     pool = pd.DataFrame({"key": [7, 7, 8, None], "x": [0.0, 5.0, 0.0, 0.0], "y": [0.0] * 4})
     got = score(pool, ref, ["x", "y"], h=0.5)
     assert got[0] < 0.3 and got[1] == 1.0 and got[2] == 1.0 and np.isnan(got[3])

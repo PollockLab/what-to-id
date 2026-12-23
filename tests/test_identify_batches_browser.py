@@ -526,6 +526,30 @@ def test_the_account_stays_in_view_beside_the_open_panel(browser, keyed_site):
     page.evaluate("scrollTo(0, 0)")
     acct, panel = (page.locator(s).bounding_box() for s in ("#acct", "#cpanel"))
     assert acct["x"] + acct["width"] <= panel["x"]
+    # the page links fold into Menu beside it, and open inside the page's column
+    assert page.is_visible("#hmbtn") and not page.is_visible("#hmenu")
+    page.click("#hmbtn")
+    menu = page.locator("#hmenu").bounding_box()
+    assert menu["x"] >= 0 and menu["x"] + menu["width"] <= panel["x"]
+    page.keyboard.press("Escape")
+    page.set_viewport_size({"width": 2020, "height": 1000})  # room for the row again
+    assert page.is_visible("#hmenu") and not page.is_visible("#hmbtn")
+    row, panel = (page.locator(s).bounding_box() for s in ("#hmenu", "#cpanel"))
+    assert row["x"] + row["width"] <= panel["x"]
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_the_page_links_never_squeeze_the_site_name(browser, keyed_site, lang):
+    page = browser.new_page()
+    eb.stub_inat(page, None)
+    page.goto(f"{keyed_site}/identify.html?lang={lang}#lvl=b")
+    page.wait_for_selector("#acct .acctb")
+    for width in (390, 900, 1000, 1099, 1100, 1280, 1440, 1920):
+        page.set_viewport_size({"width": width, "height": 700})
+        name, acct = (page.locator(s).bounding_box() for s in (".site-brand", "#acct"))
+        assert name["x"] + name["width"] <= acct["x"], width
+        assert page.locator(".appbar").bounding_box()["height"] < 100, width
+        assert page.is_visible("#hmbtn") == (width < 1100), width
 
 
 def test_names_stay_hidden_until_asked_for_and_agree_waits_too(browser, keyed_site):

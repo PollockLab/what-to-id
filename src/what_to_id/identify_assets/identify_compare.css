@@ -55,7 +55,7 @@
 .cptools .copy{font:inherit;font-size:12px;min-height:24px;padding:0 8px;border:1px solid var(--line);border-radius:12px;background:var(--chip);color:var(--ink);cursor:pointer}
 .cpbar .btn{min-height:var(--tap,36px);justify-content:center}  /* the main action is never the smallest in its row */
 /* the header keeps to the page's column too, so the account and the page links stay in view beside the panel */
-@media (min-width:900px){body.cpon main,body.cpon .appbar{margin-right:520px}body.cpon .appbar{flex-wrap:wrap}}
+@media (min-width:900px){body.cpon main,body.cpon .appbar{margin-right:520px}}
 @media (min-width:1100px){
   #cpanel{width:min(920px,64vw);overflow:hidden;padding:10px 16px 0}
   body.cpon main,body.cpon .appbar{margin-right:min(920px,64vw)}
