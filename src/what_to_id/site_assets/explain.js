@@ -98,6 +98,7 @@ document.addEventListener('pointerdown',function(e){
 document.addEventListener('focusin',function(e){
   var x=trig(e);if(x&&ctl(x)&&x.matches(':focus-visible')){clearTimeout(t);t=setTimeout(function(){open(x,false,false);},300);}
 });
+document.addEventListener('close',function(){if(!cur)clearTimeout(t);},true);  // a closing sheet gives its button the focus back: no reason to explain it
 document.addEventListener('focusout',function(e){
   var x=trig(e);if(x&&ctl(x)){clearTimeout(t);if(x===cur)close(false);}
 });
