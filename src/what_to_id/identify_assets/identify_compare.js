@@ -203,7 +203,7 @@ return function(ctx){
   var own=new Map();
   function fetchObs(li){
     var id=+li.dataset.id;if(own.has(id))return;own.set(id,undefined);
-    now('observations?id='+id).then(function(j){own.set(id,(j.results||[])[0]||null);},function(){own.set(id,false);})
+    now('observations?id='+id).then(function(j){var o=(j.results||[])[0]||null;if(o&&o.place_guess)o.place_guess=AtlasSearchMeta.place(o.place_guess);own.set(id,o);},function(){own.set(id,false);})
       .then(function(){if(cur===li){obs(li);if(!li.dataset.i)refs(li);}});
   }
   // Add ID: any taxon, under the bar when signed in (/ focuses it).

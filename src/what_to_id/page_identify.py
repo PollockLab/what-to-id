@@ -338,6 +338,12 @@ def render(
     return fill_region(html, bc)  # last: scripts and French carry the tokens
 
 
+def _place(text: str) -> str:
+    """A place name as `place` in atlas_search_meta.js shows it."""
+    text = re.sub(r", CA-[A-Z]{2}-[A-Z]{2}(?=,|$)", "", htmllib.unescape(text))
+    return re.sub(r", CA-([A-Z]{2})(?=,|$)", r", \1", text)
+
+
 def snapshot(first: Path, fetch: Callable[[list[int]], list[dict]]) -> list[dict]:
     """The observations of the first SNAP_N cards a cold load draws (no filter, no saved tab:
     `first()` in identify_app.js) from `fetch` (ids -> iNaturalist API v1 results), in the
@@ -365,7 +371,7 @@ def snapshot(first: Path, fetch: Callable[[list[int]], list[dict]]) -> list[dict
                 "id": o["id"],
                 "quality_grade": o["quality_grade"],
                 "observed_on": o.get("observed_on"),
-                "place_guess": htmllib.unescape(o.get("place_guess") or "") or None,
+                "place_guess": _place(o.get("place_guess") or "") or None,
                 "photos": [{"url": ph}] if ph else [],
                 "taxon": t and {k: t.get(k) for k in keys},
                 "identifications": [
