@@ -182,14 +182,15 @@ white-space:nowrap}
 .acct{position:relative;flex:none;display:flex;align-items:center;margin-left:auto}
 .site-nav~.acct{margin-left:0}
 .acct:empty{display:none}
-.acctb{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;font:inherit;
-font-weight:600;color:var(--ink);background:var(--panel);border:1px solid var(--line);
-border-radius:999px;cursor:pointer;white-space:nowrap;list-style:none}
+.acctb{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:36px;
+padding:0 14px;font:inherit;font-weight:600;color:var(--ink);background:var(--panel);
+border:1px solid var(--line);border-radius:999px;cursor:pointer;white-space:nowrap;list-style:none}
 .acctu{max-width:min(10em,30vw);overflow:hidden;text-overflow:ellipsis}
 .acctb::-webkit-details-marker{display:none}
+.acctb::after{content:"";position:absolute;inset:-5px 0}  /* drawn 36px, 44px to tap */
 .acctb:hover,.acctm[open]>.acctb{border-color:var(--ink)}
-.acctk{min-width:20px;padding:0 6px;border-radius:999px;background:var(--on);color:var(--onink);
-font-size:12px;text-align:center}
+.acctk{position:relative;z-index:1;min-width:20px;padding:0 6px;border-radius:999px;
+background:var(--on);color:var(--onink);font-size:12px;text-align:center}
 .acctn{position:absolute;right:0;top:100%;z-index:60;margin-top:4px;padding:6px 10px;
 border-radius:6px;background:var(--warnbg);color:var(--warn);font-size:13px;white-space:nowrap}
 .acctp{position:absolute;right:0;top:100%;z-index:60;margin-top:4px;padding:4px;min-width:14em;
