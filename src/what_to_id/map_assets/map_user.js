@@ -78,7 +78,8 @@ function inatGate(o){var cache={},q=Promise.resolve(),last=0,gap=o.gap==null?100
     function wait(ms){return new Promise(function(r){setTimeout(r,Math.max(0,ms));});}
     function go(n){return wait(last+gap-Date.now()).then(function(){last=Date.now();return fetcher(url);})
       .then(function(r){if(r.status===429||r.status>=500)throw new TypeError('busy');if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
-      .catch(function(e){if(e.name==='TimeoutError')throw new TypeError('timeout');if(!(e instanceof TypeError)||n>=2)throw e;if(o.say)o.say('iNaturalist is busy, trying again…');
+      .catch(function(e){if(e.name==='TimeoutError'||e.name==='AbortError')throw new TypeError('timeout');  // Safari names a timeout AbortError
+        if(!(e instanceof TypeError)||n>=2)throw e;if(o.say)o.say('iNaturalist is busy, trying again…');
         return wait([5,15][n]*gap).then(function(){return go(n+1);});});}
     var p=cache[url]=q.then(function(){if(live&&!live())throw 0;return go(0);});  // kept while in flight, so a repeat asks nothing
     q=p.catch(function(){delete cache[url];});return p;};}

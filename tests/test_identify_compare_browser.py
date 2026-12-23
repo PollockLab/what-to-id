@@ -4,6 +4,8 @@ them. iNaturalist is stubbed."""
 
 from urllib.parse import parse_qs, urlparse
 
+import pytest
+
 from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
 from . import test_identify_ranges_browser as rb
@@ -266,13 +268,17 @@ def test_the_panel_shows_the_cards_photo_until_inaturalist_answers(browser, site
     assert page.errors == []
 
 
-def test_the_panel_says_when_inaturalist_is_busy_or_never_answers(browser, site):
+# Safari names a timeout AbortError
+@pytest.mark.parametrize("name", ["TimeoutError", "AbortError"])
+def test_the_panel_says_when_inaturalist_is_busy_or_never_answers(browser, site, name):
     page = open_compare(browser, site)
     page.keyboard.press("Escape")
     page.add_init_script(
         """var st=setTimeout;setTimeout=(f,t,...a)=>st(f,t===5000?1500:t>=1000?10:t,...a);
         AbortSignal.timeout=()=>{const c=new AbortController();
-          st(()=>c.abort(new DOMException('late','TimeoutError')),300);return c.signal;}"""
+          st(()=>c.abort(new DOMException('late','NAME')),300);return c.signal;}""".replace(
+            "NAME", name
+        )
     )
     busy = {"on": True}
     page.route(
