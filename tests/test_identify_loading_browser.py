@@ -57,6 +57,19 @@ def test_a_filter_pressed_first_loads_the_records_and_then_opens(browser, nation
         assert page.errors == []
 
 
+def test_a_phone_sheet_shut_while_the_records_load_stays_shut(browser, national):
+    page, held = held_page(browser, national[0], 390)
+    page.click(".cat.more")
+    page.click("#bsheet .shx")
+    page.wait_for_selector(".cat.more:not([aria-busy])")
+    eb.land(page, held)
+    page.wait_for_function("document.body.dataset.pool")
+    page.wait_for_timeout(200)
+    assert page.locator("#bsheet").is_hidden() and page.errors == []
+    page.click(".cat.more")
+    page.wait_for_selector("#bsheet[open] #groups .gb", state="attached")
+
+
 def test_a_failed_download_keeps_the_cards_and_the_next_press_tries_again(browser, national):
     base, pts = national
     page, held = held_page(browser, base, 900)

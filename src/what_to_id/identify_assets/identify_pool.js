@@ -25,6 +25,7 @@ function make(o){
     var a=document.activeElement;if(at&&!o.panel()&&(SH.open||a===at||a===document.body))at.click();
     at=null;
   }
+  SH.addEventListener('close',function(){if(!done&&at){busy(false);at=null;}});  // a sheet shut while the records load stays shut
   function press(e){var b=e.target.closest&&e.target.closest(NEED);if(!b||!open)return;
     e.preventDefault();e.stopPropagation();want(b);
     if(b.getAttribute('aria-controls')==='bsheet'&&!SH.open)SH.showModal();}  // a phone's filter sheet opens at once and says how far the download is

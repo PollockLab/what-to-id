@@ -91,6 +91,20 @@ def test_french_changes_the_text_and_lang_and_survives_a_reload(browser, site):
     )
 
 
+def test_french_has_every_explanation_the_page_offers(browser, site):
+    page = ib.open_identify(browser, site)
+    set_to(page, "lang", "fr")
+    page.click("#tabs [data-explain=level-might-be-wrong]")  # its kinds have their own
+    page.wait_for_selector("#kind [data-explain]")
+    left = page.evaluate(
+        "(G => [...document.querySelectorAll('[data-explain]')]"
+        ".flatMap(e => (G[e.dataset.explain] || []).slice(0, 2)).concat('More')"
+        ".filter(s => s && I18N.tr(s) === s))"
+        "(JSON.parse(document.getElementById('explain-data').textContent))"
+    )
+    assert left == []
+
+
 def test_french_counts_translate_the_tab_names_and_leave_bare_numbers_alone(browser, site):
     page = ib.open_identify(browser, site)
     set_to(page, "lang", "fr")
