@@ -249,7 +249,7 @@ function paint(){
   if(LV===6)$('sortb').hidden=$('rg').hidden=true;  // its order is the base order, its filters the bar's
   IdentifyFlow.draw(LV);
   empty();
-  more();if(LEVEL||$('grid').firstChild)$('grid').removeAttribute('aria-busy');if(last)last.remove();NAV.batch();scrollTo(0,STAY?y:0);STAY=false;
+  more();if((LEVEL||$('grid').firstChild)&&!(AREA&&P&&P.wait))$('grid').removeAttribute('aria-busy');if(last)last.remove();NAV.batch();scrollTo(0,STAY?y:0);STAY=false;
   if(LV===3&&WHYF)setTimeout(WHYF,0);
   if(LV!==1||WW&&WW.need())LKF();  // only levels 2, 3, 5 (and All needing ID) show a look-alike, and At risk / Invasive keep by it; level 3's order is by rank
   if(LV===3)RKF();
@@ -303,7 +303,7 @@ function tabs(){
   $('prev').onclick=function(){NAV.step(-1);};$('next').onclick=function(){NAV.step(1);};
 }
 function refresh(){
-  if(PROV>=0&&!ADM&&ADMF)return need();  // a province is picked and its file not in: never draw the list without it
+  if(PROV>=0&&!ADM&&ADMF||AREA&&P.wait)return need();  // a province or an area is picked and its file not in: never draw the list without it
   LV=LV||IdentifyList.saved(CFG.levels);if(LV===6&&P.all)return IdentifyListed.whole();
   select();build();var kept=0,lev=0;
   for(var i=0;i<P.n;i++)if(SEL[i]){kept++;if(LEVEL[i])lev++;}
@@ -369,7 +369,7 @@ function take(str,withArea){
   ['up','lo','hi','months','groups','only','acc','picks','user','umode','umin'].forEach(function(k){S[k]=r[k];});
   if(withArea){AREA=r.area;PROV=META.files.admin1?META.admin1.indexOf(MPROV||new URLSearchParams(str).get('prov')):-1;}
   TF=TX.filter(TAXA,S.picks);
-  if(P)need();
+  if(P)refresh();
 }
 // The address with the tokens drop() names replaced by add, standalone only: embedded, the split page holds it.
 function rewrite(drop,add){
@@ -384,12 +384,11 @@ function user(){
   put();document.dispatchEvent(new Event('wtid-person'));  // Your IDs follows a login typed in the User box
 }
 // The Where panel's area changed: its rings select, its hash keys (area, bcpark, park) are the address's.
-function where(rings,h){AREA=rings;rewrite(function(x){return /^(area|park|bcpark)=/.test(x);},h?[h]:[]);refresh();}function prov(k){if(k!==undefined){PROV=k;rewrite(function(x){return /^prov=/.test(x);},k<0?[]:['prov='+encodeURIComponent(META.admin1[k])]);need();}return PROV;}  // the province picked (META.admin1's index, -1 none), in the address by name
-// refresh(), once the province file is in when a province is picked (read on first need); a failed file drops the pick, as a missing one never offered it
-function need(){
-  if(PROV<0||ADM||!ADMF)return refresh();
-  $('grid').setAttribute('aria-busy','true');status('Reading the provinces…');
-  ADMF().then(function(b){if(!setadm(b)&&PROV>=0){PROV=-1;$('prov').value=-1;rewrite(function(x){return /^prov=/.test(x);},[]);}refresh();});
+function where(rings,h){AREA=rings;rewrite(function(x){return /^(area|park|bcpark)=/.test(x);},h?[h]:[]);refresh();}function prov(k){if(k!==undefined){PROV=k;rewrite(function(x){return /^prov=/.test(x);},k<0?[]:['prov='+encodeURIComponent(META.admin1[k])]);refresh();}return PROV;}  // the province picked (META.admin1's index, -1 none), in the address by name
+// refresh() once the file it waits for is in: the records' places under an area, else the provinces (read on first need; a failed file drops the pick, as a missing one never offered it)
+function need(){$('grid').setAttribute('aria-busy','true');
+  if(AREA&&P.wait){status('Reading the places…');P.place().then(refresh,function(e){$('grid').removeAttribute('aria-busy');failed(e,refresh);});return;}
+  status('Reading the provinces…');ADMF().then(function(b){if(!setadm(b)&&PROV>=0){PROV=-1;$('prov').value=-1;rewrite(function(x){return /^prov=/.test(x);},[]);}refresh();});
 }
 function setadm(b){return ADM=b&&b.byteLength===P.n?new Uint8Array(b):null;}  // a file of another size names other records
 function key(){return MF?MF.write(S).join('&'):PEND||'';}
@@ -414,19 +413,18 @@ async function load(){
   MapGroups.watch();var mp=L.fetchMapMeta(MAP,fetch).then(MapGroups),drawn_=POOL.first(CFG.first,mp);  // the bulk files wait for the first cards' paint, then their first row's photos, then a need for them
   META=await mp;
   WW=IdentifyWWW({value:META.value,place:META.place_id,invasive:META.invasive,taxa:function(){return TAXA;},look:function(i){return looksOf(i)||(P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null);},why:whyOf,redraw:function(){if(MF)redraw();else POOL.want();}});  // the suggestion, else the record's own taxon
-  if(SPLIT)POOL.want();  // the split view counts and filters every record from the start
-  await drawn_;var F,d,part;
+  if(SPLIT)POOL.want();await drawn_;var F,d,part;  // the split view counts and filters every record from the start
   while(!d){
     await POOL.gate();await CARD.row(2e4);F=POOL.files(META);
-    // the varied file is the farthest-first order (level 3's default order weighs variety), rare the rarity weight's: both optional; level 3 opens on its rank
-    part=!SPLIT&&IdentifyListed.serves(META,LV||IdentifyList.saved(CFG.levels));try{d=await Promise.all([part?F.listed():F.shards(),F.taxa(),F.file('levels'),IdentifyList.saved(CFG.levels)===3?F.opt('rank'):null,F.opt('varied'),F.opt('rare'),/(?:^|&)prov=/.test(location.hash.slice(1))?F.opt('admin1'):null]);}
+    // the varied file is the farthest-first order (level 3's default order weighs variety), rare the rarity weight's: both optional, and waited for only when this address orders by them; level 3 opens on its rank
+    var h=location.hash,l3=IdentifyList.saved(CFG.levels)===3;part=!SPLIT&&IdentifyListed.serves(META,LV||IdentifyList.saved(CFG.levels));try{d=await Promise.all([part?F.listed():F.shards(),F.taxa(),F.file('levels'),l3?F.opt('rank'):null,l3||/[#&]base=var/.test(h)?F.opt('varied'):null,/[#&]pri=[^&]*rare/.test(h)?F.opt('rare'):null,/[#&]prov=/.test(h)?F.opt('admin1'):null,part&&/[#&]area=/.test(h)?F.file('places'):null]);}
     catch(e){POOL.fail();$('grid').removeAttribute('aria-busy');failed(e,function(){POOL.want();});}  // the first cards stay, and Retry or the next press asks again
   }
   var VR=null,RR=null,rg=F.opt('range'),ftp=META.files.fit?F.opt('fit'):null;  // no range maps without range; fit: level 3's fits-the-suggestion bits
   function lk(){return F.opt('looks');}function rk(){return F.opt('rank');}  // level 3 by score bucket without the rank
   ADMF=function(){return F.opt('admin1').then(function(b){if(!b)F.drop('admin1');return b;});};  // read when a province is picked (the address's at once): no province filter without it, asked again after a failure
   function rank(b){var r=D.rank(b,KIND);if(r){RK=r[0];N3=r[1];}return !!r;}
-  P=part?IdentifyListed.pool(d[0],d[2],META,D.byId):L.pool(d[0],META.bbox);BYID=P.byId||D.byId(P);setadm(d[6]);TAXA=d[1];LOOKS=null;LKS=false;
+  P=part?IdentifyListed.pool(d[0],d[2],META,D.byId,function(){return F.file('places');},d[7]):L.pool(d[0],META.bbox);BYID=P.byId||D.byId(P);setadm(d[6]);TAXA=d[1];LOOKS=null;LKS=false;
   var lvs=D.levels(d[2],P.n,TAB,SUBK);LEVEL=lvs.level;KIND=lvs.kind;SUB=lvs.sub;Q=lvs.q;
   rank(d[3]);VR=D.varied(d[4],P.n);RR=D.rare(d[5],P.n);var ftd=ftp?ftp.then(function(b){FT=D.fit(b,KIND);}):Promise.resolve();
   GP=IdentifyGaps({P:P,groups:META.groups,keep:function(i){return LEVEL[i]>0;},band:function(i){return IdentifyNarrow.band(RK[i],N3);},
@@ -454,7 +452,9 @@ async function load(){
     if(LV===3){STAY=true;redraw();}else rebuild();});};  // level 3's cap reads the suggestions; LKS: at-risk ranks only once they settle, so the order does not jump when they land, and falls back to each record's own taxon when there are none
   var co=CMP.open;CMP.open=function(){LKF();return co.apply(this,arguments);};if(WW.active()||CMP.shown())LKF();
   STAY=!!SHOWN;take(location.hash.slice(1),AREA==='');
-  if(PEND!==null){take(PEND,false);PEND=null;}
+  F.opt('varied').then(function(b){if(!VR&&(VR=D.varied(b,P.n))&&(LV===3||/[#&]base=var/.test(location.hash)))redraw(true);});
+  F.opt('rare').then(function(b){if(RR||!(RR=D.rare(b,P.n)))return;if(GP.weights().rare)redraw(true);else if(LV<6)GP.draw(LV);});
+  if(PEND!==null){take(PEND,false);PEND=null;}if(P.wait)P.place().then(function(){if(LV===3&&!FT)redraw(true);},function(){});  // a failure here is said, and asked again, only when an area needs the places
   var wl=WANT&&document.querySelector('.card[data-id="'+WANT+'"]');if(wl){CMP.open(wl);WANT=null;}
   if(RING!==null){CMP.pick(RING);RING=null;}  // a first card opened before the records landed, if the records kept it; else the range path below puts it first
   function retitle(){[].forEach.call($('grid').children,function(li){var t=li.querySelector('.title');if(t&&li.dataset.i){t.replaceWith(title(+li.dataset.i,+li.dataset.lv));CARD.face(li);}});}
@@ -462,7 +462,7 @@ async function load(){
     Promise.all([lk(),F.opt('why')]).then(function(b){if(b[0]&&b[1]){WHY=D.looks(b[1],1,KIND);if(LV===3){retitle();if(GP.risk()){STAY=true;redraw();}}}});};
   if(LV===3&&!BT)setTimeout(WHYF,0);rg.then(PCF,PCF);  // the percentiles and look-alikes follow the records in the background: level 3's count reads both
   Promise.all([rg,ftd]).then(function(d){var b=d[0];  // Canada has no range file: a record's link opens without it
-    if(b)R=IdentifyRanges(b,{P:P,sdm:META.sdm,name:function(i){return P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null;},look:looksOf,code:lookCode,fit:function(i){return LOOKS||!FT?null:FT[i];},ver:function(){return LOOKS||FT;},redraw:redraw});
+    if(b)R=IdentifyRanges(b,{P:P,sdm:META.sdm,name:function(i){return P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null;},look:looksOf,code:lookCode,fit:function(i){return LOOKS&&!P.wait||!FT?null:FT[i];},ver:function(){return P.wait?FT:LOOKS||FT;},redraw:redraw});
     // #record=<id> (a shared link, the map's token): its level, its card first, its panel open
     var rec=/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1))||(WANT&&[0,WANT]);WANT=null;  // or a preview card clicked before the records landed: the preview is replaced, so it comes first as a link's would
     for(var i=0;rec&&i<P.n;i++)if(P.id[i]===+rec[1]){REC=i;break;}

@@ -1,6 +1,6 @@
-"""The Identify page over pool-listed.bin, the pool's rows that have a level: the same cards in the
-same order as over the shards, and the shards for All needing ID and a shared record without a
-level."""
+"""The Identify page over pool-rows.bin and pool-places.bin, the pool's rows that have a level: the
+same cards in the same order as over the shards, and the shards for All needing ID and a shared
+record without a level."""
 
 import re
 
@@ -35,7 +35,7 @@ def sites(request, tmp_path_factory):
             mp.setattr(page_identify, "PLACE_ID", request.param)
             mp.setattr(map_points, "SHARD_MAX", 200)
             if name == "shards":
-                mp.setattr(pool_levels, "pack_listed", lambda *a: None)
+                mp.setattr(pool_levels, "pack_listed", lambda *a: (None, None))
             root = tmp_path_factory.mktemp(name)
             server, pts = ib.serve(root, frame, score)
         servers.append(server)
@@ -78,6 +78,17 @@ def test_the_listed_file_shows_the_cards_the_shards_show(browser, sites, hash_):
     assert totals[0][6] in (None, totals[1][6])  # every record's count, or none shown
     for p in pages:
         assert p.errors == []
+
+
+def test_an_area_keeps_the_records_the_shards_keep(browser, sites):
+    page = opened(browser, sites[0], "#lvl=1")
+    total = page.evaluate("__identify.total()[1]")
+    west = [-124, 48, -123, 48, -123, 50, -124, 50]
+    area = page.evaluate("r => MapArea.encode([r])", west)
+    got, want = (opened(browser, b, f"#lvl=1&area={area}") for b in sites[:2])
+    assert got.evaluate(VIEW) == want.evaluate(VIEW)
+    assert 0 < got.evaluate("__identify.total()[1]") < total
+    assert got.evaluate("__identify.total()[1]") == want.evaluate("__identify.total()[1]")
 
 
 def test_only_all_needing_id_and_an_unlisted_record_read_the_shards(browser, sites):

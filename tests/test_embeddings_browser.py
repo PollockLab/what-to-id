@@ -33,7 +33,7 @@ BIG = np.random.default_rng(2).bytes(8 * 2**20 + 3)  # a layout-sized file, an o
 # Identify's records in, asked for first: the page leaves them until something needs them
 POOL = "(window.__identify||(document.dispatchEvent(new Event('wtid-pool')),0))"
 # the files that hold them: the listed records, or every record in shards
-POOL_FILE = re.compile(r"/pool-(\d+|listed)\.\w+\.bin")
+POOL_FILE = re.compile(r"/pool-(\d+|rows)\.\w+\.bin")
 
 
 def land(page, held):

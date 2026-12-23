@@ -1,5 +1,5 @@
-// When the pool loads, and the files it is made of. The first lists (pool-levels-first.bin) draw the landing on their own; the records (about 28 MB for
-// Canada, 72 with those that have no level) wait until something needs them: a filter or Prioritize pressed, the end of a first list, a level or selection the first lists do not hold, a
+// When the pool loads, and the files it is made of. The first lists (pool-levels-first.bin) draw the landing on their own; the records (about 15 MB for
+// Canada and 9 of coordinates after them, 72 with those that have no level) wait until something needs them: a filter or Prioritize pressed, the end of a first list, a level or selection the first lists do not hold, a
 // shared record, or the document event wtid-pool. The control pressed shows how far the download is, and is pressed again once the records are in.
 // IdentifyPool(o), o {url(file), get(url) (its bytes), sel() (the selection), first(json) (a first list landed), shown() (a list is drawn), panel() (a record is
 // open), say() (write the status)}. Needs fetch_once.js and identify_list.js.
@@ -70,7 +70,7 @@ function make(o){
       opt:function(k){return memo[k]||(memo[k]=META.files[k]?file(k).catch(function(){return null;}):Promise.resolve(null));},
       taxa:function(){return Promise.all([o.get(o.url(META.taxa)),I18N.lang==='fr'&&META.files.taxa_fr?file('taxa_fr').catch(function(){return null;}):null])
         .then(function(r){return I18N.taxa(json(r[0]),r[1]&&json(r[1]));});},
-      listed:function(){shards=[String(o.url(META.files.listed))];return file('listed');},
+      listed:function(){shards=[String(o.url(META.files.rows))];return file('rows');},
       shards:function(){shards=META.shards.map(function(s){return String(o.url(s.file));});return Promise.all(META.shards.map(function(s){return o.get(o.url(s.file)).then(function(b){
         var d=EmbeddingsLayout.decodeShard(b,s.n,META.taxon_bytes);MapGroups.grp(META,d.grp);return d;});}));}};
   }

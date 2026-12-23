@@ -4,7 +4,7 @@
 // Level 3 (narrowing) has no species label, so its control asks instead whether the record sits in the suggested species' range,
 // and starts with the records that do.
 // IdentifyRanges(buf,ctx), ctx {P, name(i) the label, look(i) the look-alike or null, code(i) its index (-1 for none), ver() what the look-alikes (or the ahead-read fit bits) are read from (null until they load), fit(i) optional: 1 or 0 for level 3's fits() before the look-alikes load, else null, redraw(), sdm the ECCC habitat
-// models (META.sdm, sdm_manifest.py; P.tax then indexes sdm.taxa) or none}. The map's record card takes only the chip and
+// models (META.sdm, sdm_manifest.py; P.tax then indexes sdm.taxa) or none}. While P.wait (identify_listed.js) no record has its place: maps show no point and P.place() draws them again. The map's record card takes only the chip and
 // its popover (chip(i,lv)); it has no #rout, so no segmented control.
 var IdentifyRanges=(function(){
 'use strict';
@@ -86,6 +86,7 @@ return function(buf,ctx){
   }
   // cellAt for every record of a level: grid cells binned by 0.1 degree, so a point tests only the few cells near it
   function cellOf(i){
+    if(P.wait)return -1;
     if(!BIN){
       BIN=new Map();CELL=new Int16Array(n).fill(-2);
       D.grid.forEach(function(g,c){
@@ -103,7 +104,7 @@ return function(buf,ctx){
   // What the map says about the record's point, as words (caption and aria-label).
   function mapText(i,lv){
     var a=ctx.name(i),b=two(i,lv),t=!!b;
-    if(OKM[i]===NONE)return{aria:'Range map of '+a+(t?' and '+b:'')+' in __REGION_LONG__',cap:''};
+    if(OKM[i]===NONE||P.wait)return{aria:'Range map of '+a+(t?' and '+b:'')+' in __REGION_LONG__',cap:''};
     var la=OKM[i]===0,lb=t&&has(bits(b),cellAt(i)),f=far(i),cap=[];
     if(f)cap.push('About '+kmText(i)+" km outside the label's usual range.");
     else if(t&&!la&&!lb)cap.push(NEITHER);
@@ -175,8 +176,8 @@ return function(buf,ctx){
   function habitat(h,i){
     var m=ctx.sdm,s=m&&m.taxa[P.tax[i]],cog=s&&m.cog.replace('{slug}',s),k=cog+' '+i;
     if(AB){AB.abort();AB=null;}
-    h.hidden=!s;
-    if(!s)return;
+    h.hidden=!s||P.wait;
+    if(h.hidden)return;
     if(HAB.has(k)){h.textContent=habText(i,HAB.get(k));return;}
     h.textContent=SDM+'checking…';
     var ab=AB=new AbortController();
@@ -191,6 +192,7 @@ return function(buf,ctx){
     if(Q.chip&&Q.chip!==chip)Q.chip.setAttribute('aria-expanded','false');
     var p=popEl(),cv=p.children[1],lg=p.children[2],t=mapText(i,lv),b=two(i,lv),a=ctx.name(i);
     Q={i:i,lv:lv,chip:chip,pin:pinned,t:0};
+    if(P.wait)P.place().then(function(){if(Q.chip===chip&&!p.hidden)openPop(chip,i,lv,Q.pin);},function(){});
     chip.setAttribute('aria-expanded','true');
     cv.setAttribute('role','img');cv.setAttribute('aria-label',t.aria);
     cv.style.aspectRatio=box().w+'/'+box().h;
@@ -280,8 +282,8 @@ return function(buf,ctx){
     close:function(){closePop(false);},
     // the range line of a record's explanation: level 3 the suggestion's, else the label's chip verdict, null when unknown
     says:function(i,lv){return lv===3?says(i):bits(ctx.name(i))?verdict(i,lv):null;},
-    // one name's range alone on cv, with the record's point: {inside} whether the record's cell is in it, null when its range is unknown
-    mini:function(cv,i,name){var a=bits(name);if(!a)return null;cv.style.aspectRatio=box().w+'/'+box().h;drawMap(cv,i,0,name);return {inside:!!has(a,cellOf(i))};},
+    // one name's range alone on cv, with the record's point: {inside} whether the record's cell is in it, {wait} a promise while its place is still read, null when its range is unknown
+    mini:function(cv,i,name){var a=bits(name);if(!a)return null;cv.style.aspectRatio=box().w+'/'+box().h;drawMap(cv,i,0,name);return P.wait?{wait:P.place()}:{inside:!!has(a,cellOf(i))};},
     // a name's range cells as a GeoJSON MultiPolygon in degrees (the grid holds lon/lat times 1000), null when unknown
     cells:function(name){
       var a=bits(name),m=[];
