@@ -23,6 +23,9 @@
   font:inherit;font-size:13px;width:24px;height:24px;cursor:pointer;border-radius:12px}
 .atog:hover{background:var(--chip)}
 .apanel{margin-top:4px;font-size:12px}
+.apanel:has(.acredit){display:flex;flex-direction:column}
+.apanel:has(.acredit) .alist{min-height:0}
+.maplibregl-ctrl-top-left:has(.apanel:not([hidden]) .acredit){z-index:4}  /* the credit over the legend */
 .apanel[hidden]{display:none}
 .ahdr{display:flex;align-items:center;gap:2px;color:var(--muted);padding:0 6px 2px}
 .ahdr button{border:0;background:none;color:var(--ink);font:inherit;padding:2px;cursor:pointer;text-decoration:underline}
@@ -43,6 +46,8 @@
 .adrawn{border:1px dashed var(--muted);border-radius:6px;padding:0 3px}
 .amore{margin:4px 6px 0;color:var(--muted)}
 .amore[hidden]{display:none}
+.acredit{margin:6px 6px 2px;color:var(--muted);font-size:11px;line-height:1.35}
+.acredit a{color:inherit}
 .alive{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .atoggle{display:none}
 @media (max-width:760px){
@@ -54,6 +59,8 @@
 @media (max-width:479px){
   .apanel{position:fixed;left:8px;right:8px;z-index:10;background:var(--panel);border:1px solid var(--line);
     border-radius:12px;box-shadow:var(--shadow);padding:4px;max-height:50vh;display:flex;flex-direction:column}
+  .maplibregl-ctrl.area{transform:none;position:relative;z-index:1}  /* MapLibre's transform put the fixed list below the map's edge; still over the dots */
+  .maplibregl-ctrl-top-left:has(.apanel:not([hidden])){z-index:4}  /* the open list over the legend and the map's credit */
   .alist{max-height:none;flex:1;min-height:0}
   .alist [role=option],.ahdr button{min-height:44px}
   .acombo input{min-height:44px;font-size:16px}

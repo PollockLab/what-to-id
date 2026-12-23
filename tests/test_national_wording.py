@@ -14,6 +14,8 @@ BC_ONLY = re.compile(
     r"|href=\"(?:\.\./|bc/)identify\.html\"[^>]*>BC<|<li><a[^>]*identify\.html[^>]*>BC</a></li>"
     # with ROOT_IS_CANADA the menu items that lead to a BC page say so; French has a rule for them
     r"| \(BC\)</a>|\\\\\(BC\\\\\)"
+    # the province tag of a BC park in the national picker
+    r"|\+=', BC'"
 )
 COMMENT = re.compile(r"(?m)(?<![:\w])//[^\n]*|/\*.*?\*/", re.S)
 

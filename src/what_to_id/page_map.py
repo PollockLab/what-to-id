@@ -245,7 +245,7 @@ def render_map(
         **meta,
         "place_id": place_id,
         "max_url": MAX_URL_LEN,
-        "parks": f"{PARKS_NAME}?v={parks_version(parks_blob())}",
+        "parks": f"{PARKS_NAME}?v={parks_version(parks_blob(place_id == 7085))}",
         **({"data_url": data_url} if data_url else {}),
     }
     bc = (
@@ -329,7 +329,7 @@ def write_map(
     for w in ARM_WORDS:
         if w in low:
             raise ValueError(f"{MAP_NAME}: arm name {w!r} leaked into the map page")
-    blobs[PARKS_NAME] = parks_blob()
+    blobs[PARKS_NAME] = parks_blob(place_id == 7085)
     for name, blob in blobs.items():
         (out / name).write_bytes(blob)
     (out / MAP_NAME).write_text(html)

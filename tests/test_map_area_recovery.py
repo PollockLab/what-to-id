@@ -156,7 +156,7 @@ UF={params:()=>({}),tip:()=>'',note:()=>''},match=()=>true;
 const iso=()=>'',gname=x=>x,nf=new Intl.NumberFormat('en-CA');
 var AREA=MapArea({map,S,LAST,hash:new URLSearchParams(location.hash.slice(1)).get('area')||'',
   park:new URLSearchParams(location.hash.slice(1)).get('park')||'',
-  bcpark:new URLSearchParams(location.hash.slice(1)).get('bcpark')||'',
+  bcpark:new URLSearchParams(location.hash.slice(1)).get('bcpark')||'',place:7085,
   P:()=>P,keep:()=>KEEP,change:refilter,sel:()=>AREA.hash(),
   step:IdStep({a:$('identify'),prev:$('idprev'),next:$('idnext'),build:'fixture'}),
   get:()=>fetch('http://area-recovery/parks').then(response=>response.arrayBuffer())});

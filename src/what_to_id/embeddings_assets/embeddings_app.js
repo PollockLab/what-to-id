@@ -176,7 +176,7 @@ function items(){
   if(S.subset)out.push({label:'Photo search: "'+S.subLabel+'" ('+S.subset.size+')',
     remove:function(){parent.postMessage({type:'wtid-subset',ids:null},location.origin);}});
   S.extra.forEach(function(t){var k=t.split('=')[0];
-    out.push({label:(MAPONLY[k]||WtidCarry.NAME[k])+': '+decodeURIComponent(t.slice(k.length+1)).replace(/,/g,', '),tag:MAPONLY[k]?'map only':'held',
+    out.push({label:(k==='bcpark'&&S.META&&S.META.place_id!==7085?'Park':MAPONLY[k]||WtidCarry.NAME[k])+': '+decodeURIComponent(t.slice(k.length+1)).replace(/,/g,', '),tag:MAPONLY[k]?'map only':'held',
       remove:function(){S.extra=S.extra.filter(function(x){return x!==t;});picked();}});});
   return out;
 }

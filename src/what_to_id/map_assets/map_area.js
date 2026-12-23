@@ -15,7 +15,8 @@
 // The map tests public points; Identify uses native place_id membership, which can differ with
 // obscuration and location uncertainty: https://help.inaturalist.org/en/support/solutions/articles/151000169942
 // A park without a place takes its BC Parks boundary from the list and an Identify link as a drawn
-// area gets. park=<place id> from older links still loads.
+// area gets. park=<place id> from older links still loads. The national site's list adds the rest of
+// Canada's parks (scripts/ca_parks.py): none has a place, its key is ca<number>, its tag its province.
 var MapArea=(function(){
 'use strict';
 var Q=MapRings.Q,MAXV=1500,MAXMB=50,BATCH=IdentifyLinks.BATCH,MAXB=50,BOXQ={per_page:BATCH,reviewed:'false'},MAXROWS=200,
@@ -38,7 +39,8 @@ function boxed(v,bb,P,ok){
 // The park picker's search. Names fold to lower case without accents or punctuation, and the query
 // drops the designation words, so "Garibaldi Park" and "garibaldi" find the same parks.
 var DESIG=/\b(provincial|national|park|ecological reserve|reserve|protected area|conservancy|recreation area)\b/g,
-  TAG={Park:'PP','Ecological reserve':'ER','Protected area':'PA','Recreation area':'RA',Conservancy:'Conservancy','National park':'NP'};
+  TAG={Park:'PP','Ecological reserve':'ER','Protected area':'PA','Recreation area':'RA',Conservancy:'Conservancy','National park':'NP'},
+  SMALL=/^(de|du|des|d|la|le|les|l|of|the|canada)$/;
 function fold(s){return String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();}
 // s folded, and for each of its characters the index in s it came from, to bold a match in place
 function folded(s){var f='',at=[],i,j,c;
@@ -47,15 +49,41 @@ function folded(s){var f='',at=[],i,j,c;
   if(f[f.length-1]===' '){f=f.slice(0,-1);at.pop();}
   return {s:f,at:at};}
 // A row of the park list ([key, name, kind, place, bbox, rings, other names]) as the picker uses it.
-function entry(r,kinds){var k=kinds[r[2]];return {key:r[0],name:r[1],kind:k,tag:TAG[k]||k,place:r[3],bb:r[4],
-  rings:r[5],n:folded(r[1]),alt:fold(r[6])};}
+// ca: the national list, where a row's tag is its province and its kind names it too. A park the list
+// holds part of says so in its name (scripts/ca_parks.py PART), in French for a French reader.
+function french(){return /^fr/i.test(typeof I18N!=='undefined'?I18N.lang:(function(){try{return localStorage.getItem('wtid-lang');}catch(e){}})()||navigator.language||'');}
+function entry(r,kinds,ca){var k=kinds[r[2]],nm=ca&&french()?r[1].replace(' (protected zones only)',' (zones protégées seulement)'):r[1];if(ca&&TAG[k])k+=', BC';
+  return {key:r[0],name:nm,kind:k,tag:ca?k.replace(/^.*, /,''):TAG[k]||k,place:r[3],bb:r[4],
+  rings:r[5],n:folded(nm),alt:fold(r[6]),ca:!!ca};}
+// On the national list, parks of one name in one province show their type too.
+function tagged(parks){var by={};
+  parks.forEach(function(p){(by[p.n.s+'|'+p.tag]=by[p.n.s+'|'+p.tag]||[]).push(p);});
+  Object.keys(by).forEach(function(k){if(by[k].length>1)by[k].forEach(function(p){p.tag=p.kind;});});
+  return parks;}
 // How a park matches the text t: rank 0 at the start of a word of its name, 1 elsewhere in it, 2 in
-// its other names, with a and b the name's matched characters; null for no match.
+// its other names, with a and b the name's matched characters; null for no match. On the national
+// list the other name is the French one: it is searched with its "national" too, and a text whose
+// words (bar the small ones) each start a word of either name matches, in any order.
 function match(p,t){var w=fold(t),c=w.replace(DESIG,' ').replace(/ +/g,' ').trim()||w,i;
   if(!c)return {rank:0};
   i=(' '+p.n.s).indexOf(' '+c);if(i<0)i=p.n.s.indexOf(c);
   if(i>=0)return {rank:p.n.s[i-1]===' '||!i?0:1,a:p.n.at[i],b:p.n.at[i+c.length-1]+1};
-  return p.alt.indexOf(c)>=0?{rank:2}:null;}
+  if(p.alt.indexOf(c)>=0)return {rank:2};
+  if(!p.ca)return null;
+  var hay=' '+p.n.s+' '+p.alt,ws=w.split(' ').filter(function(x){return !SMALL.test(x);});
+  return p.alt.indexOf(w)>=0||ws.length&&ws.every(function(x){return hay.indexOf(' '+x)>=0;})?{rank:2}:null;}
+// The national list's sources, under its rows in the reader's language: the statement both licences ask for.
+function credit(){
+  var a=function(u,t){return '<a href="'+u+'" target="_blank" rel="noopener">'+t+'</a>';},
+    B='https://www2.gov.bc.ca/gov/content/data/policy-standards/data-policies/open-data/open-government-licence-bc';
+  return french()?'Parcs : <abbr title="Base de données canadienne sur les aires protégées et de conservation">BDCAPC</abbr>, Environnement et Changement climatique Canada ; '+
+    'Province de la Colombie-Britannique ; Ressources naturelles Canada. Contient de l\u2019information visée par la '+
+    a('https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada','Licence du gouvernement ouvert – Canada')+' et la '+
+    a(B,'Licence du gouvernement ouvert – Colombie-Britannique')+'.':
+    'Parks: <abbr title="Canadian Protected and Conserved Areas Database">CPCAD</abbr>, Environment and Climate Change Canada; '+
+    'Province of British Columbia; Natural Resources Canada. Contains information licensed under the '+
+    a('https://open.canada.ca/en/open-government-licence-canada','Open Government Licence – Canada')+' and the '+
+    a(B,'Open Government Licence – British Columbia')+'.';}
 // The picker's rows, in groups: with no text, the selected parks, then those in view, then the rest,
 // each by name; with text, the matches by rank, then name. parks is in name order. At most MAXROWS
 // rows; n counts them all, more those left out.
@@ -80,6 +108,7 @@ function MapArea(ctx){
   // AREAS: {key (BC park, '' for none), place (iNaturalist place id, 0 for none), label, drawn,
   // rings, idx (null until restored), error and rawPlace for an invalid shared place token.
   var map=ctx.map,AREAS=[],VER=0,MASK=null,NOTE='',INVALID='',LINK='',LINKS=[],BOX=null,CAP=0,EVERY=false,INITIAL=true,CHIPS='',UID='apark'+(++MapArea.n),
+    BCP=ctx.place===7085,  // BC's list; else the national one, whose parks outside BC bring their own boundaries
     mode=false,ended=0,pts=[],cursor=null,ready=false,color=getComputedStyle(document.documentElement)
       .getPropertyValue('--share').trim()||'#c2410c',nf=new Intl.NumberFormat((typeof I18N!=='undefined'?I18N.loc:'en-CA'));
   var box=document.createElement('div');box.className='maplibregl-ctrl area';
@@ -90,11 +119,11 @@ function MapArea(ctx){
     '<button type="button" data-a="cancel" hidden>Cancel</button><button type="button" data-a="clear" '+
     'hidden>Clear area</button></div><div class="apark"><div class="acombo"><input type="text" '+
     'role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="'+UID+'" placeholder='+
-    '"Find parks" aria-label="BC parks and protected areas" autocomplete="off" spellcheck="false">'+
+    '"Find parks" aria-label="'+(BCP?'BC parks':'Parks')+' and protected areas" autocomplete="off" spellcheck="false">'+
     '<button type="button" class="atog" tabindex="-1" aria-label="Show the parks" aria-controls="'+UID+'">'+
     '▾</button></div><div class="apanel" hidden><div class="ahdr"><span></span><button type="button">'+
     'Clear all</button></div><div class="alist" id="'+UID+'" role="listbox" aria-multiselectable="true" '+
-    'aria-label="BC parks"></div><p class="amore" hidden></p></div></div><div class="achips" hidden></div>'+
+    'aria-label="'+(BCP?'BC parks':'Parks')+'"></div><p class="amore" hidden></p>'+(BCP?'':'<p class="acredit">'+credit()+'</p>')+'</div></div><div class="achips" hidden></div>'+
     '<p class="anote" aria-live="polite" hidden></p><a class="abox" target="_blank" rel="noopener" hidden></a>'+
     '<p class="alive" aria-live="polite"></p>';
   // a phone starts with the panel folded behind its toggle (map_area.css shows the toggle only there)
@@ -126,8 +155,10 @@ function MapArea(ctx){
     if(unresolved()){BOX=null;abox.removeAttribute('href');}
     var own=AREAS.filter(function(a){return a.key&&!a.place&&a.idx;}),
       t=mode?(pts.length<3?'Click or tap to add corners, or drag to draw the area freehand.':'Double-click, tap the first corner '+
-      'or press Finish to close the area.')+' Esc cancels.':(NOTE+' '+status+(own.length?'iNaturalist has no place for '+
-      names(own)+', so the map uses '+(own.length>1?'their BC Parks boundaries. ':'its BC Parks boundary. '):'')+LINK).trim();
+      'or press Finish to close the area.')+' Esc cancels.':(NOTE+' '+status+(own.length?(BCP?'iNaturalist has no place for '+
+      names(own)+', so the map uses '+(own.length>1?'their BC Parks boundaries. ':'its BC Parks boundary. '):
+      'No iNaturalist place is matched to '+names(own)+', so the map uses '+(own.length>1?'their boundaries':'its boundary')+
+      ' from the park list. '):'')+LINK).trim();
     note.textContent=t;note.hidden=!t;abox.hidden=mode||!BOX;
     if(BOX){abox.href=BOX.url;abox.textContent='Or open the box around '+(drawn()?'the shape':names(loaded()))+
       ' in one link, about '+nf.format(BOX.m)+' records';}
@@ -239,7 +270,8 @@ function MapArea(ctx){
   var PARKS=null,PARKP=null,ROWS=[],ACT=-1,OPEN=false,LT=0,coll=new Intl.Collator('en');
   function parks(){if(!PARKP)PARKP=ctx.get(ctx.parks).then(function(buf){
       var j=JSON.parse(new TextDecoder().decode(buf));
-      PARKS=j.parks.map(function(r){return entry(r,j.kinds);}).sort(function(a,b){return coll.compare(a.name,b.name);});
+      PARKS=j.parks.map(function(r){return entry(r,j.kinds,!BCP);}).sort(function(a,b){return coll.compare(a.name,b.name);});
+      if(!BCP)tagged(PARKS);
       return PARKS;})
       .catch(function(e){PARKP=null;throw e;});
     return PARKP;}
@@ -261,8 +293,8 @@ function MapArea(ctx){
       nm.appendChild(document.createElement('b')).textContent=p.name.slice(r.a,r.b);
       nm.appendChild(document.createTextNode(p.name.slice(r.b)));}else nm.textContent=p.name;
     li.appendChild(nm);var k=li.appendChild(span('akind',p.tag));k.title=p.kind;
-    if(!p.place){k=li.appendChild(span('adrawn','drawn'));k.title='iNaturalist has no place for this park; '+
-      'the map uses its BC Parks boundary';}
+    if(!p.place){k=li.appendChild(span('adrawn','drawn'));k.title=BCP?'iNaturalist has no place for this park; '+
+      'the map uses its BC Parks boundary':'No iNaturalist place is matched to this park; the map uses its boundary from the park list';}
     li.onclick=function(){ACT=ROWS.indexOf(r);active();toggle(p);};ROWS.push(r);r.li=li;return li;}
   function render(){var o=listing(PARKS,q.value,picked,inView);ROWS=[];list.textContent='';
     o.groups.forEach(function(g,i){var to=list;
@@ -283,7 +315,11 @@ function MapArea(ctx){
     say(p.name+(a?' removed':' selected')+', '+parksN(parked().length)+' selected.');}
   // Below 480px the list is a full-width panel just under the box.
   function open(){if(OPEN||mode)return;OPEN=true;panel.hidden=false;q.setAttribute('aria-expanded','true');
-    panel.style.top=matchMedia('(max-width:479px)').matches?q.getBoundingClientRect().bottom+4+'px':'';
+    var top=matchMedia('(max-width:479px)').matches&&q.getBoundingClientRect().bottom+4;
+    panel.style.top=top?top+'px':'';
+    // a phone's list ends on the screen; the national list, with its credit below, ends inside the map
+    panel.style.maxHeight=top?'min(50vh,'+(innerHeight-top-8)+'px)':
+      !BCP&&dz?dz.getBoundingClientRect().bottom-panel.getBoundingClientRect().top-8+'px':'';
     if(PARKS){render();return;}
     list.textContent='';more.textContent='Loading the list of parks.';more.hidden=false;
     parks().then(function(){if(OPEN)render();})
@@ -318,10 +354,10 @@ function MapArea(ctx){
       else{AREAS.push({key:'',place:0,rawPlace:token,label:'Park '+token+' (invalid ID)',drawn:false,
         rings:null,idx:null,error:'A park ID must be a positive safe integer.'});refresh(true);}});
     if(keys.length){var requested=keys.filter(function(k,i){return keys.indexOf(k)===i;}).map(function(k){
-      var a={key:k,place:0,label:'BC park '+k,drawn:false,rings:null,idx:null};AREAS.push(a);return a;});
+      var a={key:k,place:0,label:(BCP?'BC park ':'Park ')+k,drawn:false,rings:null,idx:null};AREAS.push(a);return a;});
       refresh(true);
       parks().then(function(){requested.forEach(function(a){if(AREAS.indexOf(a)<0)return;
-        var b=find(a.key);if(b)load(a,b,ctx.fit);else fail(a,'Unknown BC park key '+a.key);});})
+        var b=find(a.key);if(b)load(a,b,ctx.fit);else fail(a,'Unknown '+(BCP?'BC park':'park')+' key '+a.key);});})
         .catch(function(e){requested.forEach(function(a){fail(a,e.message);});});}}
   else if(ctx.hash){try{set(decode(ctx.hash),'',true);}catch(e){INVALID=ctx.hash;
     NOTE='The area in this link could not be read. Clear or replace it before opening Identify.';ui();}}
@@ -414,6 +450,6 @@ function MapArea(ctx){
 MapArea.encode=encode;MapArea.decode=decode;MapArea.fromGeoJSON=fromGeoJSON;MapArea.simplify=simplify;
 MapArea.index=index;MapArea.inside=inside;MapArea.order=order;MapArea.batches=batches;
 MapArea.boxed=boxed;MapArea.BOXQ=BOXQ;MapArea.fold=fold;MapArea.entry=entry;MapArea.match=match;
-MapArea.listing=listing;MapArea.n=0;MapArea.Q=Q;
+MapArea.listing=listing;MapArea.tagged=tagged;MapArea.credit=credit;MapArea.n=0;MapArea.Q=Q;
 return MapArea;
 })();
