@@ -435,10 +435,19 @@ def test_a_new_row_takes_the_rarity_its_taxon_has_in_the_table():
     pool, E, ids, taxa, T = identify_bundle()
     base = identify.identify_levels(identify.identify_scores(pool, E, ids, taxa, T, TREE))
     half = pool.iloc[: len(pool) // 2]
-    rated = base[base["id"].isin(half["id"])].assign(rare=np.uint8(9))
+    rated = base[base["id"].isin(half["id"])].reset_index(drop=True)
+    rated["rare"] = (rated["taxon_id"] % 250).astype(np.uint8)
+    rows = rated.index[rated["taxon_id"] == rated["taxon_id"].value_counts().idxmax()]
+    assert len(rows) >= 3
+    rated.loc[rows[0], "rare"] = (
+        255  # left unrated by an earlier delta, ahead of its taxon's rated rows
+    )
+    rated.loc[rows[-1], "rare"] = 200  # a rated row keeps its own value
     out = identify.identify_delta(rated, pool, E, ids, taxa, T, TREE)
     new = ~out["id"].isin(half["id"])
     assert new.any() and out["rare"].dtype == np.uint8
     seen = out["taxon_id"].isin(rated["taxon_id"])
     assert (new & seen).any() and (new & ~seen).any()
-    assert (out.loc[seen, "rare"] == 9).all() and (out.loc[~seen, "rare"] == 255).all()
+    want = (out["taxon_id"] % 250).where(seen, 255)
+    want[out["id"] == rated.loc[rows[-1], "id"]] = 200
+    assert out["rare"].tolist() == want.tolist()

@@ -17,7 +17,8 @@ from that table (`freeze_cutoffs`): the per-group weird and Close calls cuts and
 the lowest `own` of its Clear matches. A species with fewer than `MIN_PER_CLASS` base records
 never gets a Clear match, as in the full run. It drops records that left the pool (or lost their
 taxon), rescores records whose pool taxon_id differs from the stored one, and scores pool
-records the base lacks (new, or in the index but never scored). Other base rows are untouched.
+records the base lacks (new, or in the index but never scored). Other base rows are untouched,
+except that a row with no rarity takes the one its taxon has in the table.
 A record with no vector keeps its old row (or gets none). Vectors come from the raw deltas where
 present, else `atlas_index_io.reconstruct` rebuilds them from the index's refine codes. Levels of
 rescored Fir-era records come from 3-bit refine reconstructions, 97.7% level agreement with true
