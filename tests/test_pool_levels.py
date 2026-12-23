@@ -370,6 +370,16 @@ def test_the_scoring_dates_fall_back_to_the_model_source_and_skip_what_is_not_a_
     assert "__" not in html.split("<details", 1)[1].split("</details>", 1)[0]
 
 
+def test_canada_says_its_unscored_records_are_mostly_from_before_2025(monkeypatch):
+    monkeypatch.setattr(page_identify, "PLACE_ID", 6712)
+    html = page_identify.render(dates={"photos": None, "scored": "2026-12-23", "updated": None})
+    about = html.replace(
+        page_identify.fill_region((page_identify.ASSETS / "identify_fr.js").read_text(), False), ""
+    )
+    assert "observed before 2025, or has no score yet" in about
+    assert "photo download (most" not in about
+
+
 def test_the_might_be_wrong_levels_show_their_lowest_score_first_and_the_others_their_highest():
     level = np.array([2, 2, 4, 4, 5, 5, 1, 1], np.uint8)
     score = np.array([-0.001, -0.019, 0.1, 0.3, -0.03, -0.2, 0.3, 0.1])
