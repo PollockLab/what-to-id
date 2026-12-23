@@ -623,7 +623,7 @@ def test_a_cut_species_offers_its_other_records_and_picking_it_shows_them_all(br
     lead = f"+{have - 3} more "
     name = link.inner_text()[len(lead) :]
     assert link.inner_text().startswith(lead) and name
-    assert link.get_attribute("aria-label") == f"Show {have - 3} more records of {name}"
+    assert link.get_attribute("aria-label") is None  # its name is the words on it
     link.click()
     page.wait_for_function(f"__identify.view()[1].length === {have}")
     assert {taxon[i] for i in page.evaluate("__identify.view()[1]")} == {species}

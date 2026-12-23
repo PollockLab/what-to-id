@@ -150,7 +150,7 @@ def test_a_phone_opens_one_sheet_with_accordion_sections_and_a_spaced_footer(bro
     assert page.locator("#bsheet").is_hidden()
     more = page.locator(".cat.more")
     assert more.inner_text().split() == ["Filters", "1"]
-    assert more.get_attribute("aria-label") == "Filters, 1 set"
+    assert more.get_attribute("aria-label") == "Filters 1 set"
     more.tap()
     page.tap("#bsheet #fclear")
     page.wait_for_function("!location.hash.includes('groups=')")

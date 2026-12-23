@@ -65,8 +65,8 @@ var FC=$('fclear');if(o.embedded)FC.remove();else WtidCarry.clear(FC,function(t)
 var SET=0;
 function badge(){
   if(!MORE)return;
-  var k=document.querySelector('.sbody>#kind:not([hidden]) .segb:first-child[aria-checked=false]'),n=phone.matches?SET+(k?1:0):0,b=MORE.lastChild;b.hidden=!n;b.textContent=n||'';
-  if(n)MORE.setAttribute('aria-label','Filters, '+n+' set');else MORE.removeAttribute('aria-label');
+  var k=document.querySelector('.sbody>#kind:not([hidden]) .segb:first-child[aria-checked=false]'),n=phone.matches?SET+(k?1:0):0,b=MORE.lastChild;b.hidden=!n;b.textContent=n?' '+n:'';
+  if(n)MORE.setAttribute('aria-label','Filters '+n+' set');else MORE.removeAttribute('aria-label');
 }
 
 // What: the taxon picker and its shortcuts, then the groups list with the groups filter left out of its counts, then the Show only
