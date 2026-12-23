@@ -6,6 +6,7 @@ import functools
 import http.server
 import json
 import threading
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -157,6 +158,19 @@ def test_lvl_b_opens_the_batches_and_next_batch_serves_each_in_turn(browser, sit
     assert page.get_attribute("a[href='terms.html#study']", "target") == "_blank"
     text = page.inner_text("body").lower()
     assert not [w for w in WORDS if w in text]
+    assert page.errors == []
+
+
+def test_download_my_batches_leaves_out_which_list_a_batch_came_from(browser, site):
+    page = open_batches(browser, site[0])
+    page.click(".gpick[data-g=Aves]")
+    ids = cards(page)
+    assert "label" in served(page)[0]
+    with page.expect_download() as got:
+        page.evaluate("document.getElementById('sexport').click()")
+    [batch] = json.loads(Path(got.value.path()).read_text())
+    assert sorted(batch["ids"]) == ids and batch["group"] == "Aves" and batch["build"] == "b1"
+    assert "label" not in batch
     assert page.errors == []
 
 
