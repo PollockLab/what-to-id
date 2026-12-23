@@ -41,7 +41,12 @@ name: map
 # up to date from the day's updates and an id-range count check. If that step fails the map ships
 # with the last lists, and without project filters when there are none. A big project (the BC
 # Biodiversity Program) is over the per-run cap, so seed it once from a local run of
-# `python -m what_to_id.map_projects --max-requests 4000` and upload the file as projects.bin.
+# `python -m what_to_id.map_projects --sleep 4 --max-requests 4000` and upload the file as projects.bin.
+# The national map keeps its own lists (BC's project, then map_projects.PROJECTS_CA) in projects-ca.bin
+# on the same release, without the count check. Seed it the same way with WHAT_TO_ID_PLACE_ID=6712,
+# the national pool and --no-reconcile; until then the national map has no project filter. A seed that
+# stops early saves its place: run it again on the same file until no listing is cut short. Like the
+# other fetches it is updated only by the scheduled run, or a manual one with "fetch" ticked.
 #
 # Seed once: upload pool.parquet and sync.json to a release tagged map-state (sync.json holds the
 # since cursor, so the repository variable MAP_SINCE is only needed when there is no sync.json),
@@ -190,13 +195,38 @@ jobs:
             echo "::error::a list name leaked into the national confused pairs data"; exit 1
           fi
           echo "NATIONAL_CONFUSION=true" >> "$GITHUB_ENV"
+      - name: Fetch the national project lists
+        run: |
+          gh release download "$STATE_TAG" -D state-ca -p projects-ca.bin --clobber ||
+            echo "::warning::no projects-ca.bin on the $STATE_TAG release; the national map has no project filter"
+      # Only the records iNaturalist updated since the last run are asked for: about 10 requests on a December day.
+      # One request per 4 s and at most 100 a run, retries included, and none starts after 600 s, so the run ends
+      # well inside the 15 minutes however slow the answers are (the last request can take 60 s, then the upload).
+      # A run that spends either, or is answered 429 twice in a row, saves how far it got and the next run carries
+      # on from there.
+      # A failure leaves the map with the last lists.
+      - name: Update the national project lists
+        id: projects-ca
+        if: (github.event_name == 'schedule' || inputs.fetch == true) && hashFiles('state-ca/projects-ca.bin') != ''
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          WHAT_TO_ID_PLACE_ID: "6712"
+        run: |
+          set -euo pipefail
+          python -m what_to_id.map_projects --pool state-ca/pool.parquet --state state-ca/projects-ca.bin \
+            --d1 "$D1" --sleep 4 --budget 100 --deadline 600 --no-reconcile
+          gh release upload "$STATE_TAG" state-ca/projects-ca.bin --clobber
+      - name: Warn that the national project lists did not update
+        if: steps.projects-ca.outcome == 'failure'
+        run: echo "::warning::national project lists did not update; the map uses the last ones"
       - name: Build the national map and tree
         env:
           WHAT_TO_ID_PLACE_ID: "6712" # Canada's at-risk and introduced lists (at_risk_ca_taxa.json, invasive_ca_taxa.json)
         run: |
           set -euo pipefail
           python -m what_to_id.page_map --pool state-ca/pool.parquet --out out/national --totals --place-id 6712 \
-            --freeze "$(date -u +%F)" --tree state-ca/taxonomy.json
+            --freeze "$(date -u +%F)" --tree state-ca/taxonomy.json --projects state-ca/projects-ca.bin
           python -m what_to_id.tree_page --out out/national
           if find out/national -type f ! -name '*.html' ! -name 'pool*.bin' ! -name bc-parks.bin ! -name map-meta.json \
             ! -name confusion-data.bin ! -name confusion-taxa.json | grep -q .; then

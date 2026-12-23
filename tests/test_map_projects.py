@@ -1,9 +1,12 @@
 import gzip
 import json
+import os
 import re
 import shutil
 import subprocess
+import sys
 from importlib.resources import files
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -13,6 +16,7 @@ import requests
 from what_to_id.inat import BC_PLACE_ID, PER_PAGE
 from what_to_id.map_projects import (
     PROJECTS,
+    PROJECTS_CA,
     PROJECTS_NAME,
     decode_projects,
     encode_projects,
@@ -32,6 +36,7 @@ B = 90486
 TWO = (*PROJECTS, {"id": B, "title": "BC Rarities"})
 NOW = pd.Timestamp("2026-10-06T12:00:00Z")
 ASSETS = files("what_to_id") / "map_assets"
+SRC = Path(__file__).resolve().parents[1] / "src"
 
 
 class _Api:
@@ -57,6 +62,8 @@ class _Api:
         page = hit[: params["per_page"]] if params["per_page"] else []
 
         class R:
+            status_code, headers = 200, {}
+
             def raise_for_status(self):
                 pass
 
@@ -107,12 +114,12 @@ def test_file_rejects_bad_sizes_and_ids():
 
 def test_list_ids_pages_up_by_id_above_with_only_ids():
     api = _Api({A: range(1, 2 * PER_PAGE + 51)})
-    ids, used = list_ids({"project_id": A, "place_id": BC_PLACE_ID}, session=api, sleep=0)
-    assert ids.tolist() == list(range(1, 2 * PER_PAGE + 51)) and used == 3
+    ids, used, above = list_ids({"project_id": A, "place_id": BC_PLACE_ID}, session=api)
+    assert ids.tolist() == list(range(1, 2 * PER_PAGE + 51)) and used == 3 and above is None
     assert [c["id_above"] for c in api.calls] == [0, PER_PAGE, 2 * PER_PAGE]
     assert all(c["only_id"] == "true" and c["order"] == "asc" for c in api.calls)
     with pytest.raises(RuntimeError, match="raise the cap"):
-        list_ids({"project_id": A}, session=_Api({A: range(1, 1000)}), sleep=0, max_requests=2)
+        list_ids({"project_id": A}, session=_Api({A: range(1, 1000)}), max_requests=2)
 
 
 def test_first_run_lists_each_project_with_the_pool_query():
@@ -159,6 +166,45 @@ def test_later_runs_drop_what_left_the_pool_add_updates_and_repair_the_rest():
     }
 
 
+def test_without_the_count_check_a_run_only_drops_and_adds():
+    # the national build: 50 left the project and 70 joined it without an update, and both stay as
+    # they were; 30 left the pool and 60 was updated
+    old = _state(**{f"p{A}": [10, 20, 30, 50], f"p{B}": [20]})
+    api = _Api({A: [10, 20, 60, 70], B: [20]}, updated=[60])
+    state, stats = update_projects(
+        old,
+        [10, 20, 50, 60, 70],
+        d1="1900-01-01",
+        now=NOW,
+        session=api,
+        sleep=0,
+        projects=TWO,
+        reconcile=False,
+    )
+    assert state[A]["ids"].tolist() == [10, 20, 50, 60] and state[B]["ids"].tolist() == [20]
+    assert stats[A] == {
+        "requests": 1,
+        "left_pool": 1,
+        "updated": 1,
+        "gone": 0,
+        "missing": 0,
+        "n": 4,
+    }
+    assert all("updated_since" in c for c in api.calls)
+
+
+def test_the_national_build_adds_its_projects_after_bcs():
+    code = (
+        "from what_to_id.map_projects import PROJECTS, PROJECTS_CA;"
+        "print(len(PROJECTS), PROJECTS[0]['id'], PROJECTS[1:] == PROJECTS_CA)"
+    )
+    for place, want in (("6712", f"{1 + len(PROJECTS_CA)} {A} True"), ("7085", f"1 {A} False")):
+        env = os.environ | {"WHAT_TO_ID_PLACE_ID": place, "PYTHONPATH": str(SRC)}
+        got = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
+        assert got.stdout.strip() == want, got.stderr
+    assert len(PROJECTS) + len(PROJECTS_CA) <= 8  # the page's mask is one byte
+
+
 def test_a_failed_project_keeps_its_list_and_cursor():
     old = _state(**{f"p{A}": [10, 30], f"p{B}": [20]})
     api = _Api({A: [10], B: [20]}, fail=A)
@@ -182,7 +228,7 @@ def test_cli_seeds_then_updates_the_state(tmp_path, monkeypatch):
     import what_to_id.map_projects as mp
 
     api = _Api({A: [1000, 1001], B: [1002]})
-    monkeypatch.setattr(mp, "make_session", lambda: api)
+    monkeypatch.setattr(mp, "make_session", lambda retry: api)
     monkeypatch.setattr(mp, "SLEEP", 0)
     make_pool(10).to_parquet(tmp_path / "pool.parquet", index=False)
     args = ["--pool", str(tmp_path / "pool.parquet"), "--state", str(tmp_path / PROJECTS_NAME)]
@@ -199,7 +245,8 @@ def test_cli_drops_a_project_no_longer_in_projects(tmp_path, monkeypatch):
     import what_to_id.map_projects as mp
 
     api = _Api({A: [1000, 1001]})
-    monkeypatch.setattr(mp, "make_session", lambda: api)
+    monkeypatch.setattr(mp, "make_session", lambda retry: api)
+    monkeypatch.setattr(mp, "SLEEP", 0)
     make_pool(10).to_parquet(tmp_path / "pool.parquet", index=False)
     state = tmp_path / PROJECTS_NAME
     state.write_bytes(encode_projects(_state(**{f"p{A}": [1000], f"p{B}": [1001, 1002]})))

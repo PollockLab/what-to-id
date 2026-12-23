@@ -5,6 +5,9 @@
 // iNaturalist project, by number or URL: an "Identify only" chip that goes into the Identify link
 // but not the map filter, as the page has no list of its records. Without the file the box stays
 // hidden and nothing is filtered. The mask is one byte, so at most 8 map projects.
+// The lists are as old as the file's oldest "since" (projDecode's .since). On the national site,
+// where no count check repairs them, the box says that date and the map's Identify note says
+// that Identify goes by iNaturalist's lists as they are now. BC's page says neither.
 function projDecode(buf,list){
   var u=new Uint8Array(buf),hn=new DataView(buf).getUint32(0,true),o=4+hn,
     head=JSON.parse(new TextDecoder().decode(u.subarray(4,o))).projects,out=list.map(function(){return null;});
@@ -12,7 +15,8 @@ function projDecode(buf,list){
     var n=p.n,k=list.map(function(x){return x.id;}).indexOf(p.id);
     if(o+4*n>u.length)throw new Error('project file is cut short');
     if(k>=0){var a=new Uint32Array(n),s=0;
-      for(var i=0;i<n;i++){s=(s+(u[o+i]|u[o+n+i]<<8|u[o+2*n+i]<<16|u[o+3*n+i]<<24))>>>0;a[i]=s;}out[k]=a;}
+      for(var i=0;i<n;i++){s=(s+(u[o+i]|u[o+n+i]<<8|u[o+2*n+i]<<16|u[o+3*n+i]<<24))>>>0;a[i]=s;}out[k]=a;
+      if(p.since&&!(out.since<=p.since))out.since=p.since;}
     o+=4*n;});
   if(o!==u.length)throw new Error('project file size does not match its header');
   return out;
@@ -53,7 +57,8 @@ function projRead(s,list){var ids=list.map(function(p){return String(p.id);}),ou
   return out;}
 function projWrite(sel){return sel.map(function(s){return (s.st==='not'?'-':'')+(s.k<0?'p':'')+s.id;}).join(',');}
 // The Identify parameters: iNaturalist ORs the ids in project_id and leaves out those in
-// not_in_project, map projects first. Exact when no pasted project is in.
+// not_in_project, map projects first. exact: no pasted project is in, so the map can count the
+// same records, as far as its lists are up to date.
 function projParams(sel){
   var o=sel.filter(function(s){return s.k>=0;}).concat(sel.filter(function(s){return s.k<0;})),q={},
     ids=function(st){return o.filter(function(s){return s.st===st;}).map(function(s){return s.id;});};
@@ -79,7 +84,7 @@ function projNote(sel,list,shown,alt){var nf=new Intl.NumberFormat((typeof I18N!
 }
 function projectFilter(o){
   var meta=o.meta,list=(meta.projects&&meta.projects.list)||[],box=document.getElementById('projbox'),
-    sel=projRead(o.hash.get('projects'),list),lists=null,mask=new Uint8Array(0),key=0,inc=0,exc=0,shown=null,alt=0;
+    sel=projRead(o.hash.get('projects'),list),lists=null,since='',old=meta.place_id!==7085,mask=new Uint8Array(0),key=0,inc=0,exc=0,shown=null,alt=0;
   function bits(){inc=exc=0;if(!lists)return;
     sel.forEach(function(s){if(s.k>=0){if(s.st==='not')exc|=1<<s.k;else inc|=1<<s.k;}});}
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;
@@ -106,6 +111,10 @@ function projectFilter(o){
   function build(){
     box.appendChild(el('summary',null,'Projects ')).appendChild(el('span','n')).id='nproj';
     chips=box.appendChild(el('div','chips'));chips.setAttribute('role','group');chips.setAttribute('aria-label','Projects');
+    var day=new Date(since);
+    if(old&&!isNaN(day))box.appendChild(el('p','muted','Project lists were last updated on '+
+      day.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})+
+      '. A record added to a project since then is missing, and one removed from a project may still be listed.'));
     var f=box.appendChild(el('form','prow')),lab=f.appendChild(el('label','muted','Add another project for Identify only'));lab.dataset.explain='identify-only';
     input=f.appendChild(el('input','padd'));input.id=lab.htmlFor='projpaste';input.type='text';
     input.placeholder='Project number or URL';input.autocomplete='off';input.spellcheck=false;
@@ -118,7 +127,7 @@ function projectFilter(o){
   return {
     load:function(get){if(!list.length||!box)return;
       get(meta.projects.file).then(function(buf){
-        lists=projDecode(buf,list).map(function(L){return L||new Uint32Array(0);});
+        lists=projDecode(buf,list);since=lists.since;lists=lists.map(function(L){return L||new Uint32Array(0);});
         mask=new Uint8Array(0);build();bits();key++;o.changed();})
       .catch(function(e){if(window.console)console.warn('Project filters are off: '+e.message);});},
     sync:function(P){if(!lists||mask.length===P.n)return;var m=new Uint8Array(P.n),a=Math.min(mask.length,P.n);
@@ -129,7 +138,8 @@ function projectFilter(o){
     wide:function(){return lists&&projNote(sel,list,null,0).more?function(i){return !(mask[i]&exc);}:null;},
     note:function(n,a){shown=n;alt=a;},
     inexact:function(){return lists?projNote(sel,list,shown,alt).more:'';},
-    uncounted:function(){return lists?projNote(sel,list,shown,alt).fewer:'';},
+    uncounted:function(){return lists?[projNote(sel,list,shown,alt).fewer,old&&(inc|exc)?'Identify goes by iNaturalist\'s project lists as they are '+
+      'now, so it can open a few more or fewer records than the map counts.':''].filter(Boolean).join(' '):'';},
     active:function(){return (inc|exc)!==0;},
     ids:function(P){return projIds(P.id,mask,inc,exc);},
     params:function(){return lists?projParams(sel).q:{};},
