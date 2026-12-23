@@ -693,13 +693,13 @@ def test_empty_batches_screen_hints_and_the_group_list_follows_the_language(brow
         "Choisir un groupe",
         "Oiseaux (Aves)",
     ]
-    assert page.inner_text("#spick") == "Oiseaux (Aves)" and not page.is_visible("#sgroup")
+    assert page.inner_text("#spick .gpick") == "Oiseaux (Aves)" and not page.is_visible("#sgroup")
     page.click(
         "#spick .gpick"
     )  # the buttons give way to the list, which holds the pick and the focus
     page.wait_for_selector("#sgrid .card")
     assert not page.is_visible("#spick") and page.input_value("#sgroup") == "Aves"
-    assert page.evaluate("document.activeElement.id") == "sgroup"
+    assert page.evaluate("document.activeElement.matches('#sgrid .card')")
     page.select_option("#sgroup", "")  # and come back when it is cleared
     assert page.is_visible("#spick") and page.locator("#sgrid .card").count() == 0
 

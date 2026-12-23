@@ -84,13 +84,26 @@ function withdrawn(id,taxon){
   for(var k=l.length-1;k>=0;k--)for(var p=l[k].posts||[],n=p.length-1;n>=0;n--)if(p[n].id===id&&p[n].taxon===taxon&&!p[n].withdrawn){
     p[n].withdrawn=new Date().toISOString();save(LOG,l);return;}
 }
-// ctx {data: study.json less its methods, size: records per batch, draw(ids), count(text), active(), track(name)}
+// study.json read and its tab drawn. A failure says so with Retry, and the promise waits for the read that works.
+// ctx: tab()'s without data, plus url and status(text, error)
+function open(ctx,again){
+  ctx.status('Loading batches…');
+  return fetch(ctx.url).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(d){
+    ctx.status('');var t=tab(Object.assign({data:d},ctx));if(again&&ctx.active()){t.show();t.focus();}return t;
+  },function(e){
+    console.warn('study.json: '+e.message);ctx.status('Could not load the batches.',1);
+    var b=document.createElement('button');b.type='button';b.className='lnk';b.textContent='Retry';
+    document.getElementById('serr').append(' ',b);if(again)b.focus();
+    return new Promise(function(done){b.onclick=function(){done(open(ctx,true));};});
+  });
+}
+// ctx {data: study.json less its methods, size: records per batch, draw(ids), count(text), active(), track(name), close(): shuts the compare panel}
 function tab(ctx){
   var D=ctx.data,L=cut(D.lists,ctx.size),groups=[];
   Object.keys(L).forEach(function(l){Object.keys(L[l]).forEach(function(g){if(groups.indexOf(g)<0)groups.push(g);});});
   function name(g){return D.names[g]||g;}
   groups.sort(function(a,b){return name(a).localeCompare(name(b));});
-  var f=fresh(load(SKEY,null),L,D.build+'/'+ctx.size,Math.random),st=f.state,renewed=f.renewed,group=null;
+  var f=fresh(load(SKEY,null),L,D.build+'/'+ctx.size,Math.random),st=f.state,renewed=f.renewed,group=null,past=0;  // past: how many batches back the one on screen is
   try{group=localStorage.getItem(GKEY);}catch(e){}
   if(groups.indexOf(group)<0)group=null;
   function $(id){return document.getElementById(id);}
@@ -98,13 +111,25 @@ function tab(ctx){
   function tile(g){
     var b=document.createElement('button'),s=document.createElement('span');b.type='button';b.className='gpick';b.dataset.g=g;
     b.innerHTML='<svg viewBox="0 0 512 512" aria-hidden="true"><path transform="translate(0 480) scale(1 -1)" d="'+(GROUP_ICONS[g]||GROUP_ICONS.Unknown)+'"/></svg>';
-    s.textContent=name(g);b.append(s);b.onclick=function(){sel.value=g;sel.onchange();sel.focus();};return b;
+    s.textContent=name(g);b.append(s);b.onclick=function(){sel.value=g;sel.onchange();focus();};return b;
   }
-  var sel=$('sgroup'),next=$('snext'),prog=$('sprog'),all=$('sall'),done=$('sdone');
-  sel.add(new Option('Pick a group',''));
+  var sel=$('sgroup'),next=$('snext'),prev=$('sprev'),prog=$('sprog'),all=$('sall'),done=$('sdone');
+  $('study').classList.add('ok');sel.add(new Option('Pick a group',''));
   groups.forEach(function(g){sel.add(new Option(name(g),g));$('spick').append(tile(g));});
   function keep(){save(SKEY,st);try{if(group)localStorage.setItem(GKEY,group);}catch(e){}}
   function current(){var c=(st.cur||{})[group];return c&&L[c.label]&&(L[c.label][group]||[])[c.index]||null;}
+  // this group's batches in the order this browser was served them, newest first, from its own log: looking back deals and logs nothing
+  function back(){
+    var c=(st.cur||{})[group],h=served().filter(function(e){return e.group===group&&e.build===D.build&&e.size===ctx.size;}),e;
+    while((e=h[h.length-1])&&!(c&&e.label===c.label&&e.index===c.index))h.pop();
+    return h.slice(-groupProgress(st,L,group).opened).reverse();
+  }
+  // the control just used may be gone, so the focus goes to the first card, else the first group; a list scrolled down starts at its top
+  function focus(){
+    var s=$('study'),to=document.querySelector(group?'#sgrid .card':'#spick .gpick');
+    if(s.getBoundingClientRect().top<0)s.scrollIntoView();
+    if(to)to.focus({preventScroll:true});
+  }
   function serve(){
     var r=nextBatch(st,L,group);st=r.state;
     if(!r.done){
@@ -116,17 +141,19 @@ function tab(ctx){
   }
   function show(){
     sel.value=group||'';$('sctl').hidden=!group;$('spick').hidden=!!group;
-    if(!group){prog.textContent='';next.disabled=true;all.hidden=done.hidden=true;ctx.count('');ctx.draw([]);return;}
-    var p=groupProgress(st,L,group),ids=current();
+    if(!group){prog.textContent='';next.disabled=prev.hidden=true;all.hidden=done.hidden=true;ctx.count('');ctx.draw([]);return;}
+    var p=groupProgress(st,L,group),h=back(),ids=past&&h[past]?h[past].ids:current();
     if(!ids&&p.left){serve();return;}  // a group starts with a batch on screen
-    next.disabled=!p.left;done.hidden=!!p.left;all.hidden=!ids;
-    prog.textContent=(renewed?'New batches today. ':'')+(ids?'Batch '+p.opened:'');
+    next.disabled=!p.left&&!past;done.hidden=!!p.left||!!past;prev.hidden=!h[past+1];all.hidden=!ids;
+    prog.textContent=(renewed?'New batches today. ':'')+(ids?'Batch '+(p.opened-past):'');
     if(ids){var b=IdentifyLinks.batches(ids,true)[0];all.href=b.url;all.textContent='Open these '+b.n+' on iNaturalist';}
     ctx.count(String(p.total));ctx.draw(ids||[]);
   }
-  sel.onchange=function(){group=sel.value||null;renewed=false;keep();show();};
-  next.onclick=function(){renewed=false;serve();};
-  $('sover').onclick=function(){st=startOver(st,group);keep();show();};
+  sel.onchange=function(){group=sel.value||null;past=0;renewed=false;ctx.close();keep();show();if(!group)focus();};
+  next.onclick=function(){renewed=false;ctx.close();if(past){past--;show();}else serve();focus();};
+  prev.onclick=function(){renewed=false;ctx.close();past++;show();focus();};
+  $('sover').onclick=function(){ctx.close();st=startOver(st,group);keep();show();focus();};
+  $('sother').onclick=function(){sel.value='';sel.onchange();};
   $('sexport').onclick=function(){
     var a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify(served(),null,1)],{type:'application/json'}));
@@ -139,9 +166,11 @@ function tab(ctx){
     if(/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName||'')||!ctx.active()||next.disabled)return;
     e.preventDefault();next.click();
   });
-  return {show:show,state:function(){return st;}};
+  // the panel went past the last card: say so where Next batch is
+  function end(){prog.textContent='End of batch '+(groupProgress(st,L,group).opened-past);(next.disabled?$('sover'):next).focus();}
+  return {show:show,focus:focus,end:end,state:function(){return st;}};
 }
 return {cut:cut,nextBatch:nextBatch,leftInGroup:leftInGroup,groupProgress:groupProgress,startOver:startOver,fresh:fresh,
-  served:served,posted:posted,withdrawn:withdrawn,tab:tab};
+  served:served,posted:posted,withdrawn:withdrawn,open:open,tab:tab};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=IdentifyStudy;

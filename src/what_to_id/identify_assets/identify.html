@@ -107,6 +107,9 @@ button.padd{cursor:pointer;background:var(--chip)}
 body:not(.bt) #study,.bt #status:not(.err),.bt #unpick,.bt #desc,.bt #kind,.bt #rout,.bt #rg,.bt #sort,.bt #hint,.bt #panel,.bt #tab6,.bt #gscope,.bt #xmap,.bt #fclear,.bt .catrow,.bt .mixrow,.bt #bar,.bt #qrow,.bt #rep{display:none!important}
 .bt .top{margin:0}
 #sctl{position:sticky;top:0;z-index:5;margin:0 0 8px;padding:8px 0;background:var(--bg)}  /* 120 cards long: opening the batch and the next one stay in reach */
+#sgrid :is(.card,button){scroll-margin-top:112px}  /* clear of that bar */
+#study:not(.ok) :is(.snote,.sin),.sin:empty{display:none}  /* below the batches, so not before them */
+#spick h2{grid-column:1/-1;margin:0;font-size:var(--fs-head)}
 #sgroup{flex:0 1 auto;min-width:0;max-width:calc(100% - 110px)}  /* the progress text beside it on a phone */
 #sctl[hidden],#spick[hidden]{display:none}
 #spick{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;margin:12px 0 20px}
@@ -145,7 +148,7 @@ __IDENTIFY_SUGGEST_CSS__
   a:is(.lnk,.sga),.cptools a{display:inline-flex;align-items:center}.cpwhen,.cplike{display:flex;align-items:center}
   :is(.btn,.arrow,.wshare:not(.flip),.gx,.gap,.gapx,.conf,p a,span[data-explain]){position:relative}
   :is(.btn,.arrow,.flip,.cpflip,.rx,.wshare,.gx,.gap,.gapx,.conf,p a,span[data-explain])::after{content:"";position:absolute;inset:min(0px,(100% - var(--tap))/2)}
-  #go,#prev,#next,#wexp,#xmap,#sall,#snext{min-height:var(--tap);min-width:var(--tap)}
+  #go,#prev,#next,#wexp,#xmap,#sall,#sprev,#snext{min-height:var(--tap);min-width:var(--tap)}
   .sugg li{min-height:var(--tap)}
   .qchips:empty{min-height:calc(var(--tap) + 2px)}.flip.shr{width:var(--tap);height:var(--tap)}.sortpop .pdual{height:var(--tap)}.sortpop .pw{grid-template-columns:var(--tap) 96px minmax(0,1fr) minmax(40px,max-content)}
 }
@@ -213,13 +216,15 @@ __SITE_NAV__<main id="main-content">
 <div id="sctl" class="srow" hidden><label for="sgroup" class="site-vh">Group</label><select id="sgroup"></select>
 <span id="sprog" class="muted" aria-live="polite"></span>
 <a id="sall" class="btn" target="_blank" rel="noopener" hidden></a>
+<button type="button" id="sprev" class="arrow" aria-label="Previous batch" title="Previous batch" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
 <button type="button" id="snext" class="btn" aria-keyshortcuts="n" title="Next batch (N)">Next batch</button></div>
+<p class="sin muted"></p>
 <p id="serr" class="muted" role="status"></p>
-<p id="sdone" class="muted" hidden>You have seen every batch in this group. <button type="button" id="sover" class="lnk">Start over</button></p>
+<p id="sdone" class="muted" hidden>You have seen every batch in this group. <button type="button" id="sover" class="lnk">Start over</button> <button type="button" id="sother" class="lnk">Pick another group</button></p>
 <ol id="sgrid"></ol>
-<div id="spick" role="group" aria-label="Pick a group" hidden></div>
+<div id="spick" role="group" aria-label="Pick a group" hidden><h2>Pick a group</h2></div>
 <p class="srow snote muted"><span>These batches are served in a rotation. <a href="terms.html#study" target="_blank">About</a></span>
-<button type="button" id="sexport" class="lnk">Download my batches</button><span class="sin"></span></p>
+<button type="button" id="sexport" class="lnk">Download my batches</button></p>
 </div>
 <div id="panel" role="tabpanel">
 <div id="rline" class="rline"><b id="count" aria-live="polite"></b><button type="button" id="showall" class="lnk" data-explain="best-match" hidden></button><button type="button" id="helpb" class="qchip qabout" data-explain="identify-keys" aria-haspopup="dialog" aria-controls="help" aria-label="About this page" title="About this page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></svg>About</button><span id="today" class="today" hidden></span><span class="sp1"></span>

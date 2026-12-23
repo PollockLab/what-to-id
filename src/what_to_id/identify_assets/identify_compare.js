@@ -122,12 +122,17 @@ return function(ctx){
   function go(d){
     var all=cards(),at=all.indexOf(cur);
     if(d>0&&at===all.length-1&&ctx.more){ctx.more();all=cards();}
-    var n=all[at+d];if(n)open(n);else if(d>0)close();
+    var n=all[at+d];if(n)open(n);else if(d>0){close();if(ctx.end)ctx.end();}
   }
   // the open card's record in the address (#record=<id>, what a shared link opens); in Explore the page holds the address
-  function mark(id){if(parent!==window)return;
+  // Opening the panel is a step in the history, so Back closes it. Closing it another way leaves that step, which the next opening takes over.
+  function mark(id,step){if(parent!==window)return;
     var t=location.hash.slice(1).split('&').filter(function(x){return x&&x.indexOf('record=')!==0;});if(id)t.push('record='+id);
-    history.replaceState(null,'','#'+t.join('&'));}
+    var s=history.state;step=step&&!(s&&s.cp)&&!/(^#|&)record=/.test(location.hash);
+    history[step?'pushState':'replaceState'](step?{cp:1}:s,'','#'+t.join('&'));}
+  if(parent===window)addEventListener('popstate',function(){
+    var m=/(?:^#|&)record=(\d+)/.exec(location.hash),li=m&&cards().filter(function(c){return c.dataset.id===m[1];})[0];
+    if(!li)close();else if(shown()!==li)open(li);});
   function close(){if(!box||box.hidden)return;box.hidden=true;mark(0);if(ctx.lend)ctx.lend(null);document.body.classList.remove('cpon');
     if(cur&&cur.isConnected){cur.focus({preventScroll:true});cur.scrollIntoView({block:'nearest'});}cur=null;}
   // the candidate on show: its row is ringed and its photos answer the arrow keys
@@ -250,7 +255,7 @@ return function(ctx){
     explain(li);
     box.classList.toggle('rev',li.classList.contains('rev'));if(document.documentElement.hasAttribute('data-blind')&&!li.classList.contains('rev'))box.querySelector('#cplive').textContent=(all.indexOf(li)+1)+' of '+all.length;
     agree(li);obs(li);refs(li);if(ctx.lend)ctx.lend(li,box.querySelector('#cpdet'));
-    box.hidden=false;document.body.classList.add('cpon');li.scrollIntoView({block:'nearest'});mark(li.dataset.id);
+    var shut=box.hidden;box.hidden=false;document.body.classList.add('cpon');li.scrollIntoView({block:'nearest'});mark(li.dataset.id,shut);
     [].forEach.call(document.querySelectorAll('.card.cur'),function(x){x.classList.remove('cur');});li.classList.add('cur');rid=li.dataset.id;
     if(!box.contains(document.activeElement)||document.activeElement===box)box.focus({preventScroll:true});box.scrollTop=0;  // a button in use keeps focus; #cplive names the card
     if(!quiet&&parent!==window)parent.postMessage({type:'wtid-record',id:+li.dataset.id},location.origin);  // j, k, Skip and Enter move the map's card too
