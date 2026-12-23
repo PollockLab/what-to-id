@@ -222,16 +222,18 @@ return function(ctx){
   }
   document.addEventListener('wtid-account',function(){if(cur)agree(cur);});  // a sign in that ends while the panel is open
   function obs(li){
-    var id=+li.dataset.id,o=ctx.obs(id)||own.get(id),v=box.querySelector('#cpobs'),ps=o&&o.photos||[],w=el('a','cpwhen');
+    var id=+li.dataset.id,o=ctx.obs(id)||own.get(id),v=box.querySelector('#cpobs'),ps=o&&o.photos||[],w=el('a','cpwhen'),im=li.querySelector('.ph img'),had=v.contains(document.activeElement),
+      put=function(l){v.append(ZM.view(l));if(had)v.querySelector('.cpstage').focus({preventScroll:true});};  // the photo in use keeps the focus
     v.replaceChildren();if(cur===li)agree(li);
     if(!o&&own.get(id)===undefined)fetchObs(li);
+    if(!o&&own.get(id)!==null&&im&&im.naturalWidth)put([{url:im.src}]);  // the card's own photo until the others are in
     if(!o&&own.get(id)===false){v.append(refused());return;}
     if(!ps.length){v.append(el('p','muted',o||own.get(id)===null?TXT.noObs:TXT.loadingObs));return;}
     w.href=li.querySelector('.when').href;w.textContent=(o.observed_on||TXT.dateUnknown)+' · '+(o.place_guess||TXT.placeUnknown);IdentifyFlow.link(w);
     // the photo search's nearest photos to this record, each under the name it holds now (as the map's card links)
     var m=el('a','cplike','More like this');m.href='search.html#id='+id;m.target='_blank';m.rel='noopener';
     var c=el('a','cplike','Confirmed look-alikes');c.href='search.html#id='+id+'&show=confirmed';c.target='_blank';c.rel='noopener';
-    v.append(ZM.view(ps),w);if(IDENTIFY_CONFIG.bc)v.append(m,c);  // the photo search holds BC's photos alone
+    put(ps);v.append(w);if(IDENTIFY_CONFIG.bc)v.append(m,c);  // the photo search holds BC's photos alone
   }
   // "Why this card?": one <details> for every card, so it stays open (or shut) from card to card
   function explain(li){

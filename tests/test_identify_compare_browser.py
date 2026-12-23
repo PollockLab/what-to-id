@@ -234,3 +234,29 @@ def test_a_phone_message_floats_above_the_bar_and_moves_no_button(browser, site)
     assert page.evaluate(box, ".cpbar") == bar and page.evaluate(box, "#cpo") == go
     note, top = page.locator("#cpt").bounding_box(), page.locator(".cpbar").bounding_box()["y"]
     assert note["height"] > 10 and note["y"] + note["height"] <= top + 1
+
+
+def test_the_panel_shows_the_cards_photo_until_inaturalist_answers(browser, site):
+    page = open_compare(browser, site)
+    page.keyboard.press("Escape")
+    page.add_init_script("var st=setTimeout;setTimeout=(f,t,...a)=>st(f,t>=1000?10:t,...a)")
+    refuse = {"on": True}
+    page.route(
+        "https://api.inaturalist.org/v1/observations*",
+        lambda r: r.fulfill(status=429, body="{}", headers=CORS) if refuse["on"] else r.fallback(),
+    )
+    page.reload()
+    page.wait_for_function(eb.POOL + " && __identify.ranges()")
+    card = page.locator('#grid .card[data-id="1000"]')
+    card.evaluate("""li => { const c = document.createElement('canvas'), i = new Image();
+        i.src = c.toDataURL(); li.querySelector('.ph').replaceChildren(i); return i.decode(); }""")
+    card.locator(".title").click()
+    page.wait_for_selector("#cpobs .lnk")
+    assert page.locator("#cpobs img").get_attribute("src").startswith("data:image/png")
+    assert page.locator("#cpobs img").count() == 1
+    refuse["on"] = False
+    page.focus("#cpobs .cpstage")
+    page.locator("#cpobs .lnk").evaluate("b => b.onclick()")
+    page.wait_for_function("document.querySelectorAll('#cpobs .cpthumb').length === 3")
+    assert page.evaluate("document.activeElement.className") == "cpstage"
+    assert page.errors == []
