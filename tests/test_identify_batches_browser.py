@@ -405,6 +405,12 @@ def test_a_signed_in_panel_agrees_with_a(browser, keyed_site):
     page.keyboard.press("a")
     page.wait_for_function("document.querySelector('#cpa').textContent==='Posted'")
     assert page.is_disabled("#cpa") and len(page.posts) == 1
+    page.focus("#cpo")
+    seen = set()
+    for _ in range(40):  # Tab passes the disabled Agree both ways
+        page.keyboard.press("Shift+Tab")
+        seen.add(page.evaluate("document.activeElement.id"))
+    assert {"cps", "cpx", "cpo"} <= seen
     assert page.posts[0]["identification"]["taxon_id"] == 3 and page.errors == []
 
 

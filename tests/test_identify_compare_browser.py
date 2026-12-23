@@ -287,3 +287,17 @@ def test_the_panel_says_when_inaturalist_is_busy_or_never_answers(browser, site)
     page.wait_for_selector("#cprefs .cpref")
     assert "iNaturalist did not answer" in page.locator("#cprefs").inner_text()
     assert page.errors == []
+
+
+def test_tab_passes_the_closed_folds_and_reaches_every_control(browser, site):
+    page = open_compare(browser, site)
+    page.wait_for_selector("#cprefs a[href]")
+    page.focus("#cpexp summary")
+    seen = []
+    for _ in range(60):
+        page.keyboard.press("Tab")
+        seen.append(page.evaluate("document.activeElement.id"))
+    assert {"cpo", "cps", "cpx"} <= set(seen)
+    page.focus("#cpexp summary")
+    page.keyboard.press("Shift+Tab")
+    assert page.evaluate("!document.activeElement.closest('#cpexp')") and page.errors == []

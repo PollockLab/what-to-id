@@ -209,3 +209,12 @@ def test_the_last_card_is_followed_by_the_end_of_the_list(browser, site):
     assert (
         page.locator("#grid .card").count() == n and page.is_visible("#fin") and page.errors == []
     )
+
+
+def test_tab_stays_in_the_about_sheet_with_its_folds_closed(browser, site):
+    page = ib.open_identify(browser, site[0], "#lvl=1")
+    page.evaluate("document.getElementById('help').showModal()")
+    page.focus("#about summary")
+    page.keyboard.press("Tab")
+    assert page.evaluate("document.activeElement.closest('#help') !== null")
+    assert page.evaluate("document.activeElement.className") == "shx" and page.errors == []
