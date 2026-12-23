@@ -23,9 +23,9 @@ def _page(browser, tmp_path, width=1440):
 
 def test_toc_lists_every_h2_and_a_click_marks_and_scrolls(browser, tmp_path):
     page = _page(browser, tmp_path)
-    h2s = page.eval_on_selector_all("main h2", "els => els.map(e => e.id)")
+    h2s = page.eval_on_selector_all("main > h2", "els => els.map(e => e.id)")
     links = page.eval_on_selector_all("#toc a", "els => els.map(e => e.getAttribute('href'))")
-    assert h2s[:3] == ["about", "how-each-view-works", "glossary"]
+    assert h2s[:3] == ["about", "start", "how-each-view-works"]
     assert h2s and all(f"#{i}" in links for i in h2s)
     assert page.is_visible("#toc a") and not page.is_visible("#toc summary")
     assert page.locator("#toc [aria-current]").count() <= 1
@@ -65,3 +65,13 @@ def test_phone_collapses_the_contents_and_old_anchors_resolve(browser, tmp_path)
     page.goto(page.url + "#needs-id")
     assert page.evaluate("document.querySelector(':target').id") == "needs-id"
     assert page.is_visible("dt#needs-id")
+
+
+def test_a_french_reader_gets_the_first_steps_and_the_batches_notice_in_french(browser, tmp_path):
+    page = _page(browser, tmp_path, width=390)
+    assert not page.is_visible("#fr-start")  # English: one folded line
+    page.goto(page.url + "?lang=fr#study")  # the link under the batches
+    assert page.is_visible("#fr-start") and page.locator("#fr").get_attribute("lang") == "fr"
+    top = page.locator("#fr-study").bounding_box()["y"]
+    assert 0 <= top < 100 and "Télécharger mes lots" in page.inner_text("#fr")
+    assert page.evaluate("document.documentElement.scrollWidth") == 390 and page.errors == []
