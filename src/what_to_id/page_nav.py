@@ -414,7 +414,7 @@ HELP_CSS = """
 .appbar{max-width:1100px;margin:0 auto;padding:0 12px;display:flex;align-items:center;
   justify-content:space-between;gap:8px;min-height:44px;
   font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
-.appbar .site-brand{color:var(--ink)}
+.appbar .site-brand{color:var(--ink);white-space:normal}  /* two lines, not under Sign in */
 .appbar .acct~.hm{margin-left:0}
 /* room for the account on a phone: Menu keeps its icon and its name */
 @media (max-width:480px){.appbar{gap:4px}
@@ -489,11 +489,11 @@ def help_bar(base: str = "", region: str = "BC") -> str:
     `region` names the pool's place in the glossary, as in `nav`."""
     return (
         f'<a class="site-skip" href="#main-content" {_SKIP}>Skip to content</a>\n'
-        f'<div class="appbar"><div class="bl">'
+        f'<header class="appbar"><div class="bl">'
         f'<a class="site-brand" href="{escape(base)}index.html">'
         'What to ID<span class="site-bc">\u00a0· BC</span></a>'
         '<span class="lng"><a lang="fr" href="#fr">Français</a><span aria-hidden="true"> | </span>'
         '<a lang="en" href="#en">English</a></span></div>'
-        f"{ACCOUNT}{_help_menu(base)}</div>\n"
+        f"{ACCOUNT}{_help_menu(base)}</header>\n"
         f"<script>{CARRY}\n{HELP_JS}</script>\n" + explain(region)
     )

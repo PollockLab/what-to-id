@@ -214,3 +214,12 @@ def test_a_refused_lookup_says_so_and_retry_fills_it_in(browser, site):
     page.wait_for_selector("#cpobs img")
     assert "did not answer" not in page.locator("#cpanel").inner_text()
     assert page.errors == []
+
+
+def test_a_phone_panel_stays_at_the_photo_until_a_candidate_is_picked(browser, site):
+    page = open_compare(browser, site, size=(320, 420))  # the first candidate is below the fold
+    top = "document.querySelector('#cpanel').scrollTop"
+    assert page.evaluate(top) == 0 and page.locator("#cpanel").get_attribute("role") == "dialog"
+    page.keyboard.press("ArrowDown")
+    page.wait_for_function(f"{top} > 0")
+    assert page.errors == []
