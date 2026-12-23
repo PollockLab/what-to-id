@@ -100,9 +100,22 @@ def test_explore_has_the_photo_space_from_800_px_and_says_why_not_below(
         said = {"en": "observed since 2025", "fr": "depuis 2025"}[lang]
         assert said in frame.locator("#honest").inner_text()
     page.click("#i")
-    assert "only records observed since 2025" in page.locator("#note").inner_text()
+    said = page.locator("#note").inner_text()
+    assert ("only records observed since 2025" in said) == (lang == "en")
+    assert ("que les observations faites depuis 2025" in said) == (lang == "fr")
     assert page.evaluate(FITS) and not page.errors
     shot(page, f"explore-{width}-{lang}")
+    page.close()
+
+
+def test_a_narrow_window_made_wide_shows_no_button_for_the_pane_it_dropped(browser, canada):
+    page = visit(browser, canada, "explore.html", 390, "en")
+    page.wait_for_selector("iframe")
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.wait_for_function("innerWidth === 1280")
+    assert page.locator(".seg [data-p=map]").is_visible()
+    assert not page.locator(".seg [data-p=space]:visible, iframe#space").count()
+    assert not page.errors
     page.close()
 
 
