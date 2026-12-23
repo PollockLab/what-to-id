@@ -10,7 +10,6 @@ from . import test_identify_national_first_browser as nf
 browser = eb.browser
 national = nf.national
 
-POOL = re.compile(r"/pool-\d+\.\w+\.bin")
 SHOWN = "document.getElementById('count').textContent"
 FAILED = {
     "en": "Could not load the records. Check your connection, then retry.",
@@ -32,7 +31,7 @@ def landed(browser, base, lang="en", width=390):
 def test_a_failed_download_says_what_to_do_and_retry_loads_the_records(browser, national, lang):
     page = landed(browser, national[0], lang)
     cards = page.locator("#grid .card").count()
-    page.route(POOL, lambda r: r.abort())
+    page.route(eb.POOL_FILE, lambda r: r.abort())
     assert page.locator("#retry").is_hidden()
     page.click(".cat.more")
     page.wait_for_selector("#retry:visible")
@@ -41,7 +40,7 @@ def test_a_failed_download_says_what_to_do_and_retry_loads_the_records(browser, 
     assert page.eval_on_selector("#count", "e => e.scrollWidth <= e.clientWidth")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert page.locator("#grid .card").count() == cards
-    page.unroute(POOL)
+    page.unroute(eb.POOL_FILE)
     page.click("#retry")
     page.wait_for_function("window.__identify && __identify.ids().length > 0")
     page.wait_for_function(f"!{SHOWN}.includes({FAILED[lang]!r})")
@@ -52,7 +51,7 @@ def test_the_count_of_the_first_cards_stays_while_the_records_load(browser, nati
     page = landed(browser, national[0], width=1280)
     count = re.match(r"[\d,]+ cards?", page.evaluate(SHOWN))[0]
     held = []
-    page.route(POOL, lambda r: held.append(r))
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
     page.click("#bwhat")
     page.wait_for_selector("#count .ld")
     assert page.evaluate(SHOWN).startswith(count)

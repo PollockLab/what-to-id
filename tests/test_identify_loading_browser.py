@@ -1,8 +1,6 @@
 """The Identify page's loading states: a filter pressed before the records are in, a failed
 download, and dimmed cards while a province's file is read."""
 
-import re
-
 import pytest
 
 from . import test_embeddings_browser as eb
@@ -14,7 +12,6 @@ browser = eb.browser
 national = nf.national
 provinces = pb.national
 
-POOL = re.compile(r"/pool-\d+\.\w+\.bin")
 H = "e => [e.getBoundingClientRect().top, e.parentElement.getBoundingClientRect().height]"
 OPACITY = "e => +getComputedStyle(e).opacity"
 
@@ -25,7 +22,7 @@ def held_page(browser, base, width):
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     eb.stub_inat(page, None)
     held = []
-    page.route(POOL, lambda r: held.append(r))
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
     page.goto(f"{base}/identify.html")
     page.wait_for_selector("#grid .card .ph img")
     assert page.evaluate("window.__identify") is None and not held
@@ -64,13 +61,13 @@ def test_a_failed_download_keeps_the_cards_and_the_next_press_tries_again(browse
     base, pts = national
     page, held = held_page(browser, base, 900)
     n = page.locator("#grid .card").count()
-    page.unroute(POOL)
-    page.route(POOL, lambda r: r.abort())
+    page.unroute(eb.POOL_FILE)
+    page.route(eb.POOL_FILE, lambda r: r.abort())
     page.click("#bwhat")
     page.wait_for_function("/Could not load/.test(document.querySelector('#status').textContent)")
     assert page.locator("#grid .card").count() == n
     assert page.get_attribute("#bwhat", "aria-busy") is None
-    page.unroute(POOL)
+    page.unroute(eb.POOL_FILE)
     page.click("#bwhat")
     page.wait_for_selector("#bwhat[aria-expanded=true]")
     assert page.evaluate("__identify.total()[6]") == len(pts)
@@ -104,7 +101,7 @@ def test_the_chosen_tab_is_marked_while_its_records_load(browser, national):
     page = browser.new_page()
     eb.stub_inat(page, None)
     held = []
-    page.route(POOL, lambda r: held.append(r))
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
     # a filter with no first list built, so nothing is drawn before the records
     page.goto(f"{base}/identify.html#months=6&lvl=all")
     page.wait_for_function("/^Loading/.test(document.querySelector('#status').textContent)")

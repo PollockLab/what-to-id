@@ -2,8 +2,6 @@
 while the pool shards load, the same cards in the same order the loaded page shows. iNaturalist is
 stubbed."""
 
-import re
-
 import numpy as np
 import pytest
 
@@ -81,7 +79,7 @@ def test_the_first_cards_show_before_the_records_and_stay_when_they_land(browser
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     eb.stub_inat(page, None)
     held = []
-    page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
     page.goto(f"{base}/identify.html")
     page.wait_for_selector("#grid .card .ph img")
     early = fb.cards(page)
@@ -105,7 +103,7 @@ def test_the_first_cards_have_photos_before_the_records_land(browser, national):
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     eb.stub_inat(page, None)  # nothing left
     held = []
-    page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
     with page.expect_response("https://api.inaturalist.org/v1/observations*"):
         page.goto(f"{base}/identify.html")
     page.wait_for_function("document.querySelectorAll('#grid .card .ph img').length > 0")
@@ -126,7 +124,7 @@ def test_a_first_card_that_left_is_refilled_before_the_records_land(browser, nat
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     eb.stub_inat(page, want[0])  # the first card's record is Research Grade
     held = []
-    page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
     with page.expect_response("https://api.inaturalist.org/v1/observations*"):
         page.goto(f"{base}/identify.html")
     page.wait_for_timeout(500)  # the answer lands
@@ -194,7 +192,7 @@ def test_another_state_waits_for_the_records(browser, national, hash_):
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     eb.stub_inat(page, None)
     held = []
-    page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
     page.goto(f"{base}/identify.html{hash_}")
     page.wait_for_function("document.getElementById('status').textContent.includes('Loading all')")
     page.wait_for_timeout(2500)  # past the bulk files' wait for the first paint
@@ -212,7 +210,7 @@ def test_a_kept_login_waits_for_the_records(browser, national):
     page = ctx.new_page()
     eb.stub_inat(page, None)
     held = []
-    page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
     page.goto(f"{base}/identify.html")
     page.wait_for_timeout(2500)
     assert not page.locator("#grid .card").count() and held
