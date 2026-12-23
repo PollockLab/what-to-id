@@ -28,6 +28,7 @@ CASES = {
     "10 people": {"people": 10},
     "50 people": {"people": 50},
     "median 30 records": {"median": 30},
+    "median 50 records": {"median": 50},
     "median 300 records": {"median": 300},
     "one visit": {"visits": 1},
     "ten visits": {"visits": 10},
