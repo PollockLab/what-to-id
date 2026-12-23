@@ -718,3 +718,8 @@ jobs:
         env:
           PAGE_URL: ${{ needs.refresh.outputs.page_url }}
           CANADA_PATH: ${{ vars.ROOT_IS_CANADA == 'true' && '' || 'canada/' }}
+      # /bc/ has filter files the national page lacks
+      - if: vars.ROOT_IS_CANADA == 'true'
+        run: python scripts/live_identify_check.py "${PAGE_URL%/}/bc/"
+        env:
+          PAGE_URL: ${{ needs.refresh.outputs.page_url }}
