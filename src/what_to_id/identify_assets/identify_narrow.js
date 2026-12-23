@@ -67,7 +67,7 @@ function risky(){var e=el('span','maybe','possibly at risk');e.title='A close ma
 // "+N more <name>" on the first card of a cut species: go() picks that species, all its records
 function more(name,n,go){
   var c=new Intl.NumberFormat(I18N.loc).format(n),b=el('button','sp','+'+c+' more '+name);
-  b.type='button';b.setAttribute('aria-label','Show '+c+' more records of '+name);b.onclick=go;return b;
+  b.type='button';b.onclick=go;return b;
 }
 // Where the user's genera end in the list, under My taxa first: after n cards, or before the first when none are theirs; top: the line that opens them.
 function mine(n,top){

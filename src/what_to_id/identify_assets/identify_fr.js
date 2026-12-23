@@ -175,7 +175,7 @@ R('# cards to ID \\(# records((?:, [^;]+)?); (up to|all) # per suggested species
   return c+' '+pl(c,'carte','cartes')+' à identifier ('+r+' '+pl(r,'observation','observations')+t.replace('Best ','meilleurs ').replace(/the most confident (\d+) ?% of /,'les $1 % les plus sûres sur ').replace('in range',"dans l'aire")+'; '+(u==='all'?'toutes':"jusqu'à "+k)+' par espèce suggérée)';}),
 R('# to identify','$1 à identifier'),
 R('# in a survey gap',"$1 dans une lacune d'inventaire"),
-R('# at risk','$1 à risque'),R('Filters, # set',function(m,n){return 'Filtres, '+n+' '+pl(n,'actif','actifs');}),
+R('# at risk','$1 à risque'),R('Filters # set',function(m,n){return 'Filtres '+n+' '+pl(n,'actif','actifs');}),
 R('# introduced',function(m,n){return n+' '+pl(n,'introduite','introduites');}),
 R('# out of range',"$1 hors de l'aire"),
 R('Up to # to identify',"Jusqu'à $1 à identifier"),R('Up to # in a level',"Jusqu'à $1 dans un niveau"),
@@ -198,8 +198,7 @@ R('Identify the first # on iNaturalist','Identifier les $1 premières sur iNatur
 R('Identify these # on iNaturalist','Identifier ces $1 sur iNaturalist'),
 R('(Easy confirms|Might be wrong|Narrow it down|All needing ID|Might be mislabelled|Odd shots|Close calls|All|Suggestion not in range|Suggestion in range|Hide far outside|Only far outside) ?(\\(?#\\)?)',function(m,a,n){return G(a)+' '+n;}),
 R('In (Easy confirms|Might be wrong|Narrow it down|All needing ID)(?:, before its own filters; the tab shows #)?',function(m,a,n){return 'Dans '+G(a)+(n?", avant ses propres filtres; l'onglet en montre "+n:'');}),
-R('\\+# more (.+)','+$1 autres $2'),
-R('Show # more records of (.+)',function(m,n,x){return 'Afficher '+n+' '+pl(n,'autre observation','autres observations')+' de '+x;}),
+R('\\+# more (.+)',function(m,n,x){return '+'+n+' '+pl(n,'autre','autres')+' '+x;}),
 R('(Week of )?((?:\\d+ )?(?:[A-Z][a-z]+ )?\\d{4}): #( in a level)?(?: of # still need an ID \\((.+)\\))?, # in (Easy confirms|Might be wrong|Narrow it down|All needing ID)',function(m,w,d,n,l,t,p,k,a){
   return (w?'Semaine du ':'')+D(d)+' : '+n+(l?' dans un niveau':'')+(t?' sur '+t+' à identifier ('+C(p)+')':'')+', '+k+' dans '+G(a);}),
 R('No records observed by (.+?)( in a level)? here\\.',function(m,u,l){return 'Aucune observation de '+u+(l?' dans un niveau':'')+' ici.';}),

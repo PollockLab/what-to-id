@@ -24,7 +24,7 @@ to.onchange=function(){var d=dayOf(this.value);if(d!=null){S.hi=clamp(d);
 o.byObs.onclick=function(){S.up=false;o.refilter();};
 o.byUp.onclick=function(){S.up=true;o.refilter();};
 var MB_=MON.map(function(m,i){var b=document.createElement('button');
-  b.type='button';b.textContent=m;b.setAttribute('aria-label',MONTH[i]);b.setAttribute('aria-pressed',String(!!(S.months>>i&1)));
+  b.type='button';b.textContent=m;b.title=MONTH[i];b.setAttribute('aria-pressed',String(!!(S.months>>i&1)));
   b.onclick=function(){S.months^=1<<i;b.setAttribute('aria-pressed',String(!!(S.months>>i&1)));o.refilter();};
   o.months.appendChild(b);return b;});
 function showMonths(){MB_.forEach(function(b,i){b.setAttribute('aria-pressed',String(!!(S.months>>i&1)));});}
