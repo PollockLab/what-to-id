@@ -27,6 +27,6 @@ var IdentifyText={
   rangeOut:'Record outside range',
   rangeNone:'No range map',
   rangeLabel:function(n,inside){return 'Range of '+n+' in __REGION_LONG__: the record is '+(inside?'inside':'outside')+' it';},
-  keys:'Up and down: species. Left and right: its photos, with Shift the record’s. Z: zoom. j and k: other records. Esc: close.',
+  keys:'Up and down: species. Left and right: its photos, with Shift the record’s. Z: zoom. j and k: other records. s: skip. u: undo. c: copy the name. Esc: close.',
   dot:'The dot on each map is this record.'
 };

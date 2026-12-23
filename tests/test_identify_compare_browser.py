@@ -177,7 +177,10 @@ def test_the_shortcuts_are_folded_and_identify_is_as_tall_as_its_neighbours(brow
     assert keys.locator("summary").inner_text() == "Keyboard shortcuts"
     assert keys.locator("p").is_hidden()
     keys.locator("summary").click()
-    assert keys.locator("p").inner_text().startswith("Up and down: species.")
+    text = keys.locator("p").inner_text()
+    assert text.startswith("Up and down: species.")
+    for key in ("s: skip", "u: undo", "c: copy the name"):
+        assert key in text
     summary = page.locator("#cprefs .cpref").nth(1).locator(".cpsum").inner_text()
     assert summary.endswith("Feathery…")  # cut between words
     for width in (1280, 390):

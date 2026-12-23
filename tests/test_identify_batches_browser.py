@@ -329,7 +329,7 @@ def test_batches_show_no_clear_filters(browser, site):
 
 def test_the_batches_line_says_who_ids_post_as_and_the_header_signs_in(browser, keyed_site):
     page = open_batches(browser, keyed_site)
-    assert page.inner_text("#study .sin") == "Sign in at the top right to add IDs from here."
+    assert page.inner_text("#study .sin") == "Sign in to add IDs from here."
     assert page.text_content(".appbar #acct button") == "Sign in with iNaturalist"
     assert page.locator("button", has_text="Sign in").count() == 1
     page = open_batches(browser, keyed_site, signed_in=True)
@@ -390,7 +390,7 @@ def test_the_sign_in_line_counts_unseen_replies_and_drops_them_at_sign_out(brows
     page.click("#acct summary")
     page.click("#acct .acctp button")
     page.wait_for_function("!document.querySelector('#study .sin a')")
-    assert "Sign in at the top right" in page.inner_text("#study .sin")
+    assert "Sign in to add IDs" in page.inner_text("#study .sin")
     assert page.locator("#rep").is_hidden()
 
 
