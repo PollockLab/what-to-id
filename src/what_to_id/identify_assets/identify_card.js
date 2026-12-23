@@ -83,9 +83,11 @@ return function(ctx){
   function gone(li,o){return !o||o.quality_grade!=='needs_id'?1:li.dataset.lv==='3'&&IdentifyNarrow.taken(o)?2:0;}
   function med(o){var p=o.photos&&o.photos[0];return p&&String(p.url).replace('/square.','/medium.');}
   // a late list's photos at hand before it replaces the cards on screen: the observations of ids into cache, the photos of the first n decoded; ms at most
+  var AH={};  // the last ask: a redraw of the same cards shares it
   function ahead(ids,n,cache,ms){
-    return Promise.race([new Promise(function(ok){setTimeout(ok,ms);}),AtlasSearchMeta.fetchObservations(ids,function(u){return fetch(I18N.api(u));},cache).then(function(){
-      return Promise.all(ids.slice(0,n).map(function(id){var o=cache.get(id),u=o&&med(o),img=new Image();if(u){img.src=u;return img.decode().catch(function(){});}}));})]).catch(function(){});
+    var k=ids.join();if(AH.k===k)return AH.p;AH.k=k;
+    return AH.p=Promise.race([new Promise(function(ok){setTimeout(ok,ms);}),AtlasSearchMeta.fetchObservations(ids,function(u){return fetch(I18N.api(u));},cache).then(function(){
+      return Promise.all(ids.slice(0,n).map(function(id){var o=cache.get(id),u=o&&med(o),img=new Image();if(u){img.src=u;return img.decode().catch(function(){});}}));})]).catch(function(){}).then(function(){if(AH.k===k)AH.k='';});
   }
   // iNaturalist's answer for the first cards, kept a day from the last visit so their photos paint before it answers again
   // (the fetch still checks each); entries marked s. The grid's first 24, then those kept before and fetched again, 48 at most.

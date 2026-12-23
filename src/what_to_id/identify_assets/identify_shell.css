@@ -2,7 +2,7 @@
 .qchip svg,.shx svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 .qrow{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0}
 #kind{flex:1 1 100%;margin:-4px 0 0;font-size:12px}#kind:not([hidden]){min-height:28px}  /* a quieter row of the Might be wrong tab; its height is kept so the cards do not move */
-#kind .segb{min-height:26px;padding:0 10px}#kind .segb:not([aria-checked=true]){color:var(--muted)}
+.klbl{display:none}#kind .segb{min-height:26px;padding:0 10px}#kind .segb:not([aria-checked=true]){color:var(--muted)}
 .qseg{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13px}
 .qseg .qlbl{font-weight:650}
 .qseg .srow{margin:0}.qseg .segnote{display:inline;margin:0}
@@ -28,7 +28,7 @@
 .setpop .segb{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;cursor:pointer;white-space:nowrap}
 .setpop .segb input{position:absolute;opacity:0;width:1px;height:1px;margin:0}.setpop .segb:has(:checked){background:var(--on);color:var(--onink);border-color:var(--on)}
 .setpop .segb:has(:focus-visible){outline:3px solid var(--bar);outline-offset:2px}
-.sortpop{width:420px;max-width:calc(100vw - 16px);max-height:min(80vh,640px);overflow:auto;top:var(--pt,auto);left:var(--pl,auto)}.sortpop h2{margin:0 0 8px;font-size:var(--fs-head)}.sortpop hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+.sortpop{width:420px;max-width:calc(100vw - 16px);max-height:min(80vh,640px,100vh - var(--pt,0px) - 8px);min-height:200px;overflow:auto;top:var(--pt,auto);left:var(--pl,auto)}.sortpop h2{margin:0 0 8px;font-size:var(--fs-head)}.sortpop hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .sortpop .segnote{margin:6px 0 0}.sortpop .phead{margin:12px 0 4px;font-weight:650;font-size:13px;color:var(--muted)}.sortpop .prow2{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}.sortpop .prow2 input[type=range]{flex:1 1 120px;min-width:0}.sortpop .prow2 label{flex:none}.sortpop select{font:inherit;min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);padding:0 6px}.sortpop #psum{font-weight:650;color:var(--ink);margin:0 0 4px}.sortpop .lnk{font:inherit;color:var(--ink);background:none;border:0;text-decoration:underline;cursor:pointer;min-height:32px}.sortpop #sorto{margin:0;font-size:13px}.sortpop .segb{min-height:36px;padding:0 14px}
 .swt{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-direction:row-reverse;font-weight:650;cursor:pointer}
 .swt input{appearance:none;flex:none;width:40px;height:24px;margin:0;border-radius:12px;background:var(--line);position:relative;cursor:pointer}
@@ -51,11 +51,14 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.45)}
 .sfoot .btn{min-height:44px;padding:0 20px;border:0;border-radius:999px;font:inherit;font-weight:650;cursor:pointer}
 .sfoot .lnk{font:inherit;color:var(--ink);background:none;border:0;text-decoration:underline;cursor:pointer;padding:8px 0}
 @media (max-width:600px){
-  .l3 .rline{min-height:62px;align-content:flex-start}.l3 .batch{min-height:68px;align-content:flex-start}  /* level 3's Prioritize chip and Batch n of m arrive late (the survey layer, the pool) and wrap a second line: the rows hold it */
-  .rline{gap:2px;flex-wrap:wrap}.rline #showall{margin:0 4px}.rline .rel,.rline .ld{display:none}.rline .qchip{padding:0 6px}.today{order:9;flex-basis:100%}.rline .sin{order:10;flex-basis:100%}.rline .sin:empty{display:none}
-  #sortpop,#setpop{inset:auto 0 0 0;box-sizing:border-box;width:100vw;max-width:100vw;border-radius:20px 20px 0 0;padding:16px 20px 24px}
+  .rline{gap:2px;flex-wrap:wrap}.rline #showall{margin:0 4px}.rline .rel,.rline .ld{display:none}.rline .qchip{padding:0 6px}.rline b{flex-shrink:0}#sortb{display:block;position:relative;flex:1000 1 84px;width:0;max-width:max-content;padding-right:26px;overflow:hidden;text-overflow:ellipsis}#sortb svg{position:absolute;right:6px;top:calc(50% - 8px)}.today{order:9;flex-basis:100%}.rline .sin{order:10;flex-basis:100%}.rline .sin:empty{display:none}
+  #sortpop,#setpop{inset:auto 0 0 0;max-height:80vh;box-sizing:border-box;width:100vw;max-width:100vw;border-radius:20px 20px 0 0;padding:16px 20px 24px}
   dialog.sheet{width:100vw;max-width:100vw;max-height:90vh;margin:auto 0 0;border-radius:20px 20px 0 0}
-  .tabs:empty{min-height:100px}.tabs{flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr}.tab{flex-wrap:wrap;align-items:center;column-gap:6px;border-radius:12px}.tab>span:first-child{flex-basis:100%;text-align:left}.tab b{min-height:1.2em}}  /* two by two, the count under the name: a count landing never moves a tab */
+  .tabs:empty{min-height:98px}.tabs{flex:1 1 100%;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr}.tab{min-height:44px;align-items:center;column-gap:6px;padding:4px 10px;border-radius:12px;white-space:normal;text-align:left}.tab b{margin-left:auto}  /* two by two, the count at the right edge: a count landing never moves a tab */
+  #setb{font-size:0;gap:0;width:34px;justify-content:center}#setb svg{display:none}#setb::before{content:"Aa" / "";font-size:16px;font-weight:650}  /* count, order and names share one line */
+  .tab .cut{display:none}  /* Show all, beside the count, says it */
+  .klbl{display:block;margin:0 0 6px;font-size:13px;font-weight:650}#kind{margin:0 0 12px}#kind .seg{display:grid;grid-template-columns:1fr 1fr;border-radius:12px}#kind .segb{text-align:left;border-left:0}#kind .segb:nth-child(even){border-left:1px solid var(--line)}#kind .segb:nth-child(n+3){border-top:1px solid var(--line)}
+  .intro{margin:0}p:has(>#unpick[hidden]){display:none}}
 .missions{flex:1 1 100%;min-width:0;margin:2px 0 6px}.missions[hidden]{display:none}
 .mlbl{font-size:13px;font-weight:650;margin:0 0 4px}
 .mrow{display:flex;gap:8px;margin:0;padding:2px 2px 6px;list-style:none;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain}

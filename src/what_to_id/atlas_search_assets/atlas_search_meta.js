@@ -44,6 +44,9 @@ function toHash(state){
 function smallPhoto(url){return url?String(url).replace(/\/square(\.\w+)/,'/small$1'):'';}
 
 // Sequential, polite fetch of up to 200 ids per request; ``cache`` maps id -> observation.
+// iNaturalist escapes some place names for HTML (L&#039;Anse), which text would show as is
+var ENT={amp:'&',lt:'<',gt:'>',quot:'"','#39':"'",'#039':"'"};
+function unescape_(s){return s.replace(/&(amp|lt|gt|quot|#0?39);/g,function(m,k){return ENT[k];});}
 async function fetchObservations(ids,fetchFn,cache){
   var need=ids.filter(function(id){return !cache.has(id);});
   for(var i=0;i<need.length;i+=BATCH){
@@ -52,7 +55,7 @@ async function fetchObservations(ids,fetchFn,cache){
     if(!res.ok)throw new Error('iNaturalist returned '+res.status+' while loading the photos.');
     var data=await res.json();
     chunk.forEach(function(id){cache.set(id,null);});
-    (data.results||[]).forEach(function(o){cache.set(o.id,o);});
+    (data.results||[]).forEach(function(o){if(o.place_guess)o.place_guess=unescape_(o.place_guess);cache.set(o.id,o);});
   }
 }
 function card(o,hit){

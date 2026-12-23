@@ -16,7 +16,7 @@ IDS = {"Bombus a": 951, "Bombus b": 952, "Apis c": 953}
 
 
 def open_row(browser, base, hash_, meta=None, national=False):
-    page = browser.new_page(viewport={"width": 600, "height": 900})
+    page = browser.new_page(viewport={"width": 1000, "height": 900})
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     eb.stub_inat(page, None)
@@ -212,7 +212,7 @@ def test_group_by_species_lives_in_sort_on_level_3_and_is_not_a_filter(browser, 
 
 def test_progress_counts_cards_opened_today_and_a_logins_improving_ids(browser, site):
     base, _ = site
-    page = browser.new_page(viewport={"width": 600, "height": 900})
+    page = browser.new_page(viewport={"width": 1000, "height": 900})
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.add_init_script("window.open = () => ({focus() {}});")
@@ -242,7 +242,7 @@ def test_progress_counts_cards_opened_today_and_a_logins_improving_ids(browser, 
 
 def test_only_level_3_fetches_the_runner_up_file_after_its_cards(browser, site):
     base, _ = site
-    page = browser.new_page(viewport={"width": 600, "height": 900})
+    page = browser.new_page(viewport={"width": 1000, "height": 900})
     eb.stub_inat(page, None)
     got = []
     page.on("request", lambda r: got.append(r.url))
@@ -268,7 +268,7 @@ def test_phones_name_the_dates_in_the_bar(browser, site):
 
 def test_ten_improving_ids_turn_the_bar_green_with_the_oauth_link(browser, site):
     base, _ = site
-    page = browser.new_page(viewport={"width": 600, "height": 900})
+    page = browser.new_page(viewport={"width": 1000, "height": 900})
     eb.stub_inat(page, None)
     page.route(
         "**/v1/identifications?*",

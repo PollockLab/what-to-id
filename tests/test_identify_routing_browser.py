@@ -32,7 +32,7 @@ SPECIES_COUNTS = {
 def counted(browser, base, hash_=""):
     """identify.html with GoatCounter stubbed (its events in EV) and the iNaturalist calls its
     helpers make: the user lookup, the user's taxa and the reference photos."""
-    page = browser.new_page(viewport={"width": 600, "height": 900})
+    page = browser.new_page(viewport={"width": 1000, "height": 900})
     page.errors, page.api = [], []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.add_init_script("window.EV = []; window.goatcounter = {count: o => EV.push(o)};")

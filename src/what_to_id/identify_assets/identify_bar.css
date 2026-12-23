@@ -27,7 +27,8 @@
 /* Combine sits outside the scroller so it stays in reach; the tabs fade out at the edge when they scroll */
 .cat.more{margin-left:4px;padding:5px 10px 4px}
 .cat.more:hover,.cat.more[aria-pressed="true"]{background:var(--chip)}
-.cat.more svg{fill:none;stroke:currentColor;stroke-width:1.8}.cat.more circle{fill:var(--bg)}
+.cat .fn{position:absolute;top:2px;right:6px;box-sizing:border-box;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:var(--on);color:var(--onink);font-size:11px;line-height:18px;text-align:center}.cat .fn[hidden]{display:none}
+.cat.more{position:relative}.cat.more svg{fill:none;stroke:currentColor;stroke-width:1.8}.cat.more circle{fill:var(--bg)}
 .cat.hot{background:var(--chip);color:var(--ink)}.cat.hot svg{fill:var(--c)}
 .cat.z{color:var(--muted);border:1px dashed var(--muted);padding:4px 4px 3px}.cat:disabled{cursor:default;opacity:.4}
 .cat:hover{background:var(--chip);color:var(--ink)}
@@ -40,13 +41,14 @@
 .bar.open .bseg{background:var(--chip);box-shadow:none}
 .fclear{min-height:44px;padding:0 12px;border:0;border-radius:999px;background:none;color:var(--ink);font:inherit;text-decoration:underline;cursor:pointer}
 .fclear:hover{background:var(--chip)}
-.seg1{display:flex;flex:1 1 0;flex-direction:column;align-items:flex-start;gap:1px;padding:11px 26px;min-width:0;border:0;border-radius:999px;background:none;
+.seg1{display:flex;flex:1 1 0;flex-direction:column;align-items:flex-start;gap:0;padding:7px 26px;min-width:0;border:0;border-radius:999px;background:none;
   color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .seg1:disabled{cursor:default;opacity:.4}
 /* pressed before the records are in: how far their download is, along the control's foot */
 .wait{position:relative;cursor:progress}
 .wait::before{content:"";position:absolute;inset:auto 8px 2px;height:3px;border-radius:3px;background:linear-gradient(currentColor 0 0) 0/var(--pool,0%) 100% no-repeat,var(--line);pointer-events:none}
-.wait small::after{content:var(--pooln,"")}
+.wait small::after,#bload::after{content:var(--pooln,"")}
+#bload{margin:0 20px 8px}body:not([data-pool]) #bsheet .sfoot{display:none}[data-pool] #bload{display:none}  /* the sheet before the records are in */
 .seg1:hover:not(.on):not(:disabled){background:var(--line)}
 .seg1.on{background:var(--panel);box-shadow:var(--shadow)}
 .seg1 small{font-size:12px;font-weight:650}
@@ -110,9 +112,9 @@
 .sdone{gap:.3em}  /* flex items drop the blanks between "Show", the count and "cards" */
 @media (max-width:760px){
   .catrow{margin-top:6px}
-  .mixrow{flex-wrap:wrap;row-gap:3px;min-height:24px}.mix{flex-basis:100%}.mixn{margin-left:auto;flex-shrink:1;text-align:right}  /* the French line is wider than a phone: it wraps */
-  .bseg{flex-wrap:wrap;border-radius:20px}  /* two rows: a pill's round ends would crowd the labels */
-  .seg1{flex:1 1 45%;padding:8px 12px;border-radius:12px}
-  .seg1 b{font-size:13px}
+  .mixrow{min-height:6px}.mixn{display:none}  /* All needing ID, just below, has the same number */
+  .batch{flex-wrap:nowrap}.batch .btn{min-width:0;text-align:center;line-height:1.2}.batch .nav{flex:none;margin-left:auto;font-size:12px}#br{display:none}  /* one row: a long button takes two lines */
+  .top{margin:8px 0 4px}.bar{display:none}  /* the Filters button's sheet holds the four panels: the photos start higher */
+  .sbody>.qchips{display:flex;flex-wrap:wrap;margin:4px 0 12px}
   dialog.sheet#bsheet{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;margin:0;border-radius:0}
 }

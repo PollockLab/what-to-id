@@ -51,8 +51,17 @@ function popovers(){
       p.style.setProperty('--pt',r.bottom+6+'px');p.style.setProperty('--pl',Math.max(8,Math.min(r.right-x[2],innerWidth-x[2]-8))+'px');});
   });
 }
+// A phone keeps the rows above the photos few: the kinds of a level, At risk, Introduced and Clear filters sit in the filter sheet, About under How it works.
+// A wider screen has them beside the tabs, the bar and the count.
+var PHONE=matchMedia('(max-width:760px)');
+function dock(){
+  var q=$('qchips'),c=$('fclear'),k=$('kind'),s=$('bsheet');
+  if(PHONE.matches){s.querySelector('.sbody').prepend(k,q);if(c)s.querySelector('.sfoot>span').append(c);$('intro').querySelector('p').append(' ',$('helpb'));}
+  else{$('tabs').after(q);$('qrow').after(k);if(c)$('bar').after(c);$('showall').after($('helpb'));}
+}
 // the first-step line under the bar: gone for good once dismissed (the page's own script drops it before first paint)
 function start(){
+  dock();PHONE.addEventListener('change',dock);
   popovers();
   sheets();labels();count();
   var mo=new MutationObserver(function(){labels();count();});

@@ -362,7 +362,7 @@ def snapshot(first: Path, fetch: Callable[[list[int]], list[dict]]) -> list[dict
                 "id": o["id"],
                 "quality_grade": o["quality_grade"],
                 "observed_on": o.get("observed_on"),
-                "place_guess": o.get("place_guess"),
+                "place_guess": htmllib.unescape(o.get("place_guess") or "") or None,
                 "photos": [{"url": ph}] if ph else [],
                 "taxon": t and {k: t.get(k) for k in keys},
                 "identifications": [

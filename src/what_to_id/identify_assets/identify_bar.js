@@ -1,7 +1,8 @@
 // The Identify search bar: What, When, Where and Who, each opening its own panel under its segment. The panels are the map's
 // controls, shared: the taxon picker and groups list (What), the dates, months and histograms (When) and the area
 // live map and its area tools (Where). A change writes S and calls changed(), so the cards follow at once. A phone (760px
-// and under) opens one full-screen sheet with the three panels as accordion sections, one open at a time.
+// and under) has one Filters button in the life-form row, with how many are set: a full-screen sheet holds At risk and Introduced,
+// then the four panels as accordion sections, one open at a time.
 // Keys: Left and Right move between the segments, an open panel follows the focus, Tab walks from a segment into its
 // panel, Esc closes it and returns to the segment, a click outside closes it.
 // IdentifyBar(o), o {S, META, mf (MapFilter(META)), nf, taxa(), P(), tf() (the taxon filter), mask(st) (1 per record
@@ -23,7 +24,7 @@ function nm(META,g){return (META.names[g]||g).replace(/ \([^)]*\)$/,'');}
 // the What panel's: Combine opens it and names how many it picked, and the row lights every group picked, strikes those left out.
 // IdentifyBar.row(META, allc (the records per group), nf, g0 (the one group picked, '' none)) draws it before the records land, from
 // the first lists' totals (pool_levels.py), a tab calling pick(g) until the bar takes them (disabled without pick); the bar draws it itself without.
-var REST=/^(Animalia|Unknown)$/,NS='http://www.w3.org/2000/svg',ROW=null,
+var PHONE=matchMedia('(max-width:760px)'),REST=/^(Animalia|Unknown)$/,NS='http://www.w3.org/2000/svg',ROW=null,
   SHORT={Tracheophyta:'Vascular',Fungi:'Fungi',Bryophytes:'Mosses',Arachnida:'Spiders',Algae:'Algae',Chromista:'Kelp'};  // a tab's word, its full name its accessible name
 function cat(META,allc,g,j){
   var b=el('button','cat'),v=document.createElementNS(NS,'svg'),p=document.createElementNS(NS,'path');
@@ -45,8 +46,8 @@ function row(META,allc,nf,g0,pick){
   var G=META.groups,m=el('button','cat more'),cs=[cat(META,allc,null,-1)].concat(G.map(function(g,k){return k;}).sort(function(a,b){return REST.test(G[a])-REST.test(G[b])||allc[b]-allc[a]||a-b;}).map(function(k){return cat(META,allc,G[k],k);}));
   cs.forEach(function(t){t.b.setAttribute('aria-pressed',String(t.g?t.g===g0:!g0));
     if(pick){t.b.disabled=false;t.b.onclick=function(){pick(t.g);};if(t.s)t.s.onclick=t.b.onclick;}});
-  m.type='button';m.disabled=true;m.setAttribute('aria-controls','pwhat');m.setAttribute('aria-pressed','false');
-  m.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg><span>Combine</span>';
+  m.type='button';m.disabled=true;m.setAttribute('aria-controls',PHONE.matches?'bsheet':'pwhat');m.setAttribute('aria-pressed','false');
+  m.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg><span></span><b class="fn" hidden></b>';m.children[1].textContent=PHONE.matches?'Filters':'Combine';
   $('cats').after(m);  // outside the scroller, always in reach
   $('mixn').textContent=nf.format(META.n)+' records to identify';
   // the row fades at the side it scrolls on to, so the tabs past the edge are seen to be there
@@ -55,12 +56,18 @@ function row(META,allc,nf,g0,pick){
   return (ROW={cats:cs,more:m});
 }
 function make(o){
-var S=o.S,META=o.META,MF=o.mf,G=META.groups,LAST=MF.LAST,iso=MF.iso,bar=$('bar'),SH=$('bsheet'),phone=matchMedia('(max-width:760px)'),
+var S=o.S,META=o.META,MF=o.mf,G=META.groups,LAST=MF.LAST,iso=MF.iso,bar=$('bar'),SH=$('bsheet'),phone=PHONE,
   SEG=NAMES.map(function(n){var b=$('b'+n.toLowerCase());return {b:b,p:$('p'+n.toLowerCase()),l:b.querySelector('b')};}),
   cur=-1,CUM=null,SUB=null,TC,TOT=null,GM=null,A=null,ACC=[];
 SEG[2].b.hidden=o.embedded;  // the split view's map beside it holds the area
 // Clear filters: the address without them, read back by the hashchange; the focus goes to What. Explore has its own.
-var FC=$('fclear');if(o.embedded)FC.remove();else WtidCarry.clear(FC,function(t){location.hash=t.join('&');LBL=null;A.clear();if(W.live())W.reset();SEG[0].b.focus();});
+var FC=$('fclear');if(o.embedded)FC.remove();else WtidCarry.clear(FC,function(t){location.hash=t.join('&');LBL=null;A.clear();if(W.live())W.reset();(SH.open?ACC[0].h:SEG[0].b).focus();},function(on){SET=on.length;badge();});
+var SET=0;
+function badge(){
+  if(!MORE)return;
+  var k=document.querySelector('.sbody>#kind:not([hidden]) .segb:first-child[aria-checked=false]'),n=phone.matches?SET+(k?1:0):0,b=MORE.lastChild;b.hidden=!n;b.textContent=n||'';
+  if(n)MORE.setAttribute('aria-label','Filters, '+n+' set');else MORE.removeAttribute('aria-label');
+}
 
 // What: the taxon picker and its shortcuts, then the groups list with the groups filter left out of its counts, then the Show only
 // chips and the location accuracy (the projects box is the app's, identify_only.js)
@@ -93,7 +100,7 @@ var CATS=null,MORE=null,ALLC=null;
 function cats(c){
   var all=o.P().n||1;
   if(!CATS){
-    var r=ROW||row(META,ALLC,o.nf,'');CATS=r.cats;MORE=r.more;MORE.disabled=false;MORE.onclick=function(){$('bwhat').click();};
+    var r=ROW||row(META,ALLC,o.nf,'');CATS=r.cats;MORE=r.more;MORE.disabled=false;MORE.onclick=function(){if(phone.matches)sheet(-1);else $('bwhat').click();};
     CATS.forEach(function(t){var g=t.g;t.b.disabled=false;
       t.b.onclick=function(){var only=g&&S.groups[g]==='inc'&&Object.keys(S.groups).length===1;S.groups={};if(g&&!only)S.groups[g]='inc';o.changed();};
       if(t.s)t.s.onclick=t.b.onclick;});
@@ -102,8 +109,10 @@ function cats(c){
   var t=TOT&&TOT.obs.reduce(function(a,r){return r.reduce(function(x,v){return x+v;},a);},0);
   $('mixn').textContent=o.nf.format(all)+(t?' of '+o.nf.format(Math.max(all,t))+' __REGION__ records with photos need an ID':' records to identify');
   var picked=Object.keys(S.groups),multi=picked.length>1||picked.some(function(g){return S.groups[g]==='not';});
-  MORE.lastChild.textContent=multi?picked.length+' groups':'Combine';MORE.setAttribute('aria-pressed',String(multi));
-  MORE.title=multi?'Picked in What: '+picked.map(function(g){return (S.groups[g]==='not'?'not ':'')+short(g);}).join(', '):'Pick several groups, or leave some out, in What';
+  MORE.children[1].textContent=phone.matches?'Filters':multi?picked.length+' groups':'Combine';MORE.setAttribute('aria-controls',phone.matches?'bsheet':'pwhat');
+  if(phone.matches)MORE.removeAttribute('aria-pressed');else MORE.setAttribute('aria-pressed',String(multi));
+  badge();
+  MORE.title=phone.matches?'':multi?'Picked in What: '+picked.map(function(g){return (S.groups[g]==='not'?'not ':'')+short(g);}).join(', '):'Pick several groups, or leave some out, in What';
   CATS.forEach(function(t){
     var n=t.g?c[t.j]:0;
     t.b.setAttribute('aria-pressed',String(t.g?S.groups[t.g]==='inc':!CH.any(S.groups)));
@@ -233,6 +242,7 @@ function openAcc(k){
 function sheet(k){
   close(false);
   ACC.forEach(function(a,j){a.b.appendChild(SEG[j].p);SEG[j].p.hidden=false;});
+  if(k<0){ACC.forEach(function(a){a.h.setAttribute('aria-expanded','false');a.b.hidden=true;});if(!SH.open)SH.showModal();return;}  // the Filters button: every section shut, each with its value
   ACC[k].h.setAttribute('aria-expanded','false');  // a pill always opens its section: the accordion's toggle would close the one left open
   SH.showModal();openAcc(k);
 }
@@ -246,7 +256,7 @@ SEG.forEach(function(s,k){
   SH.querySelector('.sbody').appendChild(sec);ACC[k]={h:h,b:b};
 });
 SH.addEventListener('close',function(){SEG.forEach(function(s){s.b.after(s.p);s.p.hidden=true;});});
-phone.addEventListener('change',function(){if(SH.open)SH.close();close(false);});
+phone.addEventListener('change',function(){if(SH.open)SH.close();close(false);cats(tally());});
 
 SEG.forEach(function(s){s.b.disabled=false;});
 // After every selection or level change: the words, the controls, and the open panel's numbers
