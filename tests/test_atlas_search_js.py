@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from what_to_id import page_identify
 from what_to_id.atlas_neighbors import lookup_neighbors, write_neighbor_records
 
 from .atlas_index_fixture import (
@@ -622,3 +623,17 @@ def test_plain_swaps_field_terms_for_their_gloss_and_leaves_other_text_alone():
         "white thread-like fungal growth under bark",
         "",
     ]
+
+
+def test_a_place_in_codes_reads_as_a_name_on_the_page_and_in_the_prebuilt_cards():
+    places = {
+        "Mount Robson, CA-BC-FF, CA-BC, CA": "Mount Robson, BC, CA",
+        "Peace River, CA-BC, CA": "Peace River, BC, CA",
+        "Baffin, CA-NU": "Baffin, NU",
+        "L&#039;Anse, QC, Canada": "L'Anse, QC, Canada",
+        "San Diego, US-CA, US": "San Diego, US-CA, US",
+        "Prophet River": "Prophet River",
+        "": "",
+    }
+    assert node(f"out({json.dumps(list(places))}.map(META.place));") == list(places.values())
+    assert [page_identify._place(p) for p in places] == list(places.values())

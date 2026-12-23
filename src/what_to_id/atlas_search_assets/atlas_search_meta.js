@@ -47,6 +47,8 @@ function smallPhoto(url){return url?String(url).replace(/\/square(\.\w+)/,'/smal
 // iNaturalist escapes some place names for HTML (L&#039;Anse), which text would show as is
 var ENT={amp:'&',lt:'<',gt:'>',quot:'"','#39':"'",'#039':"'"};
 function unescape_(s){return s.replace(/&(amp|lt|gt|quot|#0?39);/g,function(m,k){return ENT[k];});}
+// and spells some Canadian places in codes: "Mount Robson, CA-BC-FF, CA-BC, CA" is "Mount Robson, BC, CA"
+function place(s){return unescape_(s).replace(/, CA-[A-Z]{2}-[A-Z]{2}(?=,|$)/g,'').replace(/, CA-([A-Z]{2})(?=,|$)/g,', $1');}
 async function fetchObservations(ids,fetchFn,cache){
   var need=ids.filter(function(id){return !cache.has(id);});
   for(var i=0;i<need.length;i+=BATCH){
@@ -55,7 +57,7 @@ async function fetchObservations(ids,fetchFn,cache){
     if(!res.ok)throw new Error('iNaturalist returned '+res.status+' while loading the photos.');
     var data=await res.json();
     chunk.forEach(function(id){cache.set(id,null);});
-    (data.results||[]).forEach(function(o){if(o.place_guess)o.place_guess=unescape_(o.place_guess);cache.set(o.id,o);});
+    (data.results||[]).forEach(function(o){if(o.place_guess)o.place_guess=place(o.place_guess);cache.set(o.id,o);});
   }
 }
 function card(o,hit){
@@ -170,5 +172,5 @@ function bySpecies(rows){
   return Array.from(groups.values()).sort(function(a,b){return b.n-a.n;});
 }
 return {BATCH:BATCH,bySpecies:bySpecies,parseInput:parseInput,parseHash:parseHash,toHash:toHash,smallPhoto:smallPhoto,
-  fetchObservations:fetchObservations,build:build,autocomplete:autocomplete,subjects:subjects,fuse:fuse,plain:plain};
+  fetchObservations:fetchObservations,build:build,autocomplete:autocomplete,subjects:subjects,fuse:fuse,plain:plain,place:place};
 });
