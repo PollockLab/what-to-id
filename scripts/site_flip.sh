@@ -49,7 +49,19 @@ case "$mode" in
     done
     # the root pages get map.yml's leak check; bc/ had it before the move (its search pages, added later, say "similarity")
     # and the national pollination files had pollination_leak_check.sh (they hold observers' place names)
-    if grep -ril --exclude-dir=bc --exclude='pollination*.json' -E 'recency|gap_first|gap first|similarity|novelty|surprise' "$site"; then
+    names='recency|gap_first|gap first|similarity|novelty|surprise'
+    # Canada's own search.html and embeddings.html say "similarity" of two photos, in these phrases alone: the two
+    # pages are checked without them, so the word anywhere else in them, and every other list name, still fails
+    photo="Similarity shows how closely a photo|<b>Similarity:</b> cosine between|Similarity is the weaker subject|Similarity '\+c\.score|cosine similarity '\+score"
+    leaked=false
+    while read -r f; do
+      case "$f" in
+        "${site%/}/search.html" | "${site%/}/embeddings.html")
+          sed -E "s~$photo~~g" "$f" | grep -iE "$names" >/dev/null || continue ;;  # no -q: it would cut sed short
+      esac
+      echo "$f"; leaked=true
+    done < <(grep -ril --exclude-dir=bc --exclude='pollination*.json' -E "$names" "$site" || true)
+    if [ "$leaked" = true ]; then
       echo "::error::a list name leaked into the site"; exit 1
     fi
     ;;

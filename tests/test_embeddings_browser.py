@@ -24,7 +24,7 @@ from what_to_id.split_page import build as build_split
 
 from .atlas_index_fixture import FIXTURE_DELTA, FIXTURE_ROWS, write_fixture
 from .embeddings_fixture import BBOX, GROUPS, TREE, pool_frame, write_layout
-from .test_atlas_search_browser import PNG, RangeHandler
+from .test_atlas_search_browser import PNG, SITE_ROOT, RangeHandler
 
 TOTAL = FIXTURE_ROWS + FIXTURE_DELTA
 POOL_N = 2100  # the pool lacks the last 100 indexed observations, as if they had left Needs ID
@@ -131,6 +131,7 @@ def site(tmp_path_factory):
     handler = functools.partial(RangeHandler, directory=str(root))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    SITE_ROOT[f"http://127.0.0.1:{server.server_port}"] = root
     yield f"http://127.0.0.1:{server.server_port}", ref, set(ids[:POOL_N].tolist()), layout
     server.shutdown()
 

@@ -179,9 +179,12 @@ def _cut(source: str, pattern: str) -> str:
     return m.group(1).strip()
 
 
-def views(dates: dict | None = None, region: str = "BC") -> list[tuple[str, str, str]]:
+def views(
+    dates: dict | None = None, region: str = "BC", space: bool = False
+) -> list[tuple[str, str, str]]:
     """(id, heading, html) of each explanation, copied from its page's template. The national
-    page (`region` Canada) marks the views only BC has."""
+    page (`region` Canada) marks the views only BC has: the photo space too, unless `space` says
+    the national one was built."""
     bc = "" if region == "BC" else " (BC)"
     identify = _cut(
         page_identify.render(dates=dates),
@@ -194,16 +197,16 @@ def views(dates: dict | None = None, region: str = "BC") -> list[tuple[str, str,
     confusion = re.sub(r"<dt>Built</dt><dd>__BUILT__</dd>\s*", "", confusion)  # set per build
     tree = _cut((HERE / "tree_assets/tree.html").read_text(), r'<p id="about" hidden>(.*?)</p>')
     tree = tree.replace("__POOL_DATE__", "").replace("__REGION__", region)  # set per build
-    space = _cut(
+    honest = _cut(
         (HERE / "embeddings_assets/embeddings.html").read_text(),
         r'<p class="note" id="honest">(.*?)</p>',
     )
-    space = space.replace('<span id="fid"></span> ', "")  # filled by the page's script
+    honest = honest.replace('<span id="fid"></span> ', "")  # filled by the page's script
     return [
         ("identify", "Identify", identify),
         ("confused-pairs-method", f"Confused pairs{bc}: how this list is made", confusion),
         ("taxonomy-about", "Taxonomy", f"<p>{tree}</p>"),
-        ("photo-space-honest", f"Photo space{bc}", f"<p>{space}</p>"),
+        ("photo-space-honest", f"Photo space{'' if space else bc}", f"<p>{honest}</p>"),
     ]
 
 
@@ -212,8 +215,10 @@ def render(
     manifest: dict | None = None,
     data_url: str | None = None,
     study: dict | None = None,
+    space: bool = False,
 ) -> str:
-    """The page; ``study`` (page_rotation's study.json) adds the test's fold under The study."""
+    """The page; ``study`` (page_rotation's study.json) adds the test's fold under The study, and
+    ``space`` says the site has its own photo space (see `views`)."""
     region = "BC" if PLACE_ID == 7085 else "Canada"
     terms = []
     for group, keys in GROUPS.items():
@@ -236,7 +241,7 @@ def render(
     )
     how = "\n".join(
         f'<section id="{i}"><h3>{escape(h)}</h3>\n{body}</section>'
-        for i, h, body in views(dates, region)
+        for i, h, body in views(dates, region, space)
     )
     body = (
         '<h1 class="vh">How it works</h1>\n'
@@ -291,6 +296,7 @@ def build(
             manifest,
             data_url,
             read_study(study) if study else None,
+            (out / "embeddings.html").exists(),
         )
     )
     return target
