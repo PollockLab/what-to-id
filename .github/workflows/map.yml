@@ -100,6 +100,8 @@ jobs:
       (github.event_name == 'schedule' && vars.MAP_DAILY_ENABLED == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    permissions:
+      contents: write # the refreshed levels go up to the identify-ca release
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONPATH: src
@@ -246,6 +248,61 @@ jobs:
             ! -name 'pollination*.json' ! -name confusion-data.bin ! -name confusion-taxa.json | grep -q .; then
             echo "::error::the national map must hold only HTML pages, pool*.bin files, bc-parks.bin, map-meta.json, pollination*.json and the confused pairs data"; exit 1
           fi
+      # The national levels brought up to today's pool (what_to_id.identify, as BC's in atlas.yml): a record the table
+      # lacks, or holds under another taxon, is scored against the table's own cut-offs from its raw vector on the
+      # atlas-state-ca release; a record that left the pool drops out; every other row stays as it is. There is no
+      # national index to rebuild a vector from, so a record with no raw vector is not scored. The table goes up
+      # under a new name before the manifest that names it, so the live table stays in use if anything before the
+      # manifest fails. The two newest tables are kept.
+      - name: Score the new national photos for Identify
+        id: levels
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          d=state-ca/identify
+          mkdir -p "$d"/{live,out,taxa,deltas}
+          gh release download identify-ca -D "$d/live" -p manifest.json --clobber
+          gh release download identify-ca -O "$d/live/identify.parquet" --clobber \
+            -p "$(jq -er .identify.name "$d/live/manifest.json")"
+          gh release download identify-ca -D "$d/taxa" -p 'taxa-*' --clobber
+          gh release download atlas-state-ca -D "$d/deltas" -p 'raw-delta-*.npz' --clobber
+          cp "$d/live/manifest.json" "$d/out/manifest.json"
+          python -m what_to_id.identify --live "$d/live" --index "$d/out" --pool state-ca/pool.parquet \
+            --tree state-ca/taxonomy.json --taxa "$d/taxa" --vectors "$d"/deltas/raw-delta-*.npz
+          # records that left the pool drop out, so fewer rows is normal; a tenth fewer is not
+          python -c "
+          import sys, pyarrow.parquet as pq
+          old, new = (pq.ParquetFile(sys.argv[1] + f'/{d}/identify.parquet') for d in ('live', 'out'))
+          lost = {'rare', *old.schema_arrow.names} - set(new.schema_arrow.names)
+          few = new.metadata.num_rows < 0.9 * old.metadata.num_rows
+          why = f'{new.metadata.num_rows} records from {old.metadata.num_rows}, missing columns: {sorted(lost)}'
+          sys.exit('::error::the refreshed national levels are not published: ' + why if lost or few else 0)
+          " "$d"
+          name="identify-$(date -u +%Y%m%d-%H%M%S).parquet"
+          mv "$d/out/identify.parquet" "$d/out/$name"
+          # built_at stays the date of the full scoring run; identify wrote delta_at for this one
+          jq --arg name "$name" '.identify.name = $name' "$d/out/manifest.json" > "$d/manifest.json"
+          gh release upload identify-ca "$d/out/$name"
+          # --clobber deletes the manifest before it uploads the new one, so one failed upload is tried again, and
+          # after the last the old manifest goes back: a release without one would fail every later refresh
+          for try in 1 2 3; do
+            if gh release upload identify-ca "$d/manifest.json" --clobber; then break; fi
+            if [ "$try" = 3 ]; then gh release upload identify-ca "$d/live/manifest.json" --clobber || true; exit 1; fi
+            sleep 20
+          done
+          # the manifest names the newest table now: keep it and the one before, and the first identify.parquet
+          # until there are two
+          tables="$(gh release view identify-ca --json assets -q '.assets[].name' | { grep -E '^identify-.+\.parquet$' || true; } | sort -r)" || tables=""  # pruning can wait a day
+          if [ "$(wc -l <<<"$tables")" -ge 2 ]; then
+            for f in identify.parquet $(tail -n +3 <<<"$tables"); do
+              gh release delete-asset identify-ca "$f" -y || true
+            done
+          fi
+      - name: Warn that the national levels were not refreshed
+        if: steps.levels.outcome == 'failure'
+        run: echo "::warning::the national levels refresh failed; the Identify page uses the table as it was"
       # The full Identify page on the national map, as the BC one (refresh puts it in canada/ over the Batches-only page).
       # Its levels come from the identify table on the identify-ca release (manifest.json and the identify.parquet it
       # names), not from ATLAS_HF_REPO_CA. Without the release or its table an empty table gives every record level 0,

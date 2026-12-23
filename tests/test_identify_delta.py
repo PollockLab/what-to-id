@@ -2,6 +2,11 @@
 
 import gzip
 import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -150,6 +155,123 @@ def test_cli_extends_the_live_table_and_keeps_the_new_manifest(tmp_path):
     (live / "identify.parquet").unlink()  # before the first Fir run there is nothing to extend
     (index / "identify.parquet").unlink()
     assert identify.main(args) == 0 and not (index / "identify.parquet").exists()
+
+
+def no_index_inputs(root, live, folder):
+    """Canada's inputs: `root` gets pool.parquet, taxonomy.json and raw.npz (the vector of the one
+    new record, 5000), `live` a table with `rare` and `varied` that lacks one pool record and has
+    no index behind it, `folder` the taxa vectors. Returns the table."""
+    pool, E, ids, taxa, T = identify_bundle()
+    base = identify.identify_levels(identify.identify_scores(pool, E, ids, taxa, T, TREE))
+    base = base.assign(rare=np.uint8(7), varied=np.int32(3)).iloc[1:].reset_index(drop=True)
+    for d in (root, live, folder):
+        d.mkdir(parents=True, exist_ok=True)
+    base.to_parquet(live / "identify.parquet", index=False)
+    entry = {"name": "identify.parquet", "built_at": "2026-01-01T00:00:00Z", "emb": "x"}
+    write_manifest(live, {"version": VERSION, "dims": 4, "identify": entry})
+    with gzip.open(folder / "taxa-abc.tsv.gz", "wt") as f:
+        f.write("".join(f"{n}\t\n" for n in TEXT))
+    T.astype(np.float16).tofile(folder / "taxa-abc.f16")
+    (root / "taxonomy.json").write_text(json.dumps({"taxa": {str(k): v for k, v in TREE.items()}}))
+    new = pd.DataFrame({"id": [5000], "taxon_id": [4], "taxon_name": "G a", "rank": "species"})
+    pd.concat([pool, new.assign(iconic_taxon="Plantae")]).to_parquet(root / "pool.parquet")
+    np.savez(root / "raw.npz", ids=np.array([5000]), E=_unit([[1, 0, 0, 0]]).astype("f2"))
+    return base
+
+
+def refreshed(out, base):
+    """`out` is `base` untouched plus record 5000, unranked; the record with no vector is absent."""
+    assert out["id"].tolist() == [*base["id"], 5000]
+    pd.testing.assert_frame_equal(out.iloc[:-1], base, check_categorical=False)
+    assert out[["rare", "varied"]].iloc[-1].tolist() == [identify.NO_RARE, -1]
+    assert out["rare"].dtype == np.uint8 and out["varied"].dtype == np.int32
+
+
+def test_cli_without_an_index_scores_only_records_with_a_vector(tmp_path):
+    live = tmp_path / "live"
+    base = no_index_inputs(tmp_path, live, tmp_path / "taxa")
+    args = ["--live", str(live), "--index", str(live), "--pool", str(tmp_path / "pool.parquet")]
+    args += ["--tree", str(tmp_path / "taxonomy.json"), "--taxa", str(tmp_path / "taxa")]
+    args += ["--vectors", str(tmp_path / "raw.npz")]
+    assert identify.main(args) == 0
+    refreshed(pd.read_parquet(live / "identify.parquet"), base)
+    assert read_manifest(live)["identify"]["count"] == len(base) + 1
+
+
+GH = """#!{python}
+import fnmatch, shutil, sys
+from pathlib import Path
+
+cmd, tag, *rest = sys.argv[2:]
+rel = Path({root!r}) / tag
+opt = lambda flag: rest[rest.index(flag) + 1] if flag in rest else None
+if cmd == "download":
+    found = [p for p in rel.iterdir() if fnmatch.fnmatch(p.name, opt("-p"))]
+    for p in found:
+        shutil.copy(p, opt("-O") or Path(opt("-D")) / p.name)
+    sys.exit(0 if found else "no assets match the file pattern")
+elif cmd == "upload":
+    if not (rel / Path(rest[0]).name).exists() or "--clobber" in rest:
+        shutil.copy(rest[0], rel)
+    else:
+        sys.exit("asset under the same name already exists")
+elif cmd == "view":
+    print("\\n".join(p.name for p in rel.iterdir()))
+elif cmd == "delete-asset":
+    (rel / rest[0]).unlink()
+"""
+
+
+@pytest.mark.skipif(not shutil.which("jq"), reason="the step reads the manifest with jq")
+def test_the_national_refresh_step_publishes_the_table_before_its_manifest(tmp_path):
+    """map.yml's step as written, against a folder per release: the new table under a new name, the
+    manifest naming it, the two newest tables kept; a table that lost its records stays unpublished.
+    """
+    yaml = pytest.importorskip("yaml")
+    repo = Path(__file__).parents[1]
+    jobs = yaml.safe_load(repo.joinpath(".github/workflows/map.yml").read_text())["jobs"]
+    job = jobs["canada-map"]
+    assert job["permissions"] == {"contents": "write"}
+    names = [s.get("name") for s in job["steps"]]
+    at = names.index("Score the new national photos for Identify")
+    assert at < names.index("Add the national Identify page")  # which reads the refreshed table
+    assert job["steps"][at]["continue-on-error"] is True
+    work, rel, stubs = tmp_path / "work", tmp_path / "rel", tmp_path / "bin"
+    ca, raw = rel / "identify-ca", rel / "atlas-state-ca"
+    base = no_index_inputs(work / "state-ca", ca, ca)
+    raw.mkdir()
+    (work / "state-ca" / "raw.npz").rename(raw / "raw-delta-20260101-0000.npz")
+    for old in ("identify-20260101-000000.parquet", "identify-20260102-000000.parquet"):
+        (ca / old).write_text("an earlier table")
+    stubs.mkdir()
+    (stubs / "gh").write_text(GH.format(python=sys.executable, root=str(rel)))
+    (stubs / "python").write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    for stub in stubs.iterdir():
+        stub.chmod(0o755)
+    path = os.pathsep.join([str(repo / "src"), os.environ.get("PYTHONPATH", "")])
+    env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "PYTHONPATH": path}
+
+    def run():
+        return subprocess.run(
+            ["bash", "-c", job["steps"][at]["run"]], cwd=work, env=env, capture_output=True
+        )
+
+    done = run()
+    assert done.returncode == 0, done.stderr.decode()
+    entry = json.loads((ca / "manifest.json").read_text())["identify"]
+    kept = sorted(p.name for p in ca.glob("identify*.parquet"))
+    assert kept == ["identify-20260102-000000.parquet", entry["name"]]  # the newest two
+    refreshed(pd.read_parquet(ca / entry["name"]), base)
+    assert entry["count"] == len(base) + 1 and entry["built_at"] == "2026-01-01T00:00:00Z"
+    assert entry["emb"] == "x" and entry["delta_at"] > entry["built_at"]
+    before = (ca / "manifest.json").read_text()
+    pd.read_parquet(work / "state-ca/pool.parquet").tail(1).to_parquet(
+        work / "state-ca/pool.parquet"
+    )
+    done = run()
+    assert done.returncode != 0 and b"1 records from" in done.stderr
+    assert (ca / "manifest.json").read_text() == before
+    assert sorted(p.name for p in ca.glob("identify*.parquet")) == kept
 
 
 def test_vectors_with_the_wrong_width_are_refused(tmp_path):
