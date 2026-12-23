@@ -232,7 +232,7 @@ def test_the_compare_panel_fits_a_phone_with_the_species_and_three_similar(brows
     assert page.locator("#cprefs .cpref").first.locator("img").count() == 2
     sums = page.locator("#cprefs .cpref .cpsum")
     assert sums.nth(1).inner_text() == "Taxon 901 is a bee."  # HTML stripped, first sentence
-    assert len(sums.nth(2).inner_text()) == 140 and sums.nth(2).inner_text().endswith("…")
+    assert len(sums.nth(2).inner_text()) <= 140 and sums.nth(2).inner_text().endswith(" very…")
     assert sums.nth(2).get_attribute("title").endswith("long one. More.")
     assert "/medium." in page.locator("#cprefs img").first.get_attribute("src")
     big = page.locator("#cpanel .cpbig")

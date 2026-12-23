@@ -153,7 +153,7 @@ var words={
 "No records here: zoom out or widen the filters.":"Aucune observation ici : faites un zoom arrière ou élargissez les filtres.",
 "Loading records…":"Chargement des observations…","More like this":"Plus de photos semblables","Confirmed look-alikes":"Espèces semblables confirmées","No range map":"Aucune carte de répartition",
 "Up and down: species. Left and right: its photos, with Shift the record’s. Z: zoom. j and k: other records. Esc: close.":"Haut et bas : espèces. Gauche et droite : ses photos, avec Maj celles de l’observation. Z : zoom. j et k : autres observations. Échap : fermer.",
-"The dot on each map is this record.":"Le point sur chaque carte est cette observation."
+"Keyboard shortcuts":"Raccourcis clavier","The dot on each map is this record.":"Le point sur chaque carte est cette observation."
 };
 var rules=[
 // the About text with its scoring dates, and the "no level" rule with the photo download
