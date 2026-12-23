@@ -180,10 +180,12 @@ def no_index_inputs(root, live, folder):
 
 
 def refreshed(out, base):
-    """`out` is `base` untouched plus record 5000, unranked; the record with no vector is absent."""
+    """`out` is `base` untouched plus record 5000, unranked and rated as its taxon is in `base`; the
+    record with no vector is absent."""
     assert out["id"].tolist() == [*base["id"], 5000]
     pd.testing.assert_frame_equal(out.iloc[:-1], base, check_categorical=False)
-    assert out[["rare", "varied"]].iloc[-1].tolist() == [identify.NO_RARE, -1]
+    rare = 7 if (base["taxon_id"] == 4).any() else identify.NO_RARE
+    assert out[["rare", "varied"]].iloc[-1].tolist() == [rare, -1]
     assert out["rare"].dtype == np.uint8 and out["varied"].dtype == np.int32
 
 
@@ -429,12 +431,23 @@ def test_rare_column_falls_by_the_log_of_the_bc_count_and_marks_unknown_taxa():
     assert got.tolist() == [254, 0, 0, 255, 255]  # 4 has no count, 5 no name
 
 
-def test_new_rows_are_unrated_for_rarity():
+def test_a_new_row_takes_the_rarity_its_taxon_has_in_the_table():
     pool, E, ids, taxa, T = identify_bundle()
     base = identify.identify_levels(identify.identify_scores(pool, E, ids, taxa, T, TREE))
     half = pool.iloc[: len(pool) // 2]
-    rated = base[base["id"].isin(half["id"])].assign(rare=np.uint8(9))
+    rated = base[base["id"].isin(half["id"])].reset_index(drop=True)
+    rated["rare"] = (rated["taxon_id"] % 250).astype(np.uint8)
+    rows = rated.index[rated["taxon_id"] == rated["taxon_id"].value_counts().idxmax()]
+    assert len(rows) >= 3
+    rated.loc[rows[0], "rare"] = (
+        255  # left unrated by an earlier delta, ahead of its taxon's rated rows
+    )
+    rated.loc[rows[-1], "rare"] = 200  # a rated row keeps its own value
     out = identify.identify_delta(rated, pool, E, ids, taxa, T, TREE)
     new = ~out["id"].isin(half["id"])
     assert new.any() and out["rare"].dtype == np.uint8
-    assert (out.loc[new, "rare"] == 255).all() and (out.loc[~new, "rare"] == 9).all()
+    seen = out["taxon_id"].isin(rated["taxon_id"])
+    assert (new & seen).any() and (new & ~seen).any()
+    want = (out["taxon_id"] % 250).where(seen, 255)
+    want[out["id"] == rated.loc[rows[-1], "id"]] = 200
+    assert out["rare"].tolist() == want.tolist()

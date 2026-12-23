@@ -250,10 +250,10 @@ jobs:
           fi
       # The national levels brought up to today's pool (what_to_id.identify, as BC's in atlas.yml): a record the table
       # lacks, or holds under another taxon, is scored against the table's own cut-offs from its raw vector on the
-      # atlas-state-ca release; a record that left the pool drops out; every other row stays as it is. There is no
-      # national index to rebuild a vector from, so a record with no raw vector is not scored. The table goes up
-      # under a new name before the manifest that names it, so the live table stays in use if anything before the
-      # manifest fails. The two newest tables are kept.
+      # atlas-state-ca release; a record that left the pool drops out; every other row stays as it is, bar an
+      # unrated one taking its taxon's rarity. There is no national index to rebuild a vector from, so a record
+      # with no raw vector is not scored. The table goes up under a new name before the manifest that names it,
+      # so the live table stays in use if anything before the manifest fails. The two newest tables are kept.
       - name: Score the new national photos for Identify
         id: levels
         continue-on-error: true
