@@ -82,7 +82,7 @@ def test_the_first_cards_show_before_the_records_and_stay_when_they_land(browser
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     eb.stub_inat(page, None)
     held = []
-    page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
     tiers = hold_checklist(page)
     page.goto(f"{base}/identify.html#lvl=1")
     page.wait_for_selector("#grid .card .ph img")
@@ -106,7 +106,8 @@ def test_the_first_cards_show_before_the_records_and_stay_when_they_land(browser
     page.evaluate("location.hash = 'lvl=1'")
     page.wait_for_selector("#grid .card .ph img")
     assert cards(page) == early
-    page.click("#more")  # read on: the swap keeps the cards drawn and the scroll
+    page.evaluate("document.querySelector('#more').scrollIntoView()")  # read on, as a scroll does
+    page.wait_for_function(f"document.querySelectorAll('#grid .card').length > {len(early)}")
     page.evaluate("scrollTo(0, 600)")
     drawn, y = cards(page), page.evaluate("scrollY")
     assert len(drawn) > len(early) and y > 0
@@ -129,7 +130,7 @@ def test_a_cold_group_paints_its_cards_from_the_second_file_before_the_records(b
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     eb.stub_inat(page, None)
     held = []
-    page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
     hold_checklist(page)  # its tiers may re-rank the cards
     page.goto(f"{base}/identify.html#groups=Aves&lvl=1")
     page.wait_for_selector("#grid .card")
@@ -163,7 +164,7 @@ def test_a_life_form_pressed_first_shows_its_own_list_and_asks_for_nothing_more(
     assert [c[0] for c in cards(page)] == want
     assert "groups=Aves" in page.evaluate("location.hash")
     page.wait_for_timeout(500)
-    assert not [u for u in asked if re.search(r"/pool-\d+\.\w+\.bin", u)]
+    assert not [u for u in asked if eb.POOL_FILE.search(u)]
     # the records, once something needs them, keep the choice and the cards
     page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
     assert [c[0] for c in cards(page)] == want
@@ -177,7 +178,7 @@ def test_a_species_picked_from_a_first_card_shows_once_the_records_land(browser,
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     eb.stub_inat(page, None)
     held = []
-    page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
     page.goto(f"{base}/identify.html#lvl=1")
     link = page.locator("#grid .card .sp").first
     rid = int(link.locator("xpath=ancestor::li[1]").get_attribute("data-id"))
@@ -232,12 +233,16 @@ def test_the_bulk_files_wait_for_the_first_card(browser, site):
     assert page.evaluate(tab3) == other.evaluate(tab3) != "0"
     # the preloads are the page's own downloads: one request each
     assert names.count(files["first"]) == 1 and names.count("map-meta.json") == 1
-    page.click("#tab3")  # strict rank order on level 3
-    page.wait_for_selector("#grid .card .conf", state="attached")
-    assert files["rank"] in [n for n, _ in seen]
+    with page.expect_request(lambda r: r.url.endswith(files["rank"])):
+        page.click("#tab3")  # strict rank order on level 3
     rank = dict(zip(pts["id"].tolist(), nb.rank_plane(base).tolist(), strict=True))
-    got = [rank[i] for i in page.evaluate("__identify.view()")[3]]
-    assert got == sorted(got) and got[0] == 0  # strict rank order once it lands
+    page.wait_for_function(
+        """rank => {
+            const got = __identify.view()[3].map(i => rank[i]);
+            return got[0] === 0 && got.every((r, k) => !k || got[k - 1] <= r);
+        }""",
+        arg={str(i): r for i, r in rank.items()},
+    )
     assert page.errors == []
 
 
@@ -285,7 +290,7 @@ def test_the_bulk_files_wait_for_the_first_rows_photos(browser, site):
     page.wait_for_selector("#grid .card .ph img")
     page.evaluate("document.dispatchEvent(new Event('wtid-pool'))")
     page.wait_for_timeout(500)
-    assert held and not [n for n, _ in seen if re.fullmatch(r"pool-\d+\.\w+\.bin", n)]
+    assert held and not [n for n, _ in seen if eb.POOL_FILE.fullmatch("/" + n)]
     for r in held:
         r.fallback()
     page.wait_for_function(eb.POOL)
@@ -297,7 +302,7 @@ def test_a_first_card_opens_its_panel_without_the_records(browser, site):
     page = browser.new_page(viewport={"width": 1300, "height": 800})
     eb.stub_inat(page, None)
     held = []
-    page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
     page.goto(f"{base}/identify.html#lvl=1")
     card = page.locator("#grid .card").first
     rec = card.get_attribute("data-id")
