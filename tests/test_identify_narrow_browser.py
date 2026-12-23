@@ -175,14 +175,15 @@ def test_the_group_control_sets_the_groups_filter(browser, site):
 def test_level_3_caps_by_the_suggested_species_and_other_levels_by_label(browser, site):
     base, pts = site
     page = ib.open_identify(browser, base, "#lvl=3&conf=all")
-    page.wait_for_selector(
-        "#grid .card .look", state="attached"
-    )  # the look-alikes landed, the list was drawn again
     look = dict(zip(pts["id"].tolist(), [LOOKS[k % 3] for k in range(len(pts))], strict=True))
+    held = pd.Series([look[i] for i in pts["id"][pts["level"] == 3]]).value_counts()
+    # the list is cut once more when the look-alikes land, after the first cards already name theirs
+    page.wait_for_function(
+        "n => __identify.view()[3].length === n", arg=int(held.clip(upper=3).sum())
+    )
     view = page.evaluate("__identify.view()")
     per = pd.Series([look[i] for i in view[3]]).value_counts()
-    held = pd.Series([look[i] for i in pts["id"][pts["level"] == 3]]).value_counts()
-    assert len(per) > 1 and per.max() <= 3 and per.sum() == held.clip(upper=3).sum()
+    assert len(per) > 1 and per.max() <= 3
     # +N more would pick the label, not the suggestion
     assert page.locator("#grid .card .sp").count() == 0
     tax = dict(zip(pts["id"].tolist(), pts["taxon_id"].tolist(), strict=True))
@@ -195,15 +196,22 @@ def test_level_3_has_one_count_line_that_agrees_with_the_tab(browser, site):
     base, pts = site
     page = ib.open_identify(browser, base, "#lvl=3", size=(600, 900))
     page.wait_for_selector("#grid .card .look", state="attached")
+    # the percentiles and the look-alikes land in either order, each cutting the list again
+    page.wait_for_function(
+        "n => __identify.view()[3].length === n && /most confident/.test("
+        "document.querySelector('#cap').innerText)",
+        arg=6,  # 3 of each of the 2 species suggested at level 3
+    )
     cards = len(page.evaluate("__identify.view()")[3])
     records = page.evaluate("__identify.total()")[3]
-    assert page.inner_text("#tab3 b") == f"{records:,}"
+    tab, cap, count = (page.inner_text(s) for s in ("#tab3 b", "#cap", "#count"))
+    assert tab == f"{records:,}"
     every = sum(1 for x in pts["level"] if x == 3)  # no filter: every level 3 record before the cut
     cut = f"the most confident 5% of {every:,}"
-    assert page.inner_text("#cap") == (
+    assert cap == (
         f"{cards:,} cards to ID ({records:,} records, {cut}; up to 3 per suggested species)"
     )
-    assert page.inner_text("#count") == f"{cards:,} cards"  # a phone keeps the short heading
+    assert count == f"{cards:,} cards"  # a phone keeps the short heading
     reveal(page, "#ptop")
     page.evaluate(
         "() => { const e = document.getElementById('ptop'); e.value = 100;"

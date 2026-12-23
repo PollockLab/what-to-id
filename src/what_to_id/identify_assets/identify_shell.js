@@ -33,7 +33,7 @@ function sheets(){
     d.addEventListener('click',function(e){if(e.target===d)d.close();});  // a click on the backdrop
     d.addEventListener('keydown',function(e){  // Tab wraps inside, where a modal alone would let it out to the browser
       if(e.key!=='Tab')return;
-      var f=[].filter.call(d.querySelectorAll('button,select,input,a[href],summary,[tabindex="0"]'),function(x){return x.offsetParent&&!x.disabled;});
+      var f=[].filter.call(d.querySelectorAll('button,select,input,a[href],summary,[tabindex="0"]'),function(x){return x.offsetParent&&!x.disabled&&!x.matches('details:not([open]) :not(summary)');});
       var a=f[0],z=f[f.length-1];
       if(e.shiftKey?document.activeElement===a:document.activeElement===z){e.preventDefault();(e.shiftKey?z:a).focus();}});
     [].forEach.call(document.querySelectorAll('[aria-controls="'+d.id+'"]'),function(b){

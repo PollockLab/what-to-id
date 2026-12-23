@@ -102,7 +102,7 @@ return function(ctx){
     box.addEventListener('keydown',function(e){
       var t=e.target,k=e.key;
       if(k==='Tab'){  // focus stays in the open panel: Tab and Shift+Tab cycle its controls
-        var f=[].filter.call(box.querySelectorAll('a[href],button,summary'),function(x){return x.offsetParent;}),a=f.indexOf(t);
+        var f=[].filter.call(box.querySelectorAll('a[href],button,summary'),function(x){return x.offsetParent&&!x.disabled&&!x.matches('details:not([open]) :not(summary)');}),a=f.indexOf(t);  // a posted Agree and a closed fold's links take no focus
         e.preventDefault();if(f.length)f[e.shiftKey?(a<=0?f.length-1:a-1):(a+1)%f.length].focus();return;}
       if(e.metaKey||e.ctrlKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
       if(k==='Escape'&&document.querySelector('#rpop:not([hidden])'))return;  // the range map over the panel closes first
