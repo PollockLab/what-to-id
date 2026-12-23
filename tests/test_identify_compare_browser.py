@@ -183,3 +183,34 @@ def test_the_shortcuts_are_folded_and_identify_is_as_tall_as_its_neighbours(brow
         tall = [page.locator(b).bounding_box()["height"] for b in ("#cps", "#cpo")]
         assert tall[1] >= tall[0], width
     assert page.errors == []
+
+
+def test_a_refused_lookup_says_so_and_retry_fills_it_in(browser, site):
+    """iNaturalist refusing requests is not a species with no photo and no look-alike."""
+    page = open_compare(browser, site)
+    page.keyboard.press("Escape")
+    page.add_init_script("var st=setTimeout;setTimeout=(f,t,...a)=>st(f,t>=1000?10:t,...a)")
+    refuse = {"on": True}
+
+    def busy(route):
+        if refuse["on"]:
+            route.fulfill(status=429, body="{}", headers=CORS)
+        else:
+            route.fallback()
+
+    page.route("https://api.inaturalist.org/v1/**", busy)
+    page.reload()
+    page.wait_for_function("window.__identify && __identify.ranges()")
+    page.locator('#grid .card[data-id="1000"] .title').click()
+    page.wait_for_selector("#cprefs .cpref")
+    page.wait_for_selector("#cpobs .lnk")
+    panel = page.locator("#cpanel").inner_text()
+    assert "iNaturalist did not answer" in page.locator("#cprefs").inner_text()
+    for untrue in ("No reference photo", "lists no similar species", "No photo on iNaturalist"):
+        assert untrue not in panel, untrue
+    refuse["on"] = False
+    page.locator("#cprefs .lnk").click()
+    page.wait_for_function("document.querySelectorAll('#cprefs .cpref').length === 4")
+    page.wait_for_selector("#cpobs img")
+    assert "did not answer" not in page.locator("#cpanel").inner_text()
+    assert page.errors == []
