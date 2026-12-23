@@ -329,6 +329,11 @@ jobs:
           fi
           study=()
           if gh release download pool-state-ca -p study.json -D state-ca --clobber; then study=(--study state-ca/study.json); fi
+          # the look-alikes of the taxa on the cards, as a file; without it the page asks iNaturalist for each
+          if ! { gh release download identify-ca -p look-alikes.jsonl -D state-ca --clobber &&
+            python -m what_to_id.look_alikes publish --table state-ca/look-alikes.jsonl --out out/national; }; then
+            echo "::warning::no look-alikes file; the page asks iNaturalist"
+          fi
           python -m what_to_id.page_identify --out out/national --goatcounter wietze "${study[@]}"
           cp out/national/identify.html out/national/index.html
       # The menu's Explore, Leaderboard and How it works, built for Canada beside it (their links to BC's other pages
@@ -509,6 +514,11 @@ jobs:
             --data-url "https://huggingface.co/datasets/${ATLAS_HF_REPO}/resolve/main/"
           study=()
           if [ -s state/study.json ]; then study=(--study state/study.json); fi
+          # the look-alikes of the taxa on the cards, as a file; without it the page asks iNaturalist for each
+          if ! { gh release download identify-ca -p look-alikes.jsonl -D state --clobber &&
+            python -m what_to_id.look_alikes publish --table state/look-alikes.jsonl --out _site; }; then
+            echo "::warning::no look-alikes file; the page asks iNaturalist"
+          fi
           python -m what_to_id.page_identify --out _site --goatcounter wietze "${study[@]}"
       # The Canada Identify page, from the study.json that daily-ca.yml keeps on the pool-state-ca release.
       # Skipped, not failed, while that release (or its study.json) does not exist yet.

@@ -33,7 +33,7 @@ function say(){if(!MF)status(POOL.asked()?'Loading all the records…'+POOL.pct(
 function failed(e,again){console.error(e);status('Could not load the records. Check your connection, then retry.',1);$('retry').hidden=false;$('retry').onclick=again;}
 // the compare panel over the first lists' columns, then over the pool's; embedded, once the records are in (the map beside it takes the pick until then)
 function compare(){
-  if(!CMP)CMP=IdentifyCompare({inat:IN,place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain,end:ended});
+  if(!CMP)CMP=IdentifyCompare({inat:IN,similar:CFG.similar,place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain,end:ended});
   else CMP.data(TAXA,P.tax);
 }
 function get(url){return fetchOnce(url).then(L.gunzip,function(e){
@@ -487,7 +487,7 @@ function start(){
   if(!CFG.map)document.body.classList.add('nomap');
   if(BT||!CFG.map){
     // Batches never read the pool (68 MB for Canada): the panel compares with the taxon iNaturalist gives the record; #record=<id> (a shared link) opens on its card
-    CMP=IdentifyCompare({inat:IN,place:CFG.place,taxa:[],tax:[],look:function(){return null;},obs:function(id){return CACHE.get(id);},lend:CARD.lend,end:ended});if(rec)WANT=+rec[1];
+    CMP=IdentifyCompare({inat:IN,similar:CFG.similar,place:CFG.place,taxa:[],tax:[],look:function(){return null;},obs:function(id){return CACHE.get(id);},lend:CARD.lend,end:ended});if(rec)WANT=+rec[1];
     // the replies to the viewer's IDs, counted in the sign in line; its rows need the pool, so only the person is handed over
     IdentifySuggest({S:{},META:{},user:function(){var u=IN.user();return u?u.login:'';}});document.dispatchEvent(new Event('wtid-person'));
     status(CFG.study?'':'No records to show yet.');return;}

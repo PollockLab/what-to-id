@@ -1,7 +1,8 @@
 // Reference photos on the cards that name a look-alike: the label's and the look-alike's iNaturalist default photo side by
 // side under the record's photo, so the call is made against examples rather than a name alone.
 // IdentifyCompare(ctx), ctx {taxa (the TAXA table), place (META.place_id), tax (each record's taxa row), look(i), why(i) (level 3's runner-up
-// [name, margin], or null), obs(id) (the observation, once fetched), more()}. fill(lis) adds them to the cards just drawn, 30 taxa to a request. Each photo links to its taxon page
+// [name, margin], or null), obs(id) (the observation, once fetched), more(),
+// similar (the URL of the look-alikes file, look_alikes.py, or null)}. fill(lis) adds them to the cards just drawn, 30 taxa to a request. Each photo links to its taxon page
 // on iNaturalist and names its photographer and licence on hover, as the licences ask. Needs map_user.js (inatGate).
 // open(li) shows the side panel: the observation's photos large and zoomable on the left, on the right the species the card
 // names and its look-alikes (the model's runner-up, iNaturalist's similar species) each with a row of reference photos and a
@@ -158,15 +159,20 @@ return function(ctx){
     act=k;rows.forEach(function(c,j){c.classList.toggle('on',j===k);if(j===k)c.setAttribute('aria-current','true');else c.removeAttribute('aria-current');});
     if(!still)rows[k].scrollIntoView({block:'nearest'});
   }
-  // each species' closest look-alikes, whole: a request a species, then one for the details of them all, kept for a repeat unless
+  // the look-alikes file, {taxon id: [ids]}, read once; empty without one, and asked again after a failure
+  var file=null;
+  function table(){return file||(file=ctx.similar?fetchOnce(ctx.similar).then(EmbeddingsLayout.gunzip).then(function(b){return JSON.parse(new TextDecoder().decode(b));})
+    .catch(function(){file=null;return {};}):Promise.resolve({}));}
+  // each species' closest look-alikes, whole: from the file, else a request a species, then one for the details of them all, kept for a repeat unless
   // iNaturalist did not answer. Above genus (t[3]) it has no look-alikes to give, so only the details are asked.
   var sims=new Map();
   function similar(ts){
     ts=ts.filter(function(t,k){return t[2]&&!sims.has(t[2])&&ts.findIndex(function(x){return x[2]===t[2];})===k;});if(!ts.length)return;
-    var bad=new Set(),all=Promise.all(ts.map(function(t){return t[3]?[]:now('identifications/similar_species?taxon_id='+t[2]).then(function(j){
-      return (j.results||[]).slice(0,ROWS).map(function(x){return x.taxon;}).filter(Boolean);},function(e){if(e instanceof TypeError)bad.add(t[2]);return [];});}))
+    var bad=new Set(),all=Promise.all(ts.map(function(t){return t[3]?[]:table().then(function(m){return m[t[2]]?m[t[2]].slice(0,ROWS).map(function(id){return {id:id};}):now('identifications/similar_species?taxon_id='+t[2]).then(function(j){
+      return (j.results||[]).slice(0,ROWS).map(function(x){return x.taxon;}).filter(Boolean);},function(e){if(e instanceof TypeError)bad.add(t[2]);return [];});});}))
       .then(function(l){return taxa(ts.map(function(t){return t[2];}).concat(l.flat().map(function(x){return x.id;})),now).then(function(){return l;});});
-    ts.forEach(function(t,k){sims.set(t[2],all.then(function(l){if(bad.has(t[2])||!photo.has(t[2])||l[k].some(function(x){return !photo.has(x.id);}))sims.delete(t[2]);return l[k];}));});
+    ts.forEach(function(t,k){sims.set(t[2],all.then(function(l){if(bad.has(t[2])||!photo.has(t[2])||l[k].some(function(x){return !photo.has(x.id);}))sims.delete(t[2]);
+      return l[k].map(function(x){return full.get(x.id)||x;}).filter(function(x){return x.name;});}));});
   }
   // the card's species, with whether it is above genus, once the observation says so
   function species(li){
