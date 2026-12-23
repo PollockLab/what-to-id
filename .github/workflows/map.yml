@@ -410,13 +410,20 @@ jobs:
           ATLAS_HF_REPO_CA: ${{ vars.ATLAS_HF_REPO_CA }}
         run: |
           set -euo pipefail
-          data=(); if [ -n "$ATLAS_HF_REPO_CA" ]; then data=(--data-url "https://huggingface.co/datasets/${ATLAS_HF_REPO_CA}/resolve/main/"); fi
+          data=(); photo=""
+          if [ -n "$ATLAS_HF_REPO_CA" ]; then
+            # the pages read the index in the browser and build whatever it holds: without a whole index (no manifest,
+            # a file it names missing) neither is built, as with no variable, and without a layout the search alone
+            url="https://huggingface.co/datasets/${ATLAS_HF_REPO_CA}/resolve/main/"
+            photo="$(python -m what_to_id.page_national "$url")" || { photo=""; echo "::warning::no national photo pages: the index check failed"; }
+            if [ -n "$photo" ]; then data=(--data-url "$url"); fi
+          fi
           study=(); if [ -s state-ca/study.json ]; then study=(--study state-ca/study.json); fi
           # each on its own: a page that fails is left out, and site_flip sends its address to bc/
           python -m what_to_id.page_leaderboard out/national || echo "::warning::no national Leaderboard"
           if [ ${#data[@]} -gt 0 ]; then
             python -m what_to_id.atlas_search_page --out out/national "${data[@]}" || echo "::warning::no national Photo search"
-            python -m what_to_id.embeddings_page --out out/national "${data[@]}" || echo "::warning::no national Photo space"
+            case "$photo" in *embeddings*) python -m what_to_id.embeddings_page --out out/national "${data[@]}" || echo "::warning::no national Photo space" ;; esac
           fi
           # no index address: Methods would link the levels cohort file, which only BC's repository holds
           python -m what_to_id.terms_page --out out/national "${study[@]}" || echo "::warning::no national How it works"

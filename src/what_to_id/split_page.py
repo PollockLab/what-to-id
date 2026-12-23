@@ -76,7 +76,9 @@ PHOTO_SEARCH = (
 NARROW_SPACE = (
     (
         "if(!FILES.space)delete FILES.space;",
-        "if(FILES.space&&innerWidth<800){delete FILES.space;if(/space|side/.test(want||''))"
+        "if(FILES.space&&innerWidth<800){delete FILES.space;"
+        # gone with its pane, or widening the window would show a button that opens nothing
+        "document.querySelector('.seg [data-p=space]').remove();if(/space|side/.test(want||''))"
         "document.getElementById('spnote').hidden=false;}",
     ),
     (
@@ -85,11 +87,12 @@ NARROW_SPACE = (
         "800 px wide or more. The photo search works on this one.</span>"
         '<span class="only-fr" lang="fr">L\'espace photo demande un écran d\'au moins 800 px de '
         "large. La recherche par photo fonctionne sur celui-ci.</span></p>"
-        f"<script>{page_national.LANG_JS}</script>\n"
         '<p id="frnote"',
     ),
     ("</style>", "@media (max-width:799px){.seg [data-p=space]{display:none}}\n</style>"),
 )
+# the two-language text is the note's limit below, and with the photo space NARROW_SPACE's line
+LANG = (('<p id="frnote"', f'<script>{page_national.LANG_JS}</script>\n<p id="frnote"'),)
 NOTE_END = "its Show on map sends its taxon to the map."
 BACK = '<a id="xback" class="back" href="identify.html">Show cards</a>'
 BAR = (
@@ -147,9 +150,13 @@ def build(
     if not bc and has_space:
         html = page_national.apply(html, NARROW_SPACE)
     if not bc and data_url:  # the national index's limit, in the note behind the i button
-        what = "search and the photo space hold" if has_space else "search holds"
+        html = page_national.apply(html, LANG)
+        en = "search and the photo space hold" if has_space else "search holds"
+        fr = "et l'espace photo ne contiennent" if has_space else "ne contient"
         since = (
-            f"{NOTE_END} The photo {what} only records observed since {page_national.INDEX_SINCE}."
+            f'{NOTE_END}<span class="only-en"> The photo {en} only records observed since '
+            f'{page_national.INDEX_SINCE}.</span><span class="only-fr" lang="fr"> La recherche '
+            f"par photo {fr} que les observations faites depuis {page_national.INDEX_SINCE}.</span>"
         )
         bar = page_national.apply(bar, ((NOTE_END, since),))
     for key, value in {
