@@ -66,9 +66,9 @@ out records far outside). Gzipped JSON ``{"bbox": META.bbox, "taxa": [[latin, co
 "n": [...], "rows": [...]}}}``, per level 0..5: the records in it, the cards after the per-species
 cut, and the first FIRST_ROWS cards as ``[id, taxa index (65535 none), looks index (65535 none), how
 many more of its taxon the cut left out]``. Identify draws the life-form row from ``groups``.
-On the national site, for a pool no record of which has a level, ``""`` also holds level 6, All
-needing ID, as the page lists it with no filter: the pool's total, and the first FIRST_ROWS records,
-a record in turn from each 6 degree cell (`spread_first`), looks index 65535.
+On the national site ``""`` also holds level 6, All needing ID (most of Canada's records have no
+level), as the page lists it with no filter: the pool's total, and the first FIRST_ROWS records, a
+record in turn from each 6 degree cell (`spread_first`), looks index 65535.
 It holds ``""`` only, the cold default, so a first visit downloads little:
 ``pool-levels-first-more.bin`` holds the other states as ``{"taxa": [...], "looks": [...], "s":
 {...}}`` (and ``"fr"``), its taxa and looks appended to the first file's, its indices counting on.
@@ -605,7 +605,7 @@ def pack_first(site, ids, tax, taxa, level, q, looks, far, names=None) -> tuple[
             st["rows"].append(
                 [card(r, m) for r, m in zip(i[:FIRST_ROWS], left[:FIRST_ROWS], strict=True)]
             )
-        if national and not key and not (level > 0).any():  # All needing ID, a pool's one list
+        if national and not key:  # All needing ID: most of Canada's records have no level
             st["total"].append(len(ids))
             st["n"].append(len(ids))
             st["rows"].append([card(r, 0, False) for r in spread_first(ids, *site_lonlat(site))])
