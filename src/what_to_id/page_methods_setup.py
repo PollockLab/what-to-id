@@ -385,7 +385,7 @@ def serving_section(m: Manifest, f: dict, doc: Doc) -> str:
         f"<p>Across this build a batch holds {range_words(s_lo, s_hi)} records. A batch is the "
         f"next {f['batch_size']} records of the sorted list, and the last batch of a list in a "
         "taxon group takes the records left, so it is usually smaller. The page cuts "
-        f"each of these into batches of up to {DEAL}, one page of iNaturalist's Identify, so a "
+        f"each of these into batches of up to {DEAL}, so a "
         "short visit still reaches several lists. How many records you see in a batch also "
         "depends on how many of them still need an ID when you open it.</p>"
     )
