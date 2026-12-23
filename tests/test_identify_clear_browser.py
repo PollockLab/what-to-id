@@ -58,3 +58,17 @@ def test_clear_filters_is_french(browser, site):
     assert page.get_attribute("#fclear", "aria-label").startswith("Effacer les filtres :")
     page.locator("#fclear").wait_for(state="visible")  # the label is set before the bar shows
     assert page.errors == []
+
+
+def test_an_empty_list_clears_the_filters_on_a_phone(browser, site):
+    base, _ = site
+    page = open_identify(browser, base, "#lvl=1", size=(390, 844))
+    page.wait_for_function(eb.POOL)
+    want = page.evaluate("__identify.total()[1]")
+    far = page.evaluate("MapArea.encode([[[10, 10], [11, 10], [11, 11], [10, 10]]])")
+    page.evaluate("h => location.hash = h", f"#lvl=1&area={far}")
+    page.wait_for_selector("#none:not([hidden])")
+    page.click("#none button:text-is('Clear filters')")
+    page.wait_for_selector("#none", state="hidden")
+    assert page.evaluate("document.activeElement.textContent.trim()") == "Filters"
+    assert page.evaluate("__identify.total()[1]") == want and page.errors == []

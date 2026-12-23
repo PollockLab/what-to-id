@@ -112,6 +112,9 @@ def test_french_has_the_empty_card_panel_and_link_lines(browser, site):
     keys = page.evaluate("IdentifyText.keys")
     for en in (
         "No records here: zoom out or widen the filters.",
+        "No records match these filters.",
+        "Identify on iNaturalist",
+        "iNaturalist is busy, trying again…",
         "Loading records…",
         "More like this",
         "Confirmed look-alikes",

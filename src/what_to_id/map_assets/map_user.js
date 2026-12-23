@@ -73,12 +73,12 @@ function usrPages(get,cap,per,step){var out=[];
 // the next no sooner than gap ms after the last began, each answer (and each request in flight) kept for the session. A throttled reply (429 comes
 // without CORS headers, so it reads as a TypeError) or a 5xx is tried again after 5 and 15 gaps, saying so through
 // say; live() false on a queued request drops it unsent. api(path[, live]) gives the parsed JSON.
-function inatGate(o){var cache={},q=Promise.resolve(),last=0,gap=o.gap==null?1000:o.gap,fetcher=o.fetch||function(u){return fetch(u);};
+function inatGate(o){var cache={},q=Promise.resolve(),last=0,gap=o.gap==null?1000:o.gap,fetcher=o.fetch||function(u){return fetch(u,{signal:AbortSignal.timeout(20000)});};  // one that never answers must not hold up the rest
   return function(path,live){var url=(typeof I18N!=='undefined'?I18N.api:String)('https://api.inaturalist.org/v1/'+path);if(cache[url])return cache[url];
     function wait(ms){return new Promise(function(r){setTimeout(r,Math.max(0,ms));});}
     function go(n){return wait(last+gap-Date.now()).then(function(){last=Date.now();return fetcher(url);})
       .then(function(r){if(r.status===429||r.status>=500)throw new TypeError('busy');if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
-      .catch(function(e){if(!(e instanceof TypeError)||n>=2)throw e;if(o.say)o.say('iNaturalist is busy, trying again…');
+      .catch(function(e){if(e.name==='TimeoutError')throw new TypeError('timeout');if(!(e instanceof TypeError)||n>=2)throw e;if(o.say)o.say('iNaturalist is busy, trying again…');
         return wait([5,15][n]*gap).then(function(){return go(n+1);});});}
     var p=cache[url]=q.then(function(){if(live&&!live())throw 0;return go(0);});  // kept while in flight, so a repeat asks nothing
     q=p.catch(function(){delete cache[url];});return p;};}

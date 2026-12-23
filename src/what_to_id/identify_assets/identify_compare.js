@@ -15,7 +15,7 @@ function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=c
 function ic(d){return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';}
 function size(u,s){return String(u).replace(/\/(square|small|medium)\./,'/'+s+'.');}
 return function(ctx){
-  var T,row,photo=new Map(),full=new Map(),api=inatGate({gap:1000}),now=inatGate({gap:1000}),box=null,cur=null,rid=null;
+  var T,row,photo=new Map(),full=new Map(),api=inatGate({gap:1000}),now=inatGate({gap:1000,say:function(t){var m=box&&box.querySelector('#cprefs>.cpwait');if(m)m.textContent=t;}}),box=null,cur=null,rid=null;
   function data(taxa,tax){T=taxa;ctx.tax=tax;row=new Map();T.forEach(function(t,r){row.set(t[0],r);});}  // the first lists' table, then the pool's
   data(ctx.taxa,ctx.tax);
   // [label taxa row, look-alike taxa row] for a card that names a look-alike in the taxa table, else null
@@ -85,7 +85,7 @@ return function(ctx){
       '<span id="cpc"></span><span id="cpt" class="muted" role="status"></span><button type="button" id="cpa" class="more" aria-keyshortcuts="a" hidden></button><button type="button" id="cpo" class="btn" aria-keyshortcuts="Enter" title="Identify on iNaturalist (Enter)">Identify (Enter)</button></div>';
     document.body.appendChild(box);
     WtidCarry.share(box.querySelector('#cpsh'),function(){return cur?['record='+cur.dataset.id]:[];});
-    if(matchMedia('(pointer: coarse)').matches){box.querySelector('#cpo').textContent='Identify';box.querySelector('#cpkeys').hidden=true;}  // no Enter key on touch
+    if(matchMedia('(pointer: coarse)').matches){box.querySelector('#cpo').textContent='Identify on iNaturalist';box.querySelector('#cpkeys').hidden=true;}  // no Enter key on touch
     else box.querySelector('#cpkeys p').append(TXT.keys,ctx.range?' ':'',ctx.range?el('span',null,TXT.dot):'');
     box.querySelector('#cprefs').addEventListener('click',function(e){var c=e.target.closest('.cpref');if(c)pick_(rows.indexOf(c));});
     var redraw=function(){if(box&&!box.hidden)RF.repaint();};  // the maps read the theme's colours when drawn
@@ -184,8 +184,8 @@ return function(ctx){
   }
   function refs(li){
     var t=species(li),r=box.querySelector('#cprefs'),id=li.dataset.id,y=why(li),i=+li.dataset.i;r.replaceChildren();rows=[];
-    if(!t){var o=ctx.obs(+id)||own.get(+id);if(o!==false)r.append(el('p','muted',o===undefined?TXT.loading:TXT.noSpecies));return;}  // refused: #cpobs says so
-    r.append(el('p','muted',TXT.loading));
+    if(!t){var o=ctx.obs(+id)||own.get(+id);if(o!==false)r.append(el('p',o===undefined?'muted cpwait':'muted',o===undefined?TXT.loading:TXT.noSpecies));return;}  // refused: #cpobs says so
+    r.append(el('p','muted cpwait',TXT.loading));
     similar([t]);
     Promise.all([sims.get(t[2])||[],y&&rival(y[0])]).then(function(d){if(!cur||cur.dataset.id!==id)return;
         var main=full.get(t[2])||{id:t[2],name:t[0],preferred_common_name:t[1]},rv=d[1],sim=d[0],list=[[main,role(li)]];
@@ -222,9 +222,9 @@ return function(ctx){
   }
   document.addEventListener('wtid-account',function(){if(cur)agree(cur);});  // a sign in that ends while the panel is open
   function obs(li){
-    var id=+li.dataset.id,o=ctx.obs(id)||own.get(id),v=box.querySelector('#cpobs'),ps=o&&o.photos||[],w=el('a','cpwhen'),im=li.querySelector('.ph img'),had=v.contains(document.activeElement),
-      put=function(l){v.append(ZM.view(l));if(had)v.querySelector('.cpstage').focus({preventScroll:true});};  // the photo in use keeps the focus
-    v.replaceChildren();if(cur===li)agree(li);
+    var id=+li.dataset.id,o=ctx.obs(id)||own.get(id),v=box.querySelector('#cpobs'),ps=o&&o.photos||[],w=el('a','cpwhen'),im=li.querySelector('.ph img'),had=v.dataset.id===li.dataset.id&&v.contains(document.activeElement),
+      put=function(l){v.append(ZM.view(l));if(had)v.querySelector('.cpstage').focus({preventScroll:true});};  // the photo in use keeps the focus, on its own card alone
+    v.dataset.id=li.dataset.id;if(had)box.focus({preventScroll:true});v.replaceChildren();if(cur===li)agree(li);
     if(!o&&own.get(id)===undefined)fetchObs(li);
     if(!o&&own.get(id)!==null&&im&&im.naturalWidth)put([{url:im.src}]);  // the card's own photo until the others are in
     if(!o&&own.get(id)===false){v.append(refused());return;}

@@ -117,7 +117,8 @@ body:not(.bt) #study,.bt #status:not(.err),.bt #unpick,.bt #desc,.bt #kind,.bt #
 .gpick{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .gpick svg{flex:none;width:28px;height:28px;fill:var(--bar)}.gpick span{min-width:0;overflow-wrap:anywhere}
 .gpick:hover{border-color:var(--bar);background:var(--chip)}
-#go,#snext{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+#go,#snext,.bend #sall{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.bend #snext{background:var(--on);color:var(--onink);border-color:var(--on)}  /* past the last card, the next batch is the main button */
 .srow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0}
 .srow select{font:inherit;min-height:30px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
 .btn:is(button){font:inherit;font-size:13px;font-weight:650;border:0;cursor:pointer}

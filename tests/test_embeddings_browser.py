@@ -58,6 +58,10 @@ window.deck = {
 };"""
 
 
+def no_results(route):
+    route.fulfill(json={"results": []}, headers={"access-control-allow-origin": "*"})
+
+
 @pytest.fixture(scope="module")
 def browser():
     required = os.environ.get("WHAT_TO_ID_REQUIRE_BROWSER") == "1"
@@ -66,12 +70,22 @@ def browser():
         api = pytest.importorskip("playwright.sync_api")
     with api.sync_playwright() as pw:
         try:
-            # no test reaches the food web study's real Sheet, stubbed or not
-            instance = pw.chromium.launch(args=["--host-rules=MAP script.google.com 0.0.0.0"])
+            # no test reaches a real server: iNaturalist answers with nothing unless a test stubs it
+            hosts = ("127.0.0.1", "localhost", "gc.zgo.at")  # the last serves the counting script
+            rules = ", ".join(["MAP * ~NOTFOUND", *(f"EXCLUDE {h}" for h in hosts)])
+            instance = pw.chromium.launch(args=[f"--host-rules={rules}"])
         except Exception as error:
             if required:
                 pytest.fail(f"Required Chromium unavailable: {error}")
             pytest.skip(f"Chromium unavailable: {error}")
+        new_page = instance.new_page
+
+        def stubbed(**options):
+            page = new_page(**options)
+            page.route("https://api.inaturalist.org/**", no_results)
+            return page
+
+        instance.new_page = stubbed
         yield instance
         instance.close()
 

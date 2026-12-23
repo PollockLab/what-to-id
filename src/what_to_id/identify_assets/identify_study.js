@@ -140,7 +140,7 @@ function tab(ctx){
     keep();show();
   }
   function show(){
-    sel.value=group||'';$('sctl').hidden=!group;$('spick').hidden=!!group;
+    $('study').classList.remove('bend');sel.value=group||'';$('sctl').hidden=!group;$('spick').hidden=!!group;
     if(!group){prog.textContent='';next.disabled=prev.hidden=true;all.hidden=done.hidden=true;ctx.count('');ctx.draw([]);return;}
     var p=groupProgress(st,L,group),h=back(),ids=past&&h[past]?h[past].ids:current();
     if(!ids&&p.left){serve();return;}  // a group starts with a batch on screen
@@ -167,7 +167,7 @@ function tab(ctx){
     e.preventDefault();next.click();
   });
   // the panel went past the last card: say so where Next batch is
-  function end(){prog.textContent='End of batch '+(groupProgress(st,L,group).opened-past);(next.disabled?$('sover'):next).focus();}
+  function end(){$('study').classList.toggle('bend',!next.disabled);prog.textContent='End of batch '+(groupProgress(st,L,group).opened-past);(next.disabled?$('sover'):next).focus();}
   return {show:show,focus:focus,end:end,state:function(){return st;}};
 }
 return {cut:cut,nextBatch:nextBatch,leftInGroup:leftInGroup,groupProgress:groupProgress,startOver:startOver,fresh:fresh,

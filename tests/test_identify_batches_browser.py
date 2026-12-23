@@ -364,6 +364,7 @@ def test_the_sign_in_line_counts_unseen_replies_and_drops_them_at_sign_out(brows
             json={"results": [reply]}, headers={"access-control-allow-origin": "*"}
         ),
     )
+    page.evaluate("sessionStorage.clear()")  # the first load's answer: no replies
     page.reload()
     page.wait_for_selector("#study .sin a.new")
     assert page.inner_text("#study .sin a.new") == "1 new reply to your IDs"
