@@ -35,8 +35,8 @@ return function(ctx){
     if(X&&Date.now()-RS>=3e5){RS=Date.now();X.refresh();}
     if(!lis.length)return;
     AtlasSearchMeta.fetchObservations(lis.map(function(li){return +li.dataset.id;}),function(u){return fetch(I18N.api(u+'&ttl=-1'));},now).then(function(){
+      var out=lis.filter(function(li){var id=+li.dataset.id;return li.isConnected&&(!CACHE.has(id)||CARD.gone(li,now.get(id)));});  // gone, or answered for the first time
       now.forEach(function(o,id){CACHE.set(id,o);});
-      var out=lis.filter(function(li){return li.isConnected&&CARD.gone(li,now.get(+li.dataset.id));});
       if(out.length)photos(out);if(TRY)answered();
     },function(){});
   }
