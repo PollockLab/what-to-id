@@ -414,6 +414,31 @@ def test_a_signed_in_panel_agrees_with_a(browser, keyed_site):
     assert page.posts[0]["identification"]["taxon_id"] == 3 and page.errors == []
 
 
+def test_typing_in_add_id_keeps_the_look_alikes_in_place(browser, keyed_site):
+    page = open_batches(browser, keyed_site, hash_="", signed_in=True, size=(820, 560))
+    hit = {"id": 12716, "name": "Turdus", "rank": "genus"}
+    page.route(
+        "https://api.inaturalist.org/v1/taxa/autocomplete*",
+        lambda r: r.fulfill(json={"results": [hit]}, headers={"access-control-allow-origin": "*"}),
+    )
+    page.wait_for_function("document.querySelectorAll('#grid .card .acts').length>0")
+    page.click("#grid .card:has(.acts) .ph")
+    page.wait_for_selector("#cpid input")
+    top = "document.querySelector('#cpanel').scrollTop"
+    page.wait_for_function(f"({top} = 200, {top} === 200)")  # long enough to scroll
+    page.keyboard.press("/")
+    page.keyboard.type("turdus")
+    page.wait_for_selector("#cpid li[role=option]")
+    assert page.evaluate(top) == 200
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    page.evaluate("document.querySelector('#cpid textarea').focus({preventScroll: true})")
+    page.keyboard.type("bill shape")
+    assert page.input_value("#cpid textarea") == "bill shape"
+    page.wait_for_timeout(100)
+    assert page.evaluate(top) == 200
+
+
 def test_the_panel_posts_any_taxon_typed_in_add_id(browser, keyed_site):
     page = open_batches(browser, keyed_site, hash_="", signed_in=True, size=(1300, 900))
     cors = {"access-control-allow-origin": "*"}
