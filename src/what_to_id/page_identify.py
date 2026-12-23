@@ -37,6 +37,22 @@ REGIONS = {
 TOKENS = ("__REGION__", "__REGION_LONG__", "__FR__", "__IN_FR__", "__OF_FR__")
 
 
+def _fold(bar: str, upto: int) -> str:
+    """Identify's page links stay a Menu button to `upto` px: `bar` is too narrow for the row."""
+    return f"""
+@media (min-width:900px) and (max-width:{upto}px){{{bar} .hm>button{{display:inline-flex}}
+  {bar} .acctw{{display:none}}
+  {bar} .hm ul{{display:block!important;position:absolute;padding:4px;background:var(--panel);
+    border:1px solid var(--line);box-shadow:var(--shadow)}}
+  {bar} .hm ul[hidden]{{display:none!important}}}}"""
+
+
+# the open compare panel (at most 920px) leaves the bar its full 1100px from 2020px on
+FOLD_CSS = _fold(".appbar", 1099) + _fold(".cpon .appbar", 2019)
+# the French links leave no room for the account button's second half
+FOLD_CSS += "\nhtml[lang=fr] .appbar .acctw{display:none}"
+
+
 def fill_region(text: str, bc: bool) -> str:
     for key, value in zip(TOKENS, REGIONS[bc], strict=True):
         text = text.replace(key, value)
@@ -266,7 +282,7 @@ def render(
     )
     for key, value in {
         "__PRELOADS__": preload,
-        "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}",
+        "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}{FOLD_CSS}",
         "__SITE_NAV__": page_nav.help_bar(region="BC" if bc else "Canada").replace(
             "· BC<"
             if bc
