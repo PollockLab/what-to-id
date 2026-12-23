@@ -36,12 +36,17 @@ function kinds(box,ks,n,on,pick){
   box.append(el('span','klbl','Kind of possible error'),g);
 }
 // others: the levels that do have records, [level, name, records]
+var CLR;
 function none(box,others,pick){
   box.textContent='';
-  box.append(others.length?'None at this level here. Try ':'No records here: zoom out or widen the filters.');
+  var fc=document.getElementById('fclear');  // absent in Explore, whose map is beside the list
+  box.append(others.length?'None at this level here. Try ':fc?'No records match these filters.':'No records here: zoom out or widen the filters.');
   others.forEach(function(l,k){
     box.append(k?(k===others.length-1?' or ':', '):'',button(null,l[1]+(l[2]===null?'':' ('+I18N.nf.format(l[2])+')'),function(){pick(l[0]);}));});
   if(others.length)box.append('.');
+  if(!fc)return;
+  if(!CLR){CLR=button(null,'Clear filters');WtidCarry.clear(CLR,function(){fc.click();});}  // on a phone fc is in the filter sheet
+  box.append(' ',CLR);
 }
 function nobody(box,user,all,part){box.textContent='';box.append('No records observed by '+user+(part?' in a level':'')+' here. ',button(null,'Show all records, your genera first',all));}
 return {tabs:tabs,kinds:kinds,none:none,nobody:nobody,key:key};

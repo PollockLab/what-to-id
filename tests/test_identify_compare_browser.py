@@ -234,3 +234,56 @@ def test_a_phone_message_floats_above_the_bar_and_moves_no_button(browser, site)
     assert page.evaluate(box, ".cpbar") == bar and page.evaluate(box, "#cpo") == go
     note, top = page.locator("#cpt").bounding_box(), page.locator(".cpbar").bounding_box()["y"]
     assert note["height"] > 10 and note["y"] + note["height"] <= top + 1
+
+
+def test_the_panel_shows_the_cards_photo_until_inaturalist_answers(browser, site):
+    page = open_compare(browser, site)
+    page.keyboard.press("Escape")
+    page.add_init_script("var st=setTimeout;setTimeout=(f,t,...a)=>st(f,t>=1000?10:t,...a)")
+    refuse = {"on": True}
+    page.route(
+        "https://api.inaturalist.org/v1/observations*",
+        lambda r: r.fulfill(status=429, body="{}", headers=CORS) if refuse["on"] else r.fallback(),
+    )
+    page.reload()
+    page.wait_for_function(eb.POOL + " && __identify.ranges()")
+    # a card with a photo is never `bad`, so the retry of the refused cards passes it over
+    page.evaluate("""async () => { const c = document.createElement('canvas'), i = new Image();
+        i.src = c.toDataURL(); await i.decode();
+        const li = document.querySelector('#grid .card[data-id="1000"]');
+        const ph = li.querySelector('.ph');
+        ph.classList.remove('bad'); ph.replaceChildren(i); li.querySelector('.title').click(); }""")
+    page.wait_for_selector("#cpobs .lnk")
+    assert page.locator("#cpobs img").get_attribute("src").startswith("data:image/png")
+    assert page.locator("#cpobs img").count() == 1
+    refuse["on"] = False
+    page.focus("#cpobs .cpstage")
+    page.locator("#cpobs .lnk").evaluate("b => b.onclick()")
+    page.wait_for_function("document.querySelectorAll('#cpobs .cpthumb').length === 3")
+    assert page.evaluate("document.activeElement.className") == "cpstage"
+    page.keyboard.press("k")  # another card: Enter opens iNaturalist again, not the photo
+    assert page.evaluate("document.activeElement.id") == "cpanel"
+    assert page.errors == []
+
+
+def test_the_panel_says_when_inaturalist_is_busy_or_never_answers(browser, site):
+    page = open_compare(browser, site)
+    page.keyboard.press("Escape")
+    page.add_init_script(
+        """var st=setTimeout;setTimeout=(f,t,...a)=>st(f,t===5000?1500:t>=1000?10:t,...a);
+        AbortSignal.timeout=()=>{const c=new AbortController();
+          st(()=>c.abort(new DOMException('late','TimeoutError')),300);return c.signal;}"""
+    )
+    busy = {"on": True}
+    page.route(
+        "https://api.inaturalist.org/v1/identifications/**",
+        lambda r: r.fulfill(status=429, body="{}", headers=CORS) if busy["on"] else None,
+    )
+    page.reload()
+    page.wait_for_function(eb.POOL + " && __identify.ranges()")
+    page.locator('#grid .card[data-id="1000"] .title').click()
+    page.wait_for_function("document.querySelector('.cpwait')?.textContent.includes('busy')")
+    busy["on"] = False  # from here a request is left without an answer
+    page.wait_for_selector("#cprefs .cpref")
+    assert "iNaturalist did not answer" in page.locator("#cprefs").inner_text()
+    assert page.errors == []

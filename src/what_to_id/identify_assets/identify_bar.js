@@ -60,8 +60,8 @@ var S=o.S,META=o.META,MF=o.mf,G=META.groups,LAST=MF.LAST,iso=MF.iso,bar=$('bar')
   SEG=NAMES.map(function(n){var b=$('b'+n.toLowerCase());return {b:b,p:$('p'+n.toLowerCase()),l:b.querySelector('b')};}),
   cur=-1,CUM=null,SUB=null,TC,TOT=null,GM=null,A=null,ACC=[];
 SEG[2].b.hidden=o.embedded;  // the split view's map beside it holds the area
-// Clear filters: the address without them, read back by the hashchange; the focus goes to What. Explore has its own.
-var FC=$('fclear');if(o.embedded)FC.remove();else WtidCarry.clear(FC,function(t){location.hash=t.join('&');LBL=null;A.clear();if(W.live())W.reset();(SH.open?ACC[0].h:SEG[0].b).focus();},function(on){SET=on.length;badge();});
+// Clear filters: the address without them, read back by the hashchange; the focus goes to What, or to Filters on a phone. Explore has its own.
+var FC=$('fclear');if(o.embedded)FC.remove();else WtidCarry.clear(FC,function(t){location.hash=t.join('&');LBL=null;A.clear();if(W.live())W.reset();(SH.open?ACC[0].h:phone.matches?MORE:SEG[0].b).focus();},function(on){SET=on.length;badge();});
 var SET=0;
 function badge(){
   if(!MORE)return;

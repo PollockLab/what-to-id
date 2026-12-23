@@ -608,6 +608,8 @@ def test_at_risk_on_level_3_ranks_a_group_by_the_expected_value_of_its_matches(b
 def test_a_listed_suggestion_outranks_a_listed_runner_up(browser, site):
     base, _ = site
     page = open_genus(browser, base, "#lvl=3&conf=all&pri=risk:100", [953])
+    # the first cards are in confidence order until the suggestions land
+    page.wait_for_function(f"(k => k.join() === [...k].sort().join())({CARDS}.map(c => c[0]))")
     cards = page.evaluate(CARDS)
     kinds = [k for k, _ in cards]
     # (1 - w) x v for the suggestion, w x v for the runner-up, w under 0.5: Apis c leads Bombus b

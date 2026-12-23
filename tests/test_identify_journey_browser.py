@@ -25,7 +25,10 @@ def test_a_group_is_done_by_keyboard_alone(browser, site):
         assert page.text_content("#sprog") == f"End of batch {k}"
         assert page.evaluate("document.activeElement.id") == ("snext" if k < 3 else "sover")
         if k < 3:
+            fills = "[snext, sall].map(b => getComputedStyle(b).backgroundColor)"
+            ended = page.evaluate(fills)
             page.keyboard.press("Enter")
+            assert page.evaluate(fills) == ended[::-1]  # Next batch leads only at the end
     page.keyboard.press("Enter")  # Start over
     cards(page)
     assert page.text_content("#sprog") == "Batch 1"

@@ -349,7 +349,7 @@ def test_a_touch_device_taps_a_card_without_a_keys_banner(browser, site):
     page.goto(f"{base}/identify.html#lvl=3")
     page.wait_for_selector("#grid .card")
     page.locator("#grid .card .title").first.click()
-    assert page.locator("#cpo").inner_text() == "Identify"  # no Enter key to name
+    assert page.locator("#cpo").inner_text() == "Identify on iNaturalist"  # no Enter key to name
     ctx.close()
 
 
