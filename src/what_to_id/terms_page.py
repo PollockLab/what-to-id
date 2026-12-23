@@ -23,6 +23,12 @@ from what_to_id.page_rotation import read_study
 HERE = Path(__file__).parent
 TOC_CSS = (HERE / "terms_assets/toc.css").read_text()
 TOC_JS = (HERE / "terms_assets/toc.js").read_text()
+# A first photo and the Batches notice in French, folded; it opens by itself for a French reader.
+FRENCH = (HERE / "terms_assets/french.html").read_text()
+FRENCH_JS = """(function(){var l;try{l=localStorage.getItem('wtid-lang');}catch(e){}
+l=(/[?&]lang=(en|fr)(?:&|$)/.exec(location.search)||[])[1]||l||navigator.language||'';
+if(!/^fr/i.test(l))return;document.getElementById('fr').open=true;
+if(location.hash==='#study')location.replace('#fr-study');})();"""
 PAGE_NAME = "terms.html"
 # Labels the key does not give, after "id" is read as "ID". Levels use the Identify names.
 LABELS = {
@@ -93,31 +99,44 @@ figcaption{font-size:15px;color:var(--muted,inherit)}
 table.eval th,table.eval td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left}
 dt:target{background:var(--chip);outline:2px solid var(--bar)}
 .how{--mut:var(--muted);--acc:var(--bar)}
+#fr>summary{cursor:pointer;font-weight:650;padding:10px 0}
 """.strip()
     + "\n"
     + TOC_CSS.strip()
 )
-# Linked from the Batches tab on Identify: what the study changes, records and asks.
+START = """<h2 id="start">Identify a first photo</h2>
+<ol>
+<li>Open <a href="identify.html#lvl=b">Batches</a> and pick a group you know.</li>
+<li>Open a photo. Its current label and similar species show beside it, with reference photos.</li>
+<li>Agree with the label if you recognise the species, or give your own name. A genus or a family
+helps when the photo does not show the species.</li>
+<li>Skip the photo if you cannot tell.</li>
+</ol>"""
+# Linked from Batches on Identify: what the study changes, records and asks.
 STUDY = """<h2 id="study">How Batches rotates</h2>
-<p>The Batches tab on Identify serves records in a rotation. The records are split by chance
-into lists, and each list puts its records in its own order. Your browser takes the lists in a
-random order, drawn once, and each press of Next batch shows a batch from the list you have had
-least so far, over all groups and days.
-Within a list your browser starts at a random batch, also drawn once. Nothing else is
-randomized.</p>
+<p><a href="identify.html#lvl=b">Batches</a> on Identify serves records in a rotation. The
+records are split by chance into lists, and each list puts its records in its own order. Your
+browser takes the lists in a random order, drawn once, and each press of Next batch shows a
+batch from the list you have had least so far, over all groups and days. Within a list your
+browser starts at a random batch, also drawn once. Nothing else is randomized.</p>
 <p>What is recorded: the identifications people make, which are public on iNaturalist, and the
 batches your browser was served, which stay in your browser unless you press Download my
 batches. The site also keeps anonymous counts of use with GoatCounter, such as how many batches
 and cards were served and which tabs were opened. A count never holds a login or a record.
 __SIGN_IN__</p>
 <p>Taking part is just identifying as usual. There is nothing to sign up for, and you can stop
-or switch to another tab at any time.</p>"""
+at any time.</p>"""
 # The "How the test works" fold stays hidden while the pre-registration is on hold.
 SHOW_TEST_FOLD = False
 # Shown only while Identify offers Sign in (page_identify.INAT_CLIENT_ID).
 SIGN_IN = (
     "If you sign in with iNaturalist, you stay signed in on this browser until you sign out or"
     " iNaturalist's token expires, and the IDs you post from a card go straight to iNaturalist."
+)
+SIGN_IN_FR = (
+    "Si vous vous connectez avec iNaturalist, votre session reste ouverte dans ce navigateur"
+    " jusqu'à ce que vous vous déconnectiez ou que le jeton d'iNaturalist expire, et les"
+    " identifications que vous publiez à partir d'une carte vont directement sur iNaturalist."
 )
 
 
@@ -223,9 +242,10 @@ def render(
         '<h1 class="vh">How it works</h1>\n'
         '<h2 id="about">What to ID</h2>\n'
         "<p>What to ID helps iNaturalist identifiers choose which records that need an ID to work "
-        "on next. The identifying happens in iNaturalist: this site only orders the records and "
-        "links to them. Batches serves records in a rotation of lists, each with its own order, "
-        "taken in turn.</p>\n"
+        "on next. This site orders the records. The IDs go to iNaturalist, from here if you are "
+        "signed in, otherwise on the record's own page. Batches serves records in a rotation of "
+        "lists, each with its own order, taken in turn.</p>\n"
+        f"{START}\n"
         f"<h2>How each view works</h2>\n{how}\n"
         '<h2 id="glossary">Glossary</h2>\n'
         '<div id="find" hidden><label for="find-q">Find a term</label>'
@@ -240,6 +260,8 @@ def render(
         '<span class="site-vh"> (opens in a new tab)</span></a>.</p>\n'
     )
     body, toc = index(body)
+    french = FRENCH.replace("__SIGN_IN_FR__", SIGN_IN_FR if page_identify.INAT_CLIENT_ID else "")
+    body = body.replace("</h1>\n", f"</h1>\n{french}<script>{FRENCH_JS}</script>\n", 1)
     html = (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
