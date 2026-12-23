@@ -258,14 +258,14 @@ jobs:
           fr=()
           if [ -s state-ca/taxonomy-fr.json ]; then fr=(--fr state-ca/taxonomy-fr.json); fi
           levels=false
-          if ! gh release view identify-ca >/dev/null 2>&1; then
-            echo "::warning::no identify-ca release; no national levels"
-          elif python -m what_to_id.pool_levels --out out/national "${fr[@]}" \
-            --data-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/identify-ca/"; then
-            levels=true
-          else
-            echo "::warning::no national levels"
-          fi
+          # three tries: one failed lookup or download must not publish the page without its levels
+          for try in 1 2 3; do
+            if gh release view identify-ca >/dev/null 2>&1 && python -m what_to_id.pool_levels --out out/national "${fr[@]}" \
+              --data-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/identify-ca/"; then
+              levels=true; break
+            fi
+            echo "::warning::no national levels on try $try"; sleep 20
+          done
           if ! $levels; then
             python -c "import pandas as pd; pd.DataFrame({'id': pd.Series([], dtype='int64'), 'taxon_id': pd.Series([], dtype='int64'), 'level': pd.Series([], dtype='int8'), 'score': pd.Series([], dtype='float32'), 'looks_like': pd.Series([], dtype=object)}).to_parquet('state-ca/no-levels.parquet')"
             python -m what_to_id.pool_levels --out out/national "${fr[@]}" --parquet state-ca/no-levels.parquet
