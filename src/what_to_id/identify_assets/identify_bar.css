@@ -44,10 +44,11 @@
 .seg1{display:flex;flex:1 1 0;flex-direction:column;align-items:flex-start;gap:0;padding:7px 26px;min-width:0;border:0;border-radius:999px;background:none;
   color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .seg1:disabled{cursor:default;opacity:.4}
+@media (min-width:900px){.cpon .seg1{padding-inline:14px}}  /* the open panel leaves half the row */
 /* pressed before the records are in: how far their download is, along the control's foot */
 .wait{position:relative;cursor:progress}
 .wait::before{content:"";position:absolute;inset:auto 8px 2px;height:3px;border-radius:3px;background:linear-gradient(currentColor 0 0) 0/var(--pool,0%) 100% no-repeat,var(--line);pointer-events:none}
-.wait small::after,#bload::after{content:var(--pooln,"")}
+.wait small::after{content:var(--pooln,"")}#bload::after{content:var(--poolb,"")}
 #bload{margin:0 20px 8px}body:not([data-pool]) #bsheet .sfoot{display:none}[data-pool] #bload{display:none}  /* the sheet before the records are in */
 .seg1:hover:not(.on):not(:disabled){background:var(--line)}
 .seg1.on{background:var(--panel);box-shadow:var(--shadow)}

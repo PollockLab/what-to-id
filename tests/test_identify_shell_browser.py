@@ -144,12 +144,12 @@ def test_the_batch_button_opens_the_next_batch_by_keyboard(browser, site):
     n = len(page.evaluate("__identify.view()")[3])
     assert go.inner_text() == "Identify these 2 on iNaturalist"
     assert (
-        page.inner_text("#bn") == f"Batch 1 of {-(-n // 2)}" and page.locator("#prev").is_disabled()
+        page.inner_text("#bn") == f"Page 1 of {-(-n // 2)}" and page.locator("#prev").is_disabled()
     )
     first = ids()
     page.focus("#next")
     page.keyboard.press("Enter")
-    assert page.inner_text("#bn").startswith("Batch 2 of ") and ids() != first
+    assert page.inner_text("#bn").startswith("Page 2 of ") and ids() != first
     page.focus("#go")  # Tab order: button, then the arrows, all keyboard reachable
     page.keyboard.press("Tab")
     assert page.evaluate("document.activeElement.id") == "prev"

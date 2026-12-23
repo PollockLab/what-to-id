@@ -51,6 +51,8 @@ def _fold(bar: str, upto: int) -> str:
 FOLD_CSS = _fold(".appbar", 1099) + _fold(".cpon .appbar", 2019)
 # the French links leave no room for the account button's second half
 FOLD_CSS += "\nhtml[lang=fr] .appbar .acctw{display:none}"
+# nor for the full gaps between them: the row wrapped by 3px
+FOLD_CSS += "\n@media (min-width:1100px){html[lang=fr] .appbar .hm li a{padding-inline:7px}}"
 
 
 def fill_region(text: str, bc: bool) -> str:

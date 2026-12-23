@@ -255,7 +255,7 @@ return function(ctx){
     explain(li);
     box.classList.toggle('rev',li.classList.contains('rev'));if(document.documentElement.hasAttribute('data-blind')&&!li.classList.contains('rev'))box.querySelector('#cplive').textContent=(all.indexOf(li)+1)+' of '+all.length;
     agree(li);obs(li);refs(li);if(ctx.lend)ctx.lend(li,box.querySelector('#cpdet'));
-    var shut=box.hidden;box.hidden=false;document.body.classList.add('cpon');li.scrollIntoView({block:'nearest'});mark(li.dataset.id,shut);
+    var shut=box.hidden;box.hidden=false;box.setAttribute('aria-modal',matchMedia('(max-width:899px)').matches);document.body.classList.add('cpon');li.scrollIntoView({block:'nearest'});mark(li.dataset.id,shut);
     [].forEach.call(document.querySelectorAll('.card.cur'),function(x){x.classList.remove('cur');});li.classList.add('cur');rid=li.dataset.id;
     if(!box.contains(document.activeElement)||document.activeElement===box)box.focus({preventScroll:true});box.scrollTop=0;  // a button in use keeps focus; #cplive names the card
     if(!quiet&&parent!==window)parent.postMessage({type:'wtid-record',id:+li.dataset.id},location.origin);  // j, k, Skip and Enter move the map's card too

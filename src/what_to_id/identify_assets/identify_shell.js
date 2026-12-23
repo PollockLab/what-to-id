@@ -9,22 +9,23 @@
 function $(id){return document.getElementById(id);}
 function has(k){return new RegExp('(^|&)'+k+'=').test(location.hash.slice(1));}
 function labels(){
-  var g=has('run')&&!$('sortb').hidden;$('sortb').firstChild.textContent=($('sortb').dataset.name||'Prioritize')+(g?' · grouped':'')+(has('out')?' · range':'')+' ';
+  var g=has('run')&&!$('sortb').hidden;$('sortb').firstChild.textContent=($('sortb').dataset.name?'Sort: '+$('sortb').dataset.name:'Prioritize')+(g?' · grouped':'')+(has('out')?' · range':'')+' ';
   $('uload').hidden=!$('usrbox').hidden;
 }
 function count(){
-  var cap=I18N.raw($('cap')),m=/^[\d,.\s ]+/.exec(cap),busy=$('grid').getAttribute('aria-busy')==='true',n=$('none').hidden?(m?m[0].trim():''):busy?'':'0';
+  var cap=I18N.raw($('cap')),m=/^[\d,.\s ]+/.exec(cap),busy=$('grid').getAttribute('aria-busy')==='true',n=busy?'':$('none').hidden?(m?m[0].trim():''):'0';  // busy: the caption is still the last list's
   var st=I18N.raw($('status'));  // loading and load errors stay in sight while the totals sit in the help sheet
   // the heading relates its cards to the tab's records: "22,902 cards · 3 per species of 324,594 records", and level 3's to its records before the Best x%
   var tb=document.querySelector('[role=tab][aria-selected=true] b'),pr=/up to (\d+) per/.exec(cap),ct=/, (the most confident \d+% of [\d,.\s ]*\d)/.exec(cap),
     rel=tb&&tb.textContent?(pr?' · '+pr[1]+' per species':'')+' of '+(tb.title||tb.textContent)+' records'+(ct?', '+ct[1]:''):'';
   var ck=document.body.dataset.checking,bad=/^Could not/.test(st);  // ck: lookups pending that hide cards (identify_www.js)
-  $('count').textContent=ck?'Checking '+ck+' species…':n?n+' cards':/^(Loading|Could not)/.test(st)?st:busy?'Loading records…':'';$('count').title=cap;  // raw English, translated when it lands
+  $('count').textContent=ck?'Checking '+ck+' species…':n?n+' cards':/^(Loading|Reading the provinces|Could not)/.test(st)?st:busy?'Loading records…':'';$('count').title=cap;  // raw English, translated when it lands
   if(n&&rel&&!ck){var r=document.createElement('span');r.className='rel';r.textContent=rel;$('count').appendChild(r);}  // a phone keeps the short heading
-  if(/^(Loading all the records|Reading the provinces)/.test(st)){var l=document.createElement('span');l.className='ld';l.textContent=st;$('count').appendChild(l);}  // the pool or the province file is still coming: the status sits in the help sheet
+  $('count').classList.toggle('err',bad&&!/Trying again/.test(st));  // read whole; a countdown stays on one line, so the cards do not move
+  if(n&&/^(Loading all the records|Reading the provinces)/.test(st)){var l=document.createElement('span');l.className='ld';l.textContent=st;$('count').appendChild(l);}  // the pool or the province file is still coming: the status sits in the help sheet
   if(bad&&(n||ck)){var e=document.createElement('span');e.className='bad';e.textContent=st;$('count').appendChild(e);}  // a load error stays beside the count
   $('pshow').textContent=n?'Show '+n+' cards':'Close';
-  [].forEach.call(document.querySelectorAll('.sdone .n'),function(s){s.textContent=n||'0';});
+  [].forEach.call(document.querySelectorAll('.sdone .n'),function(s){s.textContent=n||(busy?'…':'0');});
 }
 function sheets(){
   [].forEach.call(document.querySelectorAll('dialog.sheet'),function(d){
@@ -61,6 +62,8 @@ function dock(){
 }
 // the first-step line under the bar: gone for good once dismissed (the page's own script drops it before first paint)
 function start(){
+  $('skipph').onclick=function(e){  // the first card on show, or the batches to pick from
+    e.preventDefault();var c=[].find.call(document.querySelectorAll('li.card,.gpick'),function(x){return x.offsetParent;});if(c)c.focus();};
   dock();PHONE.addEventListener('change',dock);
   popovers();
   sheets();labels();count();

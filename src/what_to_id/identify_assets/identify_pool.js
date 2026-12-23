@@ -7,7 +7,7 @@ var IdentifyPool=(function(){
 'use strict';
 var SH=document.getElementById('bsheet'),NEED='#bwhat,#bwhen,#bwhere,#bwho,.cat.more,#sortb';  // the controls that work on the records
 function make(o){
-  var asked=false,done=false,open=false,settled=false,go=null,at=null,shards=[],size={},pct=0;
+  var asked=false,done=false,open=false,settled=false,go=null,at=null,shards=[],size={},pct=0,mb=0;
   function busy(on){if(!at)return;at.classList.toggle('wait',on);if(on)at.setAttribute('aria-busy','true');else at.removeAttribute('aria-busy');}
   // asks for the records, once; b: the control pressed
   function want(b){
@@ -37,8 +37,9 @@ function make(o){
     if(!shards.length)return;
     var a=0,b=0;size[u]=[n,all];
     if(!shards.every(function(f){return size[f]&&(a+=size[f][0],b+=size[f][1]);}))return;  // the whole is known once every shard has answered
-    var p=Math.min(99,Math.max(pct,Math.floor(100*a/b))),step=Math.floor(p/10)>Math.floor(pct/10);pct=p;
-    var css=document.documentElement.style;css.setProperty('--pool',p+'%');css.setProperty('--pooln','" '+p+'%"');if(step)o.say();
+    var p=Math.min(99,Math.max(pct,Math.floor(100*a/b))),step=Math.floor(p/10)>Math.floor(pct/10);pct=p;mb=Math.round(b/1e6);
+    var css=document.documentElement.style;css.setProperty('--pool',p+'%');css.setProperty('--pooln','" '+p+'%"');
+    css.setProperty('--poolb',JSON.stringify(I18N.tr(' '+p+'% of '+mb+' MB')));if(step)o.say();
   };
   document.addEventListener('wtid-pool',function(){want();});
   // A first list alone answers this address: no filter or one group, the default order, no record, no login kept for the Who filter.
@@ -72,7 +73,7 @@ function make(o){
         var d=EmbeddingsLayout.decodeShard(b,s.n,META.taxon_bytes);MapGroups.grp(META,d.grp);return d;});}));}};
   }
   return {want:want,gate:gate,fail:fail,landed:landed,land:land,plain:plain,first:first,files:files,
-    asked:function(){return asked;},settled:function(){return settled;},pct:function(){return pct?' '+pct+'%':'';}};
+    asked:function(){return asked;},settled:function(){return settled;},pct:function(){return pct?' '+pct+'% of '+mb+' MB':'';}};
 }
 // a first list's rows [id, taxon, look-alike, more of its species] onto pool-like columns; each level's rows become their places in them, n its cards in full
 make.columns=function(F,id,tax,lk,more){

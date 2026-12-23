@@ -24,13 +24,13 @@ var AG=IdentifyAgree({inat:IN,taxa:function(){return TAXA;},pair:function(i){ret
     line3:function(t){return IdentifyNarrow.line(t,S.total[3],[GP&&RK&&GP.cut(S.all3),GP&&GP.gaplabel(),R&&R.label(3)],RUN()?'all':'up to '+PER_SPECIES);}});
 function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
-function status(t,err){var s=$('status');s.textContent=t;s.classList.toggle('err',!!err);$('serr').textContent=err?t:'';}  // Batches has no count line to show an error in
+function status(t,err){var s=$('status');s.textContent=t;s.classList.toggle('err',!!err);$('serr').textContent=err?t:'';$('retry').hidden=true;}  // Batches has no count line to show an error in
 // A GoatCounter event when the page has its script (page_identify --goatcounter); never a login or record id.
 function track(name){var g=window.goatcounter;if(g&&g.count&&!/[?&]code=/.test(location.search))try{g.count({path:'identify/'+name,title:name,event:true});}catch(e){}}
 var POOL=IdentifyPool({url:function(f){return new URL(f,MAP);},get:get,sel:sel,first:function(F){if(!MF)firstOf(F);},shown:function(){return !!SHOWN;},panel:function(){return CMP&&CMP.shown();},say:say});
 // what the status line says before the records are in
 function say(){if(!MF)status(POOL.asked()?'Loading all the records…'+POOL.pct():SHOWN?nf.format(S.total[6])+' records':'Loading records…');}
-function failed(e){status('Could not load the records: '+e.message,1);}
+function failed(e,again){console.error(e);status('Could not load the records. Check your connection, then retry.',1);$('retry').hidden=false;$('retry').onclick=again;}
 // the compare panel over the first lists' columns, then over the pool's; embedded, once the records are in (the map beside it takes the pick until then)
 function compare(){
   if(!CMP)CMP=IdentifyCompare({inat:IN,place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain,end:ended});
@@ -420,7 +420,7 @@ async function load(){
     await POOL.gate();await CARD.row(2e4);F=POOL.files(META);
     // the varied file is the farthest-first order (level 3's default order weighs variety), rare the rarity weight's: both optional; level 3 opens on its rank
     try{d=await Promise.all([F.shards(),F.taxa(),F.file('levels'),IdentifyList.saved(CFG.levels)===3?F.opt('rank'):null,F.opt('varied'),F.opt('rare'),/(?:^|&)prov=/.test(location.hash.slice(1))?F.opt('admin1'):null]);}
-    catch(e){POOL.fail();$('grid').removeAttribute('aria-busy');failed(e);}  // the first cards stay, and the next press asks again
+    catch(e){POOL.fail();$('grid').removeAttribute('aria-busy');failed(e,function(){POOL.want();});}  // the first cards stay, and Retry or the next press asks again
   }
   var VR=null,RR=null,rg=F.opt('range'),ftp=META.files.fit?F.opt('fit'):null;  // no range maps without range; fit: level 3's fits-the-suggestion bits
   function lk(){return F.opt('looks');}function rk(){return F.opt('rank');}  // level 3 by score bucket without the rank
@@ -493,7 +493,7 @@ function start(){
     status(CFG.study?'':'No records to show yet.');return;}
   // the count of replies in the sign in line, until the search bar's own takes over
   if(!SPLIT){IdentifySuggest({S:{},META:{},user:function(){var u=IN.user();return u?u.login:'';},show:function(){POOL.want($('rep').querySelector('button'));return false;}});document.dispatchEvent(new Event('wtid-person'));}
-  $('grid').setAttribute('aria-busy','true');load().catch(function(e){$('grid').removeAttribute('aria-busy');failed(e);});  // busy until the first cards, the empty state or an error: the count says Loading
+  $('grid').setAttribute('aria-busy','true');load().catch(function(e){$('grid').removeAttribute('aria-busy');failed(e,function(){location.reload();});});  // busy until the first cards, the empty state or an error: the count says Loading
 }
 if(IN.on&&/[?&](code|error)=/.test(location.search))IN.finish().then(function(left){if(!left)start();});else start();
 })();

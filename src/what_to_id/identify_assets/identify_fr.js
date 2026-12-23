@@ -23,7 +23,7 @@ function when(s){
 var CLICK="Cliquez pour choisir, de nouveau pour ",CLEAR="effacer.";
 var words={
 // the page
-"Identify: What to ID next":"Identifier : quoi identifier ensuite","What to ID":"What to ID","Skip to content":"Passer au contenu",
+"Identify: What to ID next":"Identifier : quoi identifier ensuite","What to ID":"What to ID","Skip to content":"Passer au contenu","Skip to photos":"Passer aux photos","Previous page":"Page précédente","Next page":"Page suivante","Could not load the records. Check your connection, then retry.":"Impossible de charger les observations. Vérifiez votre connexion, puis réessayez.",
 "Close":"Fermer",
 // the compare panel's "Why this card?" (identify_why.js); its rule and term sentences are the glossary's
 "Why this card?":"Pourquoi cette carte ?","Raised by":"Remontée par","Kept by":"Gardée par","Label’s range":"Aire de l'étiquette",
@@ -39,8 +39,8 @@ var words={
 "All groups":"Tous les groupes","Anywhere":"Partout","Province or territory":"Province ou territoire","All of Canada":"Tout le Canada","British Columbia":"Colombie-Britannique","Quebec":"Québec","New Brunswick":"Nouveau-Brunswick","Newfoundland and Labrador":"Terre-Neuve-et-Labrador","Northwest Territories":"Territoires du Nord-Ouest","Nova Scotia":"Nouvelle-Écosse","Prince Edward Island":"Île-du-Prince-Édouard","Outside Canada":"Hors du Canada","Anyone":"Tout le monde","Any time":"En tout temps","Your groups":"Vos groupes",
 "Show all":"Tout voir","Best 5% only":"Meilleurs 5 % seulement","Find a taxon":"Chercher un taxon","Latin or common name, e.g. Carex":"Nom latin ou commun, p. ex. Carex",
 "Matching taxa":"Taxons correspondants","Taxon shortcuts":"Raccourcis de taxons","Taxon groups":"Groupes de taxons","Show only":"Afficher seulement",
-"Browse the same selection full screen:":"Parcourir la même sélection en plein écran :","in photo space":"dans l'espace des photos",
-"in the taxonomy":"dans la taxonomie","Location accuracy":"Précision de la localisation","Any location accuracy":"Toute précision de localisation",
+"See this selection in":"Voir cette sélection dans","the photo space":"l'espace des photos",
+"the taxonomy":"la taxonomie","Location accuracy":"Précision de la localisation","Any location accuracy":"Toute précision de localisation",
 "No accuracy reported for the location. Click to pick.":"Aucune précision signalée pour la localisation. Cliquez pour choisir.",
 "Any":"Peu importe","Known":"Connue","Unknown only":"Inconnue seulement","Leave out":"Exclure","Clear the species filter":"Effacer le filtre d'espèce","Clear filters":"Effacer les filtres","Clear filters: What, When, Where, Who, At risk, Introduced and Best x%":"Effacer les filtres : Quoi, Quand, Où, Qui, À risque, Introduites et Meilleurs x %",
 "Reload for this view":"Recharger pour cette vue","No records in view":"Aucune observation en vue","Loading your filters…":"Chargement de vos filtres…",
@@ -169,8 +169,8 @@ R('Agree with (.+) on iNaturalist','Approuver $1 sur iNaturalist'),R('Identify a
 R('# cards',function(m,n){return n+' '+pl(n,'carte','cartes');}),
 R('# records',function(m,n){return n+' '+pl(n,'observation','observations');}),
 R('# cards \\(up to # per species\\)',function(m,n,k){return n+' '+pl(n,'carte','cartes')+" (jusqu'à "+k+' par espèce)';}),
-R('all in # batch(?:es)? of #, in the order shown',function(m,n,k){return 'tous en '+n+' '+pl(n,'lot','lots')+' de '+k+", dans l'ordre affiché";}),
-R('first # in # batch(?:es)? of #, in the order shown',function(m,a,n,k){return 'les '+a+' premiers en '+n+' '+pl(n,'lot','lots')+' de '+k+", dans l'ordre affiché";}),
+R('all in # pages? of #, in the order shown',function(m,n,k){return 'toutes en '+n+' '+pl(n,'page','pages')+' de '+k+", dans l'ordre affiché";}),
+R('first # in # pages? of #, in the order shown',function(m,a,n,k){return 'les '+a+' premières en '+n+' '+pl(n,'page','pages')+' de '+k+", dans l'ordre affiché";}),
 R('# cards to ID \\(# records((?:, [^;]+)?); (up to|all) # per suggested species\\)',function(m,c,r,t,u,k){
   return c+' '+pl(c,'carte','cartes')+' à identifier ('+r+' '+pl(r,'observation','observations')+t.replace('Best ','meilleurs ').replace(/the most confident (\d+) ?% of /,'les $1 % les plus sûres sur ').replace('in range',"dans l'aire")+'; '+(u==='all'?'toutes':"jusqu'à "+k)+' par espèce suggérée)';}),
 R('# to identify','$1 à identifier'),
@@ -189,10 +189,10 @@ R('# records to identify','$1 observations à identifier'),
 R('# of # __REGION__ records with photos need an ID',"$1 des $2 observations avec photos __OF_FR__ attendent une identification"),
 R('# of #, (.+?)(?: to (.+))?',function(m,a,b,n,t){return a+' sur '+b+', '+n+(t?' vers '+t:'');}),
 R('# of # shown','$1 sur $2 affichées'),R('# of #','$1 sur $2'),
-R('Batch #','Lot $1'),R('End of batch #','Fin du lot $1'),R('Reference photos of (.+)','Photos de référence de $1'),R('Batch # of #','Lot $1 sur $2'),R('New batches today. Batch #',"Nouveaux lots aujourd'hui. Lot $1"),R('cards #–#','cartes $1 à $2'),R('Photo # of #','Photo $1 sur $2'),R('Observation photo # of #',"Photo de l'observation $1 sur $2"),R('Unknown, (.+)',function(m,n){return 'Inconnu, '+n;}),
+R('Batch #','Lot $1'),R('End of batch #','Fin du lot $1'),R('Reference photos of (.+)','Photos de référence de $1'),R('Page # of #','Page $1 sur $2'),R('New batches today. Batch #',"Nouveaux lots aujourd'hui. Lot $1"),R('cards #–#','cartes $1 à $2'),R('Photo # of #','Photo $1 sur $2'),R('Observation photo # of #',"Photo de l'observation $1 sur $2"),R('Unknown, (.+)',function(m,n){return 'Inconnu, '+n;}),
 R('Similar (.+), reference photo','Semblable $1, photo de référence'),R('(?:· # per species )?of # records(?:, the most confident #% of #)?',function(m,n,r,p,a){return (n?'· '+n+' par espèce ':'')+'sur '+r+' '+pl(r,'observation','observations')+(p?', les '+p+' % les plus sûres sur '+a:'');}),R('· best #%','· meilleurs $1 %'),R('· # per species','· $1 par espèce'),
 R('Show # cards',function(m,n){return 'Afficher '+n+' '+pl(n,'carte','cartes');}),
-R('Loading all the records… #%','Chargement de toutes les observations… $1 %'),
+R('Loading all the records… #% of # MB','Chargement de toutes les observations… $1 % de $2 Mo'),R('#% of # MB','$1 % de $2 Mo'),R('Sort: ([^·]+)',function(m,n){return 'Tri : '+G(n);}),
 R('Show more \\(# left\\)','Afficher plus ($1 restantes)'),
 R('Identify the first # on iNaturalist','Identifier les $1 premières sur iNaturalist'),
 R('Identify these # on iNaturalist','Identifier ces $1 sur iNaturalist'),
