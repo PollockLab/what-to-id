@@ -47,7 +47,9 @@ def _shown(page):
 def test_at_rest_nothing_new_shows_and_controls_stay_controls(browser):
     page = _page(browser)
     assert not _shown(page)
-    assert page.inner_text("main") == "Records that need an ID and a button.\n\nElsewhere"
+    shown = page.locator("main > :not(.site-vh)").all_inner_texts()
+    assert shown == ["Records that need an ID and a button.", "Elsewhere"]
+    assert page.eval_on_selector("main > .site-vh", "e => e.offsetWidth * e.offsetHeight") <= 1
     t = page.locator("#t")
     assert [t.get_attribute(a) for a in ("role", "tabindex", "aria-expanded")] == [
         "button",
