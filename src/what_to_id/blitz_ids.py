@@ -1,4 +1,6 @@
-"""Record what the blitz project's people identified in British Columbia, and how.
+"""Record what the blitz project's people identified, and how.
+
+The region is ``WHAT_TO_ID_PLACE_ID``: BC by default, all Canada in the nightly job.
 
 The people are the project's members plus everyone who has added an observation to it, so an
 identifier who uses the site without joining the project is still recorded.
@@ -33,7 +35,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-from what_to_id.inat import BC_PLACE_ID, _check_date, _write_atomic, make_session
+from what_to_id.inat import PLACE_ID, _check_date, _write_atomic, make_session
 from what_to_id.page_identify import INAT_PROJECT
 from what_to_id.participants import API, SLEEP, _get, fetch_project_members, resolve_project_id
 
@@ -104,7 +106,7 @@ def fetch_identifications(
     per_page: int = PER_PAGE,
     sleep: float = SLEEP,
 ) -> list[dict]:
-    """Rows for each ID ``user_id`` made on BC observations from ``d1``, to ``d2`` if set.
+    """Rows for each ID ``user_id`` made on the region's observations from ``d1``, to ``d2`` if set.
 
     Pages by ``id_above`` (``page=`` stops at 10,000 results) until a short page.
     """
@@ -115,7 +117,7 @@ def fetch_identifications(
             session,
             f"{API}/identifications",
             user_id=user_id,
-            place_id=BC_PLACE_ID,
+            place_id=PLACE_ID,
             d1=d1,
             **({"d2": d2} if d2 else {}),
             per_page=per_page,
@@ -224,7 +226,7 @@ def pull(
     session: requests.Session | None = None,
     sleep: float = SLEEP,
 ) -> tuple[pd.DataFrame, int]:
-    """Pull each member's and adder's BC identifications and write the table to ``out`` in one go.
+    """Pull each member's and adder's identifications and write the table to ``out`` in one go.
 
     Returns the table and the count of people. Nothing is written unless every request succeeded.
     """
@@ -263,7 +265,7 @@ def pull(
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Record BC identifications by the project's members and adders."
+        description="Record identifications by the project's members and adders."
     )
     ap.add_argument("--project", default=str(INAT_PROJECT["id"]), help="project id or slug")
     ap.add_argument("--d1", default=SINCE, help="first day of identifications")

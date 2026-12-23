@@ -123,7 +123,7 @@ def test_pages_with_id_above(monkeypatch):
     assert [r["identification_id"] for r in rows] == [5, 9, 12]
     assert [c[1]["id_above"] for c in sess.calls] == [0, 9]
     assert all("page" not in c[1] for c in sess.calls)
-    assert sess.calls[0][1]["place_id"] == blitz_ids.BC_PLACE_ID
+    assert sess.calls[0][1]["place_id"] == blitz_ids.PLACE_ID
 
 
 def test_link_site_other_none(tmp_path):
