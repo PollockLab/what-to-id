@@ -223,3 +223,14 @@ def test_a_phone_panel_stays_at_the_photo_until_a_candidate_is_picked(browser, s
     page.keyboard.press("ArrowDown")
     page.wait_for_function(f"{top} > 0")
     assert page.errors == []
+
+
+def test_a_phone_message_floats_above_the_bar_and_moves_no_button(browser, site):
+    page = open_compare(browser, site, size=(390, 640))
+    box = "s => JSON.stringify(document.querySelector(s).getBoundingClientRect())"
+    bar, go = page.evaluate(box, ".cpbar"), page.evaluate(box, "#cpo")
+    assert page.evaluate("document.querySelector('#cpt').offsetHeight") == 0  # no blank line
+    page.evaluate("document.querySelector('#cpt').textContent = 'Copied, paste in iNat'")
+    assert page.evaluate(box, ".cpbar") == bar and page.evaluate(box, "#cpo") == go
+    note, top = page.locator("#cpt").bounding_box(), page.locator(".cpbar").bounding_box()["y"]
+    assert note["height"] > 10 and note["y"] + note["height"] <= top + 1
