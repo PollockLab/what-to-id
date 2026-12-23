@@ -162,9 +162,9 @@ def test_national_pollination_page_says_canada(canada):
 def test_national_pollination_page_sends_bcs_pages_to_bc(canada, monkeypatch):
     monkeypatch.setenv("ROOT_IS_CANADA", "true")
     html = page_eating.render(kind="pollination")
-    assert 'href="bc/predation.html"' in html and ">Predation (BC)</a>" in html
+    assert 'href="bc/predation.html"' in html and ">Predation</a>" in html
     assert 'href="bc/confusion.html"' in html and ">Confused pairs (BC)</a>" in html
-    assert html.count(" (BC)</a>") == 2 and "\u00a0· Canada</span>" in html
+    assert html.count(" (BC)</a>") == 1 and "\u00a0· Canada</span>" in html
     for page in ("identify.html", "pollination.html", "leaderboard.html", "terms.html"):
         assert f'href="{page}"' in html and f'"bc/{page}' not in html
 

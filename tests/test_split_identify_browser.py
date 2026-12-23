@@ -70,7 +70,7 @@ def test_the_national_explore_says_canada_and_labels_the_bc_pages(tmp_path, monk
     monkeypatch.setenv("ROOT_IS_CANADA", "true")
     html = split_page.build(tmp_path).read_text()
     assert "\xa0· Canada</span>" in html and "· BC<" not in html
-    assert '<a href="bc/predation.html"' in html and "Predation (BC)</a>" in html
+    assert '<a href="bc/predation.html"' in html and "Predation</a>" in html
     assert '<a href="terms.html"' in html and '<a href="leaderboard.html"' in html
 
 

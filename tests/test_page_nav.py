@@ -107,9 +107,8 @@ def test_a_national_page_keeps_its_own_links_and_sends_the_rest_to_bc(monkeypatc
     html = page_nav.bc_links(nav("explore.html", menu=True, region="Canada"))
     for page in page_nav.NATIONAL_PAGES - {"explore.html"}:
         assert f'href="{page}"' in html
-    label = " (BC)" if root else ""
-    assert f'href="{page_nav.bc_base()}predation.html"' in html and f"Predation{label}</a>" in html
-    assert html.count(" (BC)</a>") == (2 if root else 0)
+    assert f'href="{page_nav.bc_base()}predation.html"' in html and "Predation</a>" in html
+    assert html.count(" (BC)</a>") == (1 if root else 0)  # Confused pairs, until its page is built
 
 
 def test_confused_pairs_is_canadas_only_where_its_page_was_built(monkeypatch):
@@ -119,7 +118,7 @@ def test_confused_pairs_is_canadas_only_where_its_page_was_built(monkeypatch):
     monkeypatch.setenv("NATIONAL_CONFUSION", "true")
     html = page_nav.bc_links(nav("explore.html", menu=True, region="Canada"))
     assert 'href="confusion.html"' in html and "Confused pairs</a>" in html
-    assert '"bc/confusion.html' not in html and html.count(" (BC)</a>") == 1
+    assert '"bc/confusion.html' not in html and "(BC)" not in html
 
 
 def test_the_provinces_are_canadas_thirteen_with_their_inaturalist_places():
