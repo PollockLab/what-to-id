@@ -12,7 +12,8 @@ import argparse
 import json
 from pathlib import Path
 
-from what_to_id import page_nav
+from what_to_id import page_national, page_nav
+from what_to_id.inat import PLACE_ID
 
 HERE = Path(__file__).parent
 ASSETS = HERE / "embeddings_assets"
@@ -41,6 +42,17 @@ SCRIPTS = {
     "__EMBEDDINGS_APP__": ASSETS / "embeddings_app.js",
 }
 PAGE_NAME = "embeddings.html"
+# The national page (WHAT_TO_ID_PLACE_ID 6712) says which records it places, in English and French.
+NATIONAL = (
+    (
+        "not read off this plot.</p>",
+        'not read off this plot. <span class="only-en">Only records observed since '
+        f'{page_national.INDEX_SINCE} are placed here.</span><span class="only-fr" lang="fr">'
+        f"Seules les observations faites depuis {page_national.INDEX_SINCE} sont placées ici."
+        "</span></p>"
+        f"<script>{page_national.LANG_JS}</script>",
+    ),
+)
 
 
 def build(
@@ -56,12 +68,19 @@ def build(
     out.mkdir(parents=True, exist_ok=True)
     config = {"dataUrl": data_url, "mapUrl": map_url, "searchUrl": search_url}
     html = (ASSETS / "embeddings.html").read_text()
+    bc = PLACE_ID == 7085
+    # the national page cannot know which optional pages were built, so its switcher probes them
+    nav = page_nav.nav(
+        PAGE_NAME, set(dict(page_nav.PAGES)) if bc else None, region="BC" if bc else "Canada"
+    )
+    if not bc:
+        html = page_national.apply(html, NATIONAL)
     for key, value in {
         "__EMBEDDINGS_CONFIG__": json.dumps(config).replace("<", "\\u003c"),
         "__DECK_JS__": DECK_JS,
         "__SITE_CSS__": page_nav.CSS,
         "__SELECT_CSS__": (HERE / "map_assets" / "map_select.css").read_text(),
-        "__SITE_NAV__": page_nav.nav(PAGE_NAME, set(dict(page_nav.PAGES))),
+        "__SITE_NAV__": nav if bc else page_nav.bc_links(nav),
     }.items():
         html = html.replace(key, value)
     for placeholder, path in SCRIPTS.items():

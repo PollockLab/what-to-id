@@ -15,7 +15,7 @@ import argparse
 import json
 from pathlib import Path
 
-from what_to_id import page_nav
+from what_to_id import page_national, page_nav
 from what_to_id.embeddings_page import ASSETS, HERE
 from what_to_id.inat import PLACE_ID
 from what_to_id.page_identify import LEVELS, MERGE
@@ -71,6 +71,26 @@ PHOTO_SEARCH = (
     ('<button type="submit">Search</button>', ""),
     (", the photo search", ""),
 )
+# The national photo space joins the whole national pool, untried on a phone: under 800 px it has
+# no button, and a link that asks for it gets a line saying why (map.yml builds it with the index).
+NARROW_SPACE = (
+    (
+        "if(!FILES.space)delete FILES.space;",
+        "if(FILES.space&&innerWidth<800){delete FILES.space;if(/space|side/.test(want||''))"
+        "document.getElementById('spnote').hidden=false;}",
+    ),
+    (
+        '<p id="frnote"',
+        '<p id="spnote" class="frnote" hidden><span class="only-en">Photo space needs a screen '
+        "800 px wide or more. The photo search works on this one.</span>"
+        '<span class="only-fr" lang="fr">L\'espace photo demande un écran d\'au moins 800 px de '
+        "large. La recherche par photo fonctionne sur celui-ci.</span></p>"
+        f"<script>{page_national.LANG_JS}</script>\n"
+        '<p id="frnote"',
+    ),
+    ("</style>", "@media (max-width:799px){.seg [data-p=space]{display:none}}\n</style>"),
+)
+NOTE_END = "its Show on map sends its taxon to the map."
 BACK = '<a id="xback" class="back" href="identify.html">Show cards</a>'
 BAR = (
     '<div class="xbar" id="xbar">'
@@ -124,6 +144,14 @@ def build(
     for old, new in () if data_url else PHOTO_SEARCH:
         bar = bar.replace(old, new)
     bc = PLACE_ID == 7085  # the national build (canada-map) links BC's own pages, built elsewhere
+    if not bc and has_space:
+        html = page_national.apply(html, NARROW_SPACE)
+    if not bc and data_url:  # the national index's limit, in the note behind the i button
+        what = "search and the photo space hold" if has_space else "search holds"
+        since = (
+            f"{NOTE_END} The photo {what} only records observed since {page_national.INDEX_SINCE}."
+        )
+        bar = page_national.apply(bar, ((NOTE_END, since),))
     for key, value in {
         "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}",
         "__SITE_NAV__": page_nav.nav(
