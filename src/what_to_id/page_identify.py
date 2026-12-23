@@ -246,13 +246,15 @@ def render(
     snap: list[dict] | None = None,
     has_map: bool = True,
     levelled: bool = True,
+    similar: str | None = None,
 ) -> str:
     """The page; `dates` is `pool_levels.scoring_dates` output, for the About; `first` the URL of
     the first cards beside the map, None without them; `goatcounter` a GoatCounter site code,
     None for no counting; `study` the URL of the study file, None for no Batches tab; `snap` the
     default list's first observations as `snapshot` returns them; `has_map` False for a site
     with no map or levels (Batches only); `levelled` False for a pool no record of which has a
-    level yet (no embeddings): the level tabs are left out until they have records."""
+    level yet (no embeddings): the level tabs are left out until they have records; `similar` the
+    URL of the look-alikes file (look_alikes.py), None to ask iNaturalist for them all."""
     bc = PLACE_ID == 7085
     photos, scored = _day((dates or {}).get("photos")), _day((dates or {}).get("scored"))
     when = f"Photos downloaded on {photos}" if photos else ""
@@ -318,6 +320,7 @@ def render(
                 "deal": DEAL,
                 "oauth": oauth(),
                 "snap": snap or [],
+                "similar": similar and urljoin(map_url, similar),
             }
         ).replace("<", "\\u003c"),
         **{f"__LEVEL_{n}__": name for n, name, _ in LEVELS},
@@ -419,7 +422,9 @@ def build(
     out.mkdir(parents=True, exist_ok=True)
     target = out / PAGE_NAME
     dates = out / DATES_NAME
-    first = (out / site_files.MAP_NAME).exists() and site_files.path(out, "first")
+    has_map = (out / site_files.MAP_NAME).exists()
+    first = has_map and site_files.path(out, "first")
+    similar = has_map and site_files.path(out, "similar")
     name = study and _publish_study(out, read_study(study))
     html = render(
         map_url,
@@ -428,8 +433,9 @@ def build(
         goatcounter,
         name,
         snapshot(first, fetch) if first and fetch else None,
-        (out / site_files.MAP_NAME).exists(),
+        has_map,
         not first or _levelled(first),
+        similar.name if similar else None,
     )
     target.write_text(html)
     return target

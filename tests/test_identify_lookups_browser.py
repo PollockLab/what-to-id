@@ -1,5 +1,6 @@
 """The compare panel over a batch of ten species asks iNaturalist for each species' look-alikes
-once, for their details in shared requests, and for no look-alikes of a record above genus."""
+once, for their details in shared requests, and for no look-alikes of a record above genus. With a
+look-alikes file it asks only for the taxa the file lacks."""
 
 import json
 from urllib.parse import parse_qs, urlparse
@@ -7,7 +8,7 @@ from urllib.parse import parse_qs, urlparse
 import numpy as np
 import pytest
 
-from what_to_id import page_identify
+from what_to_id import look_alikes, page_identify
 
 from . import test_embeddings_browser as eb
 from .embeddings_fixture import pool_frame
@@ -32,12 +33,32 @@ def site(tmp_path_factory):
     }
     (root / "study.json").write_text(json.dumps(study))
     page_identify.build(root, study=root / "study.json")
-    yield f"http://127.0.0.1:{server.server_port}", batch
+    yield f"http://127.0.0.1:{server.server_port}", batch, root
     server.shutdown()
 
 
 def test_a_batch_shares_its_look_alike_requests(browser, site):
-    base, batch = site
+    base, batch, _ = site
+    similar, details = work_through(browser, base, batch)
+    assert sorted(similar) == [100 + i for i in range(10) if 100 + i != COARSE]
+    asked = [t for ids in details for t in ids]
+    assert len(asked) == len(set(asked)) and len(details) <= 4  # not one for each record
+
+
+def test_the_look_alikes_file_spares_the_calls_for_the_taxa_it_holds(browser, site):
+    base, batch, root = site
+    held = {100 + i: [(100 + i) * 10 + k for k in range(2)] for i in range(10) if i != 5}
+    path = look_alikes.publish(root, "similar", look_alikes.NAME, look_alikes.pack(held))
+    page_identify.build(root, study=root / "study.json")
+    similar, details = work_through(browser, base, batch)
+    assert similar == [105]
+    path.unlink()  # a file that does not load leaves the calls
+    similar, _ = work_through(browser, base, batch)
+    assert sorted(similar) == [100 + i for i in range(10) if 100 + i != COARSE]
+
+
+def work_through(browser, base, batch):
+    """Opens each card of the batch; the taxa asked of iNaturalist: look-alikes, then details."""
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     errors, similar, details = [], [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -88,7 +109,6 @@ def test_a_batch_shares_its_look_alike_requests(browser, site):
         assert rows == (
             1 if 100 + batch.index(int(record)) == COARSE else 3
         )  # itself, and its two look-alikes
-    assert sorted(similar) == [100 + i for i in range(10) if 100 + i != COARSE]
-    asked = [t for ids in details for t in ids]
-    assert len(asked) == len(set(asked)) and len(details) <= 4  # not one for each record
     assert errors == []
+    page.close()
+    return similar, details
