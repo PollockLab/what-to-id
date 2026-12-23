@@ -107,6 +107,11 @@ body:not(.bt) #study,.bt #status:not(.err),.bt #unpick,.bt #desc,.bt #kind,.bt #
 .bt .top{margin:0}
 #sctl{position:sticky;top:0;z-index:5;margin:0 0 8px;padding:8px 0;background:var(--bg)}  /* 120 cards long: opening the batch and the next one stay in reach */
 #sgroup{flex:0 1 auto;min-width:0;max-width:calc(100% - 110px)}  /* the progress text beside it on a phone */
+#sctl[hidden],#spick[hidden]{display:none}
+#spick{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;margin:12px 0 20px}
+.gpick{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.gpick svg{flex:none;width:28px;height:28px;fill:var(--bar)}.gpick span{min-width:0;overflow-wrap:anywhere}
+.gpick:hover{border-color:var(--bar);background:var(--chip)}
 #snext{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
 .srow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0}
 .srow select{font:inherit;min-height:30px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
@@ -204,13 +209,14 @@ __SITE_NAV__<main id="main-content">
 <label class="blindl"><input type="checkbox" id="blind">Hide names until I show them</label>
 <p class="muted blindn">Look at the photo and decide first. A record's name shows when you ask for it or post your own ID.</p></div>
 <div id="study" role="region" aria-label="Batches">
-<div id="sctl" class="srow"><label for="sgroup" class="site-vh">Group</label><select id="sgroup"></select>
+<div id="sctl" class="srow" hidden><label for="sgroup" class="site-vh">Group</label><select id="sgroup"></select>
 <span id="sprog" class="muted" aria-live="polite"></span>
 <a id="sall" class="btn" target="_blank" rel="noopener" hidden></a>
 <button type="button" id="snext" class="btn" aria-keyshortcuts="n" title="Next batch (N)">Next batch</button></div>
 <p id="serr" class="muted" role="status"></p>
 <p id="sdone" class="muted" hidden>You have seen every batch in this group. <button type="button" id="sover" class="lnk">Start over</button></p>
 <ol id="sgrid"></ol>
+<div id="spick" role="group" aria-label="Pick a group" hidden></div>
 <p class="srow snote muted"><span>These batches are served in a rotation. <a href="terms.html#study" target="_blank">About</a></span>
 <button type="button" id="sexport" class="lnk">Download my batches</button><span class="sin"></span></p>
 </div>

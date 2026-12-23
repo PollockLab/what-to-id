@@ -94,9 +94,15 @@ function tab(ctx){
   try{group=localStorage.getItem(GKEY);}catch(e){}
   if(groups.indexOf(group)<0)group=null;
   function $(id){return document.getElementById(id);}
+  // before a group is picked, every group is a button; the select takes over once a batch is on screen
+  function tile(g){
+    var b=document.createElement('button'),s=document.createElement('span');b.type='button';b.className='gpick';b.dataset.g=g;
+    b.innerHTML='<svg viewBox="0 0 512 512" aria-hidden="true"><path transform="translate(0 480) scale(1 -1)" d="'+(GROUP_ICONS[g]||GROUP_ICONS.Unknown)+'"/></svg>';
+    s.textContent=name(g);b.append(s);b.onclick=function(){sel.value=g;sel.onchange();sel.focus();};return b;
+  }
   var sel=$('sgroup'),next=$('snext'),prog=$('sprog'),all=$('sall'),done=$('sdone');
   sel.add(new Option('Pick a group',''));
-  groups.forEach(function(g){sel.add(new Option(name(g),g));});
+  groups.forEach(function(g){sel.add(new Option(name(g),g));$('spick').append(tile(g));});
   function keep(){save(SKEY,st);try{if(group)localStorage.setItem(GKEY,group);}catch(e){}}
   function current(){var c=(st.cur||{})[group];return c&&L[c.label]&&(L[c.label][group]||[])[c.index]||null;}
   function serve(){
@@ -109,7 +115,7 @@ function tab(ctx){
     keep();show();
   }
   function show(){
-    sel.value=group||'';
+    sel.value=group||'';$('sctl').hidden=!group;$('spick').hidden=!!group;
     if(!group){prog.textContent='';next.disabled=true;all.hidden=done.hidden=true;ctx.count('');ctx.draw([]);return;}
     var p=groupProgress(st,L,group),ids=current();
     if(!ids&&p.left){serve();return;}  // a group starts with a batch on screen

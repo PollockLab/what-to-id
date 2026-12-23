@@ -120,7 +120,7 @@ def test_redirect_pages_keep_french_and_the_hash(browser, base):
 
 def test_each_region_keeps_its_own_batches_state_across_the_move(browser, base):
     page = visit(browser, f"{base}/#lvl=b")  # Canada's keys end in -ca, as they did under canada/
-    page.select_option("#sgroup", "Aves")
+    page.click(".gpick[data-g=Aves]")
     page.wait_for_function("document.querySelectorAll('#sgrid .card').length>0")
     keys = (
         "JSON.stringify(Object.keys(localStorage).filter(k=>/rotation|study-log/.test(k)).sort()"
@@ -130,7 +130,7 @@ def test_each_region_keeps_its_own_batches_state_across_the_move(browser, base):
     assert "what-to-id-rotation-ca" in canada and '"what-to-id-rotation"' not in canada
     page.goto(f"{base}/bc/identify.html#lvl=b")
     page.wait_for_function(READY)
-    page.select_option("#sgroup", "Aves")
+    page.click(".gpick[data-g=Aves]")
     page.wait_for_function("document.querySelectorAll('#sgrid .card').length>0")
     both = json.loads(page.evaluate(keys))
     assert [k for k, _ in both if not k.endswith("-ca")] and region(page) == "BC"
