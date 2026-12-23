@@ -73,7 +73,7 @@ def test_a_batch_shares_its_look_alike_requests(browser, site):
     page.route("https://api.inaturalist.org/v1/**", api)
     page.goto(f"{base}/identify.html#lvl=b")
     page.wait_for_function("document.querySelectorAll('#sgroup option').length>1")
-    page.select_option("#sgroup", "Aves")
+    page.click(".gpick[data-g=Aves]")
     page.locator("#sgrid .card .title").first.click()
     shown = page.evaluate("[...document.querySelectorAll('#sgrid .card')].map(c => c.dataset.id)")
     for i, record in enumerate(shown):

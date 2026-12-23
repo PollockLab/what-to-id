@@ -140,7 +140,7 @@ def test_lvl_b_opens_the_batches_and_next_batch_serves_each_in_turn(browser, sit
     assert page.evaluate("document.body.classList.contains('bt')")
     assert page.is_visible("#study") and not page.is_visible("#panel")
     assert page.is_disabled("#snext") and served(page) == []
-    page.select_option("#sgroup", "Aves")
+    page.click(".gpick[data-g=Aves]")
     batches = [b for label in lists.values() for b in label["Aves"]]
     seen = []
     for k in range(1, 4):
@@ -169,7 +169,7 @@ def test_the_batches_never_read_the_pool(browser, site):
     eb.stub_inat(page, None)
     page.goto(f"{base}/identify.html#lvl=b")
     page.wait_for_function("document.querySelectorAll('#sgroup option').length>1")
-    page.select_option("#sgroup", "Aves")
+    page.click(".gpick[data-g=Aves]")
     page.wait_for_selector("#sgrid .card .ph img")
     page.wait_for_timeout(2500)  # the levels start the bulk 2 s in at the latest
     assert not [u for u in asked if "pool-0" in u or "taxa." in u.split("/")[-1]]
@@ -190,7 +190,7 @@ def test_the_batches_never_read_the_pool(browser, site):
 def test_a_new_build_says_so_in_french(browser, site):
     base, _ = site
     page = open_batches(browser, base)
-    page.select_option("#sgroup", "Aves")
+    page.click(".gpick[data-g=Aves]")
     cards(page)
     page.evaluate(
         "(()=>{const k='what-to-id-rotation',s=JSON.parse(localStorage[k]);"
@@ -234,7 +234,7 @@ def test_a_record_link_opens_the_levels_not_the_batches(browser, site):
 def test_signed_in_agree_posts_the_id_and_lands_in_the_trace(browser, site):
     base, _ = site
     page = open_batches(browser, base, signed_in=True)
-    page.select_option("#sgroup", "Aves")
+    page.click(".gpick[data-g=Aves]")
     first = cards(page)[0]
     ib.panel(page, page.locator(f"#sgrid .card[data-id='{first}']"))
     page.locator("#cpdet .act", has_text="Agree").click()
@@ -263,7 +263,7 @@ def test_signed_in_agree_adds_the_observation_to_the_project(browser, project_si
         route.fulfill(json={}, headers=cors)
 
     page.route("https://api.inaturalist.org/v1/projects/via/add", add)
-    page.select_option("#sgroup", "Aves")
+    page.click(".gpick[data-g=Aves]")
     first = cards(page)[0]
     ib.panel(page, page.locator(f"#sgrid .card[data-id='{first}']"))
     page.locator("#cpdet .act", has_text="Agree").click()
@@ -599,7 +599,7 @@ def test_without_a_map_the_page_opens_on_batches_with_no_level_tabs(browser, nom
     assert page.is_visible("#study") and not page.is_visible("#tabs")
     assert page.is_visible("#intro") and "Batches only" not in page.inner_text("main")
     assert "Could not" not in page.inner_text("#status")
-    page.select_option("#sgroup", "Aves")
+    page.click(".gpick[data-g=Aves]")
     page.wait_for_function("document.querySelectorAll('#sgrid .card').length>0")
     assert page.evaluate("Object.keys(localStorage).some(k=>k==='what-to-id-rotation-ca')")
     assert not page.evaluate("localStorage.getItem('what-to-id-rotation')")
@@ -611,7 +611,7 @@ def test_without_a_map_a_card_opens_the_panel_and_a_record_link_opens_its_card(b
     eb.stub_inat(page, None)
     page.goto(f"{nomap_site}/identify.html?lang=fr")
     page.wait_for_function("document.querySelectorAll('#sgroup option').length>1")
-    page.select_option("#sgroup", "Aves")
+    page.click(".gpick[data-g=Aves]")
     page.wait_for_selector("#sgrid .card .ph img")
     assert page.get_attribute("#sgrid .card .wshare", "title") == "Copier le lien"
     label = page.get_attribute("#sgrid .card .wshare", "aria-label")
@@ -633,7 +633,7 @@ def test_without_a_map_a_card_opens_the_panel_and_a_record_link_opens_its_card(b
     other.goto(f"{nomap_site}/identify.html?lang=en#record=99")
     other.wait_for_selector("#cpanel:not([hidden]) #cpobs img")
     assert other.inner_text("#cphead") == "Taxon 99"
-    assert other.locator("#sgrid .card").count() == 1 and other.is_visible("#sgroup")
+    assert other.locator("#sgrid .card").count() == 1 and other.is_visible("#spick")
 
 
 def test_empty_batches_screen_hints_and_the_group_list_follows_the_language(browser, nomap_site):
@@ -648,11 +648,20 @@ def test_empty_batches_screen_hints_and_the_group_list_follows_the_language(brow
         "Choisir un groupe",
         "Oiseaux (Aves)",
     ]
+    assert page.inner_text("#spick") == "Oiseaux (Aves)" and not page.is_visible("#sgroup")
+    page.click(
+        "#spick .gpick"
+    )  # the buttons give way to the list, which holds the pick and the focus
+    page.wait_for_selector("#sgrid .card")
+    assert not page.is_visible("#spick") and page.input_value("#sgroup") == "Aves"
+    assert page.evaluate("document.activeElement.id") == "sgroup"
+    page.select_option("#sgroup", "")  # and come back when it is cleared
+    assert page.is_visible("#spick") and page.locator("#sgrid .card").count() == 0
 
 
 def test_batches_shows_only_its_own_controls_and_keeps_them_in_reach(browser, site):
     page = open_batches(browser, site[0], size=(390, 844))
-    page.select_option("#sgroup", "Aves")
+    page.click(".gpick[data-g=Aves]")
     page.wait_for_selector("#sgrid .card")
     for sel in ("#cats", "#mix", "#bar", "#tabs"):  # the level filters do nothing to a batch
         assert not page.is_visible(sel), sel
@@ -667,7 +676,7 @@ def test_batches_shows_only_its_own_controls_and_keeps_them_in_reach(browser, si
 
 def test_a_busy_inaturalist_is_said_once_and_asked_again_for_all_cards(browser, site):
     page = open_batches(browser, site[0])
-    page.select_option("#sgroup", "Aves")
+    page.click(".gpick[data-g=Aves]")
     cards(page)
     asked = []
 
