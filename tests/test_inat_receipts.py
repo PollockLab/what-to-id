@@ -109,6 +109,7 @@ def test_an_id_the_search_missed_is_added_by_one_follow_up_sweep(browser, projec
     assert page.adds == [] and len(page.queries) == 1  # not yet: the timer waits 2 minutes
     page.clock.run_for(2 * 60_000)
     page.wait_for_function("window.__kept.length === 2")
+    page.wait_for_function("localStorage.getItem('wtid-receipts') === '[]'")  # the answer is in
     page.clock.run_for(10_000)
     page.wait_for_timeout(300)
     assert page.adds == [11] and left(page) == [] and page.errors == []

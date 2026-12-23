@@ -174,3 +174,25 @@ def test_the_wide_where_panel_gives_the_map_the_wide_column_under_the_province_r
     assert prow["b"] <= wbox["y"] and prow["b"] <= sg["y"]
     # no page.errors check: the map in the panel loads its library from a CDN, which CI can miss
     assert wbox["x"] < sg["x"] and wbox["w"] > 2 * sg["w"]
+
+
+def test_a_record_link_opens_its_record_where_there_are_no_range_maps(browser, national):
+    page = ib.open_identify(browser, national, "#lvl=6", size=(1280, 800))
+    page.wait_for_function("__identify.ids().length > 0")
+    ids = page.evaluate("__identify.view()[6]")
+    total = page.evaluate("__identify.total()[6]")
+    far = ids[-1]  # past the cards a first screen draws
+    assert page.locator(f"#grid .card[data-id='{far}']").count() == 0
+    for hash_ in (f"#record={far}", f"#lvl=6&record={far}"):
+        linked = ib.open_identify(browser, national, hash_, size=(1280, 800))
+        linked.wait_for_selector("#cpanel:not([hidden])")
+        assert linked.evaluate("__identify.view()[6][0]") == far
+        assert "→" not in linked.inner_text("#cphead")  # its own name is no suggestion
+        assert " to " not in linked.inner_text("#cplive")
+        assert linked.evaluate("__identify.total()[6]") == total
+        assert len(set(linked.evaluate("__identify.view()[6]"))) == len(ids)
+        linked.reload()  # the address keeps the open record
+        linked.wait_for_selector("#cpanel:not([hidden])")
+        assert f"record={far}" in linked.url and linked.errors == []
+        linked.close()
+    assert page.errors == []

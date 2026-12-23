@@ -135,7 +135,7 @@ __IDENTIFY_SUGGEST_CSS__
 /* touch: a control is at least --tap (page_nav.py) each way. Most grow to it; one on a photo, in a tight row or in running text keeps its size under a wider hit area */
 @media (pointer:coarse){
   :is(button,select,summary,input:not([type=checkbox],[type=radio]),label:has(input),a:is(.lnk,.sga,.sgp,.cpwhen,.cplike),.cptools a):not(.btn,.arrow,.flip,.cpflip,.rx,.wshare,.gx,.gap,.gapx,.conf){min-height:var(--tap)!important;min-width:var(--tap)!important}
-  summary{padding-block:calc((var(--tap) - 1.4em)/2)!important}
+  summary:not(.acctb){padding-block:calc((var(--tap) - 1.4em)/2)!important}
   a:is(.lnk,.sga),.cptools a{display:inline-flex;align-items:center}.cpwhen,.cplike{display:flex;align-items:center}
   :is(.btn,.arrow,.wshare:not(.flip),.gx,.gap,.gapx,.conf,p a,span[data-explain]){position:relative}
   :is(.btn,.arrow,.flip,.cpflip,.rx,.wshare,.gx,.gap,.gapx,.conf,p a,span[data-explain])::after{content:"";position:absolute;inset:min(0px,(100% - var(--tap))/2)}
