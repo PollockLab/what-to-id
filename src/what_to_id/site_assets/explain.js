@@ -35,7 +35,8 @@ var X=el('button','xx');X.innerHTML='<svg viewBox="0 0 24 24" width="16" height=
 X.onclick=function(){close(true);};
 var more=el('a','xmore','More');more.insertAdjacentHTML('beforeend','<svg style="margin-left:4px;vertical-align:-1px" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');more.target='_blank';more.rel='noopener';
 pop.append(X,el('p','xdef'),el('p','xuse'),more);
-vh=el('div','site-vh');(document.body||document.documentElement).append(pop);(document.querySelector('main')||pop.parentNode).append(vh);  // inside a landmark
+vh=el('div','site-vh');(document.body||document.documentElement).append(pop,vh);
+document.addEventListener('DOMContentLoaded',function(){var m=document.querySelector('main');if(m)m.append(vh);});  // inside a landmark, which the header's script runs before
 function open(x,p,kb){
   clearTimeout(t);
   if(cur&&cur!==x)ax(cur,'false');

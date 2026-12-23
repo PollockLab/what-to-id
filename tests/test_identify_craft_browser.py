@@ -86,3 +86,19 @@ def test_a_photo_countdown_does_not_move_the_cards(browser, national, width):
     )
     page.wait_for_selector("#count .bad", state="attached")
     assert page.evaluate(top) == before
+
+
+def test_a_long_species_name_is_read_whole_on_a_narrow_phone(browser, national):
+    page = landed(browser, national[0], width=320)
+    whole = page.eval_on_selector(
+        "#grid .card .face .hl",
+        "e => { e.textContent = 'Clavariadelphus truncatus'; e.style.width = '143px';"
+        " return e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth; }",
+    )
+    assert whole and page.errors == []
+
+
+def test_the_explained_terms_sit_inside_main(browser, national):
+    page = landed(browser, national[0])
+    said = "[...document.querySelectorAll('[id^=xd-]')].map(e => !!e.closest('main'))"
+    assert set(page.evaluate(said)) == {True}
