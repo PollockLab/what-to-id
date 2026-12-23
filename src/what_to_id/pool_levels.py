@@ -92,18 +92,19 @@ import json
 import re
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import quote
 
 import numpy as np
 import pandas as pd
 
-from what_to_id import page_identify, site_files
+from what_to_id import page_identify, site_files, survey_gap
 from what_to_id.identify import MISLABEL, NARROW, NONE, TAXONOMIST, WEIRD
 from what_to_id.map_points import _decode_shard
 from what_to_id.page_identify import DATES_NAME, FIRST_NAME
 from what_to_id.page_lookalike import _fetch, site_records
-from what_to_id.taxonomy import fr_names, load_fr
+from what_to_id.taxonomy import PLANT_GROUPS, fr_names, load_fr
 from what_to_id.tree_page import map_meta
 
 OUT_NAME = "pool-levels.bin"
@@ -124,6 +125,7 @@ NOTAX = 0xFFFF
 FIRST_MORE_NAME = "pool-levels-first-more.bin"  # the first lists of each one group
 FIRST_ROWS = 200  # one iNaturalist batch, IdentifyLinks.MAX_IDS
 PER_SPECIES = 3  # identify_app.js
+CONF_WEIGHT, GAP_WEIGHT = 40, 100  # DEFAULT in identify_gaps.js
 FAR_CODE = 50  # identify_ranges.js OUT_KM: an okm_code of 50 and up is 50 km or more
 # manifest key -> file name, as level_ranges writes them (not imported: it needs h3)
 RANGE_FILES = {
@@ -436,8 +438,10 @@ def build(
     parquet: str | Path | None = None,
     ranges: str | Path | None = None,
     fr: str | Path | None = None,
+    get: Callable[[str], bytes] | None = None,
 ) -> dict:
-    """Write the files into ``site`` and return the record count per level."""
+    """Write the files into ``site`` and return the record count per level; ``get`` (url -> bytes)
+    reads where-to-blitz's survey days for the order of the first lists, None for none."""
     site = Path(site)
     ids, tax, rows, _ = site_records(site)
     names = fr_names(rows, load_fr(fr))
@@ -526,7 +530,7 @@ def build(
         site_files.publish(site, "fit", FIT_NAME, None)
     # level 3 in strict score order, as identify_app.js orders it with the rank file
     key = np.where(level == NARROW, -ranks(level, score), quantize(level, score))
-    first, more = pack_first(site, ids, tax, rows, level, key, looks, far, names)
+    first, more = pack_first(site, ids, tax, rows, level, key, looks, far, names, get)
     site_files.publish(site, "first", FIRST_NAME, first)
     site_files.publish(site, "first_more", FIRST_MORE_NAME, more)
     # the map's Outside usual range chip shows only with the file
@@ -552,12 +556,15 @@ def spread_first(ids: np.ndarray, lon: np.ndarray, lat: np.ndarray) -> np.ndarra
     return at[np.lexsort((turn[inv], nth))[:FIRST_ROWS]]
 
 
-def pack_first(site, ids, tax, taxa, level, q, looks, far, names=None) -> tuple[bytes, bytes]:
+def pack_first(
+    site, ids, tax, taxa, level, q, looks, far, names=None, get=None
+) -> tuple[bytes, bytes]:
     """The gzipped first lists, no filter's and the rest (see the module doc), as `build()` in
-    identify_app.js orders them: highest `q` (the score bucket, minus the rank for level 3) first,
-    newest id first within one, PER_SPECIES of a taxon (of the suggested species on level 3)
-    unless the level holds one taxon only. `far` per record is far outside its label's range,
-    None without ranges."""
+    identify_app.js orders them by default with mix=off: highest score first (the weights of
+    identify_gaps.js over the survey gap, 0 without `get`, and `q`), then highest `q` (the score
+    bucket, minus the rank for level 3, which is ordered by it alone), then newest id, PER_SPECIES
+    of a taxon (of the suggested species on level 3) unless the level holds one taxon only. `far`
+    per record is far outside its label's range, None without ranges."""
     meta = map_meta(site, keys=("shards", "groups", "bbox"))
     grp = np.concatenate(
         [
@@ -572,6 +579,16 @@ def pack_first(site, ids, tax, taxa, level, q, looks, far, names=None) -> tuple[
     on = (level > 0) & (grp < len(meta["groups"]))  # no group fails every group chip
     if far is not None:
         on &= (level != 1) | ~far
+    gap = np.zeros(len(ids))
+    if get:
+        try:  # a split plant group reads the Plantae layer, as the page does by default
+            layer = ["Plantae" if g in PLANT_GROUPS else g for g in meta["groups"]]
+            at = np.flatnonzero(on)
+            gap[at] = survey_gap.gaps(*(v[at] for v in (*site_lonlat(site), grp)), layer, get)
+        except (OSError, KeyError, ValueError) as exc:
+            print(f"pool_levels: no survey gaps in the first lists: {exc}", file=sys.stderr)
+    # the page's arithmetic, step by step: another order of it breaks ties differently
+    pri = (CONF_WEIGHT * (q / (STEPS - 1)) + GAP_WEIGHT * gap) / 100
     shows = np.isin(level, (TAXONOMIST, NARROW, MISLABEL)) & pd.notna(looks)
     tx, nm, out = {}, {}, {}
     national = page_identify.PLACE_ID != 7085  # the BC pages keep their file as it was
@@ -584,11 +601,15 @@ def pack_first(site, ids, tax, taxa, level, q, looks, far, names=None) -> tuple[
     states = {"": on} | {
         "groups=" + quote(g, safe="!*'()"): on & (grp == k) for k, g in enumerate(meta["groups"])
     }
+    plants = [k for k, g in enumerate(meta["groups"]) if g in ("Plantae", *PLANT_GROUPS)]
+    if len(plants) > 1:  # the page shows the split plants as one group by default (map_groups.js)
+        states["groups=Plantae"] = on & np.isin(grp, plants)
     for key, keep in states.items():
         st = out[key] = {"total": [0], "n": [0], "rows": [[]]}
         for lv in range(1, 6):
             i = np.flatnonzero(keep & (level == lv))
-            i = i[np.lexsort((-ids[i], -q[i].astype(np.int64)))]
+            by = (-ids[i], -q[i].astype(np.int64), -pri[i])
+            i = i[np.lexsort(by[:2] if lv == NARROW else by)]
             # level 3 caps by the suggested species: its label is a coarse rank
             what = tax[i]
             if lv == NARROW:
@@ -659,7 +680,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--fr", type=Path, help="French names cache (taxonomy --fr): ships them")
     a = p.parse_args(argv)
     try:
-        counts = build(a.out, a.data_url, a.parquet, a.ranges, a.fr)
+        counts = build(
+            a.out, a.data_url, a.parquet, a.ranges, a.fr, survey_gap.fetch if a.data_url else None
+        )
     except (ValueError, FileNotFoundError, OSError) as exc:
         print(f"pool_levels: {exc}", file=sys.stderr)
         return 1

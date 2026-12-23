@@ -11,8 +11,11 @@ import zlib
 
 import numpy as np
 
+from what_to_id import page_identify, pool_levels, site_files
+
 from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
+from . import test_identify_first_browser as fb
 from .test_identify_narrow_browser import rank_plane
 
 browser = eb.browser
@@ -46,13 +49,18 @@ def checklist_png():
     return png(w, h, img)
 
 
-def stub_checklist(page, fail=False):
+def checklist(url):
+    """The stub layer's bytes at url, as survey_gap.fetch reads the live one's."""
     groups = {g: {"png": f"{g}.png"} for g in ("All biodiversity", "Aves", "Insecta", "Plantae")}
     sidecar = {
         "schema_version": 3,
         "rule_of_thumb_units": 30,
         "tiers": {"25000": {"lattice": LATTICE, "groups": groups}},
     }
+    return json.dumps(sidecar).encode() if url.endswith("checklist.json") else checklist_png()
+
+
+def stub_checklist(page, fail=False):
     cors = {"access-control-allow-origin": "*"}
     tile = checklist_png()
 
@@ -61,7 +69,9 @@ def stub_checklist(page, fail=False):
             return r.fulfill(status=500, headers=cors)
         if r.request.url.endswith("checklist.json"):
             return r.fulfill(
-                body=json.dumps(sidecar), content_type="application/json", headers=cors
+                body=checklist(DIR + "checklist.json"),
+                content_type="application/json",
+                headers=cors,
             )
         return r.fulfill(body=tile, content_type="image/png", headers=cors)
 
@@ -690,3 +700,44 @@ def test_mix_the_top_cards_is_on_by_default_kept_in_the_hash_and_hidden_under_an
         page = open_with(browser, base, exact)
         assert page.evaluate("document.querySelector('.pmix').hidden && pmixn.hidden")
     assert page.errors == []
+
+
+def test_the_first_lists_hold_the_default_order_the_page_builds(browser, tmp_path):
+    """Built with the survey days, the first lists are the loaded page's before anyone's mix."""
+    ids = np.random.default_rng(1).choice(2**32 - 2, ib.N, replace=False) + 1
+    score = np.random.default_rng(2).normal(size=ib.N).astype("float32")
+    server, _ = ib.serve(tmp_path, ib.pool_frame(ids), score)
+    plain = fb.first_lists(f"http://127.0.0.1:{server.server_port}")
+    pool_levels.build(tmp_path, parquet=tmp_path / "identify.parquet", get=checklist)
+    page_identify.build(tmp_path)
+    base = f"http://127.0.0.1:{server.server_port}"
+    first = fb.first_lists(base)
+    for hash_ in ("", "groups=Aves"):
+        page = browser.new_page()
+        eb.stub_inat(page, None)
+        stub_checklist(page)
+        page.goto(f"{base}/identify.html#{hash_}&mix=off&lvl=1")
+        page.wait_for_function("window.__identify")
+        page.wait_for_load_state("networkidle")
+        settle(page)
+        view = page.evaluate("__identify.view()")
+        rows, old = ([[r[0] for r in v] for v in f[hash_]["rows"]] for f in (first, plain))
+        assert rows[1] == view[1][:200] and rows[1] != old[1]  # the gaps move cards
+        # Might be wrong is the lists of its kinds, one after another
+        assert view[5] == [i for k, _ in page_identify.KINDS for i in rows[k]]
+        page.close()
+    server.shutdown()
+
+
+def test_the_first_lists_build_without_the_checklist(tmp_path, capsys):
+    ids = np.random.default_rng(1).choice(2**32 - 2, ib.N, replace=False) + 1
+    server, _ = ib.serve(tmp_path, ib.pool_frame(ids), np.zeros(ib.N, "float32"))
+    server.shutdown()
+    before = site_files.path(tmp_path, "first").read_bytes()
+
+    def down(url):
+        raise OSError("down")
+
+    pool_levels.build(tmp_path, parquet=tmp_path / "identify.parquet", get=down)
+    assert site_files.path(tmp_path, "first").read_bytes() == before
+    assert "no survey gaps" in capsys.readouterr().err
