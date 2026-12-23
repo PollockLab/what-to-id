@@ -10,7 +10,7 @@
 // ctx.range() is the IdentifyRanges once loaded, else null; ctx.explain(i,lv) the data of "Why this card?" (identify_why.js). Strings: identify_compare_text.js. Needs identify_zoom.js, identify_refs.js.
 var IdentifyCompare=(function(){
 'use strict';
-var AO=null,AHEAD=3,MAX=30,ROWS=4,NOTAX=65535,TAXON='https://www.inaturalist.org/taxa/',TXT=IdentifyText;  // AHEAD: cards whose references load while the user is in iNat
+var AO=null,AHEAD=3,MAX=30,ROWS=4,MINI=104,NOTAX=65535,TAXON='https://www.inaturalist.org/taxa/',TXT=IdentifyText;  // AHEAD: cards whose references load while the user is in iNat
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function ic(d){return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';}
 function size(u,s){return String(u).replace(/\/(square|small|medium)\./,'/'+s+'.');}
@@ -77,6 +77,7 @@ return function(ctx){
     box.innerHTML='<div class="cptop"><h2 id="cphead"></h2><span id="cpat" class="muted"></span>'+
       '<button id="cpsh"></button><button type="button" id="cpx" class="arrow" aria-label="Close (Esc)">'+ic('M6 6l12 12M18 6L6 18')+'</button></div>'+
       '<p id="cplive" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>'+
+      '<div id="cpmini"><button type="button" hidden><img alt=""><span><b></b><span class="muted">Back to the photo</span></span></button></div>'+
       '<div class="cpbody"><div class="cpl"><div id="cpobs"></div><button type="button" id="cprev" class="more" aria-keyshortcuts="r" title="Show the current ID (r)">Show the current ID</button><div id="cpdet"></div></div>'+
       '<div class="cpr"><div id="cpwhy"></div><details id="cpexp"><summary>Why this card?</summary><ul></ul></details><div id="cprefs"></div><details id="cpkeys"><summary>Keyboard shortcuts</summary><p class="muted"></p></details></div></div>'+
       '<div class="cpbar"><div id="cpid"></div><button type="button" id="cpk" class="arrow" aria-label="Previous card (k)" aria-keyshortcuts="k">'+ic('M15 6l-6 6 6 6')+'</button>'+
@@ -91,6 +92,10 @@ return function(ctx){
     var redraw=function(){if(box&&!box.hidden)RF.repaint();};  // the maps read the theme's colours when drawn
     matchMedia('(prefers-color-scheme:dark)').addEventListener('change',redraw);
     new MutationObserver(redraw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+    box.addEventListener('scroll',mini,{passive:true});box.querySelector('#cpmini button').onclick=function(){box.scrollTop=0;};
+    box.addEventListener('click',mini);  // a thumbnail changes the photo without a scroll
+    var foot=box.querySelector('.cpbar'),fit=new ResizeObserver(function(){box.style.setProperty('--foot',foot.offsetHeight+8+'px');mini();});  // Tab stops clear of the foot, one to three rows
+    fit.observe(box);fit.observe(foot);
     box.querySelector('#cpx').onclick=close;box.querySelector('#cprev').onclick=function(){reveal(cur);};
     box.querySelector('#cpk').onclick=function(){go(-1);};box.querySelector('#cpj').onclick=function(){go(1);};
     box.querySelector('#cps').onclick=function(){IdentifyFlow.mark(cur,'Skipped');go(1);var l=box.querySelector('#cplive');if(!box.hidden)l.textContent='Skipped. '+l.textContent;};
@@ -103,14 +108,15 @@ return function(ctx){
       var t=e.target,k=e.key;
       if(k==='Tab'){  // focus stays in the open panel: Tab and Shift+Tab cycle its controls
         var f=[].filter.call(box.querySelectorAll('a[href],button,summary'),function(x){return x.offsetParent&&!x.disabled&&!x.matches('details:not([open]) :not(summary)');}),a=f.indexOf(t);  // a posted Agree and a closed fold's links take no focus
-        e.preventDefault();if(f.length)f[e.shiftKey?(a<=0?f.length-1:a-1):(a+1)%f.length].focus();return;}
+        e.preventDefault();if(!f.length)return;
+        var n=f[e.shiftKey?(a<=0?f.length-1:a-1):(a+1)%f.length];n.focus({preventScroll:!!n.closest('#cpmini')});return;}  // the bar is in view already
       if(e.metaKey||e.ctrlKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
       if(k==='Escape'&&document.querySelector('#rpop:not([hidden])'))return;  // the range map over the panel closes first
       if(k==='u'){var u=IdentifyFlow.undo();if(u){e.preventDefault();e.stopPropagation();open(u);}return;}
       var d={ArrowUp:-1,ArrowDown:1}[k];
       if(d){e.preventDefault();pick_(Math.max(0,Math.min(rows.length-1,act+d)));return;}
       d={ArrowLeft:-1,ArrowRight:1}[k];
-      if(d){e.preventDefault();if(e.shiftKey)ZM.step(d);else RF.step(rows[act],d);return;}
+      if(d){e.preventDefault();if(e.shiftKey){ZM.step(d);mini();}else RF.step(rows[act],d);return;}
       if(k==='z'){e.preventDefault();ZM.toggle();return;}
       if(k==='/'){var q=box.querySelector('#cpid input');if(q){e.preventDefault();q.focus();}return;}
       var b={Escape:'#cpx',j:'#cpj',k:'#cpk',s:'#cps',a:'#cpa:not([hidden]):not([disabled])',c:'#cpc .copy',Enter:t.closest('button,a,summary')?null:'#cpo'}[k];
@@ -118,6 +124,15 @@ return function(ctx){
       b=b&&box.querySelector(b);if(!b||!b.getClientRects().length)return;  // hidden while the name is: no Agree by key either
       e.preventDefault();e.stopPropagation();b.click();
     });
+  }
+  // where the panel scrolls as one column: the record's photo and name stay on top of the look-alikes once the large photo has scrolled off
+  function mini(){
+    var b=box.querySelector('#cpmini button'),st=box.querySelector('.cpstage'),im=b.querySelector('img'),
+      room=!!b.parentNode.offsetParent,on=!!st&&room&&st.getBoundingClientRect().bottom<box.getBoundingClientRect().top+MINI;
+    if(on){var u=st.querySelector('img').src;if(im.src!==u)im.src=u;
+      if(b.hidden)b.querySelector('b').replaceChildren(...box.querySelector('#cphead').cloneNode(true).childNodes);}
+    else if(b===document.activeElement||!room&&!b.hidden&&document.activeElement===document.body)(st||box).focus({preventScroll:true});  // a bar the CSS hid has lost its focus already
+    b.hidden=!on;
   }
   function go(d){
     var all=cards(),at=all.indexOf(cur);
@@ -259,7 +274,7 @@ return function(ctx){
     agree(li);obs(li);refs(li);if(ctx.lend)ctx.lend(li,box.querySelector('#cpdet'));
     var shut=box.hidden;box.hidden=false;box.setAttribute('aria-modal',matchMedia('(max-width:899px)').matches);document.body.classList.add('cpon');li.scrollIntoView({block:'nearest'});mark(li.dataset.id,shut);
     [].forEach.call(document.querySelectorAll('.card.cur'),function(x){x.classList.remove('cur');});li.classList.add('cur');rid=li.dataset.id;
-    if(!box.contains(document.activeElement)||document.activeElement===box)box.focus({preventScroll:true});box.scrollTop=0;  // a button in use keeps focus; #cplive names the card
+    if(!box.contains(document.activeElement)||document.activeElement===box)box.focus({preventScroll:true});box.scrollTop=0;mini();  // a button in use keeps focus; #cplive names the card
     if(!quiet&&parent!==window)parent.postMessage({type:'wtid-record',id:+li.dataset.id},location.origin);  // j, k, Skip and Enter move the map's card too
   }
   // a record picked in another pane: its card here is ringed and scrolled to, and the open panel moves to it; nothing if it is not drawn

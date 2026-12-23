@@ -99,7 +99,7 @@ var words={
 "Biggest survey gaps first, then level order (reading the where-to-blitz checklist…)":"D'abord les plus grandes lacunes d'inventaire, puis l'ordre des niveaux (lecture de la liste des lieux à blitzer…)",
 "by how each photo matches its label.":"selon la correspondance de chaque photo avec son étiquette.","sorted for review":"triées pour révision",
 "Records":"Observations","Records sorted for review":"Observations triées pour révision","How this works":"Comment ça fonctionne","How it works: Methods":"Comment ça fonctionne : Méthodes",
-"Show":"Afficher","Show more":"Afficher plus","Skip":"Passer","Skip (s)":"Passer (s)","Copy":"Copier","Copied":"Copié","Copy failed":"Échec de la copie",
+"Show":"Afficher","Show more":"Afficher plus","Skip":"Passer","Back to the photo":"Retour à la photo","Skip (s)":"Passer (s)","Copy":"Copier","Copied":"Copié","Copy failed":"Échec de la copie",
 "Next batch":"Lot suivant","Previous batch":"Lot précédent","Next batch (N)":"Lot suivant (N)","Next card (j)":"Carte suivante (j)","Previous card (k)":"Carte précédente (k)",
 "Start over":"Recommencer","Pick another group":"Choisir un autre groupe","Loading batches…":"Chargement des lots…","Could not load the batches.":"Impossible de charger les lots.","More reference photos":"Autres photos de référence","Earlier reference photos":"Photos de référence précédentes","Download my batches":"Télécharger mes lots",
 "These batches are served in a rotation.":"Ces lots sont servis en rotation.","You have seen every batch in this group.":"Vous avez vu tous les lots de ce groupe.",

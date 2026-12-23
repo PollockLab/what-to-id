@@ -227,6 +227,73 @@ def test_a_phone_panel_stays_at_the_photo_until_a_candidate_is_picked(browser, s
     assert page.errors == []
 
 
+def test_the_record_stays_in_view_beside_the_look_alikes_on_a_phone(browser, site):
+    page = open_compare(browser, site, size=(390, 640))
+    mini, foot = page.locator("#cpmini button"), page.locator(".cpref").last
+    assert not mini.is_visible()
+    before = foot.evaluate("e => e.offsetTop")
+    for _ in range(3):
+        page.keyboard.press("ArrowDown")
+    mini.wait_for()
+    assert foot.evaluate("e => e.offsetTop") == before
+    name = page.inner_text("#cphead")
+    assert mini.inner_text().split("\n") == [name, "Back to the photo"]
+    src = "s => document.querySelector(s).src"
+    assert page.evaluate(src, "#cpmini img") == page.evaluate(src, ".cpbig")
+    page.keyboard.press("Shift+ArrowRight")
+    assert page.evaluate(src, "#cpmini img") == page.evaluate(src, ".cpbig")
+    for _ in range(2):  # back up the list: no candidate hides behind it
+        page.keyboard.press("ArrowUp")
+        page.wait_for_timeout(100)
+        if mini.is_visible():
+            assert page.locator(".cpref.on").bounding_box()["y"] >= (
+                mini.bounding_box()["y"] + mini.bounding_box()["height"]
+            )
+    page.locator(".cpref").last.scroll_into_view_if_needed()
+    mini.wait_for()
+    at = page.evaluate("document.querySelector('#cpanel').scrollTop")
+    page.evaluate("document.querySelector('.cpstage').focus({preventScroll: true})")
+    page.keyboard.press("Shift+Tab")
+    assert page.evaluate("document.activeElement.closest('#cpmini') !== null")
+    assert page.evaluate("document.querySelector('#cpanel').scrollTop") == at
+    page.keyboard.press("Enter")
+    mini.wait_for(state="hidden")
+    assert page.evaluate("document.querySelector('#cpanel').scrollTop") == 0
+    assert page.evaluate("document.activeElement.className") == "cpstage"
+    assert page.errors == []
+
+
+def test_the_phone_photo_bar_never_keeps_an_earlier_photo_or_covers_the_name_list(browser, site):
+    page = open_compare(browser, site, size=(390, 640))
+    mini = page.locator("#cpmini button")
+    down = "document.querySelector('#cpanel').scrollTop = 500"
+    src = "s => document.querySelector(s).src"
+    page.evaluate(down)
+    mini.wait_for()
+    page.evaluate("document.querySelectorAll('.cpstrip button')[1].click()")  # a thumbnail
+    assert page.evaluate(src, "#cpmini img") == page.evaluate(src, ".cpbig")
+    page.keyboard.press("Escape")
+    page.locator("#grid .card").nth(1).locator(".title").click()
+    assert not mini.is_visible()
+    page.wait_for_selector(".cpref")  # long enough to scroll
+    page.wait_for_selector(".cpstage")
+    page.evaluate(down)
+    mini.wait_for(timeout=5000)
+    assert mini.inner_text().split("\n")[0] == page.inner_text("#cphead")
+    z = "s => +getComputedStyle(document.querySelector(s)).zIndex"
+    assert page.evaluate(z, ".cpbar") > page.evaluate(z, "#cpmini")
+    foot = "document.querySelector('.cpbar').offsetHeight"
+    pad = "parseFloat(getComputedStyle(document.querySelector('#cpanel')).scrollPaddingBottom)"
+    assert page.evaluate(f"{pad} > {foot}")  # Tab stops clear of the foot, however tall
+    mini.focus()
+    page.set_viewport_size({"width": 640, "height": 400})  # on its side: no room for it
+    page.wait_for_function("document.activeElement.closest('#cpanel')")  # focus stays in the panel
+    page.evaluate(down)
+    page.wait_for_timeout(100)
+    assert not mini.is_visible()
+    assert page.errors == []
+
+
 def test_a_phone_message_floats_above_the_bar_and_moves_no_button(browser, site):
     page = open_compare(browser, site, size=(390, 640))
     box = "s => JSON.stringify(document.querySelector(s).getBoundingClientRect())"
