@@ -33,7 +33,7 @@ from what_to_id.page_order_text import (
 )
 from what_to_id.page_svg import fmt, range_words
 
-_SETUP = "docs/protocol.md#proposed-set-up-for-bc"
+_SETUP = "docs/protocol.md#proposed-set-up"
 
 
 def _span(lo: int, hi: int) -> str:
@@ -126,7 +126,7 @@ def design_section(m: Manifest, f: dict, doc: Doc) -> str:
         [
             "Dates",
             f"Records added up to {m.freeze}. The build was given {m.d1} as the blitz start. "
-            "The draft protocol proposes two weeks in January 2027 and leaves the dates open.",
+            "The draft protocol sets the blitz for 11 to 29 January 2027.",
         ],
         ["Analysis plan", "A draft for the BC team. It is not registered."],
     ]
@@ -138,7 +138,7 @@ def design_section(m: Manifest, f: dict, doc: Doc) -> str:
         f"before {doc.cite('mesaglio2025')}. This test asks a narrower question: whether the "
         "order of records changes what gets identified.</p>"
         f'<p id="methods-draft">This build has {f["k"]} lists. '
-        "Trial dates and analysis settings are provisional until the BC team finalises "
+        "Analysis settings are provisional until the BC team finalises "
         f"{a(_SETUP, 'the protocol')}.</p>"
     )
     table = doc.table(
