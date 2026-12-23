@@ -122,6 +122,12 @@ def test_the_help_button_holds_the_notes_totals_and_keys(browser, site):
     assert page.locator("#help .sub").is_visible()
     close(page)
     assert page.evaluate("document.activeElement.id") == "helpb"
+    page.evaluate("document.activeElement.blur()")
+    page.evaluate("document.getElementById('helpb').click()")  # no focus, as a click in Safari
+    page.keyboard.press("Escape")
+    assert page.evaluate("document.activeElement.id") == "helpb"
+    page.wait_for_timeout(500)
+    assert page.locator("#explain-pop").is_hidden()  # keyboard focus explains a button after 300 ms
     assert page.errors == []
 
 

@@ -37,7 +37,7 @@ function sheets(){
       var a=f[0],z=f[f.length-1];
       if(e.shiftKey?document.activeElement===a:document.activeElement===z){e.preventDefault();(e.shiftKey?z:a).focus();}});
     [].forEach.call(document.querySelectorAll('[aria-controls="'+d.id+'"]'),function(b){
-      b.onclick=function(){d.showModal();};});
+      b.onclick=function(){b.focus();d.showModal();};});  // Safari does not focus a clicked button, and the sheet gives the focus back to what had it
   });
 }
 // the Sort and Names popovers open under their buttons, the Names one right-aligned; on a phone the CSS makes them bottom sheets

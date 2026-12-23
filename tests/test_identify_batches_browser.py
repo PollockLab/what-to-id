@@ -172,7 +172,7 @@ def test_the_batches_never_read_the_pool(browser, site):
     page.click(".gpick[data-g=Aves]")
     page.wait_for_selector("#sgrid .card .ph img")
     page.wait_for_timeout(2500)  # the levels start the bulk 2 s in at the latest
-    assert not [u for u in asked if "pool-0" in u or "taxa." in u.split("/")[-1]]
+    assert not [u for u in asked if eb.POOL_FILE.search(u) or "taxa." in u.split("/")[-1]]
     assert not page.evaluate("!!window.__identify")
     # the panel still sets the record beside its taxon's reference photos, asked of iNaturalist
     page.click("#sgrid .card .ph")
