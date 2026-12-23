@@ -26,7 +26,7 @@ var words={
 "Identify: What to ID next":"Identifier : quoi identifier ensuite","What to ID":"What to ID","Skip to content":"Passer au contenu","Skip to photos":"Passer aux photos","Previous page":"Page précédente","Next page":"Page suivante","Could not load the records. Check your connection, then retry.":"Impossible de charger les observations. Vérifiez votre connexion, puis réessayez.",
 "Close":"Fermer",
 // the compare panel's "Why this card?" (identify_why.js); its rule and term sentences are the glossary's
-"Why this card?":"Pourquoi cette carte ?","Raised by":"Remontée par","Kept by":"Gardée par","Label’s range":"Aire de l'étiquette",
+"Why this card?":"Pourquoi cette carte ?","End of the list":"Fin de la liste","Raised by":"Remontée par","Kept by":"Gardée par","Label’s range":"Aire de l'étiquette",
 "Range: fits the suggestion":"Aire : dans celle de la suggestion","Range: outside the suggestion's":"Aire : hors de celle de la suggestion",
 "A species at risk, listed in Canada or BC S1-S3.":"Une espèce à risque, inscrite au Canada ou classée S1-S3 en C.-B.","A species at risk, listed in Canada or ranked N1-N3 by NatureServe Canada.":"Une espèce en péril, inscrite au Canada ou classée N1 à N3 par NatureServe Canada.","A species introduced to BC, per iNaturalist.":"Une espèce introduite en C.-B., selon iNaturalist.",
 "How strongly the record fits its level's rule (on Narrow it down: how closely the photo points to one species).":"Dans quelle mesure l'observation répond à la règle de son niveau (pour À préciser : à quel point la photo désigne une seule espèce).","Close (Esc)":"Fermer (Échap)","Loading…":"Chargement…","Names":"Noms","Language":"Langue","Species names":"Noms des espèces",

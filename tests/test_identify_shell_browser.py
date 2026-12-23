@@ -198,3 +198,14 @@ def test_the_chips_wrap_as_one_unit_and_range_lives_in_prioritize(browser, site)
     tops = page.evaluate("[...document.querySelectorAll('#qchips .tog')].map(e => e.offsetTop)")
     assert len(set(tops)) == 1 and page.evaluate("document.documentElement.scrollWidth <= 375")
     assert page.errors == []
+
+
+def test_the_last_card_is_followed_by_the_end_of_the_list(browser, site):
+    page = ib.open_identify(browser, site[0], "#lvl=6")
+    n = len(page.evaluate("__identify.view()")[6])
+    assert page.locator("#grid .card").count() < n and not page.is_visible("#fin")
+    while page.is_visible("#more"):
+        page.evaluate("document.getElementById('more').click()")
+    assert (
+        page.locator("#grid .card").count() == n and page.is_visible("#fin") and page.errors == []
+    )

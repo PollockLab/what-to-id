@@ -184,7 +184,7 @@ function rebuild(){
 // Show more: hidden at the list's end, but a first list holds only the head of its level, so near its end it asks for the records
 function foot(){var r=view[LV]||[],b=$('more'),cut=!MF&&(r.n>r.length||!r.length),left=r.length-drawn;
   if(cut&&left<4*LIMIT)POOL.want();
-  b.hidden=left<=0&&!cut;b.textContent=left<=0&&cut?'Loading more cards…':'Show more ('+nf.format((cut?r.n:r.length)-drawn)+' left)';}
+  b.hidden=left<=0&&!cut;$('fin').hidden=!b.hidden||!drawn;b.textContent=left<=0&&cut?'Loading more cards…':'Show more ('+nf.format((cut?r.n:r.length)-drawn)+' left)';}
 // a removed card leaves the list, so the caption, Show more and the batches count only cards that can show
 function drop(i){var r=view[LV],k=r&&Array.isArray(r)?r.indexOf(i):-1;if(k<0)return;r.splice(k,1);if(r.n)r.n--;if(k<drawn)drawn--;if(k<FROM)FROM--;recount();}
 function recount(){foot();NAV.redo();var r=view[LV];
@@ -350,7 +350,7 @@ function early(){
   if(six&&s&&!s.rows[6])s=null;  // All needing ID: the national default's list only, and only a first file that holds it
   if(!s&&POOL.settled()||s&&(!POOL.plain()||sv===3&&META.files.varied))POOL.want();
   if(s===SHOWN)return;SHOWN=s;P=s&&FIRST.P;$('grid').setAttribute('aria-busy',String(!s));if(!SPLIT)IdentifyBar.press(META,sel());
-  if(!s){view=[];if(sv)mark(sv);$('grid').textContent='';$('none').hidden=$('more').hidden=$('batch').hidden=true;
+  if(!s){view=[];if(sv)mark(sv);$('grid').textContent='';$('none').hidden=$('fin').hidden=$('more').hidden=$('batch').hidden=true;
     [].forEach.call($('tabs').querySelectorAll('[data-lv] b'),function(t){t.textContent='';});say();return;}
   // a tab of several kinds starts as its first kind's list (or the chosen kind's), its count their sum
   view=s.rows.slice();S.total=s.total.slice();KC=s.total.slice();MINE=[];
@@ -481,8 +481,8 @@ function start(){
   signin();
   var rec=/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1));
   if(CFG.study){
-    // Batches only when the link names them (#lvl=b), never as the default
-    if(!CFG.map||/(?:^|&)lvl=b(?:&|$)/.test(location.hash.slice(1))){mode(true);paint();}
+    // Batches only when the link names them (#lvl=b), never as the default; an address that goes in or out of them starts afresh
+    var lots=function(){return !CFG.map||/(?:^|&)lvl=b(?:&|$)/.test(location.hash.slice(1));};if(lots()){mode(true);paint();}addEventListener('hashchange',function(){if(lots()!==BT)location.reload();});
   }
   if(!CFG.map)document.body.classList.add('nomap');
   if(BT||!CFG.map){
