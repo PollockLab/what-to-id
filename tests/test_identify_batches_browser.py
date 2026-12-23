@@ -223,6 +223,27 @@ def test_the_batches_hide_all_needing_id(browser, site):
     assert page.errors == []
 
 
+def test_a_card_that_failed_to_load_does_not_also_say_loading(browser, site):
+    page = open_batches(browser, site[0])
+    fail = {"on": True}
+    page.route(
+        "https://api.inaturalist.org/v1/observations*",
+        lambda r: (
+            r.fulfill(status=503, headers={"access-control-allow-origin": "*"})
+            if fail["on"]
+            else r.fallback()
+        ),
+    )
+    page.click(".gpick[data-g=Aves]")
+    page.wait_for_selector("#sgrid .card .ph.bad button")
+    assert "Photo unavailable" in page.inner_text("#sgrid")
+    assert "Loading" not in page.inner_text("#sgrid")
+    fail["on"] = False
+    page.locator("#sgrid .card .ph.bad button").first.click()
+    cards(page)
+    assert "Aves" in page.inner_text("#sgrid .card .face") and page.errors == []
+
+
 def test_a_record_link_opens_the_levels_not_the_batches(browser, site):
     base, lists = site
     page = open_batches(browser, base, f"#record={lists['A']['Aves'][0][0]}")

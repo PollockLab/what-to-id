@@ -50,13 +50,13 @@ return function(ctx){
   // every card still without its observation, in one request
   function missing(){
     clearTimeout(TT);var lis=[].slice.call(document.querySelectorAll('li.card[data-id]')).filter(function(li){return li.querySelector('.ph.bad');});
-    lis.forEach(function(li){var ph=li.querySelector('.ph');ph.classList.remove('bad','in');ph.textContent='Loading photo';});if(lis.length)photos(lis);
+    lis.forEach(function(li){var ph=li.querySelector('.ph');ph.classList.remove('bad','in');ph.textContent='Loading photo';CARD.face(li);});if(lis.length)photos(lis);
   }
   // a card whose observation did not load: "Photo unavailable" and Retry, which asks again for all such cards
   function lost(li){
     var ph=li.querySelector('.ph'),b=el('button','lnk','Retry');if(ph.querySelector('img'))return;b.type='button';
     b.onclick=function(e){e.stopPropagation();missing();};
-    ph.classList.add('bad');ph.replaceChildren(el('span',null,'Photo unavailable'),b);
+    ph.classList.add('bad');ph.replaceChildren(el('span',null,'Photo unavailable'),b);CARD.face(li);
   }
   // A card's photo, date and place (and a batch record's name) from its observation; a photo already shown stays.
   function fill(li,o){
