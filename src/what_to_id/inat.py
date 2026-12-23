@@ -242,11 +242,11 @@ def flatten(obs: dict) -> dict | None:
     }
 
 
-def make_session() -> requests.Session:
+def make_session(retry: bool = True) -> requests.Session:
     s = requests.Session()
     s.headers["User-Agent"] = USER_AGENT
-    retry = Retry(total=RETRIES, backoff_factor=2, status_forcelist=RETRY_STATUS)
-    s.mount("https://", HTTPAdapter(max_retries=retry))
+    policy = Retry(total=RETRIES, backoff_factor=2, status_forcelist=RETRY_STATUS)
+    s.mount("https://", HTTPAdapter(max_retries=policy if retry else 0))  # 0: the caller retries
     return s
 
 
