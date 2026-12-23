@@ -11,7 +11,7 @@ return function(ctx){
   // When iNaturalist does not answer, the cards that never got their observation say so, offer a retry and are asked again on a timer. `next`: ids fetched in the same request, the next
   // records, so a card's refill is usually answered already.
   function photos(lis,next){
-    var sig=ctx.signal();lis=lis.filter(function(li){return !(li.w&&!li.w.aborted);});lis.forEach(function(li){li.w=sig;});
+    var sig=ctx.signal(),asked=false;lis=lis.filter(function(li){return !(li.w&&!li.w.aborted);});if(!lis.length&&!(next&&next.length))return;lis.forEach(function(li){li.w=sig;});
     function land(){var fresh=[],dirty=0;lis.forEach(function(li){
       if(!li.isConnected)return;var id=+li.dataset.id,o=CACHE.get(id);if(!CACHE.has(id))return lost(li);
       var g=CARD.gone(li,o);if(!g)return fill(li,o);
@@ -22,7 +22,7 @@ return function(ctx){
         if(nc.length)photos(nc);
         if(cmp&&ctx.looks()){cmp.fill(fresh);fresh.forEach(CARD.paint);}}
       if(!ctx.bt())CARD.keep(document.getElementById('grid'),CACHE);}
-    AtlasSearchMeta.fetchObservations(lis.map(function(li){return +li.dataset.id;}).concat(next||[]),function(u){return fetch(I18N.api(u),{signal:sig});},CACHE).then(function(){if(TRY){TRY=0;clearTimeout(TT);ctx.status('');}land();},
+    AtlasSearchMeta.fetchObservations(lis.map(function(li){return +li.dataset.id;}).concat(next||[]),function(u){asked=true;return fetch(I18N.api(u),{signal:sig});},CACHE).then(function(){land();if(asked&&TRY)answered();else if(!document.querySelector('li.card .ph.bad'))tell('');},
       function(){if(!(sig&&sig.aborted)){land();later();}}).then(function(){lis.forEach(function(li){li.w=null;});});
   }
   // Others identify the same records meanwhile: the drawn cards are asked again when the tab is shown again or its window gets the focus back (iNaturalist open in a second window never hides the tab), at most once a minute and in one
@@ -37,26 +37,31 @@ return function(ctx){
     AtlasSearchMeta.fetchObservations(lis.map(function(li){return +li.dataset.id;}),function(u){return fetch(I18N.api(u+'&ttl=-1'));},now).then(function(){
       now.forEach(function(o,id){CACHE.set(id,o);});
       var out=lis.filter(function(li){return li.isConnected&&CARD.gone(li,now.get(+li.dataset.id));});
-      if(out.length)photos(out);
+      if(out.length)photos(out);if(TRY)answered();
     },function(){});
   }
   document.addEventListener('visibilitychange',recheck);addEventListener('focus',recheck);
-  // The wait doubles each time, up to five tries, and is random within that, so people sharing one address do not all ask again together.
-  var TRY=0,TT=0;
+  // Requests refused during one wait share its retry. The wait doubles each time, up to five tries, and is random within that, so people sharing one address do not all ask again together.
+  var TRY=0,TT=0,WAIT=0,SAID='';
+  function tell(t){var s=I18N.raw(document.getElementById('status'));if(t?t!==s:SAID&&s===SAID)ctx.status(t,!!t);SAID=t;}  // an empty t clears only a message from here
   function later(){
-    clearTimeout(TT);if(TRY>4)return ctx.status('Could not load the photos. iNaturalist is not answering, try again in a few minutes.',1);
-    var s=Math.round((10<<TRY++)*(1+Math.random()));ctx.status('Could not load the photos. Trying again in '+s+' s.',1);TT=setTimeout(missing,s*1000);
+    var bad=document.querySelector('li.card .ph.bad');  // cards that show their photo are asked again without a word
+    if(!TT){
+      if(TRY>4)return tell(bad?'Could not load the photos. iNaturalist is not answering, try again in a few minutes.':'');
+      WAIT=Math.round((10<<TRY++)*(1+Math.random()));TT=setTimeout(missing,WAIT*1000);}
+    tell(bad?'Could not load the photos. Trying again in '+WAIT+' s.':'');
   }
-  // every card still without its observation, in one request
+  function answered(){TRY=0;tell('');missing();}  // iNaturalist is back
+  // every card without its observation or its photo, in one request
   function missing(){
-    clearTimeout(TT);var lis=[].slice.call(document.querySelectorAll('li.card[data-id]')).filter(function(li){return li.querySelector('.ph.bad');}),a=document.activeElement,c=a&&a.closest('.ph.bad');
+    clearTimeout(TT);TT=0;var lis=[].slice.call(document.querySelectorAll('li.card[data-id]')).filter(function(li){return !CACHE.has(+li.dataset.id)||li.querySelector('.ph.bad');}),a=document.activeElement,c=a&&a.closest('.ph.bad');
     if(c)c.closest('li').focus({preventScroll:true});  // the Retry pressed goes away
-    lis.forEach(function(li){var ph=li.querySelector('.ph');ph.classList.remove('bad','in');ph.textContent='Loading photo';CARD.face(li);});if(lis.length)photos(lis);
+    lis.forEach(function(li){var ph=li.querySelector('.ph');if(ph.classList.contains('bad')){ph.classList.remove('bad','in');ph.textContent='Loading photo';CARD.face(li);}});if(lis.length)photos(lis);else tell('');
   }
   // a card whose observation did not load: "Photo unavailable" and Retry, which asks again for all such cards
   function lost(li){
     var ph=li.querySelector('.ph'),b=el('button','lnk','Retry');if(ph.querySelector('img'))return;b.type='button';
-    b.onclick=function(e){e.stopPropagation();missing();};
+    b.onclick=function(e){e.stopPropagation();tell('');missing();};
     ph.classList.add('bad');ph.replaceChildren(el('span',null,'Photo unavailable'),b);CARD.face(li);
   }
   // A card's photo, date and place (and a batch record's name) from its observation; a photo already shown stays.

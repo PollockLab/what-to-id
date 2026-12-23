@@ -2,6 +2,8 @@
 a failed invasive lookup stays unknown, and the intro line
 over the bar. iNaturalist is stubbed."""
 
+import re
+
 from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
 from . import test_identify_www_browser as wb
@@ -102,3 +104,139 @@ def test_the_intro_is_one_line_and_opens_to_the_steps_in_both_languages(browser,
     fr.click("#intro summary")
     text = fr.inner_text("#intro")
     assert "Comment ça marche" in text and "Connectez-vous" in text and "guide complet" in text
+
+
+def test_a_card_with_its_photo_but_no_answer_is_asked_again_quietly(browser, site):
+    base, _ = site
+    fail = {"on": True}
+    quick = "var T0=setTimeout;setTimeout=(f,ms)=>T0(f,ms>=1e4&&ms<=4e5?ms/10:ms)"
+    page = opened(browser, base, fail=fail, init=quick)
+    page.wait_for_function("document.querySelector('#grid .card .ph.bad')")
+    page.evaluate(
+        """() => document.querySelectorAll('#grid .ph.bad').forEach(p => {
+          p.classList.remove('bad'); p.replaceChildren(new Image()); })"""
+    )
+    page.wait_for_function("!document.querySelector('#count').innerText.includes('Could not load')")
+    fail["on"] = False
+    page.wait_for_function(
+        "[...document.querySelectorAll('#grid .when')].every(w => /\\d{4}-/.test(w.textContent))"
+    )
+    assert "Could not load" not in page.inner_text("#count") and page.errors == []
+
+
+def test_a_photo_error_goes_when_its_cards_have_gone(browser, site):
+    base, _ = site
+    fail = {"on": True}
+    quick = "var T0=setTimeout;setTimeout=(f,ms)=>T0(f,ms>=1e4&&ms<=4e5?ms/10:ms)"
+    page = opened(browser, base, fail=fail, init=quick)
+    page.wait_for_function("document.querySelector('#grid .card .ph.bad')")
+    page.evaluate("document.querySelector('#grid').replaceChildren()")
+    page.wait_for_function(
+        "!document.querySelector('#status').innerText.includes('Could not load')"
+    )
+    assert page.errors == []
+
+
+HELD = (  # retries wait in R until the test runs them
+    "var T0=setTimeout;window.R=[];"
+    "setTimeout=(f,ms)=>ms>=1e4&&ms<=4e5?(f.name==='missing'&&R.push(f),1):T0(f,ms)"
+)
+
+
+def announced(page):
+    return int(re.search(r"Trying again in (\d+) s", page.text_content("#status"))[1])
+
+
+def test_a_recheck_that_answers_repairs_the_cards_and_ends_the_waits(browser, site):
+    base, _ = site
+    fail = {"on": True}
+    page = opened(browser, base, fail=fail, init=HELD)
+    for n in range(1, 4):
+        page.wait_for_function("n => R.length === n", arg=n)
+        page.wait_for_load_state("networkidle")
+        if n < 3:
+            page.evaluate("n => R[n - 1]()", n)
+    assert announced(page) >= 40
+    fail["on"] = False
+    page.evaluate(
+        "() => { const n = Date.now; Date.now = () => n() + 61000;"
+        " dispatchEvent(new Event('focus')); }"
+    )
+    page.wait_for_selector("#grid .card .ph img", state="attached")
+    assert page.locator("#grid .card .ph.bad").count() == 0
+    assert "Could not" not in page.text_content("#status")
+    page.wait_for_load_state("networkidle")
+    fail["on"] = True
+    page.locator("[role=tab][aria-selected=false]:visible:not([disabled])").first.click()
+    page.wait_for_function("document.querySelector('#status').textContent.includes('Trying')")
+    assert announced(page) <= 20 and page.errors == []
+
+
+def test_a_refused_retry_is_said_again_after_giving_up(browser, site):
+    base, _ = site
+    page = opened(browser, base, fail={"on": True}, init=HELD)
+    for n in range(1, 6):
+        page.wait_for_function("n => R.length === n", arg=n)
+        page.evaluate("n => R[n - 1]()", n)
+    page.wait_for_function("document.querySelector('#serr').textContent.includes('not answering')")
+    page.evaluate(
+        "() => { window.said = []; new MutationObserver(() => said.push(serr.textContent))"
+        ".observe(serr, {childList: true, characterData: true, subtree: true}); }"
+    )
+    page.locator("#grid .card .ph.bad button").first.click()
+    page.wait_for_function("said.some(t => t.includes('not answering'))")
+    assert page.errors == []
+
+
+def test_a_late_photo_answer_leaves_a_newer_status_alone(browser, site):
+    base, _ = site
+    fail = {"on": True}
+    page = opened(browser, base, fail=fail)
+    page.wait_for_function("document.querySelector('#status').textContent.includes('Could not')")
+    page.wait_for_load_state("networkidle")
+    page.evaluate("document.querySelector('#status').textContent = '12 records'")
+    fail["on"] = False
+    page.locator("#grid .card .ph.bad button").first.click()
+    page.wait_for_selector("#grid .card .ph img", state="attached")
+    assert page.text_content("#status") == "12 records" and page.errors == []
+
+
+def test_requests_refused_together_use_one_try(browser, site):
+    base, _ = site
+    held = "var T0=setTimeout;setTimeout=(f,ms)=>ms>=1e4&&ms<=4e5?1:T0(f,ms)"  # no retry fires
+    page = opened(browser, base, fail={"on": True}, init=held)
+    page.wait_for_function("document.querySelector('#grid .card .ph.bad')")
+    page.wait_for_load_state("networkidle")
+    tabs = page.locator("[role=tab]:visible:not([disabled])")
+    assert tabs.count() > 1
+    for i in range(6):
+        with page.expect_response("https://api.inaturalist.org/v1/observations*"):
+            tabs.nth(i % 2).click()
+        page.wait_for_function("document.querySelector('#grid .card .ph.bad')")
+    wait = re.search(r"Trying again in (\d+) s", page.text_content("#status"))
+    assert wait and int(wait[1]) <= 20 and page.errors == []  # a second try waits 20 s or more
+
+
+def test_cards_already_answered_do_not_restart_the_waits(browser, site):
+    base, _ = site
+    fail = {"on": False}
+    page = opened(browser, base, fail=fail, init=HELD)
+    page.wait_for_selector("#grid .card .ph img", state="attached")
+    page.wait_for_load_state("networkidle")
+    tabs = page.locator("[role=tab]:visible:not([disabled])")
+    on = [tabs.nth(i).get_attribute("aria-selected") for i in range(tabs.count())].index("true")
+    first, other = tabs.nth(on), tabs.nth(0 if on else 1)
+    api = "https://api.inaturalist.org/v1/observations*"
+    fail["on"] = True
+    with page.expect_response(api):
+        other.click()
+    page.wait_for_function("R.length === 1")
+    first.click()
+    page.wait_for_selector("#grid .card .ph img", state="attached")
+    other.click()
+    page.wait_for_function("document.querySelector('#grid .card .ph.bad')")
+    with page.expect_response(api):
+        page.evaluate("R[0]()")
+    page.wait_for_function("R.length === 2")
+    page.wait_for_function("document.querySelector('#status').textContent.includes('Trying')")
+    assert announced(page) >= 20 and page.errors == []
