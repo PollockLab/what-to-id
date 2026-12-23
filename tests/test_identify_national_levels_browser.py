@@ -60,8 +60,10 @@ def test_a_national_identify_table_brings_the_level_tabs_and_keeps_all_needing_i
     want = (*page_identify.LEVELS, page_identify.ALL_TAB)  # BC's tabs, and All needing ID
     assert len(want) > 2 and tabs(page) == [f"tab{lv}" for lv, *_ in want]
     assert page.evaluate("__identify.level()") == 1
-    page.click("#tab6")
-    page.wait_for_function(f"(__identify.view()[6]||[]).length === {len(pts)}")
+    page.click("#tab6")  # starts the page over: its first cards, then the records on demand
+    page.wait_for_function("!window.__identify")
+    page.wait_for_function(ib.eb.POOL)
+    page.wait_for_function(f"window.__identify && (__identify.view()[6]||[]).length === {len(pts)}")
     assert page.evaluate("__identify.view()[6]")[: len(rows)] == rows  # levelled or not
     assert page.errors == []
 

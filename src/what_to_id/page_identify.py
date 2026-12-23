@@ -208,6 +208,7 @@ SCRIPTS = {
     "__IDENTIFY_PHOTOS__": ASSETS / "identify_photos.js",
     "__IDENTIFY_BATCH__": ASSETS / "identify_batch.js",
     "__IDENTIFY_LIST__": ASSETS / "identify_list.js",
+    "__IDENTIFY_LISTED__": ASSETS / "identify_listed.js",
     "__IDENTIFY_POOL__": ASSETS / "identify_pool.js",
     "__IDENTIFY_TABS__": ASSETS / "identify_tabs.js",
     "__IDENTIFY_APP__": ASSETS / "identify_app.js",

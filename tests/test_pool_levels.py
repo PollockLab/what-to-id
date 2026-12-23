@@ -8,7 +8,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from what_to_id import page_identify, pool_levels, site_files, taxonomy
+from what_to_id import (
+    map_points,
+    page_identify,
+    pool_levels,
+    pool_listed,
+    site_files,
+    taxonomy,
+    tree_page,
+)
 from what_to_id.identify import IDENTIFY_COLUMNS
 from what_to_id.map_points import decode_points, encode_points
 from what_to_id.page_map import render_map
@@ -19,9 +27,12 @@ N = 300
 LOOKS = ["Bombus a", "Bombus b", "Apis c"]
 
 
-def write_site(tmp_path):
+def write_site(tmp_path, old=0):
     ids = np.random.default_rng(4).choice(2**31, N, replace=False) + 1
-    blobs, meta = encode_points(pool_frame(ids), TREE)
+    frame = pool_frame(ids)
+    if old:
+        frame.loc[old:, "observed_on"] = frame["observed_on"].str.replace("2026", "2025")
+    blobs, meta = encode_points(frame, TREE)
     site = tmp_path / "site"
     site.mkdir()
     for name, blob in blobs.items():
@@ -467,3 +478,30 @@ def test_the_rare_file_is_one_byte_a_record_and_skipped_without_the_column(tmp_p
     assert pool_levels.main(args) == 0
     raw = gzip.decompress(site_files.path(site, "rare").read_bytes())
     assert len(raw) == N and set(raw) <= {7, 255}
+
+
+def test_the_listed_file_holds_the_levelled_rows_and_every_records_counts(tmp_path, monkeypatch):
+    monkeypatch.setattr(map_points, "SHARD_MAX", 70)
+    site, points = write_site(tmp_path, old=100)
+    meta = tree_page.map_meta(site, keys=("shards",))
+    assert len(meta["shards"]) > 2
+    level = np.arange(N) % 4
+    raw = gzip.decompress(pool_listed.pack_listed(site, meta, level))
+    size = int.from_bytes(raw[:4], "little")
+    head = json.loads(raw[4 : 4 + size])
+    width = map_points.BYTES_PER_RECORD + meta.get("taxon_bytes", 2) - 2
+    end = 4 + size + width * head["n"]
+    rows = map_points._decode_shard(raw[4 + size : end], head["n"], meta.get("taxon_bytes", 2))
+    shards = [gzip.decompress((site / s["file"]).read_bytes()) for s in meta["shards"]]
+    pool = [
+        map_points._decode_shard(b, s["n"], 2) for b, s in zip(shards, meta["shards"], strict=True)
+    ]
+    for name in rows:
+        assert rows[name].tolist() == np.concatenate([d[name] for d in pool])[level > 0].tolist()
+    assert sum(head["groups"]) == N
+    planes = np.frombuffer(raw[end:], np.uint8).reshape(4, head["taxa"])
+    counts = (planes.astype(np.int64) << (8 * np.arange(4))[:, None]).sum(0)
+    assert sorted(counts[counts > 0]) == sorted(points["taxon_id"].value_counts())
+    assert pool_listed.pack_listed(site, meta, np.zeros(N)) is None
+    with pytest.raises(ValueError, match="the shards hold"):
+        pool_listed.pack_listed(site, meta, level[:-1])

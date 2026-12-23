@@ -13,7 +13,7 @@ var T={
   near:'Near me',nearSub:'Within 50 km of where you are',nearWait:'Finding where you are…',
   denied:'Location is blocked for this site. Allow it in the browser, or draw an area below.',
   unavailable:'Your location is not available. Draw an area below instead.',outside:'You seem to be outside this map’s area.',
-  places:'Suggested places',placesSub:'Up to {n} to identify',placesLoad:'Loading parks…',placesFail:'The park list did not load.',
+  places:'Suggested places',placesSub:'Up to {n} to identify',placesLv:'Up to {n} in a level',placesLoad:'Loading parks…',placesFail:'The park list did not load.',
   who:'Your progress',opened:'{n} opened today',improving:'{n} of 10 improving IDs in 30 days',none:'Nothing opened yet today.',
   mine:'Not yet by me',mineSub:'Leave out what you identified',mineNeed:'Type your iNaturalist login below first.',
   mineExcl:'Untick “my observations” below first.',nobody:'Nobody has looked',nobodySub:'No one but the observer has identified it',
@@ -101,7 +101,8 @@ function lead(){
 function facts(k){
   var P=o.P(),F={risk:['threatened',2],inv:['introduced',1]}[k],a=k==='gap'?o.prio.gap():k==='out'?o.prio.out():
     META.flags.indexOf(F[0])>=0?P.flags:null,c,i;
-  if(!a)return null;
+  if(!a||P.all&&!F)return null;  // without the shards, only the flags are counted over every record
+  if(P.all)return P.all.flags[F[1]];
   if(CNT[k]&&CNT[k][0]===a)return CNT[k][1];
   c=new Uint32Array(G.length);
   for(i=0;i<P.n;i++)if(F?a[i]&F[1]:a[i])c[P.grp[i]]++;
@@ -182,7 +183,7 @@ function parks(){
 function whereRows(){
   var h=location.hash,k=/(?:^|&)bcpark=([^&]*)/.exec(h);
   return [{h:T.places,rows:[{k:'n:near',i:'near',t:T.near,s:T.nearSub,on:false,fn:near}].concat((PN||[]).map(function(p){
-    return {k:'p:'+p.key,i:'park',t:p.name,s:fmt(T.placesSub,{n:o.nf.format(p.n)}),on:!!k&&decodeURIComponent(k[1])===p.key,
+    return {k:'p:'+p.key,i:'park',t:p.name,s:fmt(o.P().all?T.placesLv:T.placesSub,{n:o.nf.format(p.n)}),on:!!k&&decodeURIComponent(k[1])===p.key,
       fn:function(){o.area('','bcpark='+encodeURIComponent(p.key),p.name);}};}))}];
 }
 

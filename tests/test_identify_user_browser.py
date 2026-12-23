@@ -69,7 +69,7 @@ def test_an_observer_view_with_no_records_offers_my_taxa_first(browser, site):
         browser, base, "#lvl=1&user=JDoe"
     )  # an old link: Only records I observed, and JDoe (777) posted nothing
     page.wait_for_function("document.querySelector('#none button')")
-    assert page.inner_text("#none").startswith("No records observed by JDoe here.")
+    assert page.inner_text("#none").startswith("No records observed by JDoe in a level here.")
     assert "zoom out" not in page.inner_text("#none")
     assert page.inner_text("#none button") == "Show all records, your genera first"
     page.click("#none button")

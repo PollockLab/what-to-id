@@ -25,11 +25,12 @@ function below(ix,hit){
   for(i=0;i<n;i++)st[i]=st[i]===1?1:0;
   return st;
 }
-// Records at or below each row, from each record's row in tax (the first n records).
-function counts(T,tax,n){
+// Records at or below each row, from each record's row in tax (the first n records), or from each row's own count (all).
+function counts(T,tax,n,all){
   if(cmemo&&cmemo.T===T&&cmemo.n===n)return cmemo.c;
   var ix=index(T),own=new Float64Array(T.length),c=new Float64Array(T.length),i,j;
-  for(i=0;i<n;i++)if(tax[i]<T.length)own[tax[i]]++;
+  if(all)own.set(all.subarray(0,T.length));
+  else for(i=0;i<n;i++)if(tax[i]<T.length)own[tax[i]]++;
   for(i=0;i<T.length;i++)if(own[i])for(j=i;j>=0;j=ix.par[j])c[j]+=own[i];
   cmemo={T:T,n:n,c:c};return c;
 }

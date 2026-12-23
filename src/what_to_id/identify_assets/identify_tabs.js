@@ -40,9 +40,9 @@ function none(box,others,pick){
   box.textContent='';
   box.append(others.length?'None at this level here. Try ':'No records here: zoom out or widen the filters.');
   others.forEach(function(l,k){
-    box.append(k?(k===others.length-1?' or ':', '):'',button(null,l[1]+' ('+I18N.nf.format(l[2])+')',function(){pick(l[0]);}));});
+    box.append(k?(k===others.length-1?' or ':', '):'',button(null,l[1]+(l[2]===null?'':' ('+I18N.nf.format(l[2])+')'),function(){pick(l[0]);}));});
   if(others.length)box.append('.');
 }
-function nobody(box,user,all){box.textContent='';box.append('No records observed by '+user+' here. ',button(null,'Show all records, your genera first',all));}
+function nobody(box,user,all,part){box.textContent='';box.append('No records observed by '+user+(part?' in a level':'')+' here. ',button(null,'Show all records, your genera first',all));}
 return {tabs:tabs,kinds:kinds,none:none,nobody:nobody,key:key};
 })();

@@ -72,7 +72,7 @@ function badge(){
 // What: the taxon picker and its shortcuts, then the groups list with the groups filter left out of its counts, then the Show only
 // chips and the location accuracy (the projects box is the app's, identify_only.js)
 var PK=TX.picker({input:$('q'),list:$('sugg'),msg:$('qn'),get picks(){return S.picks;},ranks:META.ranks,nf:o.nf,taxa:o.taxa,
-  counts:function(){var p=o.P();return TX.counts(o.taxa(),p.tax,p.n);},onChange:o.changed});
+  counts:function(){var p=o.P();return TX.counts(o.taxa(),p.tax,p.n,p.all&&p.all.taxa);},onChange:o.changed});
 var GL=GroupList({box:$('groups'),bar:$('gbar'),keep:$('gkeep'),mine:$('mine'),S:S,META:META,nf:o.nf,changed:o.changed,taxa:o.taxa,P:o.P,
   pass:function(){return GM;},inside:function(r){var f=o.tf();return !!f.inc&&f.inc[r]===1;},pk:function(){return PK;},quiet:true});
 var CL=MapOnly.clades({S:S,box:$('clades'),wrap:$('cladebox'),pk:PK,presets:META.presets||[],refilter:o.changed}),
@@ -83,6 +83,7 @@ function tally(){
   var P=o.P(),c=new Uint32Array(G.length),i;
   GM=o.mask(Object.assign({},S,{groups:{}}));
   for(i=0;i<P.n;i++)if(GM[i])c[P.grp[i]]++;
+  if(!ALLC&&P.all)ALLC=P.all.groups;
   if(!ALLC){ALLC=new Uint32Array(G.length);for(i=0;i<P.n;i++)ALLC[P.grp[i]]++;}
   cats(c);return c;
 }
@@ -135,6 +136,7 @@ function cum(){
 }
 // The all-record counts (the map's totals file) load beside the records; the light bars wait for them
 function tc(){
+  if(o.P().all)return null;  // the share still to identify needs every record's day
   if(TC===undefined)TC=MapHist.tc(TOT,S,MF,CH.groupPass(S.groups,G,false),o.blocked());
   return TC;
 }
@@ -143,7 +145,7 @@ var TM=MapTime({S:S,mf:MF,render:o.changed,refilter:o.changed,byObs:$('byObs'),b
   months:$('months'),mclear:$('mclear')});
 var SG=IdentifySuggest({S:S,META:META,mf:MF,nf:o.nf,P:o.P,taxa:o.taxa,allc:function(){return ALLC;},short:short,tm:TM,prio:o.prio,changed:o.changed,rewrite:o.rewrite,
   area:function(rings,h,l){LBL=l;o.where(rings,h);if(W)W.reset();},get:o.get,user:o.user,show:function(){o.leave();if(phone.matches)sheet(3);else open(3);},embedded:o.embedded});
-var MH=MapHist({S:S,META:META,mf:MF,nf:o.nf,over:$('over'),hist:$('hist'),htip:$('htip'),unit:$('unit'),cum:cum,sub:{cum:function(){cum();return SUB;},name:function(){return o.tab().name;}},tc:tc,render:o.changed});
+var MH=MapHist({S:S,META:META,mf:MF,nf:o.nf,over:$('over'),hist:$('hist'),htip:$('htip'),unit:$('unit'),cum:cum,sub:{cum:function(){cum();return SUB;},name:function(){return o.tab().name;}},of:function(){return o.P().all?' in a level':'';},tc:tc,render:o.changed});
 
 // Where: the live map (identify_where.js), loaded when the panel first opens. Until then, and for a shared link's area, a
 // stand-in for the map (no controls of its own) restores the address's area; the map takes over once it is live.
