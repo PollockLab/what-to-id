@@ -33,7 +33,7 @@ function kinds(box,ks,n,on,pick){
   g.onkeydown=function(e){var d={ArrowLeft:-1,ArrowRight:1}[e.key],all=[].slice.call(g.children),at=all.indexOf(document.activeElement);
     if(!d||at<0)return;e.preventDefault();all[(at+d+all.length)%all.length].click();
     var c=box.querySelector('[aria-checked=true]');if(c)c.focus();};
-  box.append(g);
+  box.append(el('span','klbl','Kind of possible error'),g);
 }
 // others: the levels that do have records, [level, name, records]
 function none(box,others,pick){

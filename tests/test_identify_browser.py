@@ -22,7 +22,7 @@ from what_to_id.page_map import align_totals, render_map
 
 from . import test_embeddings_browser as eb
 from .embeddings_fixture import TREE, pool_frame
-from .identify_sheets import reveal
+from .identify_sheets import filters, reveal
 from .test_page_nav import FORBIDDEN
 
 browser = eb.browser
@@ -111,7 +111,7 @@ def panel(page, card):
 WTB = "https://pollocklab.github.io/where-to-blitz/**"
 
 
-def open_identify(browser, base, hash_="", size=(600, 900), touch=False):
+def open_identify(browser, base, hash_="", size=(1000, 900), touch=False):
     view = {"width": size[0], "height": size[1]}
     page = (
         browser.new_context(viewport=view, has_touch=True, is_mobile=True).new_page()
@@ -215,7 +215,7 @@ ORDER = [k for k, _ in page_identify.KINDS]  # Might be wrong lists its kinds in
 
 def test_cards_follow_the_chosen_level_with_a_few_per_species_and_photos_in_batches(browser, site):
     base, pts = site
-    page = open_identify(browser, base, "#lvl=1", (380, 500))
+    page = open_identify(browser, base, "#lvl=1", (1000, 500))
     warm_level_3(page)
     page.wait_for_function("document.querySelectorAll('.card .ph img').length > 0")
     shown = page.evaluate("__identify.view()")
@@ -593,7 +593,7 @@ def test_touch_targets_on_a_phone_are_at_least_44px(browser, site):
 def test_the_batch_and_map_buttons_on_a_phone_are_at_least_44px(browser, site):
     page = open_identify(browser, site[0], "#lvl=1", size=(390, 844), touch=True)
     page.wait_for_function("__identify.ids().length > 0")
-    page.tap("#bwhere")
+    filters(page, 2)
     # the batch row and Open in Explore show only with a batch: measure them shown
     page.evaluate(
         "['batch', 'prev', 'next', 'xmap'].forEach(i => document.getElementById(i).hidden = 0)"

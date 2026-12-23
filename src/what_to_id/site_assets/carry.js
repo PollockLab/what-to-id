@@ -13,7 +13,7 @@ var KEYS=['by','from','to','months','groups','only','acc','taxa','user','umode',
     base:'Order',rg:'Unconfirmed',look:'Look-alikes'},
   // Clear filters drops these; Identify's tab and its order stay
   CLEAR=KEYS.filter(function(k){return ['lvl','kind','pri','base','gap'].indexOf(k)<0;}),BTN=[],
-  SS='wtid-filters',anchors=!!document.querySelector('[data-anchors]'),OWN=null,sent=null,T=0;
+  SAY=[],SS='wtid-filters',anchors=!!document.querySelector('[data-anchors]'),OWN=null,sent=null,T=0;
 function key(t){return t.split('=')[0];}
 function take(h){return String(h||'').replace(/^#/,'').split('&').filter(function(t){
   return t.indexOf('=')>0&&KEYS.indexOf(key(t))>=0;});}
@@ -42,6 +42,8 @@ function sweep(){
   document.querySelectorAll('a[href]').forEach(function(a){link(a,f);});
   if(parent!==window&&f.join('&')!==sent){sent=f.join('&');parent.postMessage({type:'wtid-carry',tokens:f},location.origin);}
   var d=f.some(function(t){return CLEAR.indexOf(key(t))>=0;});BTN.forEach(function(b){b.hidden=!d;});
+  var on=f.filter(function(t){return CLEAR.indexOf(key(t))>=0;}).map(function(t){return NAME[key(t)];});
+  SAY.forEach(function(s){s(on.filter(function(x,i){return on.indexOf(x)===i;}));});
   note(f);}
 function soon(){if(!T)T=setTimeout(sweep,30);}
 // every write of the address, by any view, and every link drawn later
@@ -80,7 +82,7 @@ function share(b,own,filters){
 return {KEYS:KEYS,NAME:NAME,take:take,held:held,sweep:sweep,link:function(a){link(a,now());},shareUrl:shareUrl,share:share,
   // a view that does not apply every filter names the keys it does (or a function of them), for the note
   own:function(o){OWN=o;soon();},
-  // a Clear filters button: shown while a filter is set; a click hands go() the address without them
-  clear:function(b,go){BTN.push(b);soon();b.addEventListener('click',function(){
+  // a Clear filters button: shown while a filter is set; a click hands go() the address without them; say(names) hears the filters set
+  clear:function(b,go,say){BTN.push(b);if(say)SAY.push(say);soon();b.addEventListener('click',function(){
     go(location.hash.slice(1).split('&').filter(function(t){return t&&CLEAR.indexOf(key(t))<0;}));});}};
 })();

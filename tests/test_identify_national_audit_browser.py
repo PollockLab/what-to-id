@@ -10,6 +10,7 @@ from what_to_id import page_identify
 from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
 from .embeddings_fixture import pool_frame
+from .identify_sheets import filters
 
 browser = ib.browser
 
@@ -45,8 +46,7 @@ def test_notes_and_keys_show_only_where_they_hold_something(browser, national):
 def test_a_quick_pick_sets_the_dates_and_hash_by_tap_and_by_key(browser, national):
     page = ib.open_identify(browser, national, "", size=(390, 844), touch=True)
     page.wait_for_function("__identify.ids().length > 0")
-    page.click("#bwhen")
-    page.wait_for_selector("#bsheet[open]")
+    filters(page, 1)
     last = page.input_value("#to")
     first = page.input_value("#from")
     page.locator("#presets button", has_text="Last 30 days").tap()
@@ -60,7 +60,7 @@ def test_a_quick_pick_sets_the_dates_and_hash_by_tap_and_by_key(browser, nationa
     page.keyboard.press("Enter")
     week = page.input_value("#from")
     assert week > since and f"from={week}" in page.evaluate("location.hash")
-    assert page.inner_text("#bwhen b") == "Last 7 days" and page.errors == []
+    assert page.inner_text("#ah1 b") == "Last 7 days" and page.errors == []
 
 
 def french(browser, base, hash_=""):
@@ -88,7 +88,7 @@ def test_the_french_phone_page_clips_none_of_its_buttons_or_values(browser, nati
 
 def test_the_french_group_and_suggestion_lines_fit_their_rows(browser, national):
     page = french(browser, national)
-    page.tap("#bwhat")
+    filters(page, 0)
     page.wait_for_selector("#bsheet[open] #groups .nm")
     # the longest real group name, and a suggestion line with a big backlog's numbers
     page.evaluate(

@@ -193,7 +193,7 @@ def test_level_3_caps_by_the_suggested_species_and_other_levels_by_label(browser
 
 def test_level_3_has_one_count_line_that_agrees_with_the_tab(browser, site):
     base, pts = site
-    page = ib.open_identify(browser, base, "#lvl=3")
+    page = ib.open_identify(browser, base, "#lvl=3", size=(600, 900))
     page.wait_for_selector("#grid .card .look", state="attached")
     cards = len(page.evaluate("__identify.view()")[3])
     records = page.evaluate("__identify.total()")[3]

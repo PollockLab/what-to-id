@@ -70,16 +70,15 @@ def test_the_who_segment_holds_the_login_threshold_and_the_three_ticks(browser, 
     assert page.errors == []
 
 
-def test_who_says_anyone_without_a_user_and_the_bar_wraps_on_a_phone(browser, site):
+def test_who_says_anyone_without_a_user_and_the_bar_is_in_the_sheet_on_a_phone(browser, site):
     base, _ = site
     page = ib.open_identify(browser, base, "#lvl=1")
     assert page.inner_text("#bwho b") == "Anyone"
     page.set_viewport_size({"width": 375, "height": 800})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    tops = page.evaluate(
-        "[...document.querySelectorAll('#bar .seg1')].map(e => e.getBoundingClientRect().top)"
-    )
-    assert len(tops) == 4 and len(set(tops)) == 2  # a 2x2 grid
+    assert page.locator("#bar").is_hidden()
+    page.click(".cat.more")
+    assert page.inner_text("#ah3").split() == ["Who", "Anyone"]
     assert page.errors == []
 
 

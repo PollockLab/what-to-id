@@ -13,6 +13,7 @@ from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
 from . import test_identify_national_audit_browser as nat
 from . import test_split_identify_browser as sib
+from .identify_sheets import filters
 from .test_embeddings_browser import stub_inat
 
 browser, site, pts = sib.browser, sib.site, sib.pts
@@ -68,7 +69,7 @@ def phone(browser, url, ready):
 
 PAGES = [
     ("identify.html#sort=conf", eb.POOL + " && __identify.ids().length > 0", None),
-    ("identify.html#sort=conf", eb.POOL + " && __identify.ids().length > 0", "#bwhat"),
+    ("identify.html#sort=conf", eb.POOL + " && __identify.ids().length > 0", ".cat.more"),
     ("canada/identify.html", "document.querySelectorAll('#sgroup option').length > 1", None),
     ("explore.html", "document.querySelector('#xbar [data-p=tree]')", None),
 ]
@@ -82,6 +83,7 @@ def test_a_phone_has_no_control_under_44_px_and_no_sideways_scroll(
     if opens:  # the filter sheet: its chips, group rows and links
         page.click(opens)
         page.wait_for_selector("#bsheet[open]")
+        page.tap("#ah0")
     assert page.evaluate("matchMedia('(pointer:coarse)').matches")
     assert page.evaluate(SMALL) == []
     assert page.evaluate("document.documentElement.scrollWidth") <= 390
@@ -98,12 +100,12 @@ def test_the_national_page_has_no_small_control_in_its_taxon_suggestions_or_its_
 ):
     page = phone(browser, f"{national}/identify.html", eb.POOL)
     page.wait_for_function("__identify.ids().length > 0")
-    page.tap("#bwhat")
-    page.wait_for_selector("#bsheet[open]")
+    filters(page, 0)
     page.fill("#q", "Taxon")
     page.wait_for_selector("#sugg li")
     assert page.evaluate(SMALL) == []
     page.evaluate("document.getElementById('bsheet').close()")
+    page.tap("#intro summary")
     page.tap("#helpb")  # the glossary popover, with its More link
     page.wait_for_selector("#explain-pop .xmore")
     assert page.evaluate(SMALL) == []

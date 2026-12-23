@@ -17,7 +17,7 @@ INTRO_HEIGHT = (
 
 def opened(browser, base, hash_="#lvl=3", fail=None, init=None):
     """ib.open_identify, except the observations answer 429 while fail["on"] is set."""
-    page = browser.new_page(viewport={"width": 600, "height": 900})
+    page = browser.new_page(viewport={"width": 1000, "height": 900})
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     if init:

@@ -5,7 +5,7 @@
 // open), say() (write the status)}. Needs fetch_once.js and identify_list.js.
 var IdentifyPool=(function(){
 'use strict';
-var NEED='#bwhat,#bwhen,#bwhere,#bwho,.cat.more,#sortb';  // the controls that work on the records
+var SH=document.getElementById('bsheet'),NEED='#bwhat,#bwhen,#bwhere,#bwho,.cat.more,#sortb';  // the controls that work on the records
 function make(o){
   var asked=false,done=false,open=false,settled=false,go=null,at=null,shards=[],size={},pct=0;
   function busy(on){if(!at)return;at.classList.toggle('wait',on);if(on)at.setAttribute('aria-busy','true');else at.removeAttribute('aria-busy');}
@@ -18,14 +18,16 @@ function make(o){
   }
   // resolves when the records are asked for; again after fail()
   function gate(){return asked?Promise.resolve():new Promise(function(ok){go=ok;});}
-  function fail(){asked=false;shards=[];size={};pct=0;busy(false);at=null;}  // the next press tries again
+  function fail(){asked=false;shards=[];size={};pct=0;busy(false);at=null;if(SH.open)SH.close();}  // the next press tries again
   // the records are in: the control pressed last does its work, unless the visitor has moved on
   function landed(){
-    done=true;fetchOnce.on=null;busy(false);document.removeEventListener('click',press,true);
-    var a=document.activeElement;if(at&&!o.panel()&&(a===at||a===document.body))at.click();
+    done=true;document.body.dataset.pool=1;fetchOnce.on=null;busy(false);document.removeEventListener('click',press,true);
+    var a=document.activeElement;if(at&&!o.panel()&&(SH.open||a===at||a===document.body))at.click();
     at=null;
   }
-  function press(e){var b=e.target.closest&&e.target.closest(NEED);if(b&&open){e.preventDefault();e.stopPropagation();want(b);}}
+  function press(e){var b=e.target.closest&&e.target.closest(NEED);if(!b||!open)return;
+    e.preventDefault();e.stopPropagation();want(b);
+    if(b.getAttribute('aria-controls')==='bsheet'&&!SH.open)SH.showModal();}  // a phone's filter sheet opens at once and says how far the download is
   // the controls take a press before the records are in
   function land(){
     if(open)return;open=true;document.addEventListener('click',press,true);

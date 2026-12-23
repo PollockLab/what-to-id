@@ -20,7 +20,7 @@ Object.defineProperty(navigator, 'clipboard',
 
 
 def level_3(browser, base, hash_="#lvl=3"):
-    page = browser.new_page(viewport={"width": 600, "height": 900})
+    page = browser.new_page(viewport={"width": 1000, "height": 900})
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.add_init_script(STUBS)
@@ -303,7 +303,7 @@ def test_the_why_line_names_the_runner_up_and_the_margin_in_words(browser, site)
 
 def test_a_photo_that_fails_leaves_a_blank_box_not_its_alt_text(browser, site):
     base, _ = site
-    page = browser.new_page(viewport={"width": 600, "height": 900})
+    page = browser.new_page(viewport={"width": 1000, "height": 900})
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     eb.stub_inat(page, None)

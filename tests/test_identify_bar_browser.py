@@ -14,6 +14,7 @@ from what_to_id.page import GROUP_NAMES
 from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
 from .embeddings_fixture import GROUPS
+from .identify_sheets import filters
 
 browser = eb.browser
 site = ib.site
@@ -127,8 +128,18 @@ def test_a_phone_opens_one_sheet_with_accordion_sections_and_a_spaced_footer(bro
     base, _ = site
     page = ib.open_identify(browser, base, "#lvl=1", size=(390, 800), touch=True)
     page.wait_for_function("__identify.ids().length > 0")
-    page.tap("#bwhen")
-    assert page.locator("#bsheet").is_visible() and shown(page) == ["#pwhen"]
+    assert page.locator("#bar").is_hidden()  # the photos start higher
+    page.tap(".cat.more")
+    # every section shut, with its value
+    assert page.locator("#bsheet").is_visible() and shown(page) == []
+    assert page.locator("#bsheet .ahead b").all_inner_texts() == [
+        "All groups",
+        "Any time",
+        "Anywhere",
+        "Anyone",
+    ]
+    page.tap("#ah1")
+    assert shown(page) == ["#pwhen"]
     page.tap("#ah0")
     assert shown(page) == ["#pwhat"] and page.get_attribute("#ah1", "aria-expanded") == "false"
     page.locator("#groups .gb").first.tap()
@@ -136,15 +147,44 @@ def test_a_phone_opens_one_sheet_with_accordion_sections_and_a_spaced_footer(bro
     n = page.inner_text("#bsheet .sdone .n")
     assert page.inner_text("#bsheet .sdone").replace("\n", " ") == f"Show {n} cards"
     page.tap("#bsheet .sdone")
-    assert page.locator("#bsheet").is_hidden() and page.errors == []
+    assert page.locator("#bsheet").is_hidden()
+    more = page.locator(".cat.more")
+    assert more.inner_text().split() == ["Filters", "1"]
+    assert more.get_attribute("aria-label") == "Filters, 1 set"
+    more.tap()
+    page.tap("#bsheet #fclear")
+    page.wait_for_function("!location.hash.includes('groups=')")
+    page.wait_for_function("!document.querySelector('.cat.more').hasAttribute('aria-label')")
+    assert page.errors == []
 
 
-def test_a_phone_pill_opens_its_section_every_time(browser, site):
+def test_a_phone_opens_its_first_photo_above_420_px_and_keeps_the_arrows_and_about_in_reach(
+    browser, site
+):
+    page = ib.open_identify(browser, site[0], "#lvl=1", size=(390, 844), touch=True)
+    page.wait_for_selector("#grid .card")
+    page.evaluate(  # a list of several batches
+        "() => { const f = IdentifyLinks.batches; IdentifyLinks.batches = ids => "
+        "Array.from({length: Math.ceil(ids.length / 2)}, "
+        "(_, i) => f(ids.slice(2 * i, 2 * i + 2))[0]); }"
+    )
+    ib.tab(page, 3).click()
+    ib.tab(page, 1).click()
+    page.wait_for_selector("#next", state="visible")
+    assert page.evaluate("grid.getBoundingClientRect().top") <= 420
+    page.tap("#next")
+    assert page.inner_text("#bn").startswith("Batch 2 of ")
+    page.tap("#intro summary")
+    page.locator("#intro #helpb").wait_for()
+    assert page.errors == []
+
+
+def test_a_phone_opens_the_same_section_after_every_way_to_close(browser, site):
     base, _ = site
     page = ib.open_identify(browser, base, "#lvl=1", size=(390, 800), touch=True)
     page.wait_for_function("__identify.ids().length > 0")
     for close in ("#bsheet .sdone", "Escape", "Escape"):
-        page.tap("#bwhen")
+        filters(page, 1)
         assert page.get_attribute("#ah1", "aria-expanded") == "true"
         assert shown(page) == ["#pwhen"]
         page.tap(close) if close[0] == "#" else page.keyboard.press(close)
@@ -264,6 +304,6 @@ def test_every_group_tab_scrolls_into_view_and_is_named_in_full(
     if plants == "split":  # the vascular tab's word can't be mistaken for "Other plants"
         vascular = row.get_by_role("button", name="Vascular plants", exact=True)
         assert vascular.inner_text().strip() == "Vascular"
-    combine = page.get_by_role("button", name="Combine", exact=True)
+    combine = page.get_by_role("button", name="Filters" if width == 390 else "Combine", exact=True)
     assert combine.is_visible() and combine.bounding_box()["x"] >= box["x"] + box["width"] - 1
     assert page.errors == []

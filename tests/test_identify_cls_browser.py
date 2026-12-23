@@ -25,7 +25,8 @@ def test_the_empty_tabs_and_chips_are_as_tall_as_the_filled_ones(browser, site, 
     page.wait_for_selector("#tabs .tab .cut", state="attached")
     page.wait_for_selector("#qchips .qchip", state="attached")
     filled = page.evaluate(HEIGHTS)
-    assert min(filled) > 20  # a real tab row and a real chip row
+    assert filled[0] > 20  # a real tab row and, beside it on a wide screen, a real chip row
+    assert filled[1] > 20 if size[0] > 760 else filled[1] == 0  # a phone's is in the filter sheet
     page.evaluate(
         "tabs.replaceChildren();qchips.replaceChildren()"
     )  # the page before its script ran
