@@ -145,7 +145,7 @@ return function(ctx){
     var bad=new Set(),all=Promise.all(ts.map(function(t){return t[3]?[]:now('identifications/similar_species?taxon_id='+t[2]).then(function(j){
       return (j.results||[]).slice(0,ROWS).map(function(x){return x.taxon;}).filter(Boolean);},function(e){if(e instanceof TypeError)bad.add(t[2]);return [];});}))
       .then(function(l){return taxa(ts.map(function(t){return t[2];}).concat(l.flat().map(function(x){return x.id;})),now).then(function(){return l;});});
-    ts.forEach(function(t,k){sims.set(t[2],all.then(function(l){if(bad.has(t[2])||!photo.has(t[2]))sims.delete(t[2]);return l[k];}));});
+    ts.forEach(function(t,k){sims.set(t[2],all.then(function(l){if(bad.has(t[2])||!photo.has(t[2])||l[k].some(function(x){return !photo.has(x.id);}))sims.delete(t[2]);return l[k];}));});
   }
   // the card's species, with whether it is above genus, once the observation says so
   function species(li){
@@ -171,9 +171,14 @@ return function(ctx){
   }
   function why(li){return li.dataset.lv==='3'&&ctx.why?ctx.why(+li.dataset.i):null;}
   function role(li){return li.dataset.lv==='3'?TXT.role.suggested:li.dataset.lv==='1'||!li.dataset.i?TXT.role.label:TXT.role.lookalike;}
+  // iNaturalist did not answer: say that, never that there is nothing. Opening the card again asks again.
+  function refused(){
+    var m=el('p','muted',TXT.refused+' '),b=el('button','lnk',TXT.retry);b.type='button';b.onclick=function(){open(cur,true);};
+    m.append(b);box.querySelector('#cplive').textContent=TXT.refused;return m;
+  }
   function refs(li){
     var t=species(li),r=box.querySelector('#cprefs'),id=li.dataset.id,y=why(li),i=+li.dataset.i;r.replaceChildren();rows=[];
-    if(!t){r.append(el('p','muted',TXT.noSpecies));return;}
+    if(!t){var o=ctx.obs(+id)||own.get(+id);if(o!==false)r.append(el('p','muted',o===undefined?TXT.loading:TXT.noSpecies));return;}  // refused: #cpobs says so
     r.append(el('p','muted',TXT.loading));
     similar([t]);
     Promise.all([sims.get(t[2])||[],y&&rival(y[0])]).then(function(d){if(!cur||cur.dataset.id!==id)return;
@@ -182,15 +187,17 @@ return function(ctx){
         sim.filter(function(s){return s.name!==main.name&&!(rv&&s.name===rv.name);}).forEach(function(s){list.push([full.get(s.id)||s,TXT.role.similar]);});
         list=list.slice(0,ROWS);r.replaceChildren();  // as many as fit a phone's scroll; the order is the data's
         rows=list.map(function(x){return RF.row(x[0],x[1],i);});r.append.apply(r,rows);rows.forEach(RF.paint);
-        if(list.length===1&&!rv&&t[2])r.append(el('p','muted',TXT.noSimilar));
+        if(t[2]&&!sims.has(t[2])){  // not kept: iNaturalist refused part of it, so nothing here says a photo or a look-alike does not exist
+          r.querySelectorAll('.cpnone').forEach(function(x){x.textContent='';});r.prepend(refused());
+        }else if(list.length===1&&!rv&&t[2])r.append(el('p','muted',TXT.noSimilar));
         pick_(0);
         ahead(li);});
   }
-  // the observation the cards' request has not brought (yet): asked on the panel's own queue, null once iNaturalist has none
+  // the observation the cards' request has not brought (yet): asked on the panel's own queue, null once iNaturalist has none, false when it did not answer
   var own=new Map();
   function fetchObs(li){
     var id=+li.dataset.id;if(own.has(id))return;own.set(id,undefined);
-    now('observations?id='+id).then(function(j){own.set(id,(j.results||[])[0]||null);},function(){own.set(id,null);})
+    now('observations?id='+id).then(function(j){own.set(id,(j.results||[])[0]||null);},function(){own.set(id,false);})
       .then(function(){if(cur===li){obs(li);if(!li.dataset.i)refs(li);}});
   }
   // Add ID: any taxon, under the bar when signed in (/ focuses it).
@@ -212,6 +219,7 @@ return function(ctx){
     var id=+li.dataset.id,o=ctx.obs(id)||own.get(id),v=box.querySelector('#cpobs'),ps=o&&o.photos||[],w=el('a','cpwhen');
     v.replaceChildren();if(cur===li)agree(li);
     if(!o&&own.get(id)===undefined)fetchObs(li);
+    if(!o&&own.get(id)===false){v.append(refused());return;}
     if(!ps.length){v.append(el('p','muted',o||own.get(id)===null?TXT.noObs:TXT.loadingObs));return;}
     w.href=li.querySelector('.when').href;w.textContent=(o.observed_on||TXT.dateUnknown)+' · '+(o.place_guess||TXT.placeUnknown);IdentifyFlow.link(w);
     // the photo search's nearest photos to this record, each under the name it holds now (as the map's card links)
@@ -229,7 +237,7 @@ return function(ctx){
   function reveal(li){if(!li)return;li.classList.add('rev');IdentifyAlt(li);if(li===cur&&box)box.classList.add('rev');}
   document.addEventListener('wtid-posted',function(e){if(e.detail.on)reveal(document.querySelector('li.card[data-id="'+e.detail.obs+'"]'));});
   function open(li,quiet){
-    if(!box)build();
+    if(!box)build();if(own.get(+li.dataset.id)===false)own.delete(+li.dataset.id);
     cur=li;var all=cards(),t=named(li),c=box.querySelector('#cpc'),nm=li.querySelector('.title i'),
       sug=t&&li.dataset.lv!=='1'&&!(nm&&nm.textContent===t[0]);  // a name other than the record's own
     var h=box.querySelector('#cphead');h.replaceChildren(nm?I18N.nm(nm.textContent):el('i',null,'Record'));

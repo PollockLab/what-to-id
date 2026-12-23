@@ -6,6 +6,8 @@ var IdentifyText={
   noSpecies:'No species named to compare with.',
   noSimilar:'iNaturalist lists no similar species for it.',
   noPhoto:'No reference photo',
+  refused:'iNaturalist did not answer, so some of this could not load.',
+  retry:'Retry',
   taxonPage:'Taxon page',
   taxonPageOf:function(n){return 'Taxon page of '+n+' on iNaturalist';},
   photos:function(n){return n+(n===1?' photo':' photos');},

@@ -232,6 +232,7 @@ def test_the_gate_decides_where_the_pages_point(monkeypatch):
     assert page_nav.bc_base() == "bc/"
     bc = page_identify.render()
     assert 'href="../identify.html"' in bc and 'href="canada/identify.html"' not in bc
+    assert ">Canada (preview)</a>" not in bc and ">Canada</a>" in bc  # the root is no preview
     assert "location.replace('bc/" not in bc and "(BC)" not in bc
     monkeypatch.setattr(page_identify, "PLACE_ID", 6712)
     ca = page_identify.render(has_map=False)

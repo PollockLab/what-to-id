@@ -116,14 +116,12 @@ LANGS = '<a lang="en" href="#en">English</a></span>'
 
 
 def region_a(bc: bool, attrs: str = "") -> str:
-    href, label = (
-        (
-            "../identify.html" if page_nav.root_is_canada() else "canada/identify.html",
-            "Canada (preview)",
-        )
-        if bc
-        else (page_nav.bc_base() + "identify.html", "BC")
-    )
+    if not bc:
+        href, label = page_nav.bc_base() + "identify.html", "BC"
+    elif page_nav.root_is_canada():
+        href, label = "../identify.html", "Canada"
+    else:
+        href, label = "canada/identify.html", "Canada (preview)"
     return f'<a {attrs}href="{href}" onclick="this.hash=location.hash">{label}</a>'
 
 
