@@ -27,7 +27,8 @@ function link(a,f){
     a.dataset.to=h.split('#')[0];a.dataset.own=u.hash.slice(1).split('&').filter(Boolean).join('&');}
   var own=a.dataset.own?a.dataset.own.split('&'):[],ks=own.map(key);
   if(own.some(function(t){return t.indexOf('=')<0;}))return;  // an anchor (terms.html#study) stays one
-  var t=own.concat(f.filter(function(x){return ks.indexOf(key(x))<0;}));
+  var out=!anchors&&a.classList.contains('site-brand');  // the page's name leads out of Batches
+  var t=own.concat(f.filter(function(x){return ks.indexOf(key(x))<0&&!(out&&x==='lvl=b');}));
   a.dataset.done=a.dataset.to+(t.length?'#'+t.join('&'):'');a.setAttribute('href',a.dataset.done);}
 function note(f){
   var s=document.querySelector('.site-shell,.appbar');if(!s||!OWN)return;

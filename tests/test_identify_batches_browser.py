@@ -744,3 +744,23 @@ def test_a_busy_inaturalist_is_said_once_and_asked_again_for_all_cards(browser, 
     cards(page)
     page.wait_for_function("!document.querySelector('#sgrid .ph.bad')")
     assert len(asked) == 2 and page.inner_text("#serr") == "" and page.errors == []
+
+
+@pytest.mark.parametrize("filters", ["", "&groups=Aves"])
+def test_the_site_name_leads_from_the_batches_to_the_levels(browser, site, filters):
+    page = open_batches(browser, site[0], "#lvl=b" + filters)
+    page.route(
+        "**/index.html*", lambda r: r.fulfill(response=page.request.get(f"{site[0]}/identify.html"))
+    )
+    for _ in range(2):  # from identify.html, then from index.html itself
+        page.wait_for_function("document.body.classList.contains('bt')")
+        page.wait_for_function(
+            "!document.querySelector('.site-brand').getAttribute('href').includes('lvl=b')"
+        )
+        page.locator(".site-brand").click()
+        page.wait_for_function(f"!document.body.classList.contains('bt') && {eb.POOL}")
+        assert page.is_visible("#panel") and filters[1:] in page.url
+        page.go_back()
+        page.wait_for_function("document.body.classList.contains('bt')")
+        page.goto(f"{site[0]}/index.html#lvl=b{filters}")
+    assert page.errors == []
