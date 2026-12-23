@@ -27,6 +27,15 @@ function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=c
 function status(t,err){var s=$('status');s.textContent=t;s.classList.toggle('err',!!err);$('serr').textContent=err?t:'';}  // Batches has no count line to show an error in
 // A GoatCounter event when the page has its script (page_identify --goatcounter); never a login or record id.
 function track(name){var g=window.goatcounter;if(g&&g.count&&!/[?&]code=/.test(location.search))try{g.count({path:'identify/'+name,title:name,event:true});}catch(e){}}
+var POOL=IdentifyPool({url:function(f){return new URL(f,MAP);},get:get,sel:sel,first:function(F){if(!MF)firstOf(F);},shown:function(){return !!SHOWN;},panel:function(){return CMP&&CMP.shown();},say:say});
+// what the status line says before the records are in
+function say(){if(!MF)status(POOL.asked()?'Loading all the records…'+POOL.pct():SHOWN?nf.format(S.total[6])+' records':'Loading records…');}
+function failed(e){status('Could not load the records: '+e.message,1);}
+// the compare panel over the first lists' columns, then over the pool's; embedded, once the records are in (the map beside it takes the pick until then)
+function compare(){
+  if(!CMP)CMP=IdentifyCompare({inat:IN,place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain});
+  else CMP.data(TAXA,P.tax);
+}
 function get(url){return fetchOnce(url).then(L.gunzip,function(e){
   throw new Error('Could not load '+String(url).split('/').pop().split('?')[0]+' ('+e.message+')');});}
 
@@ -105,28 +114,13 @@ function whyOf(i){
   var v=WHY&&LOOKS?LOOKS.lo[i]|LOOKS.hi[i]<<8:NO_LOOK,c=WHY?WHY.lo[i]:255,r=v===NO_LOOK||c===255?null:WHY.runners[v];
   return r&&r[c]!=null?[WHY.names[r[c]],WHY.hi[i]===255?255:WHY.hi[i]*5]:null;
 }
-// Under a card's photo: its label, and for a close call, a might-be-mislabelled record or a record above species what it looks like.
+// Under a card's photo: its names, and on level 3 its place among the suggestions with what weighs on it.
 function title(i,lv){
-  var t=P.tax[i]<TAXA.length&&TAXA[P.tax[i]],box=el('div','title'),nm=el('div','name'),lk=looksOf(i),l=el('div','look');
-  nm.appendChild(el('i',null,t?t[0]:'Unidentified'));
-  box.appendChild(nm);
-  if(t&&t[1])box.appendChild(el('div','com',t[1]));
-  if(lv===3&&lk)l.append('Looks most like ',el('i',null,lk));
-  if(lv===3&&lk&&!BT){var g=el('div','sugg'),cf=RK&&IdentifyNarrow.conf(RK[i],N3);g.appendChild(IdentifyNarrow.copy(lk));if(cf)g.appendChild(GP?GP.confBadge(i,cf):el('span','conf',cf));var gp=GP&&GP.badge(i);if(gp)g.appendChild(gp);if(LKS&&WW.maybe(i,t&&t[2]))g.appendChild(el('span','maybe','possibly at risk')).title='A close match for this record is listed at risk';}
-  else if((lv===2||lv===5)&&lk)l.append('Looks more like ',el('i',null,lk));
-  if(l.firstChild)box.appendChild(l);
-  if(g){var y=whyOf(i);if(y)box.appendChild(IdentifyNarrow.why(y[0],y[1]));box.appendChild(g);}
-  return box;
+  var t=P.tax[i]<TAXA.length&&TAXA[P.tax[i]],lk=looksOf(i),cf=RK&&IdentifyNarrow.conf(RK[i],N3),on=lv===3&&lk&&!BT;
+  return IdentifyNarrow.title(t,lk,lv,on&&[cf&&(GP?GP.confBadge(i,cf):el('span','conf',cf)),GP&&GP.badge(i),LKS&&WW.maybe(i,t&&t[2])&&IdentifyNarrow.risky()],on&&whyOf(i));
 }
 // A card tells the map which record it is on (hover and focus) and which was picked (click); links are left alone.
 function tell(type,id){if(SPLIT)parent.postMessage({type:type,id:id},location.origin);}
-// "+N more <name>" on the first card of a cut species: picks that species in the shared selection, all its records.
-function more_(i){
-  var t=TAXA[P.tax[i]],nm=t[1]||t[0],b=el('button','sp','+'+nf.format(MORE.get(i))+' more '+nm);
-  b.type='button';b.setAttribute('aria-label','Show '+nf.format(MORE.get(i))+' more records of '+nm);
-  b.onclick=function(){pick([{id:t[2],not:false}]);};
-  return b;
-}
 function pick(picks){
   if(MF){S.picks=picks;TF=TX.filter(TAXA,picks);}
   else PEND=[sel(),picks.length?'taxa='+TX.write(picks):''].filter(Boolean).join('&');  // taken once the records load
@@ -146,7 +140,7 @@ function card(i,lv,id,old){
   if(i>=0&&!BT){
     if(KIND&&CFG.merge[lv]&&!KF)li.insertBefore(el('div','kind',kindName(KIND[i])),w);
     if(UF&&UF.ranked()&&UF.mine(i))li.insertBefore(el('div','badge','Your genus'),w);
-    if(MORE.has(i))det.appendChild(more_(i));
+    if(MORE.has(i)){var mt=TAXA[P.tax[i]];det.appendChild(IdentifyNarrow.more(mt[1]||mt[0],MORE.get(i),function(){pick([{id:mt[2],not:false}]);}));}
   }
   a.addEventListener('click',function(){track(BT?'study-card':'card-'+(KIND?KIND[i]:lv));});
   if(i>=0&&lv===3&&!BT)IdentifyFlow.identify(a,li);else IdentifyFlow.link(a);
@@ -187,9 +181,13 @@ function rebuild(){
   if(g.length&&Array.isArray(r)&&!r.size&&!(MINE[LV]>=0)){
     var s=new Set(g),t=g.concat(r.filter(function(i){return !s.has(i);}));for(var k=0;k<t.length;k++)r[k]=t[k];}
 }
+// Show more: hidden at the list's end, but a first list holds only the head of its level, so near its end it asks for the records
+function foot(){var r=view[LV]||[],b=$('more'),cut=!MF&&(r.n>r.length||!r.length),left=r.length-drawn;
+  if(cut&&left<4*LIMIT)POOL.want();
+  b.hidden=left<=0&&!cut;b.textContent=left<=0&&cut?'Loading more cards…':'Show more ('+nf.format((cut?r.n:r.length)-drawn)+' left)';}
 // a removed card leaves the list, so the caption, Show more and the batches count only cards that can show
 function drop(i){var r=view[LV],k=r&&Array.isArray(r)?r.indexOf(i):-1;if(k<0)return;r.splice(k,1);if(r.n)r.n--;if(k<drawn)drawn--;if(k<FROM)FROM--;recount();}
-function recount(){var r=view[LV],b=$('more');b.hidden=r.length<=drawn;b.textContent='Show more ('+nf.format(r.length-drawn)+' left)';NAV.redo();
+function recount(){foot();NAV.redo();var r=view[LV];
   if(FROM&&FROM>=r.length)turn();}  // the shown batch emptied: the last one left takes the grid
 document.addEventListener('wtid-account',function(){signin();SK='';paint();document.dispatchEvent(new Event('wtid-person'));});  // signed out, or a token that expired
 IN.account(document.getElementById('acct'));
@@ -207,21 +205,17 @@ function drawIds(ids){
   var wl=BT&&WANT&&ol.querySelector('.card[data-id="'+WANT+'"]');if(wl){WANT=null;CMP.open(wl);}
 }
 function mode(b){BT=b;document.body.classList.toggle('bt',b);if(!b)SK='';}  // leaving aborts the batch's photos
-// Where the user's genera end in the list, under My taxa first: after n cards, or before the first when none are theirs.
-// MINE counts cards (after the per-species cut), so both lines say cards.
-function sep(n,top){var c=nf.format(n)+(n===1?' card':' cards');
-  return el('li',top?'sep top':'sep',top?'Your genera first · '+c:n?'End of your genera · '+c:'None of your genera here. The rest follow.');}
 // The next LIMIT cards of the chosen level; the button is the scroll sentinel and stays as the fallback.
 function more(){
   var rows=view[LV]||[],ol=$('grid'),to=Math.min(rows.length,shown),lis=[],b=$('more'),nc=drawn>FROM?0:getComputedStyle(ol).gridTemplateColumns.split(' ').length;
-  if(!drawn&&MINE[LV]>0)ol.appendChild(sep(MINE[LV],1));
+  if(!drawn&&MINE[LV]>0)ol.appendChild(IdentifyNarrow.mine(MINE[LV],1));
   var skipped=0;
   for(var j=drawn;j<to;j++){
     if(!KEPT[j]&&!(MINE[LV]>=0)&&left(rows[j],LV===6&&LEVEL?LEVEL[rows[j]]:LV===6?0:LV)){rows.splice(j,1);if(rows.n)rows.n--;to=Math.min(rows.length,shown);j--;skipped=1;continue;}  // answered gone: never drawn
-    if(j===MINE[LV])ol.appendChild(sep(j));
+    if(j===MINE[LV])ol.appendChild(IdentifyNarrow.mine(j));
     if(rows.size&&CMP&&looksOf(rows[j])!==(j>FROM?looksOf(rows[j-1]):null))ol.appendChild(IdentifyNarrow.head(looksOf(rows[j]),rows.size.get(looksOf(rows[j])),CMP.ref));var li=card(rows[j],LV===6&&LEVEL?LEVEL[rows[j]]:LV===6?0:LV,0,KEPT[j]);if(j-FROM<nc)CARD.eager(li);if(!KEPT[j])ol.appendChild(li);lis.push(li);}
   drawn=to;KEPT=[];if(CMP)CMP.ring(lis);
-  b.hidden=rows.length<=to;b.textContent='Show more ('+nf.format(rows.length-to)+' left)';if(skipped)recount();
+  foot();if(skipped)recount();
   if(lis.length){photos(lis,rows.slice(to,to+Math.min(24,lis.length)).map(function(r){return P.id[r];}));if(CMP&&LOOKS){CMP.fill(lis);lis.forEach(CARD.paint);}}
   if(IO&&!b.hidden){IO.unobserve(b);IO.observe(b);}  // observe again: a tall pane may still show it
 }
@@ -239,6 +233,7 @@ function paint(){
   [].forEach.call($('tabs').children,function(t){var on=BT?!t.dataset.lv:+t.dataset.lv===LV;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;});
   if(BT){$('grid').removeAttribute('aria-busy');LKF();study().then(function(t){if(BT)t.show();},function(e){status('Could not load the batches: '+e.message,1);});return;}
   var x=CFG.levels.filter(function(l){return l[0]===LV;})[0];
+  if(GP)GP.draw(LV);  // before any wait for photos: its panel may be open
   $('desc').textContent=x[2];kinds();$('panel').setAttribute('aria-labelledby','tab'+LV);
   var y=scrollY,cs=[].slice.call($('grid').children),rows=view[LV]||[],k=0,m=0,t=++PT;shown=STAY?Math.max(LIMIT,drawn-FROM):LIMIT;FROM=0;
   // the cards that lead the new list as they led the drawn one keep their nodes and photos (more() draws them again); the rest go, the last after the redraw (never an empty grid)
@@ -250,7 +245,6 @@ function paint(){
   var kf=KF&&TAB[KF]===LV;  // the controls count the chosen kind, as the cards show it
   if(R&&LV<6)R.draw(kf?KF:LV,SEL,kf?KIND:LEVEL);
   if(X&&LV<6)X.draw(kf?KF:LV,SEL,kf?KIND:LEVEL);
-  if(GP)GP.draw(LV);
   document.body.classList.toggle('l3',LV===3);  // shell.css holds level 3's late second lines
   if(LV===6)$('sortb').hidden=$('rg').hidden=true;  // its order is the base order, its filters the bar's
   IdentifyFlow.draw(LV);
@@ -268,66 +262,39 @@ function openRec(id,shut){if(!CMP||!LEVEL)return;var i=find(id),was=REC;if(i<0||
   shut();CMP.open(li);}
 function redraw(late){if(late===true)STAY=true;build();counts();paint();}  // late: records that arrived, not a choice, keep the scroll
 function kindName(k){return (CFG.kinds.filter(function(x){return x[0]===k;})[0]||[0,''])[1];}
-// The kind control (All, then each kind) over a tab that shows several kinds; hash kind=.
+// the kind control over a tab that shows several kinds; hash kind=
 function kinds(){
-  var box=$('kind'),ks=CFG.merge[LV];
-  box.hidden=!ks;box.textContent='';if(!ks)return;
-  var g=el('div','seg');g.setAttribute('role','radiogroup');g.setAttribute('aria-label','Kind of possible error');
-  [[0,'All']].concat(ks.map(function(k){return [k,kindName(k)];})).forEach(function(x){
-    var b=el('button','segb',x[1]+' '+nf.format(x[0]?KC[x[0]]||0:S.total[LV]||0)),on=KF===x[0]||(!x[0]&&TAB[KF]!==LV);
-    b.type='button';if(KX[x[0]])b.dataset.explain=KX[x[0]];b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1;
-    b.onclick=function(){KF=x[0];IdentifyList.keep('kind',KF||'');track('kind-'+KF);if(MF)redraw();else{SHOWN=null;early();}};
-    g.appendChild(b);});
-  g.onkeydown=function(e){var d={ArrowLeft:-1,ArrowRight:1}[e.key],all=[].slice.call(g.children),at=all.indexOf(document.activeElement);
-    if(!d||at<0)return;e.preventDefault();all[(at+d+all.length)%all.length].click();
-    var c=$('kind').querySelector('[aria-checked=true]');if(c)c.focus();};  // the click drew the control again
-  box.append(g);
+  IdentifyTabs.kinds($('kind'),(CFG.merge[LV]||[]).map(function(k){return [k,kindName(k),KC[k]||0];}),S.total[LV]||0,TAB[KF]===LV?KF:0,function(k){
+    KF=k;IdentifyList.keep('kind',KF||'');track('kind-'+KF);if(MF)redraw();else{SHOWN=null;early();}});
 }
 function counts(){
-  [].forEach.call($('tabs').querySelectorAll('[data-lv]'),function(t){var lv=+t.dataset.lv,n=S.total[lv]||0,L=lv===3&&(GP||IdentifyGaps).label(),w=L&&(!GP||RKW&&!RK&&!PC);if(w&&GP)PCF();t.children[1].textContent=w?'…':I18N.cf.format(n);t.children[1].title=w?'':nf.format(n);t.lastChild.textContent=L&&(RK||PC||!GP)?' · '+L.toLowerCase():'';t.classList.toggle('zero',!n&&!w);});
+  [].forEach.call($('tabs').querySelectorAll('[data-lv]'),function(t){var lv=+t.dataset.lv,n=S.total[lv]||0,L=lv===3&&GP&&GP.label(),w=L&&RKW&&!RK&&!PC;if(w)PCF();t.children[1].textContent=w?'…':I18N.cf.format(n);t.children[1].title=w?'':nf.format(n);t.lastChild.textContent=L&&(RK||PC)?' · '+L.toLowerCase():'';t.classList.toggle('zero',!n&&!w);});
 }
 // An empty level here points at the levels that do have records, rather than a dead end. Before the records land an
 // empty list means not loaded yet, which the status line says, so the box stays shut.
-function empty(){if(!LEVEL){$('none').hidden=true;return;}
-  var box=$('none'),others=CFG.levels.filter(function(l){return l[0]!==LV&&S.total[l[0]];});
-  box.hidden=!!(view[LV]||[]).length;box.textContent='';if(box.hidden)return;
-  if(!others.length&&UF&&UF.active()&&UF.flags().split(',').indexOf('observer')>=0){  // the map's advice (zoom out) does not fit here
-    var f=el('button',null,'Show all records, your genera first');f.type='button';f.onclick=function(){UF.first();};
-    box.append('No records observed by '+S.user+' here. ',f);return;}
-  box.append(others.length?'None at this level here. Try ':'No records here: zoom out or widen the filters.');
-  others.forEach(function(l,k){var b=el('button',null,l[1]+' ('+nf.format(S.total[l[0]])+')');b.type='button';
-    b.onclick=function(){choose(l[0]);};box.append(k?(k===others.length-1?' or ':', '):'',b);});
-  if(others.length)box.append('.');
+function empty(){
+  if(!LEVEL){$('none').hidden=true;return;}
+  var others=CFG.levels.filter(function(l){return l[0]!==LV&&S.total[l[0]];}).map(function(l){return [l[0],l[1],S.total[l[0]]];});
+  $('none').hidden=!!(view[LV]||[]).length;if($('none').hidden){$('none').textContent='';return;}
+  // the map's advice (zoom out) does not fit an observer's empty list
+  if(!others.length&&UF&&UF.active()&&UF.flags().split(',').indexOf('observer')>=0)return IdentifyTabs.nobody($('none'),S.user,UF.first);
+  IdentifyTabs.none($('none'),others,choose);
 }
 function choose(lv){
   LV=lv;mode(false);track('tab-'+lv);
   IdentifyList.level(lv);
+  if(!MF){SHOWN=undefined;return early();}  // its first list
   if(R)R.level(lv);if(R||lv===6)redraw();else paint();  // All needing ID builds its list only while it shows
 }
-// each level tab explains itself from the glossary, by level number
-var XK=[0,'level-clear-matches','level-close-calls','level-narrow-it-down','level-odd-shots','level-might-be-wrong'],
-  KX=[0,0,'level-close-calls',0,'level-odd-shots','level-might-be-mislabelled'];  // a kind's own entry
 // The data of a card's "Why this card?" (identify_why.js): its level and rule, its place (level 3), the look-alike, the range words and what the weights and filters did.
 function explain(i,lv){
-  var l=lv===5?KIND[i]:lv,lk=looksOf(i),k=lv===5?KX[l]||XK[5]:XK[lv],lvl=CFG.levels.filter(function(x){return x[0]===lv;})[0],w=GP?GP.why(i,lv):[[],[]],
+  var l=lv===5?KIND?KIND[i]:KF||CFG.merge[5][0]:lv,lk=looksOf(i),k=IdentifyTabs.key(lv,l),lvl=CFG.levels.filter(function(x){return x[0]===lv;})[0],w=GP?GP.why(i,lv):[[],[]],
     r=R&&(lv===3?lk&&R.says(i,3):R.says(i,lv)),pc=lv===3?(RK?(RK[i]+1)/N3:PC&&PC[i]?PC[i]/100:null):null;
   return {rule:k&&lvl?[lv===5?kindName(l):lvl[1],k]:null,pct:pc,look:lk&&(lv===2||lv===3||lv===5)?[lv===3?'Looks most like':'Looks more like',lk]:null,
     range:r&&r!=='Range map'?[lv===3?'':'Label’s range',r]:null,by:w[0],kept:w[1]};
 }
 function tabs(){
-  var box=$('tabs');
-  CFG.levels.forEach(function(x){
-    var t=el('button','tab'),n=el('b',null,'');t.type='button';t.id='tab'+x[0];t.dataset.lv=x[0];
-    if(XK[x[0]])t.dataset.explain=XK[x[0]];t.setAttribute('role','tab');t.setAttribute('aria-controls','panel');t.append(el('span',null,x[1]),n,el('span','cut'));
-    t.onclick=function(){if(P&&(MF||x[0]<6))choose(x[0]);};
-    box.appendChild(t);
-  });
-  box.onkeydown=function(e){
-    var k=['ArrowLeft','ArrowRight','Home','End'].indexOf(e.key),all=[].filter.call(box.children,function(t){return t.getClientRects().length;});
-    if(k<0)return;e.preventDefault();
-    var at=all.indexOf(document.activeElement),to=k===2?0:k===3?all.length-1:(at+(k?1:-1)+all.length)%all.length;
-    all[to].focus();all[to].click();
-  };
+  IdentifyTabs.tabs($('tabs'),CFG.levels,function(lv){if(MF||FIRST)choose(lv);});
   IO=window.IntersectionObserver&&new IntersectionObserver(function(es){
     if(es.some(function(x){return x.isIntersecting;})){shown+=LIMIT;more();}},{rootMargin:'400px'});
   $('more').onclick=function(){shown+=LIMIT;more();};
@@ -357,37 +324,44 @@ function sel(){return PEND!==null?PEND:MapFilter.tokens(location.hash);}
 // The first lists (pool-levels-first.bin, format in pool_levels.py) as pool-like columns, P, TAXA and LOOKS until the records load.
 // The second file (each one group) appends to the first: its taxa and looks indices count on from the first file's.
 function firstOf(F){
-  var id=FIRST?FIRST.P.id:[],tax=FIRST?FIRST.P.tax:[],lk=FIRST?LOOKS.lo:[];
-  Object.keys(F.s).forEach(function(k){var s=F.s[k];s.rows=s.rows.map(function(r,lv){
-    var out=r.map(function(x){var i=id.length;id.push(x[0]);tax.push(x[1]);lk.push(x[2]);if(x[3])MORE.set(i,x[3]);return i;});
-    out.n=s.n[lv];return out;});});
+  var id=FIRST?FIRST.P.id:[],tax=FIRST?FIRST.P.tax:[],lk=FIRST?LOOKS.lo:[];IdentifyPool.columns(F,id,tax,lk,MORE);
   if(FIRST){FIRST.P.n=id.length;Object.assign(FIRST.s,F.s);TAXA=TAXA.concat(I18N.taxa(F.taxa,F.fr));
-    LOOKS={names:LOOKS.names.concat(F.looks),lo:lk,hi:new Uint8Array(id.length)};return early();}
+    LOOKS={names:LOOKS.names.concat(F.looks),lo:lk,hi:new Uint8Array(id.length)};if(CMP)CMP.data(TAXA,FIRST.P.tax);return early();}
   F.P={id:id,tax:tax,n:id.length};TAXA=I18N.taxa(F.taxa,F.fr);LOOKS={names:F.looks,lo:lk,hi:new Uint8Array(id.length)};  // lo holds the whole index
   // one group is a state the second file holds
   var g=/^groups=[^&]*$/.test(sel())?decodeURIComponent(sel().slice(7)):'';if(META.groups.indexOf(g)<0)g='';
-  F.groups=MapGroups.sum(META,F.groups);FIRST=F;if(F.groups)IdentifyBar.row(META,F.groups,nf,g);early();  // the life-form row with the first cards
+  F.groups=MapGroups.sum(META,F.groups);FIRST=F;if(F.groups)IdentifyBar.row(META,F.groups,nf,g,SPLIT?null:only);
+  if(!SPLIT){P=F.P;compare();$('sortb').hidden=false;if(POOL.plain())$('sortb').dataset.name=IdentifyGaps.preset;POOL.land();}
+  early();  // the life-form row with the first cards
+}
+// a life form pressed before the records land: its first list, All's when it was the one shown
+function only(g){
+  var k=g?'groups='+encodeURIComponent(g):'',was=sel();PEND=null;
+  rewrite(function(x){return /^groups=/.test(x);},k&&k!==was?[k]:[]);again();SYNC.send();
 }
 // The first list of the selection while the records load, when it is one built (no filter or one group) with no area, lasso,
 // photo search or range toggle, and a map view that takes in every record: the split view's map posts its view on load,
 // beside a phone it is hidden and posts ''. Any other selection waits for the records.
-// Level 3 with the varied file waits too: the default order weighs variety there, which the first cards do not.
+// Level 3 with the varied file asks for the records at once: the default order weighs variety there, which the first cards do not.
 function early(){
   var h=location.hash.slice(1),b=FIRST.bbox,I=VIEW&&SpaceMask.areaIndex(VIEW),sv=IdentifyList.saved(CFG.levels),six=(sv||CFG.levels[0][0])===6,
-    s=(!six||!CFG.bc&&!VIEW&&!PIDS&&IdentifyList.plain(h))&&!(sv===3&&META.files.varied)&&!AREA&&!MPROV&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|prov|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
+    s=(!six||!CFG.bc&&!VIEW&&!PIDS&&IdentifyList.plain(h))&&!AREA&&!MPROV&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|prov|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
       return MapArea.inside(I,b[c[0]],b[c[1]]);}))&&FIRST.s[sel()]||null;
   if(six&&s&&!s.rows[6])s=null;  // All needing ID: the national default's list only, and only a first file that holds it
-  if(s===SHOWN)return;SHOWN=s;P=s&&FIRST.P;
+  if(!s&&POOL.settled()||s&&(!POOL.plain()||sv===3&&META.files.varied))POOL.want();
+  if(s===SHOWN)return;SHOWN=s;P=s&&FIRST.P;$('grid').setAttribute('aria-busy',String(!s));if(!SPLIT)IdentifyBar.press(META,sel());
   if(!s){view=[];$('grid').textContent='';$('none').hidden=$('more').hidden=$('batch').hidden=true;
-    [].forEach.call($('tabs').querySelectorAll('[data-lv] b'),function(t){t.textContent='';});status('Loading all the records for this selection…');return;}
+    [].forEach.call($('tabs').querySelectorAll('[data-lv] b'),function(t){t.textContent='';});say();return;}
   // a tab of several kinds starts as its first kind's list (or the chosen kind's), its count their sum
   view=s.rows.slice();S.total=s.total.slice();KC=s.total.slice();MINE=[];
   Object.keys(CFG.merge).forEach(function(tb){var ks=CFG.merge[tb];
     S.total[tb]=ks.reduce(function(x,k){return x+(s.total[k]||0);},0);view[tb]=s.rows[KF&&TAB[KF]===+tb?KF:ks[0]];});
+  view=view.map(function(r,lv){var v=r.slice(),ks=TAB[KF]!==lv&&CFG.merge[lv];if(lv<6)IdentifyGaps.lead(v,P.id,r.n);  // in the visitor's own order, as the records will be
+    v.n=ks?ks.reduce(function(x,k){return x+(s.rows[k]?s.rows[k].n:0);},0):r.n;return v;});  // the tab's cards: the records bring its other kinds
   var g=/^groups=(.*)/.exec(sel());S.total[6]=g?(FIRST.groups||[])[META.groups.indexOf(decodeURIComponent(g[1]))]:META.shards.reduce(function(x,h){return x+h.n;},0);  // All needing ID: the pool, or its one group
   counts();
   if(!LV)LV=IdentifyList.saved(CFG.levels)||IdentifyList.first(CFG.levels,S.total);
-  status('Showing the top records, loading all of them…');paint();
+  say();paint();$('sortb').hidden=LV===6||SPLIT;
 }
 // A selection: the dates, months, groups, show only, accuracy and taxa out of a hash string; the area only when asked.
 function take(str,withArea){
@@ -437,32 +411,23 @@ function inbox(){
 }
 async function load(){
   status('Reading the map data…');
-  MapGroups.watch();var mp=L.fetchMapMeta(MAP,fetch).then(MapGroups),drawn_=new Promise(function(ok){if(!CFG.first)return ok();setTimeout(ok,2000);  // the bulk files wait for the first cards' paint (2 s at most), then their first row's photos
-    // the other first lists after the cold default's paint, at once (and the paint waits) for a selection only they hold
-    var fm=null;function more(){return fm||(fm=mp.then(function(m){var f=m.files.first_more;return f&&get(new URL(f,MAP));}));}
-    if(sel())more().catch(function(){});
-    Promise.all([get(new URL(CFG.first,MAP)),mp]).then(function(b){if(!MF)firstOf(JSON.parse(new TextDecoder().decode(b[0])));
-      var m=more().then(function(b){if(b&&FIRST&&!BYID)firstOf(JSON.parse(new TextDecoder().decode(b)));}).catch(function(){});if(!FIRST||!FIRST.s[sel()])return m;}).catch(function(){}).then(ok);});  // optional
+  MapGroups.watch();var mp=L.fetchMapMeta(MAP,fetch).then(MapGroups),drawn_=POOL.first(CFG.first,mp);  // the bulk files wait for the first cards' paint, then their first row's photos, then a need for them
   META=await mp;
-  WW=IdentifyWWW({value:META.value,place:META.place_id,invasive:META.invasive,taxa:function(){return TAXA;},look:function(i){return looksOf(i)||(P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null);},why:whyOf,redraw:function(){if(P)redraw();}});  // the suggestion, else the record's own taxon
-  function file(k){var f=META.files[k];return f?get(new URL(f,MAP)):Promise.reject(new Error('the map lists no '+k+' file'));}
-  await drawn_;await CARD.row(2e4);
-  var taxa=Promise.all([get(new URL(META.taxa,MAP)),I18N.lang==='fr'&&META.files.taxa_fr?file('taxa_fr').catch(function(){return null;}):null]).then(function(r){return I18N.taxa(JSON.parse(new TextDecoder().decode(r[0])),r[1]&&JSON.parse(new TextDecoder().decode(r[1])));});
-  var shards=Promise.all(META.shards.map(function(s){return get(new URL(s.file,MAP)).then(function(b){var d=L.decodeShard(b,s.n,META.taxon_bytes);MapGroups.grp(META,d.grp);return d;});}));
-  var lev=file('levels'),lkp=null,rkp=null,pcp=null,rg=file('range').catch(function(){return null;}),ftp=META.files.fit?file('fit').catch(function(){return null;}):null;  // optional: no range maps without it; ftp: level 3's fits-the-suggestion bits
-  function lk(){return lkp||(lkp=file('looks').catch(function(){return null;}));}function rk(){return rkp||(rkp=file('rank').catch(function(){return null;}));}  // optional: level 3 by score bucket without it
-  // the farthest-first order file, read with the records: the default order weighs variety on level 3 (optional: newest first and no variety without it)
-  var VR=null,vrp=META.files.varied?file('varied').catch(function(){return null;}):null;
-  var RR=null,rrp=META.files.rare?file('rare').catch(function(){return null;}):null;  // optional: the rarity weight needs it
-  var admp=null;ADMF=function(){return admp||(admp=file('admin1').catch(function(){admp=null;return null;}));};  // optional, read when a province is picked (the address's at once): no province filter without it
+  WW=IdentifyWWW({value:META.value,place:META.place_id,invasive:META.invasive,taxa:function(){return TAXA;},look:function(i){return looksOf(i)||(P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null);},why:whyOf,redraw:function(){if(MF)redraw();else POOL.want();}});  // the suggestion, else the record's own taxon
+  if(SPLIT)POOL.want();  // the split view counts and filters every record from the start
+  await drawn_;var F,d;
+  while(!d){
+    await POOL.gate();await CARD.row(2e4);F=POOL.files(META);
+    // the varied file is the farthest-first order (level 3's default order weighs variety), rare the rarity weight's: both optional; level 3 opens on its rank
+    try{d=await Promise.all([F.shards(),F.taxa(),F.file('levels'),IdentifyList.saved(CFG.levels)===3?F.opt('rank'):null,F.opt('varied'),F.opt('rare'),/(?:^|&)prov=/.test(location.hash.slice(1))?F.opt('admin1'):null]);}
+    catch(e){POOL.fail();$('grid').removeAttribute('aria-busy');failed(e);}  // the first cards stay, and the next press asks again
+  }
+  var VR=null,RR=null,rg=F.opt('range'),ftp=META.files.fit?F.opt('fit'):null;  // no range maps without range; fit: level 3's fits-the-suggestion bits
+  function lk(){return F.opt('looks');}function rk(){return F.opt('rank');}  // level 3 by score bucket without the rank
+  ADMF=function(){return F.opt('admin1').then(function(b){if(!b)F.drop('admin1');return b;});};  // read when a province is picked (the address's at once): no province filter without it, asked again after a failure
   function rank(b){var r=D.rank(b,KIND);if(r){RK=r[0];N3=r[1];}return !!r;}
-  if(!FIRST)status('Downloading the records…');
-  var d=await Promise.all([shards,taxa,lev,IdentifyList.saved(CFG.levels)===3?rk():null,vrp,rrp,/(?:^|&)prov=/.test(location.hash.slice(1))?ADMF():null]);  // level 3 opens on its rank
   P=L.pool(d[0],META.bbox);BYID=D.byId(P);setadm(d[6]);TAXA=d[1];LOOKS=null;LKS=false;
-  var raw=new Uint8Array(d[2]);
-  if(raw.length!==P.n)throw new Error('the levels file holds '+raw.length+' records, the map '+P.n);
-  LEVEL=new Uint8Array(P.n);KIND=new Uint8Array(P.n);SUB=new Uint8Array(P.n);Q=new Uint8Array(P.n);
-  for(var j=0;j<P.n;j++){var v=raw[j],g=v&15;LEVEL[j]=TAB[g]||g;KIND[j]=g;SUB[j]=SUBK[g]||0;Q[j]=v>>4;}
+  var lvs=D.levels(d[2],P.n,TAB,SUBK);LEVEL=lvs.level;KIND=lvs.kind;SUB=lvs.sub;Q=lvs.q;
   rank(d[3]);VR=D.varied(d[4],P.n);RR=D.rare(d[5],P.n);var ftd=ftp?ftp.then(function(b){FT=D.fit(b,KIND);}):Promise.resolve();
   GP=IdentifyGaps({P:P,groups:META.groups,keep:function(i){return LEVEL[i]>0;},band:function(i){return IdentifyNarrow.band(RK[i],N3);},
     pct:function(i){return RK?(RK[i]+1)/N3:PC?PC[i]/100:null;},hasRank:function(){return !!RK;},
@@ -476,25 +441,25 @@ async function load(){
   // Not yet identified by me asks iNaturalist within the pool's extent: Identify has no map viewport of its own
   var b=META.bbox;UF=userFilter({S:S,meta:META,get:function(f){return get(new URL(f,MAP));},taxa:function(){return TAXA;},changed:user,
     bounds:function(){return {w:b[0],s:b[1],e:b[2],n:b[3]};}});
-  CMP=IdentifyCompare({inat:IN,place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain});
+  compare();
   MF=MapFilter(META);Object.assign(S,MF.read(new URLSearchParams()));  // the defaults, until the address is read
   OX=IdentifyOnly({META:META,mf:MF,P:function(){return P;},taxa:function(){return TAXA;},range:function(){return R;},rewrite:rewrite,changed:refresh,embedded:SPLIT,get:function(f){return get(new URL(f,MAP));}});
   BAR=IdentifyBar({record:openRec,rewrite:rewrite,S:S,META:META,mf:MF,nf:nf,taxa:function(){return TAXA;},P:function(){return P;},tf:function(){return TF;},mask:atLevel,all:kept,tab:function(){var l=CFG.levels.filter(function(x){return x[0]===LV;})[0];return {name:l?l[1]:'',has:function(i){return LV===6||(LV?LEVEL[i]===LV:LEVEL[i]>0);}};},changed:put,blocked:function(){return !!(PROV>=0||AREA||VIEW||KEEPIDS||SUBIDS||PIDS||UF.active());},
     where:where,prov:prov,admin1:function(){return META.files.admin1?META.admin1:null;},get:function(u){return get(new URL(u,MAP));},map:MAP,key:wkey,user:function(){var u=IN.user();return u?u.login:IdentifyProgress.login();},signin:IN.on?function(){IN.start();}:null,leave:function(){if(BT)choose(LV);},embedded:SPLIT,
     prio:{w:function(){return GP.weights();},gap:function(){return GP.tiers();},out:function(){return R&&R.outside();}}});
-  RKF=function(){if(RK||rkp)return;LKF();Promise.all([rk(),lk()]).then(function(d){var ok=rank(d[0]);RKW=false;ok&&LV===3?redraw(true):(rebuild(),counts());});};  // the count waits until the rank is read, not just fetched
-  PCF=function(){if(RK||rkp||PC||pcp)return;if(!META.files.pct)return RKF();if(!ftp)LKF();pcp=file('pct').catch(function(){return null;});Promise.all([pcp,ftd]).then(function(d){if(!(PC=D.pct(d[0],KIND)))return RKF();return FT?0:(LKF(),lk());}).then(function(){if(PC){RKW=false;rebuild();counts();}});};  // the count needs the percentiles, not the rank, so the rank waits for level 3
+  RKF=function(){if(RK||F.has('rank'))return;LKF();Promise.all([rk(),lk()]).then(function(d){var ok=rank(d[0]);RKW=false;ok&&LV===3?redraw(true):(rebuild(),counts());});};  // the count waits until the rank is read, not just fetched
+  PCF=function(){if(RK||F.has('rank')||PC||F.has('pct'))return;if(!META.files.pct)return RKF();if(!ftp)LKF();Promise.all([F.opt('pct'),ftd]).then(function(d){if(!(PC=D.pct(d[0],KIND)))return RKF();return FT?0:(LKF(),lk());}).then(function(){if(PC){RKW=false;rebuild();counts();}});};  // the count needs the percentiles, not the rank, so the rank waits for level 3
   var lkd=false;LKF=function(){if(lkd)return;lkd=true;lk().then(function(b){LKS=true;if(!b){if(LV===3&&WW){STAY=true;redraw();}return;}LOOKS=D.looks(b,0,KIND);retitle();
     var cs=[].slice.call($('grid').querySelectorAll('.card'));CMP.fill(cs);cs.forEach(CARD.paint);CMP.again();if(BT)paint();
     if(LV===3){STAY=true;redraw();}else rebuild();});};  // level 3's cap reads the suggestions; LKS: at-risk ranks only once they settle, so the order does not jump when they land, and falls back to each record's own taxon when there are none
-  var co=CMP.open;CMP.open=function(){LKF();return co.apply(this,arguments);};if(WW.active())LKF();
+  var co=CMP.open;CMP.open=function(){LKF();return co.apply(this,arguments);};if(WW.active()||CMP.shown())LKF();
   STAY=!!SHOWN;take(location.hash.slice(1),AREA==='');
   if(PEND!==null){take(PEND,false);PEND=null;}
   var wl=WANT&&document.querySelector('.card[data-id="'+WANT+'"]');if(wl){CMP.open(wl);WANT=null;}
   if(RING!==null){CMP.pick(RING);RING=null;}  // a first card opened before the records landed, if the records kept it; else the range path below puts it first
   function retitle(){[].forEach.call($('grid').children,function(li){var t=li.querySelector('.title');if(t&&li.dataset.i){t.replaceWith(title(+li.dataset.i,+li.dataset.lv));CARD.face(li);}});}
   WHYF=function(){WHYF=null;  // the runner-up file is large and only level 3 shows it: fetched once its first cards are drawn
-    Promise.all([lk(),file('why').catch(function(){return null;})]).then(function(b){if(b[0]&&b[1]){WHY=D.looks(b[1],1,KIND);if(LV===3){retitle();if(GP.risk()){STAY=true;redraw();}}}});};
+    Promise.all([lk(),F.opt('why')]).then(function(b){if(b[0]&&b[1]){WHY=D.looks(b[1],1,KIND);if(LV===3){retitle();if(GP.risk()){STAY=true;redraw();}}}});};
   if(LV===3&&!BT)setTimeout(WHYF,0);rg.then(PCF,PCF);  // the percentiles and look-alikes follow the records in the background: level 3's count reads both
   Promise.all([rg,ftd]).then(function(d){var b=d[0];  // Canada has no range file: a record's link opens without it
     if(b)R=IdentifyRanges(b,{P:P,sdm:META.sdm,name:function(i){return P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null;},look:looksOf,code:lookCode,fit:function(i){return LOOKS||!FT?null:FT[i];},ver:function(){return LOOKS||FT;},redraw:redraw});
@@ -508,6 +473,7 @@ async function load(){
       if(li&&CMP)CMP.open(li);});});
   window.__identify={ids:idsOf,view:function(){return view.map(function(r){return r&&Array.from(r.map(function(i){return P.id[i];}));});},
     total:function(){return S.total;},levelled:function(){var n=0;for(var i=0;i<P.n;i++)if(SEL[i]&&LEVEL[i])n++;return n;},level:function(){return LV;},gap:function(id){var i=find(id);return GP&&i>=0?GP.tier(i):0;},kind:function(){return KF;},kinds:function(){return KC.slice();},user:function(){return UF.active()||UF.ranked();},mine:function(){return MINE[LV];},ranges:function(){return !!R;},looked:function(){return LKS;},refresh:function(){var t=performance.now();select();build();return performance.now()-t;}};
+  POOL.landed();
 }
 var KD=/(?:^|&)kind=(\d)/.exec(location.hash.slice(1));KF=KD&&TAB[+KD[1]]?+KD[1]:0;
 function start(){
@@ -525,7 +491,9 @@ function start(){
     // the replies to the viewer's IDs, counted in the sign in line; its rows need the pool, so only the person is handed over
     IdentifySuggest({S:{},META:{},user:function(){var u=IN.user();return u?u.login:'';}});document.dispatchEvent(new Event('wtid-person'));
     status(CFG.study?'':'No records to show yet.');return;}
-  $('grid').setAttribute('aria-busy','true');load().catch(function(e){$('grid').removeAttribute('aria-busy');status('Could not load the records: '+e.message,1);});  // busy until the first cards, the empty state or an error: the count says Loading
+  // the count of replies in the sign in line, until the search bar's own takes over
+  if(!SPLIT){IdentifySuggest({S:{},META:{},user:function(){var u=IN.user();return u?u.login:'';},show:function(){POOL.want($('rep').querySelector('button'));return false;}});document.dispatchEvent(new Event('wtid-person'));}
+  $('grid').setAttribute('aria-busy','true');load().catch(function(e){$('grid').removeAttribute('aria-busy');failed(e);});  // busy until the first cards, the empty state or an error: the count says Loading
 }
 if(IN.on&&/[?&](code|error)=/.test(location.search))IN.finish().then(function(left){if(!left)start();});else start();
 })();

@@ -85,7 +85,7 @@ def open_level_3(browser, base, hash_="#lvl=3", fail=False):
     eb.stub_inat(page, None)
     stub_checklist(page, fail)
     page.goto(f"{base}/identify.html{hash_}")
-    page.wait_for_function("window.__identify && __identify.ids().length > 0")
+    page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
     # level 3's cap reads the suggestions: before they land the view is longer and ordered apart
     page.wait_for_function("__identify.looked()")
     return page
@@ -312,7 +312,7 @@ def test_the_choices_are_kept_in_the_hash_and_survive_a_reload(browser, site):
     hash_ = page.evaluate("location.hash")
     assert "pri=conf:100,risk:60" in hash_ and "base=old" in hash_
     page.reload()
-    page.wait_for_function("window.__identify && __identify.ids().length > 0")
+    page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
     assert [page.input_value(f"#pw-{k}") for k in ("conf", "gap", "risk")] == ["100", "0", "60"]
     assert page.input_value("#pbase") == "old"
     page.click("#tab1")  # at risk is a level 3 matter
@@ -330,7 +330,7 @@ def test_without_the_checklist_level_3_lists_by_confidence_without_errors(browse
     eb.stub_inat(page, None)
     stub_checklist(page, True)
     page.goto(f"{base}/identify.html#lvl=3&conf=all&pri=gap:100,risk:60,conf:40")  # no variety
-    page.wait_for_function("window.__identify && __identify.ids().length > 0")
+    page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
     page.wait_for_function("document.getElementById('psum').textContent.includes('did not')")
     rank = dict(zip(pts["id"].tolist(), rank_plane(base).tolist(), strict=True))
     got = [rank[i] for i in view(page)]
@@ -430,7 +430,7 @@ def test_the_rows_fit_at_390(browser, site):
     eb.stub_inat(page, None)
     stub_checklist(page)
     page.goto(f"{base}/identify.html#lvl=3")
-    page.wait_for_function("window.__identify && __identify.ids().length > 0")
+    page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
     settle(page)
     page.click("#sortb")
     assert page.eval_on_selector("#sortpop", "e => e.scrollWidth <= e.clientWidth + 1")
@@ -479,7 +479,7 @@ def test_no_control_wraps_or_overflows_at_375(browser, site):
         eb.stub_inat(page, None)
         stub_checklist(page)
         page.goto(f"{base}/identify.html#lvl=3{hash_}")
-        page.wait_for_function("window.__identify && __identify.ids().length > 0")
+        page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
         settle(page)
         page.click("#sortb")
         bad = page.evaluate(
@@ -527,7 +527,7 @@ def test_without_the_suggestions_at_risk_ranks_by_the_records_own_taxon(browser,
     eb.stub_inat(page, None)
     stub_checklist(page, True)
     page.goto(f"{base}/identify.html#lvl=3&conf=all")
-    page.wait_for_function("window.__identify && __identify.ids().length > 0")
+    page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
     rank = dict(zip(pts["id"].tolist(), rank_plane(base).tolist(), strict=True))
     # the failed file still settles: fixture taxon 1003's records rise above confidence order
     page.wait_for_function("(() => { const v = __identify.view()[3]; return v.length > 1; })()")
@@ -568,7 +568,7 @@ def open_genus(browser, base, hash_, listed):
     page.route("**/map-meta.json", meta)
     page.route(lambda u: True, lambda r: post(r) if r.request.method == "POST" else r.fallback())
     page.goto(f"{base}/identify.html{hash_}")
-    page.wait_for_function("window.__identify && __identify.ids().length > 0")
+    page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
     settle(page)
     page.wait_for_selector("#grid .card .why", state="attached")
     return page
@@ -621,7 +621,7 @@ def test_a_level_1_records_at_risk_view_ignores_the_risk_weight(browser, site):
         # mix=off: the two pages are two visitors, each with its own order of the top cards
         page.goto(f"{base}/identify.html#lvl=1&risk=1&mix=off&pri={pri}")
         page.reload()
-        page.wait_for_function("window.__identify && __identify.view()[1].length > 0")
+        page.wait_for_function(eb.POOL + " && __identify.view()[1].length > 0")
         views.append(page.evaluate("__identify.view()[1]"))
     assert views[0] == views[1]
 
@@ -643,7 +643,7 @@ def test_the_most_varied_preset_orders_the_cards_by_their_varied_place(browser, 
             arg={str(k): v for k, v in place.items()},
         )
         page.reload()
-        page.wait_for_function("window.__identify && __identify.ids().length > 0")
+        page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
     page.click("#sortb")
     assert page.input_value("#pbase") == "var"
     page.select_option("#pbase", "old")
@@ -691,7 +691,7 @@ def test_mix_the_top_cards_is_on_by_default_kept_in_the_hash_and_hidden_under_an
     box.evaluate("b => b.click()")
     page.wait_for_function("location.hash.includes('mix=off')")
     page.reload()
-    page.wait_for_function("window.__identify && document.querySelector('#pmix')")
+    page.wait_for_function(eb.POOL + " && document.querySelector('#pmix')")
     assert not page.locator("#pmix").is_checked() and "mix=off" in page.url
     page.evaluate("document.querySelector('#preset').click()")
     page.wait_for_function("!location.hash.includes('mix=')")
@@ -717,7 +717,7 @@ def test_the_first_lists_hold_the_default_order_the_page_builds(browser, tmp_pat
         eb.stub_inat(page, None)
         stub_checklist(page)
         page.goto(f"{base}/identify.html#{hash_}&mix=off&lvl=1")
-        page.wait_for_function("window.__identify")
+        page.wait_for_function(eb.POOL)
         page.wait_for_load_state("networkidle")
         settle(page)
         view = page.evaluate("__identify.view()")

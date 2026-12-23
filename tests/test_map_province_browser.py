@@ -7,6 +7,7 @@ import pytest
 
 from what_to_id import page_identify, split_page, tree_page
 
+from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
 from . import test_identify_where_browser as wb
 from .embeddings_fixture import pool_frame
@@ -119,7 +120,7 @@ def test_where_map_shows_and_frames_the_province_and_reload_restores_it(browser,
     page.select_option("#prov", label="Manitoba")
     counted(page, "10 of 60", where)
     page.reload()  # the address restores it, and the map opened after the reload frames it
-    page.wait_for_function("window.__identify && __identify.view()[6].length === 10")
+    page.wait_for_function(eb.POOL + " && __identify.view()[6].length === 10")
     real_map(page)
     page.click("#bwhere")
     counted(page, "10 of 60", where)

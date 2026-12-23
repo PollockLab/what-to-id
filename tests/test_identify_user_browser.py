@@ -56,7 +56,7 @@ def test_a_user_with_no_genus_gets_no_top_line_or_badge(browser, site):
     )
     page.reload()
     page.wait_for_function(
-        "window.__identify && /fewer than/.test(document.querySelector('#usrbox p').textContent)"
+        eb.POOL + " && /fewer than/.test(document.querySelector('#usrbox p').textContent)"
     )
     assert page.evaluate("__identify.user()") is False
     assert page.locator("#grid .sep, #grid .badge").count() == 0

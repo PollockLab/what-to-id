@@ -133,7 +133,7 @@ def open_identify(browser, base, hash_="", size=(600, 900), touch=False):
     )
     page.calls = eb.stub_inat(page, None)
     page.goto(f"{base}/identify.html{hash_}")
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     return page
 
 
@@ -300,7 +300,7 @@ def wrapped(browser, base, hash_=""):
     )
     page.goto(f"{base}/wrap.html")
     frame = page.frame_locator("#f").owner.element_handle().content_frame()
-    frame.wait_for_function("window.__identify")
+    frame.wait_for_function(eb.POOL)
     return page, frame
 
 
@@ -354,10 +354,12 @@ def test_no_empty_message_before_the_records_land(browser, site):
     page.route("**/pool-levels-first.*", no_first_rows)
     page.route("**/pool-levels.*.bin", lambda r: held.append(r))
     page.goto(f"{base}/identify.html")
-    page.wait_for_function("document.getElementById('status').textContent.includes('top records')")
+    page.wait_for_function(
+        "document.getElementById('status').textContent.startsWith('Loading all the records')"
+    )
     assert page.locator("#none").is_hidden()
     held[0].continue_()
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     assert page.errors == []
 
 
@@ -423,7 +425,7 @@ def test_the_tabs_switch_the_cards_and_their_counts_are_the_totals(browser, site
     assert shown and {level[i] for i in shown} == {3}
     assert page.locator("#desc").inner_text() == page_identify.LEVELS[2][2]
     page.reload()
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     assert page.evaluate("__identify.level()") == 3  # kept in the hash
     assert page.errors == []
 
@@ -635,7 +637,7 @@ def test_cards_show_before_the_look_alike_file_and_fill_it_in_where_they_stand(b
     held = []
     page.route("**/pool-levels-looks.*", lambda r: held.append(r))
     page.goto(f"{base}/identify.html#lvl=3")
-    page.wait_for_function("window.__identify")  # the first cards carry their look-alike
+    page.wait_for_function(eb.POOL)  # the first cards carry their look-alike
     # the cards' photos are in, so there is room to scroll
     page.wait_for_function("document.documentElement.scrollHeight > innerHeight + 40")
     assert page.locator("#grid .card .look").count() == 0

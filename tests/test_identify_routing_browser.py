@@ -70,7 +70,7 @@ def counted(browser, base, hash_=""):
 
     page.route("https://api.inaturalist.org/v1/**", api)
     page.goto(f"{base}/identify.html{hash_}")
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     return page
 
 
@@ -83,7 +83,7 @@ def test_a_return_visit_opens_on_easy_confirms(browser, site):
     page = open_identify(browser, base)
     assert page.evaluate("__identify.level()") == 1
     page.goto(f"{base}/identify.html")
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     assert page.evaluate("__identify.level()") == 1
     assert page.errors == []
 
@@ -108,7 +108,7 @@ def test_the_kind_control_filters_might_be_wrong_and_keeps_the_kind_in_the_hash(
     assert {level[i] for i in page.evaluate("__identify.view()")[5]} == {4}
     assert page.locator("#go").inner_text().startswith("Identify ")
     page.reload()
-    page.wait_for_function("window.__identify && __identify.view()[5].length")
+    page.wait_for_function(eb.POOL + " && __identify.view()[5].length")
     assert kind(page, "Odd shots").get_attribute("aria-checked") == "true"
     assert {level[i] for i in page.evaluate("__identify.view()")[5]} == {4}
     kind(page, "Odd shots").focus()
@@ -226,7 +226,7 @@ def test_an_unknown_login_says_so_and_filters_nothing(browser, site):
     page = counted(browser, base, "#lvl=1")
     n = len(page.evaluate("__identify.ids()"))
     page.goto(f"{base}/identify.html#lvl=1&user=nobody")
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     page.wait_for_function(
         "/No iNaturalist user/.test(document.querySelector('#usrbox p').textContent)"
     )

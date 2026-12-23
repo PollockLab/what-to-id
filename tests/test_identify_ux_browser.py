@@ -36,7 +36,7 @@ def opened(browser, base, hash_="#lvl=3", fail=None, init=None):
 
     page.route("https://api.inaturalist.org/v1/observations*", observations)
     page.goto(f"{base}/identify.html{hash_}")
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     page.wait_for_selector("#grid .card", state="attached")
     return page
 

@@ -16,6 +16,7 @@ from what_to_id.identify import IDENTIFY_COLUMNS
 from what_to_id.map_points import encode_points
 from what_to_id.page_map import render_map
 
+from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
 from .embeddings_fixture import TREE, pool_frame
 from .identify_sheets import reveal
@@ -147,7 +148,7 @@ def test_the_choice_is_kept_in_the_hash(browser, site):
     area = set_area(page)
     page.evaluate("h => { location.hash = h; }", f"lvl=1&area={area}&rg=none")
     page.reload()  # the route is set, a fresh goto would race it
-    page.wait_for_function("window.__identify && __identify.view()[1].length === 5")
+    page.wait_for_function(eb.POOL + " && __identify.view()[1].length === 5")
     assert shown(page) == [2, 3, 4, 5, 6] and picked(page) == "None yet 5"
     assert f"area={area}" in page.url and "rg=none" in page.url
     assert page.errors == []

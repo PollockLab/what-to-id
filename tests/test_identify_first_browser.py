@@ -84,18 +84,19 @@ def test_the_first_cards_show_before_the_records_and_stay_when_they_land(browser
     held = []
     page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
     tiers = hold_checklist(page)
-    with page.expect_request(re.compile(r"/pool-\d+\.\w+\.bin")):  # after the first row's photos
-        page.goto(f"{base}/identify.html#lvl=1")
+    page.goto(f"{base}/identify.html#lvl=1")
+    page.wait_for_selector("#grid .card .ph img")
     early = cards(page)
     assert [c[0] for c in early] == [r[0] for r in first[""]["rows"][1][:12]]
     assert any(c[2] for c in early)  # a cut species offers the rest of its records
-    assert "loading all" in page.locator("#status").inner_text()
-    assert page.evaluate("window.__identify") is None and held
+    assert page.locator("#status").inner_text() == "2,100 records"
+    page.wait_for_timeout(500)
+    assert page.evaluate("window.__identify") is None and not held  # nothing needs them yet
     # the life-form row comes with the first cards (the first file's group totals)
     row = "[...document.querySelectorAll('#cats .cat')].map(b => [b.textContent, b.ariaPressed])"
     tabs = page.evaluate(row)
     assert len(tabs) == len(head["groups"]) + 1 and tabs[0] == ["All", "true"]
-    assert page.locator("#cats .cat:disabled").count() == len(tabs)
+    assert page.locator("#cats .cat:disabled").count() == 0  # a tab opens its own first list
     page.evaluate("location.hash = 'groups=Aves&lvl=1'")  # another first list
     aves = first["groups=Aves"]["rows"][1][0][0]
     page.wait_for_function(f"+document.querySelector('#grid .card').dataset.id === {aves}")
@@ -109,9 +110,7 @@ def test_the_first_cards_show_before_the_records_and_stay_when_they_land(browser
     page.evaluate("scrollTo(0, 600)")
     drawn, y = cards(page), page.evaluate("scrollY")
     assert len(drawn) > len(early) and y > 0
-    for r in held:
-        r.continue_()
-    page.wait_for_function("window.__identify")
+    eb.land(page, held)
     page.wait_for_selector("#grid .card .ph img")
     assert page.evaluate(row) == tabs and page.locator("#cats .cat:disabled").count() == 0
     assert cards(page) == drawn and page.evaluate("scrollY") == y  # the same cards, where they were
@@ -131,6 +130,7 @@ def test_a_cold_group_paints_its_cards_from_the_second_file_before_the_records(b
     eb.stub_inat(page, None)
     held = []
     page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
+    hold_checklist(page)  # its tiers may re-rank the cards
     page.goto(f"{base}/identify.html#groups=Aves&lvl=1")
     page.wait_for_selector("#grid .card")
     want = first_lists(base)["groups=Aves"]["rows"][1]
@@ -140,11 +140,33 @@ def test_a_cold_group_paints_its_cards_from_the_second_file_before_the_records(b
     assert page.evaluate("window.__identify") is None
     pressed = "[...document.querySelectorAll('#cats .cat')].map(b => b.ariaPressed)"
     assert page.evaluate(pressed).count("true") == 1 and page.evaluate(pressed)[0] == "false"
-    for r in held:
-        r.continue_()
-    page.wait_for_function("window.__identify")
+    eb.land(page, held)
     page.wait_for_selector("#grid .card .ph img")
     assert [c[0] for c in cards(page)][:12] == [r[0] for r in want[:12]]
+    assert page.errors == []
+
+
+def test_a_life_form_pressed_first_shows_its_own_list_and_asks_for_nothing_more(browser, site):
+    base, _ = site
+    first = first_lists(base)
+    page = browser.new_page(viewport={"width": 1000, "height": 800})
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    eb.stub_inat(page, None)
+    asked = []
+    page.on("request", lambda r: asked.append(r.url))
+    page.goto(f"{base}/identify.html#lvl=1&mix=off")  # best first, no visitor's own order
+    page.wait_for_selector("#grid .card .ph img")
+    page.click("#cats .cat:has-text('Birds')")
+    want = [r[0] for r in first["groups=Aves"]["rows"][1][:12]]
+    page.wait_for_function(f"+document.querySelector('#grid .card').dataset.id === {want[0]}")
+    assert [c[0] for c in cards(page)] == want
+    assert "groups=Aves" in page.evaluate("location.hash")
+    page.wait_for_timeout(500)
+    assert not [u for u in asked if re.search(r"/pool-\d+\.\w+\.bin", u)]
+    # the records, once something needs them, keep the choice and the cards
+    page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
+    assert [c[0] for c in cards(page)] == want
     assert page.errors == []
 
 
@@ -156,15 +178,12 @@ def test_a_species_picked_from_a_first_card_shows_once_the_records_land(browser,
     eb.stub_inat(page, None)
     held = []
     page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
-    with page.expect_request(re.compile(r"/pool-\d+\.\w+\.bin")):  # after the first row's photos
-        page.goto(f"{base}/identify.html#lvl=1")
+    page.goto(f"{base}/identify.html#lvl=1")
     link = page.locator("#grid .card .sp").first
     rid = int(link.locator("xpath=ancestor::li[1]").get_attribute("data-id"))
     link.click()
     assert "taxa=" in page.evaluate("location.hash") and not page.locator("#grid .card").count()
-    for r in held:
-        r.continue_()
-    page.wait_for_function("window.__identify")
+    eb.land(page, held)
     taxon = dict(zip(pts["id"], pts["taxon_id"], strict=True))
     assert {taxon[i] for i in page.evaluate("__identify.view()[1]")} == {taxon[rid]}
     assert page.errors == []
@@ -196,7 +215,7 @@ def test_the_bulk_files_wait_for_the_first_card(browser, site):
     eb.stub_inat(page, None)
     seen = watch(page)
     page.goto(f"{base}/identify.html#lvl=1&sort=conf&conf=all")
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     page.wait_for_load_state("networkidle")
     names = [n for n, _ in seen]
     assert files["first"] in names
@@ -264,30 +283,32 @@ def test_the_bulk_files_wait_for_the_first_rows_photos(browser, site):
     seen = watch(page)
     page.goto(f"{base}/identify.html#lvl=1")
     page.wait_for_selector("#grid .card .ph img")
+    page.evaluate("document.dispatchEvent(new Event('wtid-pool'))")
     page.wait_for_timeout(500)
     assert held and not [n for n, _ in seen if re.fullmatch(r"pool-\d+\.\w+\.bin", n)]
     for r in held:
         r.fallback()
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     assert page.errors == []
 
 
-def test_a_first_card_opened_before_the_records_land_opens_once_they_do(browser, site):
+def test_a_first_card_opens_its_panel_without_the_records(browser, site):
     base, _ = site
     page = browser.new_page(viewport={"width": 1300, "height": 800})
     eb.stub_inat(page, None)
     held = []
     page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
-    with page.expect_request(re.compile(r"/pool-\d+\.\w+\.bin")):
-        page.goto(f"{base}/identify.html#lvl=1")
+    page.goto(f"{base}/identify.html#lvl=1")
     card = page.locator("#grid .card").first
     rec = card.get_attribute("data-id")
     card.locator(".ph").click()
-    assert page.locator("#cpanel").count() == 0
-    for r in held:
-        r.continue_()
     page.wait_for_selector("body.cpon #cpanel")
     page.wait_for_selector(f'#cpanel a[href*="/observations/{rec}"]')
+    assert not held
+    page.evaluate("document.dispatchEvent(new Event('wtid-pool'))")  # they land under the panel
+    page.wait_for_timeout(300)
+    eb.land(page, held)
+    assert page.locator(f'#cpanel a[href*="/observations/{rec}"]').count()
 
 
 def snap_of(tmp_path, base, fetch=None):

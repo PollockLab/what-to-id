@@ -130,7 +130,7 @@ def test_at_risk_keeps_a_card_that_is_not_level_3_by_its_own_taxon(browser, site
 def test_a_category_tab_shows_one_group_and_keeps_the_order(browser, site):
     base, _ = site
     page = open_row(browser, base, "#lvl=3&conf=all")
-    page.wait_for_function("window.__identify")  # the icon row draws before the full records
+    page.wait_for_function(eb.POOL)  # the icon row draws before the full records
     every = page.get_by_role("button", name="All", exact=True)
     assert every.get_attribute("aria-pressed") == "true"
     before = page.evaluate("__identify.ids()")
@@ -172,7 +172,7 @@ def test_when_writes_the_map_filters_dates(browser, site):
     page.keyboard.press("Escape")
     page.goto(f"{base}/identify.html#lvl=3&from=2026-08-05&to=2026-08-20")
     page.reload()
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     assert page.inner_text("#bwhen b") == "2026-08-05 to 2026-08-20" and page.errors == []
 
 

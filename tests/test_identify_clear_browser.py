@@ -13,7 +13,7 @@ open_identify = ib.open_identify
 
 def ready(browser, base, hash_):
     page = open_identify(browser, base, hash_, size=(1280, 900))
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     page.wait_for_load_state("networkidle")
     return page
 
@@ -49,7 +49,9 @@ def test_clear_filters_restores_the_defaults_on_the_same_tab(browser, site):
 def test_clear_filters_is_french(browser, site):
     base, _ = site
     page = ready(browser, base, "#groups=Aves&lvl=1")
-    page.evaluate("I18N.set('lang', 'fr')")  # reloads in French
+    with page.expect_navigation():
+        page.evaluate("I18N.set('lang', 'fr')")  # reloads in French
+    page.wait_for_function(eb.POOL)
     page.wait_for_function(
         "document.getElementById('fclear').textContent === 'Effacer les filtres'"
     )

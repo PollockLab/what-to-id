@@ -1,6 +1,6 @@
 // Level 3 helpers: an improving ID there is the first at species, so a card carries its suggestion to iNaturalist
 // (copy), says how high it ranks in its level (conf), what it beat and by how much (why) and whether a record already has
-// a species ID (taken).
+// a species ID (taken). Also the words under every card's photo (title) and between cards (more, mine).
 var IdentifyNarrow=(function(){
 'use strict';
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
@@ -53,5 +53,26 @@ function head(name,n,ref){
     ps.slice(0,3).forEach(function(x){var im=el('img');im.alt='';im.loading='lazy';im.src=String(x.url||x.square_url).replace('/square.','/small.');p.append(im);});});
   return li;
 }
-return {copy:copy,band:band,conf:conf,taken:taken,line:line,why:why,runs:runs,head:head};
+// Under a card's photo: its label t ([name, common name]), and for a close call, a might-be-mislabelled record or a record above species what it looks like (lk).
+// tags: level 3's copy button and what follows it, absent on other cards; y: its runner-up, [name, margin]
+function title(t,lk,lv,tags,y){
+  var box=el('div','title'),nm=el('div','name'),l=el('div','look'),g;
+  nm.appendChild(el('i',null,t?t[0]:'Unidentified'));box.appendChild(nm);
+  if(t&&t[1])box.appendChild(el('div','com',t[1]));
+  if(lk&&(lv===2||lv===3||lv===5)){l.append(lv===3?'Looks most like ':'Looks more like ',el('i',null,lk));box.appendChild(l);}
+  if(tags){g=el('div','sugg');g.append.apply(g,[copy(lk)].concat(tags.filter(Boolean)));if(y)box.appendChild(why(y[0],y[1]));box.appendChild(g);}
+  return box;
+}
+function risky(){var e=el('span','maybe','possibly at risk');e.title='A close match for this record is listed at risk';return e;}
+// "+N more <name>" on the first card of a cut species: go() picks that species, all its records
+function more(name,n,go){
+  var c=new Intl.NumberFormat(I18N.loc).format(n),b=el('button','sp','+'+c+' more '+name);
+  b.type='button';b.setAttribute('aria-label','Show '+c+' more records of '+name);b.onclick=go;return b;
+}
+// Where the user's genera end in the list, under My taxa first: after n cards, or before the first when none are theirs; top: the line that opens them.
+function mine(n,top){
+  var c=new Intl.NumberFormat(I18N.loc).format(n)+(n===1?' card':' cards');
+  return el('li',top?'sep top':'sep',top?'Your genera first · '+c:n?'End of your genera · '+c:'None of your genera here. The rest follow.');
+}
+return {copy:copy,band:band,conf:conf,taken:taken,line:line,why:why,runs:runs,head:head,title:title,risky:risky,more:more,mine:mine};
 })();

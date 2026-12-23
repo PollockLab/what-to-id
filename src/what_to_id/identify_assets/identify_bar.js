@@ -22,7 +22,7 @@ function nm(META,g){return (META.names[g]||g).replace(/ \([^)]*\)$/,'');}
 // both. A tab or its segment shows its group alone and a second click clears it. Several groups, or leaving one out, are
 // the What panel's: Combine opens it and names how many it picked, and the row lights every group picked, strikes those left out.
 // IdentifyBar.row(META, allc (the records per group), nf, g0 (the one group picked, '' none)) draws it before the records land, from
-// the first lists' totals (pool_levels.py), its tabs disabled until the bar takes them; the bar draws it itself without.
+// the first lists' totals (pool_levels.py), a tab calling pick(g) until the bar takes them (disabled without pick); the bar draws it itself without.
 var REST=/^(Animalia|Unknown)$/,NS='http://www.w3.org/2000/svg',ROW=null,
   SHORT={Tracheophyta:'Vascular',Fungi:'Fungi',Bryophytes:'Mosses',Arachnida:'Spiders',Algae:'Algae',Chromista:'Kelp'};  // a tab's word, its full name its accessible name
 function cat(META,allc,g,j){
@@ -41,9 +41,10 @@ function cat(META,allc,g,j){
   }
   $('cats').appendChild(b);return {g:g,j:j,b:b,s:s};
 }
-function row(META,allc,nf,g0){
+function row(META,allc,nf,g0,pick){
   var G=META.groups,m=el('button','cat more'),cs=[cat(META,allc,null,-1)].concat(G.map(function(g,k){return k;}).sort(function(a,b){return REST.test(G[a])-REST.test(G[b])||allc[b]-allc[a]||a-b;}).map(function(k){return cat(META,allc,G[k],k);}));
-  cs.forEach(function(t){t.b.setAttribute('aria-pressed',String(t.g?t.g===g0:!g0));});
+  cs.forEach(function(t){t.b.setAttribute('aria-pressed',String(t.g?t.g===g0:!g0));
+    if(pick){t.b.disabled=false;t.b.onclick=function(){pick(t.g);};if(t.s)t.s.onclick=t.b.onclick;}});
   m.type='button';m.disabled=true;m.setAttribute('aria-controls','pwhat');m.setAttribute('aria-pressed','false');
   m.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg><span>Combine</span>';
   $('cats').after(m);  // outside the scroller, always in reach
@@ -260,5 +261,12 @@ function update(){
 return {update:update};
 }
 make.row=row;
+// the row and What's words follow the selection's tokens (none or one group) until the bar takes them
+make.press=function(META,sel){
+  if(!ROW)return;
+  var m=/^groups=([^&]*)$/.exec(sel),g=m&&decodeURIComponent(m[1]);
+  ROW.cats.forEach(function(t){var on=t.g?t.g===g:!sel;t.b.setAttribute('aria-pressed',String(on));if(t.s)t.s.classList.toggle('on',on);});
+  $('bwhat').querySelector('b').textContent=g&&META.groups.indexOf(g)>=0?nm(META,g):'All groups';
+};
 return make;
 })();

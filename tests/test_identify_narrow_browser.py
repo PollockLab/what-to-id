@@ -51,7 +51,7 @@ def test_the_tab_count_waits_with_a_placeholder_until_the_percentiles_are_read(b
     # the look-alikes arrive, the percentiles it waits with do not
     page.route(f"**/{files['pct']}*", lambda r: held.append(r))
     page.goto(f"{base}/identify.html")
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     page.wait_for_timeout(500)
     count = page.locator('#tabs [data-lv="3"]').locator("xpath=*[2]")
     assert held and count.inner_text() == "…"
@@ -73,6 +73,7 @@ def test_the_tab_count_falls_back_to_the_rank_when_the_percentiles_fail(browser,
     page.on("request", lambda r: requested.append(r.url))
     page.route(f"**/{files['pct']}*", lambda r: r.abort())
     page.goto(f"{base}/identify.html")
+    page.wait_for_function(eb.POOL)
     page.wait_for_function(
         "/^[0-9]/.test(document.querySelector('#tabs [data-lv=\"3\"]').children[1].textContent)"
     )
@@ -91,7 +92,7 @@ def test_the_copy_button_copies_the_suggestion_and_says_so(browser, site):
     )
     eb.stub_inat(page, None)
     page.goto(f"{base}/identify.html#lvl=3")
-    page.wait_for_function("window.__identify")  # the full records may reorder the first cards
+    page.wait_for_function(eb.POOL)  # the full records may reorder the first cards
     page.locator("#grid .card .copy").first.wait_for(state="attached")
     name = page.locator("#grid .card .look i").first.inner_text()
     ib.panel(page, page.locator("#grid .card").first)
@@ -139,7 +140,7 @@ def test_a_record_with_a_species_id_is_dropped(browser, site):
         "(l => l.length && l.every(e => e.dataset.id % 2))"
         "([...document.querySelectorAll('#grid .card')])"
     )
-    page.wait_for_function("window.__identify")  # the records load after the first cards
+    page.wait_for_function(eb.POOL)  # the records load after the first cards
     page.wait_for_load_state("networkidle")
     assert calls and all(len(c) <= 200 for c in calls)  # the photos' own requests, none added
     view = page.evaluate("__identify.view()")[3]
@@ -166,7 +167,7 @@ def test_the_group_control_sets_the_groups_filter(browser, site):
     assert "groups=" not in page.evaluate("location.hash")
     page.goto(f"{base}/identify.html#lvl=1&groups=Aves,-Insecta")
     page.reload()
-    page.wait_for_function("window.__identify && __identify.ids().length > 0")
+    page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
     assert page.inner_text("#bwhat b") == "Birds, not Insects"
     assert page.errors == []
 
@@ -241,7 +242,7 @@ def test_the_tab_names_the_cut_and_show_all_lifts_it_and_back(browser, site):
     assert "conf=" not in page.evaluate("location.hash") and b.inner_text() == "Show all"
     page.goto(f"{base}/identify.html#lvl=3&conf=all")  # the hash round-trips
     page.reload()
-    page.wait_for_function(f"window.__identify && __identify.total()[3] === {every}")
+    page.wait_for_function(eb.POOL + f" && __identify.total()[3] === {every}")
     assert page.locator("#showall").inner_text() == "Best 5% only"
     assert page.errors == []
 

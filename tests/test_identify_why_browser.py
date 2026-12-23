@@ -4,6 +4,7 @@ English and French, with no probability words and no POST. iNaturalist is stubbe
 
 import re
 
+from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
 from . import test_identify_fit_browser as fb
 from . import test_identify_www_browser as wb
@@ -52,9 +53,7 @@ def why(page, card):
 
 def level_3(page, name="Apis c"):
     page.wait_for_function("document.querySelectorAll('#grid .card .look i').length > 0")
-    page.wait_for_function(
-        "window.__identify && __identify.ranges()"
-    )  # open_row waits for a card only
+    page.wait_for_function(eb.POOL + " && __identify.ranges()")  # open_row waits for a card only
     card = page.locator("#grid .card", has=page.locator(".look i", has_text=name)).first
     card.wait_for()
     return card

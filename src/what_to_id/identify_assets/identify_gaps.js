@@ -72,9 +72,9 @@ function rsort(ord,o){
 }
 // The visitor's own order of the best cards. rows is a level's cards, best first: the first b of its leading group of the level's order (a quarter of the group, BAND at most)
 // are put in an order drawn from seed, so every visitor's first cards come from the same top band and differ. Returns b, 0 when the band would not fill a screen and nothing moved.
-function mix(rows,key,id,seed){
-  var m=1,b,o={id:id,seed:seed};
-  while(m<rows.length&&key[rows[m]]===key[rows[0]])m++;
+function mix(rows,key,id,seed,n){  // n: the size of the leading group when rows is only its head
+  var m=n||1,b,o={id:id,seed:seed};
+  while(!n&&m<rows.length&&key[rows[m]]===key[rows[0]])m++;
   if(!rows.length||(b=Math.min(BAND,m>>2))<12)return 0;
   var top=rows.slice(0,b).sort(function(x,y){return rnd(o,x)-rnd(o,y)||x-y;});
   for(m=0;m<b;m++)rows[m]=top[m];
@@ -372,6 +372,8 @@ var F=function(ctx){
   };
 };
 F.compare=compare;F.rsort=rsort;F.mix=mix;
-F.label=function(){var t=read().top;return t<100?'Best '+t+'%':'';};  // the hash's cut, before the records (and the instance) land
+F.preset=PRESETS[0][1];  // the default order's name, before the records (and the instance) land
+// mix over a first list, the head of a level: n, how many cards its leading group has in full
+F.lead=function(rows,id,n){var s=read();return s.mix&&!s.explicit&&!s.legacy&&KEYS.some(function(k){return s.w[k]>0;})?mix(rows,null,id,s.pin||own(),n):0;};
 return F;
 })();

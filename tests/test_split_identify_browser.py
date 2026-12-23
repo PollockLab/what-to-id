@@ -98,7 +98,7 @@ name_file = {"identify": "identify.html", "map": "embeddings.html"}
 
 
 def ids(frame):
-    frame.wait_for_function("window.__identify")
+    frame.wait_for_function(eb.POOL)
     return sorted(frame.evaluate("__identify.ids()"))
 
 
@@ -166,7 +166,7 @@ def test_the_hash_selection_reaches_identify_on_load(browser, site, pts):
 def test_the_maps_area_and_a_lasso_reach_identify(browser, site, pts):
     page = explore(browser, site[0])
     ident, left = frame_of(page, "identify"), frame_of(page, "map")
-    ident.wait_for_function("window.__identify")  # an area posted earlier is lost
+    ident.wait_for_function(eb.POOL)  # an area posted earlier is lost
     west = float(np.median(pts["lon"]))
     inside = pts["lon"] > west
     ring = [west, 48, -122, 48, -122, 50, west, 50]
@@ -246,7 +246,7 @@ def test_a_record_picked_before_the_records_land_is_ringed_once_they_have(browse
     page.wait_for_function(f"location.hash.includes('id={a}')")  # relayed to the pane
     for r in page.held:
         r.continue_()
-    ident.wait_for_function("window.__identify")
+    ident.wait_for_function(eb.POOL)
     ident.wait_for_function(f"document.querySelector('.card.cur')?.dataset.id === '{a}'")
     lv = ident.evaluate("document.querySelector('#tabs [aria-selected=true]').dataset.lv")
     ident.click("#tabs [data-lv]:not([aria-selected=true])")
@@ -262,7 +262,7 @@ SPY = (
 
 
 def first_cards(ident, n=3):
-    ident.wait_for_function("window.__identify")  # the preview's cards may be replaced
+    ident.wait_for_function(eb.POOL)  # the preview's cards may be replaced
     ident.wait_for_function(f"document.querySelectorAll('#grid .card').length >= {n}")
     return [
         int(i)

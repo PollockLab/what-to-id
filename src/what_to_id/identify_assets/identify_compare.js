@@ -15,8 +15,9 @@ function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=c
 function ic(d){return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';}
 function size(u,s){return String(u).replace(/\/(square|small|medium)\./,'/'+s+'.');}
 return function(ctx){
-  var T=ctx.taxa,row=new Map(),photo=new Map(),full=new Map(),api=inatGate({gap:1000}),now=inatGate({gap:1000}),box=null,cur=null,rid=null;
-  T.forEach(function(t,r){row.set(t[0],r);});
+  var T,row,photo=new Map(),full=new Map(),api=inatGate({gap:1000}),now=inatGate({gap:1000}),box=null,cur=null,rid=null;
+  function data(taxa,tax){T=taxa;ctx.tax=tax;row=new Map();T.forEach(function(t,r){row.set(t[0],r);});}  // the first lists' table, then the pool's
+  data(ctx.taxa,ctx.tax);
   // [label taxa row, look-alike taxa row] for a card that names a look-alike in the taxa table, else null
   function pair(i){
     var l=ctx.look(i),a=ctx.tax[i],b=l==null?undefined:row.get(l);
@@ -268,6 +269,6 @@ return function(ctx){
   function shown(){return box&&!box.hidden?cur:null;}
   // the cards' request brought the observation: the panel showing it fills in
   function landed(li){if(box&&!box.hidden&&cur===li){if(li.dataset.i)obs(li);else open(li,true);}}  // a batch record the pool lacks: its name landed too
-  return {ref:rival,fill:fill,pair:pair,open:open,again:again,close:close,landed:landed,pick:pick,ring:ring,shown:shown};
+  return {ref:rival,fill:fill,pair:pair,open:open,again:again,close:close,landed:landed,pick:pick,ring:ring,shown:shown,data:data};
 };
 })();

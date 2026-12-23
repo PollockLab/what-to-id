@@ -60,15 +60,17 @@ function circle(lon,lat){
   for(i=0;i<PTS;i++){a=2*Math.PI*i/PTS;r.push(lon+dn*Math.cos(a),lat+dl*Math.sin(a));}
   return r;
 }
+var ON=null;  // the listeners of the instance in charge: the search bar's takes over from the landing's
 return function(o){
+if(ON)ON.abort();ON=new AbortController();var on={signal:ON.signal};
 var S=o.S,META=o.META,MF=o.mf,G=META.groups,box={},bt=function(){return document.body.classList.contains('bt');},
   rows={what:[],when:[],where:[],who:[]},msg={where:'',who:''},PN=null,PS=0,IDS={},CNT={},seen=null,prev=null,LV=null;
 ['what','when','where','who'].forEach(function(k){box[k]=document.getElementById('sg'+k);});
 var TOP=document.getElementById('topids'),TN=document.getElementById('topn'),MY=document.getElementById('myids'),REP=document.getElementById('rep'),MINE={},LOOK={};
-if(TOP){TN.value=get(STORE.topn)||'5';if(!TN.value)TN.value='5';TOP.addEventListener('toggle',who);TN.onchange=function(){put(STORE.topn,TN.value);who();};}
-if(MY){MY.addEventListener('toggle',yours);document.addEventListener('wtid-person',yours);
-  document.addEventListener('wtid-replies-seen',function(){var s=get(STORE.seen)||{},me=person();s[me]=Date.now();put(STORE.seen,s);drawCount(me);});  // opened from Batches
-  REP.querySelector('button').onclick=function(){MY.open=true;o.show();MY.scrollIntoView({block:'nearest'});};}
+if(TOP){TN.value=get(STORE.topn)||'5';if(!TN.value)TN.value='5';TOP.addEventListener('toggle',who,on);TN.onchange=function(){put(STORE.topn,TN.value);who();};}
+if(MY){MY.addEventListener('toggle',yours,on);document.addEventListener('wtid-person',yours,on);
+  document.addEventListener('wtid-replies-seen',function(){var s=get(STORE.seen)||{},me=person();s[me]=Date.now();put(STORE.seen,s);drawCount(me);},on);  // opened from Batches
+  REP.querySelector('button').onclick=function(){if(o.show()===false)return;MY.open=true;MY.scrollIntoView({block:'nearest'});};}
 
 // Recently used: the last groups and taxa picked, newest first, kept on this device
 function recent(){var r=get(STORE.recent);return Array.isArray(r)?r:[];}

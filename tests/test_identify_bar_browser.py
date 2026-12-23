@@ -216,6 +216,7 @@ def test_the_french_top_line_wraps_inside_a_phone(browser, totals_site):
     page.wait_for_function("document.getElementById('mixn').textContent.includes(' of ')")
     page.evaluate("localStorage.setItem('wtid-lang', 'fr')")
     page.reload()
+    page.wait_for_function(eb.POOL)
     page.wait_for_function("document.getElementById('mixn').textContent.includes(' des ')")
     assert page.evaluate("document.documentElement.scrollWidth") <= 390
     assert page.errors == []

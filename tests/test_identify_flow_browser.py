@@ -28,7 +28,11 @@ def level_3(browser, base, hash_="#lvl=3"):
     page.route("https://pollocklab.github.io/**", lambda r: r.abort())  # no gap data needed here
     page.goto(f"{base}/identify.html{hash_}")
     page.wait_for_selector("#grid .card .copy", state="attached")
-    page.wait_for_function("window.__identify")  # the panel needs the records, not the first cards
+    page.wait_for_function(eb.POOL)  # the panel needs the records, not the first cards
+    page.wait_for_function(  # and the look-alikes, which settle level 3's order
+        "__identify.level() !== 3 || __identify.looked() && [...document.querySelectorAll("
+        "'#grid .card')].every((c, i) => +c.dataset.id === __identify.view()[3][i])"
+    )
     return page
 
 
@@ -220,7 +224,7 @@ def test_the_compare_panel_fits_a_phone_with_the_species_and_three_similar(brows
     eb.stub_inat(page, None)
     stub_taxa(page)
     page.goto(f"{base}/identify.html#lvl=1")
-    page.wait_for_function("window.__identify")  # the panel needs the full records
+    page.wait_for_function(eb.POOL)  # the panel needs the full records
     page.locator("#grid .card .title").first.click()
     page.wait_for_function("document.querySelectorAll('#cprefs .cpref').length === 4")
     h = page.locator("#cprefs .cpref h3").all_inner_texts()
@@ -266,7 +270,7 @@ def test_the_panel_asks_for_its_observation_when_the_cards_have_not_got_it(brows
     page.goto(f"{base}/identify.html#lvl=3")
     page.wait_for_selector("#grid .card .copy", state="attached")
     assert page.locator("#grid .card .ph img").count() == 0 and held
-    page.wait_for_function("window.__identify")  # the records stop waiting for a silent iNaturalist
+    page.wait_for_function(eb.POOL)  # the records stop waiting for a silent iNaturalist
     assert page.locator("#grid .card .ph img").count() == 0
     clicked.append(1)
     page.locator("#grid .card .title").first.click()

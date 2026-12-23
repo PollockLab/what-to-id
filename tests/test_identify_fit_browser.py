@@ -108,7 +108,7 @@ def test_the_default_tab_reads_no_look_alikes_and_counts_level_3_as_the_level_3_
     asked = []
     page.on("request", lambda r: asked.append(r.url))
     page.goto(f"{base}/identify.html#lvl=1")
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     settled(page)
     assert [u for u in asked if f["fit"] in u] and not [u for u in asked if f["looks"] in u]
     count = page.locator('#tabs [data-lv="3"] b').inner_text()
@@ -146,7 +146,7 @@ def test_a_map_without_the_fit_file_or_with_it_failing_reads_the_look_alikes_as_
         else:
             page.route("**/map-meta.json*", lambda r: r.fulfill(json=meta))
         page.goto(f"{base}/identify.html#lvl=1")
-        page.wait_for_function("window.__identify")
+        page.wait_for_function(eb.POOL)
         settled(page)
         page.wait_for_function(
             f"performance.getEntriesByType('resource').some(e => e.name.includes('{f['looks']}'))"
