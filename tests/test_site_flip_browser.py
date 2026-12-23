@@ -20,7 +20,7 @@ from .test_site_flip import flip
 browser = eb.browser
 N = 60
 # BC has drawn its records, or the Canada page (no pool) its groups
-READY = "(window.__identify||document.querySelectorAll('#sgroup option').length>1)"
+READY = "(document.querySelectorAll('#sgroup option').length>1||" + eb.POOL + ")"
 
 
 @pytest.fixture(scope="module")

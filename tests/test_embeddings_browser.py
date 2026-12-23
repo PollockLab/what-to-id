@@ -29,6 +29,21 @@ TOTAL = FIXTURE_ROWS + FIXTURE_DELTA
 POOL_N = 2100  # the pool lacks the last 100 indexed observations, as if they had left Needs ID
 BIG = np.random.default_rng(2).bytes(8 * 2**20 + 3)  # a layout-sized file, an odd tail byte
 
+# Identify's records in, asked for first: the page leaves them until something needs them
+POOL = "(window.__identify||(document.dispatchEvent(new Event('wtid-pool')),0))"
+
+
+def land(page, held):
+    """Ask for the records and let the requests `held` caught through until they are in."""
+    for _ in range(300):
+        while held:
+            held.pop().continue_()
+        if page.evaluate(POOL):
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError("the records never landed")
+
+
 DECK_STUB = """
 window.deck = {
   Deck: class { constructor(p) { this.props = p; window.__deck = this; }

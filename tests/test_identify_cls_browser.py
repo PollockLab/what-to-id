@@ -151,7 +151,7 @@ def open_slow(browser, base, photos_url, hash_, size):
         }).observe({type:'layout-shift',buffered:true});"""
     )
     page.goto(f"{base}/identify.html{hash_}")
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     return page
 
 
@@ -222,7 +222,7 @@ def test_show_more_after_a_refill_and_a_late_file_draws_each_record_once(
     if late == "rank":  # the rank is read when level 3 shows or the percentiles fail
         page.route("**/pool-levels-pct.*", lambda r: r.abort())
     reload_uncached(page)
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     before, landed, after = land_looks_then_more(page, held, late)
     assert held, f"the {late} file was never asked for"
     left = int(page.inner_text("#more").split("(")[1].split()[0].replace(",", ""))
@@ -247,7 +247,7 @@ def test_without_an_answered_record_the_look_alikes_and_show_more_keep_the_list(
     page = ib.open_identify(browser, site[0], "#lvl=6")
     page.route("**/pool-levels-looks.*", lambda r: held.append(r))
     reload_uncached(page)
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     before, landed, after = land_looks_then_more(page, held)
     order = page.evaluate("__identify.refresh(), __identify.view()[6]")
     assert before == landed == order[: len(before)] and len(before) > 0

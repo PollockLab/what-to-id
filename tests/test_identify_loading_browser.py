@@ -1,7 +1,9 @@
-"""The Identify page's loading states: dimmed filters and a note while the pool loads, dimmed cards
-while a province's file is read."""
+"""The Identify page's loading states: a filter pressed before the records are in, a failed
+download, and dimmed cards while a province's file is read."""
 
 import re
+
+import pytest
 
 from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
@@ -24,34 +26,54 @@ def held_page(browser, base, width):
     eb.stub_inat(page, None)
     held = []
     page.route(POOL, lambda r: held.append(r))
-    with page.expect_request(POOL):
-        page.goto(f"{base}/identify.html")
-    page.wait_for_selector("#grid .card")
-    assert page.evaluate("window.__identify") is None and held
+    page.goto(f"{base}/identify.html")
+    page.wait_for_selector("#grid .card .ph img")
+    assert page.evaluate("window.__identify") is None and not held
     return page, held
 
 
-def release(page, held):
-    for r in held:
-        r.continue_()
-    page.wait_for_function("window.__identify")
-    page.wait_for_function("!document.getElementById('bwhat').disabled")
-
-
-def test_filters_dim_and_the_note_shows_until_the_pool_lands(browser, national):
+@pytest.mark.parametrize("width", [390, 900])
+@pytest.mark.parametrize("sel", ["#bwhat", "#bwhen", "#bwhere", "#bwho", "#sortb"])
+def test_a_filter_pressed_first_loads_the_records_and_then_opens(browser, national, sel, width):
     base, _ = national
-    page, held = held_page(browser, base, 900)
-    for sel in ("#bwhat", "#bwhere", "#cats button.cat"):
-        assert page.locator(sel).first.is_disabled()
-        assert page.eval_on_selector(sel, OPACITY) < 1, sel
-    note = page.locator("#count .ld")
-    assert "loading all" in note.inner_text() and note.bounding_box()["width"] > 0
+    page, held = held_page(browser, base, width)
+    if not page.locator(sel).is_visible():
+        pytest.skip("not drawn on this page")
+    page.click(sel)
+    page.wait_for_selector(sel + "[aria-busy=true]")
+    # beside the count, on phones on the control alone: the count's row must not wrap
+    page.wait_for_function(
+        "wide => (n => n && /^Loading all/.test(n.textContent) && n.offsetWidth > 0 === wide)"
+        "(document.querySelector('#count .ld'))",
+        arg=width == 900,
+    )
+    assert page.get_attribute(sel, "aria-expanded") != "true"
     top = page.eval_on_selector("#count", H)
-    release(page, held)
-    for sel in ("#bwhat", "#bwhere", "#cats button.cat"):
-        assert page.eval_on_selector(sel, OPACITY) == 1, sel
+    eb.land(page, held)
+    # the press did its work: the panel, or a phone's sheet
+    page.wait_for_selector(".shx:visible" if width == 390 else sel + "[aria-expanded=true]")
+    assert page.get_attribute(sel, "aria-busy") is None
     assert page.locator("#count .ld").count() == 0
-    assert page.eval_on_selector("#count", H) == top  # its row did not move or grow
+    if width == 900:  # a phone's sheet covers it
+        assert page.eval_on_selector("#count", H) == top  # its row did not move or grow
+    if sel != "#bwhere":  # its map needs MapLibre, stubbed out here
+        assert page.errors == []
+
+
+def test_a_failed_download_keeps_the_cards_and_the_next_press_tries_again(browser, national):
+    base, pts = national
+    page, held = held_page(browser, base, 900)
+    n = page.locator("#grid .card").count()
+    page.unroute(POOL)
+    page.route(POOL, lambda r: r.abort())
+    page.click("#bwhat")
+    page.wait_for_function("/Could not load/.test(document.querySelector('#status').textContent)")
+    assert page.locator("#grid .card").count() == n
+    assert page.get_attribute("#bwhat", "aria-busy") is None
+    page.unroute(POOL)
+    page.click("#bwhat")
+    page.wait_for_selector("#bwhat[aria-expanded=true]")
+    assert page.evaluate("__identify.total()[6]") == len(pts)
     assert page.errors == []
 
 

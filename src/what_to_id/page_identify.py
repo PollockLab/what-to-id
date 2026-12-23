@@ -64,9 +64,8 @@ ASSETS = HERE / "identify_assets"
 PAGE_NAME = "identify.html"
 DATES_NAME = "pool-levels-dates.json"  # written by `pool_levels` beside the levels
 FIRST_NAME = "pool-levels-first.bin"  # likewise: the first cards, drawn while the pool loads
-SNAP_N = (
-    24  # the first cards' observations the page asks iNaturalist for at once: 12 drawn, 12 next
-)
+# BAND in identify_gaps.js: a visitor's first cards come from this many, in their own order
+SNAP_N = 120
 # The group of records labelled above species whose photo points to one species of the label.
 # A placeholder name: rename it here and nowhere else.
 NARROW_LABEL = "Narrow it down"
@@ -207,6 +206,8 @@ SCRIPTS = {
     "__IDENTIFY_PHOTOS__": ASSETS / "identify_photos.js",
     "__IDENTIFY_BATCH__": ASSETS / "identify_batch.js",
     "__IDENTIFY_LIST__": ASSETS / "identify_list.js",
+    "__IDENTIFY_POOL__": ASSETS / "identify_pool.js",
+    "__IDENTIFY_TABS__": ASSETS / "identify_tabs.js",
     "__IDENTIFY_APP__": ASSETS / "identify_app.js",
 }
 

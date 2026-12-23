@@ -88,7 +88,7 @@ def open_page(browser, site):
         p.close()
 
 
-LI = "window.__identify && document.querySelector('#groups li')"
+LI = eb.POOL + " && document.querySelector('#groups li')"
 MAP = "document.querySelector('#groups .gc')?.textContent"
 SPACE = "document.querySelector('#groups [data-g]')"
 # (view, its address, a test that its groups are in, the element that lists them)

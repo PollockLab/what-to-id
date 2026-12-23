@@ -22,7 +22,7 @@ N = 300
 # the group list in Batches, which reads no pool; the whole pool elsewhere
 READY = (
     "document.body.classList.contains('bt')"
-    "?document.querySelectorAll('#sgroup option').length>1:window.__identify"
+    "?document.querySelectorAll('#sgroup option').length>1:" + eb.POOL
 )
 WORDS = ("recency", "gap first", "gap_first", "similarity", "novelty", "surprise")
 

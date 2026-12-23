@@ -74,7 +74,7 @@ def test_the_first_file_holds_the_order_the_loaded_page_shows(browser, national)
 
 
 def test_the_first_cards_show_before_the_records_and_stay_when_they_land(browser, national):
-    base, _ = national
+    base, pts = national
     want = [r[0] for r in fb.first_lists(base)[""]["rows"][6]]
     page = browser.new_page(viewport={"width": 380, "height": 800})
     page.errors = []
@@ -82,15 +82,14 @@ def test_the_first_cards_show_before_the_records_and_stay_when_they_land(browser
     eb.stub_inat(page, None)
     held = []
     page.route(re.compile(r"/pool-\d+\.\w+\.bin"), lambda r: held.append(r))
-    with page.expect_request(re.compile(r"/pool-\d+\.\w+\.bin")):  # after the first row's photos
-        page.goto(f"{base}/identify.html")
+    page.goto(f"{base}/identify.html")
+    page.wait_for_selector("#grid .card .ph img")
     early = fb.cards(page)
     assert early and [c[0] for c in early] == want[: len(early)]
-    assert "loading all" in page.locator("#status").inner_text()
-    assert page.evaluate("window.__identify") is None and held
-    for r in held:
-        r.continue_()
-    page.wait_for_function("window.__identify")
+    assert page.locator("#status").inner_text() == f"{len(pts):,} records"
+    page.wait_for_timeout(500)
+    assert page.evaluate("window.__identify") is None and not held  # nothing needs them yet
+    eb.land(page, held)
     page.wait_for_selector("#grid .card .ph img")
     assert [c[0] for c in fb.cards(page)][: len(early)] == want[: len(early)]
     assert fb.cards(page)[: len(early)] == early  # the same cards, not redrawn in another order
@@ -112,17 +111,11 @@ def test_the_first_cards_have_photos_before_the_records_land(browser, national):
     page.wait_for_function("document.querySelectorAll('#grid .card .ph img').length > 0")
     n = len(fb.cards(page))
     page.wait_for_function(f"document.querySelectorAll('#grid .card .ph img').length === {n}")
-    for _ in range(100):  # the pool files are asked for after the first row's photos
-        if held:
-            break
-        page.wait_for_timeout(100)
-    assert page.evaluate("window.__identify") is None and held  # the pool has not loaded
+    assert page.evaluate("window.__identify") is None and not held  # nothing needs the pool
     assert [c[0] for c in fb.cards(page)] == want[:n]
     assert "Loading photo" not in page.locator("#grid").inner_text()
     assert page.errors == []
-    for r in held:
-        r.continue_()
-    page.wait_for_function("window.__identify")
+    eb.land(page, held)
 
 
 def test_a_first_card_that_left_is_refilled_before_the_records_land(browser, national):
@@ -140,19 +133,13 @@ def test_a_first_card_that_left_is_refilled_before_the_records_land(browser, nat
     assert page.errors == []
     page.wait_for_function("document.querySelectorAll('#grid .card .ph img').length > 0")
     n = len(fb.cards(page))
-    for _ in range(100):  # the pool files are asked for after the first row's photos
-        if held:
-            break
-        page.wait_for_timeout(100)
-    assert page.evaluate("window.__identify") is None and held  # the pool has not loaded
+    assert page.evaluate("window.__identify") is None and not held  # nothing needs the pool
     page.wait_for_function(f"document.querySelectorAll('#grid .card .ph img').length === {n}")
     ids = [c[0] for c in fb.cards(page)]
     assert ids == [want[n], *want[1:n]]  # the next record of the list took the slot
     assert len(set(ids)) == n and "Loading photo" not in page.locator("#grid").inner_text()
     assert page.errors == []
-    for r in held:
-        r.continue_()
-    page.wait_for_function("window.__identify")
+    eb.land(page, held)
     page.wait_for_selector("#grid .card .ph img")
     ids = [c[0] for c in fb.cards(page)]
     assert len(set(ids)) == len(ids) and want[0] not in ids
@@ -212,9 +199,7 @@ def test_another_state_waits_for_the_records(browser, national, hash_):
     page.wait_for_function("document.getElementById('status').textContent.includes('Loading all')")
     page.wait_for_timeout(2500)  # past the bulk files' wait for the first paint
     assert not page.locator("#grid .card").count() and held
-    for r in held:
-        r.continue_()
-    page.wait_for_function("window.__identify")
+    eb.land(page, held)
     assert page.errors == []
 
 

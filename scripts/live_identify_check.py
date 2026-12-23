@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cold-load check of a live Identify page: seconds to the first card, to real photos on the first
-row, and to the full pool (window.__identify). Fails on any page error, any duplicate card, or a
-median over a budget. The budgets are loose: they catch a 13 s failure, not tenths of a second.
+row, and to the full pool once asked for (window.__identify). Fails on any page error, any
+duplicate card, or a median over a budget. The budgets are loose: they catch a 13 s failure, not tenths of a second.
 
     python scripts/live_identify_check.py [URL] [--loads 3] [--photos-budget 5] [--pool-budget 30]
 """
@@ -18,6 +18,8 @@ PHOTOS = (
     "(() => { const i = [...document.querySelectorAll('#grid .card img')].slice(0, 4);"
     " return i.length === 4 && i.every(m => m.complete && m.naturalWidth > 0); })()"
 )
+# the page leaves the pool until something needs it: this event asks for it
+POOL = "!!window.__identify||(document.dispatchEvent(new Event('wtid-pool')),false)"
 DUPES = (
     "(() => { const i = [...document.querySelectorAll('#grid .card')].map(c => c.dataset.i);"
     " return i.length - new Set(i).size; })()"
@@ -37,7 +39,7 @@ def load(browser, url, timeout):
         for label, key, js in (
             ("first card", "card", "!!document.querySelector('#grid .card')"),
             ("first-row photos", "photos", PHOTOS),
-            ("full pool", "pool", "!!window.__identify"),
+            ("full pool", "pool", POOL),
         ):
             stage = label
             ms = max(1, (timeout - (time.monotonic() - t0)) * 1000)

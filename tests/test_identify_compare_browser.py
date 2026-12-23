@@ -75,7 +75,7 @@ def open_compare(browser, base, size=(1280, 900)):
 
     page.route("https://api.inaturalist.org/v1/observations*", observations)  # the later route wins
     page.goto(f"{base}/identify.html#lvl=1")
-    page.wait_for_function("window.__identify && __identify.ranges()")
+    page.wait_for_function(eb.POOL + " && __identify.ranges()")
     page.wait_for_selector("#grid .card .links", state="attached")
     page.locator('#grid .card[data-id="1000"] .car').click()  # record 0: its label has a range
     page.wait_for_function("document.querySelectorAll('#cprefs .cpref').length === 4")
@@ -200,7 +200,7 @@ def test_a_refused_lookup_says_so_and_retry_fills_it_in(browser, site):
 
     page.route("https://api.inaturalist.org/v1/**", busy)
     page.reload()
-    page.wait_for_function("window.__identify && __identify.ranges()")
+    page.wait_for_function(eb.POOL + " && __identify.ranges()")
     page.locator('#grid .card[data-id="1000"] .title').click()
     page.wait_for_selector("#cprefs .cpref")
     page.wait_for_selector("#cpobs .lnk")

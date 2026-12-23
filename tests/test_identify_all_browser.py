@@ -29,7 +29,7 @@ def test_all_needing_id_lists_the_whole_pool_newest_first_under_the_filters(brow
     page.wait_for_function(f"__identify.total()[6] === {birds}")
     assert len(page.evaluate("__identify.view()[6]")) == birds < len(pts)
     page.reload()  # the hash keeps the tab
-    page.wait_for_function("window.__identify && __identify.total()[6] > 0")
+    page.wait_for_function(eb.POOL + " && __identify.total()[6] > 0")
     assert page.evaluate("__identify.level()") == 6
     assert page.get_attribute("#tab6", "aria-selected") == "true"
     assert page.errors == []

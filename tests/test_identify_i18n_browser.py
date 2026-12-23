@@ -45,7 +45,7 @@ def set_to(page, name, value):
         else:
             page.click("#setb")
             page.locator(f'#setpop input[name="{name}"][value="{value}"]').check(force=True)
-    page.wait_for_function("window.__identify && __identify.ids().length > 0")
+    page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
 
 
 def common(page):
@@ -72,7 +72,7 @@ def test_french_changes_the_text_and_lang_and_survives_a_reload(browser, site):
     )
     assert set(common(page)) <= set(FR.values()) and common(page)  # the build's French names
     page.reload()
-    page.wait_for_function("window.__identify && __identify.ids().length > 0")
+    page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
     assert page.evaluate("document.documentElement.lang") == "fr"
     assert page.get_attribute(HELP, "aria-label") == fr
     assert page.get_attribute(".lng [aria-current]", "lang") == "fr"

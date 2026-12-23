@@ -14,6 +14,7 @@ from what_to_id.identify import IDENTIFY_COLUMNS
 from what_to_id.map_points import encode_points
 from what_to_id.page_map import render_map
 
+from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
 from .embeddings_fixture import TREE, pool_frame
 from .identify_sheets import close, reveal
@@ -104,7 +105,7 @@ def site(tmp_path_factory):
 
 def opened(browser, base, hash_, size=(1000, 900), touch=False):
     page = ib.open_identify(browser, base, hash_, size, touch)
-    page.wait_for_function("window.__identify && __identify.ranges()")
+    page.wait_for_function(eb.POOL + " && __identify.ranges()")
     page.wait_for_selector(".links", state="attached")
     return page
 
@@ -150,7 +151,7 @@ def test_clear_matches_start_with_far_records_hidden_and_the_segments_filter(bro
     seg(page).nth(2).click()
     assert shown(page, 1) == [2] and "out=1" in page.url and picked(page) == "Only far outside 1"
     page.reload()
-    page.wait_for_function("window.__identify && __identify.ranges()")
+    page.wait_for_function(eb.POOL + " && __identify.ranges()")
     assert shown(page, 1) == [2] and picked(page) == "Only far outside 1"  # kept in the hash
     reveal(page, "#rout .segb")
     seg(page).nth(1).click()

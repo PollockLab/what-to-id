@@ -51,7 +51,7 @@ def opened(browser, url):
 
 def identify(browser, base):
     page = opened(browser, f"{base}/identify.html#" + "&".join(F))
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     area = page.evaluate("r => MapArea.encode([r])", RING)
     want = [*F, f"area={area}"]
     page.evaluate("h => { location.hash = h; }", "&".join(want))
@@ -114,7 +114,7 @@ def test_a_view_opened_from_identify_has_its_filters_and_brings_them_back(
         arg=[sel, want],
     )
     page.locator(sel).click()
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     assert page.evaluate("__identify.level()") == 3 and carries(page.url, want), page.url
     assert page.errors == []
 

@@ -9,6 +9,7 @@ import pytest
 
 from what_to_id import page_identify
 
+from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
 from . import test_identify_national_audit_browser as nat
 from . import test_split_identify_browser as sib
@@ -66,8 +67,8 @@ def phone(browser, url, ready):
 
 
 PAGES = [
-    ("identify.html#sort=conf", "window.__identify && __identify.ids().length > 0", None),
-    ("identify.html#sort=conf", "window.__identify && __identify.ids().length > 0", "#bwhat"),
+    ("identify.html#sort=conf", eb.POOL + " && __identify.ids().length > 0", None),
+    ("identify.html#sort=conf", eb.POOL + " && __identify.ids().length > 0", "#bwhat"),
     ("canada/identify.html", "document.querySelectorAll('#sgroup option').length > 1", None),
     ("explore.html", "document.querySelector('#xbar [data-p=tree]')", None),
 ]
@@ -95,7 +96,7 @@ def test_a_phone_has_no_control_under_44_px_and_no_sideways_scroll(
 def test_the_national_page_has_no_small_control_in_its_taxon_suggestions_or_its_help_popover(
     browser, national
 ):
-    page = phone(browser, f"{national}/identify.html", "window.__identify")
+    page = phone(browser, f"{national}/identify.html", eb.POOL)
     page.wait_for_function("__identify.ids().length > 0")
     page.tap("#bwhat")
     page.wait_for_selector("#bsheet[open]")

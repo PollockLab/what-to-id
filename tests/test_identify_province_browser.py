@@ -36,7 +36,7 @@ def _where(page):
 
 
 def _ids(page):
-    page.wait_for_function("window.__identify && __identify.total()[6] > 0")
+    page.wait_for_function(eb.POOL + " && __identify.total()[6] > 0")
     return sorted(page.evaluate("__identify.view()[6]"))
 
 

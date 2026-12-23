@@ -7,6 +7,7 @@ import pytest
 
 from what_to_id import page_identify
 
+from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
 from .embeddings_fixture import pool_frame
 
@@ -66,7 +67,7 @@ def french(browser, base, hash_=""):
     """The page in French at a phone's size, touch on."""
     page = ib.open_identify(browser, base, hash_, size=(390, 844), touch=True)
     page.goto(f"{base}/identify.html?lang=fr{hash_}")
-    page.wait_for_function("window.__identify && __identify.ids().length > 0")
+    page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
     return page
 
 

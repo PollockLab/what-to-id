@@ -94,7 +94,7 @@ def open_yours(browser, base, results, hash_="", signed_in=True, status=200, lan
     urls = stub_yours(page, page.data)
     blank_map(page)
     page.goto(f"{base}/identify.html?again{hash_}")  # a new load, not a hash change
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     page.wait_for_function("__identify.ids().length > 0")
     if fold:
         page.click("#bwho")
@@ -159,7 +159,7 @@ def test_your_ids_is_asked_once_per_person_in_v2_with_a_field_list(browser, site
     page.click("#myids summary")
     page.click("#myids summary")
     page.reload()
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     page.wait_for_function("__identify.ids().length > 0")
     page.wait_for_timeout(300)
     assert len(urls) == 1
@@ -188,7 +188,7 @@ def test_the_count_shows_unopened_opens_the_fold_and_clears_until_a_newer_reply(
     assert page.locator("#myids li b").count() == 2  # first visit: every reply is new
     assert page.locator("#rep").is_hidden()
     page.reload()
-    page.wait_for_function("window.__identify")
+    page.wait_for_function(eb.POOL)
     page.wait_for_function("__identify.ids().length > 0")
     page.wait_for_timeout(300)
     assert page.locator("#rep").is_hidden() and len(urls) == 1
