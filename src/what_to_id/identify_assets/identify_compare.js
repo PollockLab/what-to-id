@@ -72,7 +72,7 @@ return function(ctx){
   // a batch record comes without the pool: the taxon iNaturalist gives it, in a taxa row's shape
   function held(li){var o=!li.dataset.i&&(ctx.obs(+li.dataset.id)||own.get(+li.dataset.id)),t=o&&o.taxon;return t?[t.name,t.preferred_common_name||'',t.id]:null;}
   function build(){
-    box=el('aside');box.id='cpanel';box.setAttribute('role','dialog');box.setAttribute('aria-labelledby','cphead');box.tabIndex=-1;box.hidden=true;
+    box=el('div');box.id='cpanel';box.setAttribute('role','dialog');box.setAttribute('aria-labelledby','cphead');box.tabIndex=-1;box.hidden=true;
     box.innerHTML='<div class="cptop"><h2 id="cphead"></h2><span id="cpat" class="muted"></span>'+
       '<button id="cpsh"></button><button type="button" id="cpx" class="arrow" aria-label="Close (Esc)">'+ic('M6 6l12 12M18 6L6 18')+'</button></div>'+
       '<p id="cplive" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>'+
@@ -132,10 +132,10 @@ return function(ctx){
   // the candidate on show: its row is ringed and its photos answer the arrow keys
   var rows=[],act=0,ZM=IdentifyZoom(TXT,size),
     RF=IdentifyRefs({T:TXT,size:size,link:IdentifyFlow.link,range:function(){return ctx.range?ctx.range():null;}});
-  function pick_(k){
+  function pick_(k,still){  // still: chosen by the page, so the panel stays at the photo
     if(k<0||k>=rows.length)return;
     act=k;rows.forEach(function(c,j){c.classList.toggle('on',j===k);if(j===k)c.setAttribute('aria-current','true');else c.removeAttribute('aria-current');});
-    rows[k].scrollIntoView({block:'nearest'});
+    if(!still)rows[k].scrollIntoView({block:'nearest'});
   }
   // each species' closest look-alikes, whole: a request a species, then one for the details of them all, kept for a repeat unless
   // iNaturalist did not answer. Above genus (t[3]) it has no look-alikes to give, so only the details are asked.
@@ -190,7 +190,7 @@ return function(ctx){
         if(t[2]&&!sims.has(t[2])){  // not kept: iNaturalist refused part of it, so nothing here says a photo or a look-alike does not exist
           r.querySelectorAll('.cpnone').forEach(function(x){x.textContent='';});r.prepend(refused());
         }else if(list.length===1&&!rv&&t[2])r.append(el('p','muted',TXT.noSimilar));
-        pick_(0);
+        pick_(0,true);
         ahead(li);});
   }
   // the observation the cards' request has not brought (yet): asked on the panel's own queue, null once iNaturalist has none, false when it did not answer

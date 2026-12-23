@@ -196,3 +196,11 @@ def test_a_record_link_opens_its_record_where_there_are_no_range_maps(browser, n
         assert f"record={far}" in linked.url and linked.errors == []
         linked.close()
     assert page.errors == []
+
+
+def test_the_site_name_wraps_before_the_sign_in_button_on_a_narrow_phone(browser, national):
+    page = french(browser, national)
+    page.wait_for_selector("#acct .acctb")
+    page.set_viewport_size({"width": 320, "height": 640})
+    name, acct = (page.locator(s).bounding_box() for s in ("header .site-brand", "#acct"))
+    assert name["x"] + name["width"] <= acct["x"] and page.errors == []
