@@ -18,12 +18,13 @@ function projDecode(buf,list){
   return out;
 }
 // Sets bit k of mask[i] for records a..b-1 in lists[k]. Records arrive in shards, each sorted by id,
-// so the range is walked run by run against each sorted list.
+// so the range is walked run by run against each sorted list. Id 0 is a record Identify has not loaded.
 function projMask(id,lists,mask,a,b){
-  for(var r=a;r<b;){var e=r+1;while(e<b&&id[e]>id[e-1])e++;
+  for(var r=a;r<b;){if(!id[r]){r++;continue;}
+    var e=r+1,p=id[r];while(e<b&&(!id[e]||id[e]>p)){p=id[e]||p;e++;}
     for(var k=0;k<lists.length;k++){var L=lists[k];if(!L)continue;
       var lo=0,hi=L.length;while(lo<hi){var m=(lo+hi)>>1;if(L[m]<id[r])lo=m+1;else hi=m;}
-      for(var i=r,j=lo;i<e&&j<L.length;i++){while(j<L.length&&L[j]<id[i])j++;if(L[j]===id[i])mask[i]|=1<<k;}}
+      for(var i=r,j=lo;i<e&&j<L.length;i++){if(!id[i])continue;while(j<L.length&&L[j]<id[i])j++;if(L[j]===id[i])mask[i]|=1<<k;}}
     r=e;}
 }
 function projKeep(m,inc,exc){return !(m&exc)&&(!inc||(m&inc)!==0);}

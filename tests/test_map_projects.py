@@ -275,6 +275,22 @@ def test_page_decodes_the_file_and_marks_records():
 
 
 @needs_node
+def test_page_marks_records_between_rows_it_has_not_loaded():
+    """Rows not loaded have id 0. They must not cut a shard into runs of one: each run searches the
+    whole list again, which froze the page for minutes on 3 million rows."""
+    got = _node(
+        "var id=new Uint32Array([0,300,0,0,400,5,0,70000,0]),m=new Uint8Array(9);"
+        "projMask(id,[[300,400],[5,300,70000]],m,0,9);"
+        "var n=400000,big=new Uint32Array(n),L=[],i,b=new Uint8Array(n);"
+        "for(i=0;i<n;i++){if(i%2)big[i]=i+1;L.push(i+1);}"
+        "var t=Date.now();projMask(big,[L],b,0,n);"
+        "console.log(JSON.stringify({m:Array.from(m),on:b.reduce((x,y)=>x+y,0),ms:Date.now()-t}));"
+    )
+    assert got["m"] == [0, 3, 0, 0, 1, 2, 0, 2, 0]
+    assert got["on"] == 200000 and got["ms"] < 2000
+
+
+@needs_node
 def test_page_lists_the_ids_its_projects_keep_sorted_for_the_photo_space():
     got = _node(
         "var id=new Uint32Array([300,400,4294967295,5,70000,71000]),"
