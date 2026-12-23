@@ -383,8 +383,12 @@ def identify_delta(
     out = pd.concat([kept, add], ignore_index=True)
     if "varied" in out:  # new rows are unranked until a full run
         out["varied"] = out["varied"].fillna(-1).astype(np.int32)
-    if "rare" in out:  # nor are they rated for rarity
-        out["rare"] = out["rare"].fillna(NO_RARE).astype(np.uint8)
+    if "rare" in out:  # an unrated row takes the rating its taxon has in the table, if any
+        r = out["rare"].fillna(NO_RARE)
+        known = out.loc[r != NO_RARE].drop_duplicates("taxon_id").set_index("taxon_id")["rare"]
+        out["rare"] = (
+            r.where(r != NO_RARE, out["taxon_id"].map(known)).fillna(NO_RARE).astype(np.uint8)
+        )
     cat = {k: out[k].astype("string").astype("category").to_numpy() for k in CATEGORIES}
     return out.assign(**cat)
 

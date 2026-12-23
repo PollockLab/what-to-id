@@ -180,10 +180,12 @@ def no_index_inputs(root, live, folder):
 
 
 def refreshed(out, base):
-    """`out` is `base` untouched plus record 5000, unranked; the record with no vector is absent."""
+    """`out` is `base` untouched plus record 5000, unranked and rated as its taxon is in `base`; the
+    record with no vector is absent."""
     assert out["id"].tolist() == [*base["id"], 5000]
     pd.testing.assert_frame_equal(out.iloc[:-1], base, check_categorical=False)
-    assert out[["rare", "varied"]].iloc[-1].tolist() == [identify.NO_RARE, -1]
+    rare = 7 if (base["taxon_id"] == 4).any() else identify.NO_RARE
+    assert out[["rare", "varied"]].iloc[-1].tolist() == [rare, -1]
     assert out["rare"].dtype == np.uint8 and out["varied"].dtype == np.int32
 
 
@@ -429,7 +431,7 @@ def test_rare_column_falls_by_the_log_of_the_bc_count_and_marks_unknown_taxa():
     assert got.tolist() == [254, 0, 0, 255, 255]  # 4 has no count, 5 no name
 
 
-def test_new_rows_are_unrated_for_rarity():
+def test_a_new_row_takes_the_rarity_its_taxon_has_in_the_table():
     pool, E, ids, taxa, T = identify_bundle()
     base = identify.identify_levels(identify.identify_scores(pool, E, ids, taxa, T, TREE))
     half = pool.iloc[: len(pool) // 2]
@@ -437,4 +439,6 @@ def test_new_rows_are_unrated_for_rarity():
     out = identify.identify_delta(rated, pool, E, ids, taxa, T, TREE)
     new = ~out["id"].isin(half["id"])
     assert new.any() and out["rare"].dtype == np.uint8
-    assert (out.loc[new, "rare"] == 255).all() and (out.loc[~new, "rare"] == 9).all()
+    seen = out["taxon_id"].isin(rated["taxon_id"])
+    assert (new & seen).any() and (new & ~seen).any()
+    assert (out.loc[seen, "rare"] == 9).all() and (out.loc[~seen, "rare"] == 255).all()
