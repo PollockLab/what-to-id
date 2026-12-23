@@ -154,9 +154,10 @@ function tab(ctx){
   prev.onclick=function(){renewed=false;ctx.close();past++;show();focus();};
   $('sover').onclick=function(){ctx.close();st=startOver(st,group);keep();show();focus();};
   $('sother').onclick=function(){sel.value='';sel.onchange();};
+  // the file leaves out which list a batch came from; its record ids lead back to it
   $('sexport').onclick=function(){
     var a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([JSON.stringify(served(),null,1)],{type:'application/json'}));
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(served(),function(k,v){return k==='label'?undefined:v;},1)],{type:'application/json'}));
     a.download='what-to-id-batches.json';document.body.appendChild(a);a.click();a.remove();
     setTimeout(function(){URL.revokeObjectURL(a.href);},0);
   };
