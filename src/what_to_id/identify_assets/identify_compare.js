@@ -137,14 +137,27 @@ return function(ctx){
     act=k;rows.forEach(function(c,j){c.classList.toggle('on',j===k);if(j===k)c.setAttribute('aria-current','true');else c.removeAttribute('aria-current');});
     rows[k].scrollIntoView({block:'nearest'});
   }
-  // the species and its closest look-alikes, whole, in two requests; the same promise for a repeat, unless iNaturalist did not answer
+  // each species' closest look-alikes, whole: a request a species, then one for the details of them all, kept for a repeat unless
+  // iNaturalist did not answer. Above genus (t[3]) it has no look-alikes to give, so only the details are asked.
   var sims=new Map();
-  function similar(t){
-    if(!t[2])return Promise.resolve([]);
-    if(!sims.has(t[2]))sims.set(t[2],now('identifications/similar_species?taxon_id='+t[2]).catch(function(e){if(e instanceof TypeError)sims.delete(t[2]);return {};})
-      .then(function(j){var sim=(j.results||[]).slice(0,ROWS).map(function(x){return x.taxon;}).filter(Boolean);
-        return taxa([t[2]].concat(sim.map(function(x){return x.id;})),now).then(function(){if(!photo.has(t[2]))sims.delete(t[2]);return sim;});}));
-    return sims.get(t[2]);
+  function similar(ts){
+    ts=ts.filter(function(t,k){return t[2]&&!sims.has(t[2])&&ts.findIndex(function(x){return x[2]===t[2];})===k;});if(!ts.length)return;
+    var bad=new Set(),all=Promise.all(ts.map(function(t){return t[3]?[]:now('identifications/similar_species?taxon_id='+t[2]).then(function(j){
+      return (j.results||[]).slice(0,ROWS).map(function(x){return x.taxon;}).filter(Boolean);},function(e){if(e instanceof TypeError)bad.add(t[2]);return [];});}))
+      .then(function(l){return taxa(ts.map(function(t){return t[2];}).concat(l.flat().map(function(x){return x.id;})),now).then(function(){return l;});});
+    ts.forEach(function(t,k){sims.set(t[2],all.then(function(l){if(bad.has(t[2])||!photo.has(t[2]))sims.delete(t[2]);return l[k];}));});
+  }
+  // the card's species, with whether it is above genus, once the observation says so
+  function species(li){
+    var t=named(li)||held(li),o=ctx.obs(+li.dataset.id)||own.get(+li.dataset.id),x=o&&o.taxon;
+    return t&&[t[0],t[1],t[2],!!x&&x.id===t[2]&&x.rank_level>20];
+  }
+  // the next cards' look-alikes, four species to a block (two when the very next card waits), asked once one of the
+  // next two cards has none yet
+  function ahead(li){
+    var all=cards(),at=all.indexOf(li)+1,ts=all.slice(at,at+8).map(species),lack=function(t){return t&&t[2]&&!sims.has(t[2]);};
+    if(ts.slice(0,2).some(lack))similar(ts.filter(function(t,k){return lack(t)&&ts.findIndex(function(x){return x&&x[2]===t[2];})===k;}).slice(0,lack(ts[0])?2:4));
+    all.slice(at,at+AHEAD).forEach(function(n){var y=why(n);if(y)rival(y[0]);});
   }
   // the runner-up whole: from the taxa table, else iNaturalist's taxon of that exact name, else the name alone
   var rivals=new Map();
@@ -159,10 +172,11 @@ return function(ctx){
   function why(li){return li.dataset.lv==='3'&&ctx.why?ctx.why(+li.dataset.i):null;}
   function role(li){return li.dataset.lv==='3'?TXT.role.suggested:li.dataset.lv==='1'||!li.dataset.i?TXT.role.label:TXT.role.lookalike;}
   function refs(li){
-    var t=named(li)||held(li),r=box.querySelector('#cprefs'),id=li.dataset.id,y=why(li),i=+li.dataset.i;r.replaceChildren();rows=[];
+    var t=species(li),r=box.querySelector('#cprefs'),id=li.dataset.id,y=why(li),i=+li.dataset.i;r.replaceChildren();rows=[];
     if(!t){r.append(el('p','muted',TXT.noSpecies));return;}
     r.append(el('p','muted',TXT.loading));
-    Promise.all([similar(t),y&&rival(y[0])]).then(function(d){if(!cur||cur.dataset.id!==id)return;
+    similar([t]);
+    Promise.all([sims.get(t[2])||[],y&&rival(y[0])]).then(function(d){if(!cur||cur.dataset.id!==id)return;
         var main=full.get(t[2])||{id:t[2],name:t[0],preferred_common_name:t[1]},rv=d[1],sim=d[0],list=[[main,role(li)]];
         if(rv)list.push([rv,TXT.role.runnerup]);
         sim.filter(function(s){return s.name!==main.name&&!(rv&&s.name===rv.name);}).forEach(function(s){list.push([full.get(s.id)||s,TXT.role.similar]);});
@@ -170,8 +184,7 @@ return function(ctx){
         rows=list.map(function(x){return RF.row(x[0],x[1],i);});r.append.apply(r,rows);rows.forEach(RF.paint);
         if(list.length===1&&!rv&&t[2])r.append(el('p','muted',TXT.noSimilar));
         pick_(0);
-        cards().slice(cards().indexOf(li)+1,cards().indexOf(li)+1+AHEAD).forEach(function(n){  // the next cards', ahead
-          var nt=named(n)||held(n),ny=why(n);if(nt)similar(nt);if(ny)rival(ny[0]);});});
+        ahead(li);});
   }
   // the observation the cards' request has not brought (yet): asked on the panel's own queue, null once iNaturalist has none
   var own=new Map();
