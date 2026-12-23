@@ -224,41 +224,50 @@ elif cmd == "delete-asset":
 """
 
 
-@pytest.mark.skipif(not shutil.which("jq"), reason="the step reads the manifest with jq")
-def test_the_national_refresh_step_publishes_the_table_before_its_manifest(tmp_path):
-    """map.yml's step as written, against a folder per release: the new table under a new name, the
-    manifest naming it, the two newest tables kept; a table that lost its records stays unpublished.
-    """
+def national_job(tmp_path):
+    """map.yml's canada-map job, the identify-ca release as a folder, the work folder, the live
+    table, and `run(name)`: the step of that name as written, against a folder per release."""
     yaml = pytest.importorskip("yaml")
     repo = Path(__file__).parents[1]
     jobs = yaml.safe_load(repo.joinpath(".github/workflows/map.yml").read_text())["jobs"]
     job = jobs["canada-map"]
-    assert job["permissions"] == {"contents": "write"}
-    names = [s.get("name") for s in job["steps"]]
-    at = names.index("Score the new national photos for Identify")
-    assert at < names.index("Add the national Identify page")  # which reads the refreshed table
-    assert job["steps"][at]["continue-on-error"] is True
     work, rel, stubs = tmp_path / "work", tmp_path / "rel", tmp_path / "bin"
     ca, raw = rel / "identify-ca", rel / "atlas-state-ca"
     base = no_index_inputs(work / "state-ca", ca, ca)
     raw.mkdir()
     (work / "state-ca" / "raw.npz").rename(raw / "raw-delta-20260101-0000.npz")
-    for old in ("identify-20260101-000000.parquet", "identify-20260102-000000.parquet"):
-        (ca / old).write_text("an earlier table")
     stubs.mkdir()
     (stubs / "gh").write_text(GH.format(python=sys.executable, root=str(rel)))
     (stubs / "python").write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    (stubs / "pip").write_text("#!/bin/sh\n")
     for stub in stubs.iterdir():
         stub.chmod(0o755)
     path = os.pathsep.join([str(repo / "src"), os.environ.get("PYTHONPATH", "")])
     env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "PYTHONPATH": path}
+    steps = {s.get("name"): s for s in job["steps"]}
 
-    def run():
+    def run(name):
         return subprocess.run(
-            ["bash", "-c", job["steps"][at]["run"]], cwd=work, env=env, capture_output=True
+            ["bash", "-c", steps[name]["run"]], cwd=work, env=env, capture_output=True
         )
 
-    done = run()
+    return job, ca, work, base, run
+
+
+@pytest.mark.skipif(not shutil.which("jq"), reason="the step reads the manifest with jq")
+def test_the_national_refresh_step_publishes_the_table_before_its_manifest(tmp_path):
+    """map.yml's step as written, against a folder per release: the new table under a new name, the
+    manifest naming it, the two newest tables kept; a table that lost its records stays unpublished.
+    """
+    job, ca, work, base, step = national_job(tmp_path)
+    assert job["permissions"] == {"contents": "write"}
+    names = [s.get("name") for s in job["steps"]]
+    at = names.index("Score the new national photos for Identify")
+    assert at < names.index("Add the national Identify page")  # which reads the refreshed table
+    assert job["steps"][at]["continue-on-error"] is True
+    for old in ("identify-20260101-000000.parquet", "identify-20260102-000000.parquet"):
+        (ca / old).write_text("an earlier table")
+    done = step(names[at])
     assert done.returncode == 0, done.stderr.decode()
     entry = json.loads((ca / "manifest.json").read_text())["identify"]
     kept = sorted(p.name for p in ca.glob("identify*.parquet"))
@@ -270,7 +279,7 @@ def test_the_national_refresh_step_publishes_the_table_before_its_manifest(tmp_p
     pd.read_parquet(work / "state-ca/pool.parquet").tail(1).to_parquet(
         work / "state-ca/pool.parquet"
     )
-    done = run()
+    done = step(names[at])
     assert done.returncode != 0 and b"1 records from" in done.stderr
     assert (ca / "manifest.json").read_text() == before
     assert sorted(p.name for p in ca.glob("identify*.parquet")) == kept
