@@ -482,14 +482,14 @@ def test_the_batch_links_cover_the_listed_ids(browser, site):
     tab(page, 5).click()
     first = page.get_attribute("#go", "href")
     assert page.locator("#go").inner_text() == "Identify these 2 on iNaturalist"
-    assert page.locator("#bn").inner_text() == "Batch 1 of 3"
+    assert page.locator("#bn").inner_text() == "Page 1 of 3"
     assert (
         page.locator("#cap").inner_text()
-        == f"{n:,} cards (up to 3 per species) · first 5 in 3 batches of 200, in the order shown"
+        == f"{n:,} cards (up to 3 per species) · first 5 in 3 pages of 200, in the order shown"
     )
     page.click("#next")
     assert page.locator("#go").inner_text() == "Identify these 2 on iNaturalist"
-    assert page.locator("#bn").inner_text() == "Batch 2 of 3"
+    assert page.locator("#bn").inner_text() == "Page 2 of 3"
     assert page.get_attribute("#go", "href") != first and page.locator("#prev").is_enabled()
     page.click("#next")
     assert page.locator("#go").inner_text() == "Identify this record on iNaturalist"
@@ -498,7 +498,7 @@ def test_the_batch_links_cover_the_listed_ids(browser, site):
         r"https://www\.inaturalist\.ca/observations/\d+#comment-id-tabs",
         page.get_attribute("#go", "href"),
     )
-    assert page.locator("#bn").inner_text() == "Batch 3 of 3"
+    assert page.locator("#bn").inner_text() == "Page 3 of 3"
     assert page.locator("#next").is_disabled()
     assert page.errors == []
 
@@ -506,7 +506,7 @@ def test_the_batch_links_cover_the_listed_ids(browser, site):
 def test_the_cap_line_counts_one_batch_in_the_singular(browser, site):
     base, _ = site
     page = open_identify(browser, base)
-    for k, words in ((1, "1 batch of"), (2, "2 batches of")):
+    for k, words in ((1, "1 page of"), (2, "2 pages of")):
         page.evaluate(  # k batches over the whole list
             "k => { const f = IdentifyLinks.batches; IdentifyLinks.batches = (ids, kept) => "
             "Array.from({length: k}, (_, j) => f(ids.slice(j * Math.ceil(ids.length / k), "
@@ -541,7 +541,7 @@ def test_the_arrows_show_the_cards_of_their_batch(browser, site):
 
     assert cards()[:2] == ids[:2]
     page.click("#next")
-    assert page.locator("#bn").inner_text() == f"Batch 2 of {n}"
+    assert page.locator("#bn").inner_text() == f"Page 2 of {n}"
     assert page.locator("#br").inner_text() == "cards 3–4"  # which cards a batch is
     assert cards()[:2] == ids[2:4] and set(cards()[:2]) == opened()
     page.click("#prev")
@@ -585,7 +585,10 @@ def test_touch_targets_on_a_phone_are_at_least_44px(browser, site):
     base, _ = site
     page = open_identify(browser, base, "#lvl=1", size=(390, 844), touch=True)
     page.wait_for_selector("#grid .card .sp", state="attached")
-    for sel in ("#grid .card .wshare", "#grid .card .sp", "#intro summary"):
+    assert page.locator(
+        "#grid .card .wshare"
+    ).first.is_hidden()  # the panel has its own share button
+    for sel in ("#grid .card .sp", "#intro summary"):
         box = page.locator(sel).first.bounding_box()
         assert box["width"] >= 44 and box["height"] >= 44, (sel, box)
 

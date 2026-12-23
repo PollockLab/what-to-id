@@ -143,10 +143,10 @@ def test_the_groups_line_reads_the_tabs_count_in_full_not_its_short_form(browser
 def test_french_lots_and_login_strings_have_entries_and_the_singular_lot(browser, national):
     page = french(browser, national)
     words = {
-        "all in 1 batch of 200, in the order shown": "tous en 1 lot de 200, dans l'ordre affiché",
-        "all in 2 batches of 200, in the order shown": "tous en 2 lots de 200, dans l'ordre"
+        "all in 1 page of 200, in the order shown": "toutes en 1 page de 200, dans l'ordre affiché",
+        "all in 2 pages of 200, in the order shown": "toutes en 2 pages de 200, dans l'ordre"
         " affiché",
-        "first 5 in 1 batch of 200, in the order shown": "les 5 premiers en 1 lot de 200,"
+        "first 5 in 1 page of 200, in the order shown": "les 5 premières en 1 page de 200,"
         " dans l'ordre affiché",
         "Enter a login first": "Saisissez d'abord un identifiant",
     }

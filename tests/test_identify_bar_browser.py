@@ -173,7 +173,7 @@ def test_a_phone_opens_its_first_photo_above_420_px_and_keeps_the_arrows_and_abo
     page.wait_for_selector("#next", state="visible")
     assert page.evaluate("grid.getBoundingClientRect().top") <= 420
     page.tap("#next")
-    assert page.inner_text("#bn").startswith("Batch 2 of ")
+    assert page.inner_text("#bn").startswith("Page 2 of ")
     page.tap("#intro summary")
     page.locator("#intro #helpb").wait_for()
     assert page.errors == []

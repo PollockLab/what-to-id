@@ -162,7 +162,11 @@ def test_all_prioritizers_off_orders_by_the_base_newest_first(browser, site):
         assert len(ids) > 3 and ids == sorted(ids, reverse=newest), hash_  # id is newest first
         # Newest is a preset, oldest is Custom
         assert page.eval_on_selector("#psum", "e => e.hidden") == newest
-        assert page.inner_text("#sortb").strip().startswith("Newest" if newest else "Custom")
+        assert (
+            page.inner_text("#sortb")
+            .strip()
+            .startswith("Sort: Newest" if newest else "Sort: Custom")
+        )
         assert page.errors == []
         page.close()
     page = open_with(browser, base, "&conf=all&pri=none&base=rand:7")
@@ -193,7 +197,7 @@ def test_the_default_is_top_5_percent_with_confidence_and_gaps_blended(browser, 
     page = open_with(browser, base, "")
     assert page.input_value("#ptop") == "5" and page.input_value("#pw-conf") == "40"
     assert page.input_value("#pw-gap") == "100" and page.input_value("#pw-risk") == "60"
-    assert page.inner_text("#sortb").strip().startswith("Blitz the gap")
+    assert page.inner_text("#sortb").strip().startswith("Sort: Blitz the gap")
     assert all(band(i) <= 1 for i in view(page))
     assert page.evaluate("location.hash") == "#lvl=3"  # a default link stays as it is
     assert page.locator("#preset").is_hidden()
@@ -515,7 +519,7 @@ def test_the_default_order_is_the_blitz_the_gap_preset(browser, site):
     page.close()
     page = open_with(browser, base, "&pri=gap:100,risk:60,conf:40,vary:40")
     assert len(default) > 3 and view(page) == default
-    assert page.inner_text("#sortb").strip().startswith("Blitz the gap")
+    assert page.inner_text("#sortb").strip().startswith("Sort: Blitz the gap")
 
 
 def test_without_the_suggestions_at_risk_ranks_by_the_records_own_taxon(browser, site):

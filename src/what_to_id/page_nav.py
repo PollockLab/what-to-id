@@ -126,16 +126,17 @@ SITE_MARK = (
 MORE_LINKS = {"survey-days": BLITZ}
 
 CSS = """
-:root{--bg:#fdfdfb;--panel:#fff;--ink:#1a2e1a;--muted:#4f5f4b;--line:#dce5d8;--dot:42,120,214;
+:root{--bg:#fdfdfb;color-scheme:light;--panel:#fff;--ink:#1a2e1a;--muted:#4f5f4b;--line:#dce5d8;--dot:42,120,214;
   --bar:#2d5a27;--total:#d1e7d1;--share:#c2410c;--chip:#f1f7f1;--on:#2d5a27;--onink:#fff;
 --warn:#8a4b00;--warnbg:#fdf0dc;--good:#1a7f37;
   --shadow:0 4px 16px rgba(20,40,17,.16)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a11;--panel:#1a2419;
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --bg:#121a11;--panel:#1a2419;
   --ink:#f1f7f1;--muted:#b9c7b5;--line:#33402f;--dot:57,135,229;--bar:#8fc48a;--total:#2a3d27;
 --share:#fb923c;--chip:#222e20;--on:#b8d8b8;
   --onink:#0a1409;--warn:#ffc27a;--warnbg:#3a2a14;--good:#57d17a;
   --shadow:0 4px 16px rgba(0,0,0,.5)}}
-:root[data-theme="dark"]{--bg:#121a11;--panel:#1a2419;--ink:#f1f7f1;--muted:#b9c7b5;--line:#33402f;
+:root[data-theme="dark"]{color-scheme:dark;--bg:#121a11;--panel:#1a2419;--ink:#f1f7f1;--muted:#b9c7b5;--line:#33402f;
   --dot:57,135,229;--bar:#8fc48a;--total:#2a3d27;--share:#fb923c;--chip:#222e20;--on:#b8d8b8;
 --onink:#0a1409;--warn:#ffc27a;
   --warnbg:#3a2a14;--good:#57d17a;--shadow:0 4px 16px rgba(0,0,0,.5)}

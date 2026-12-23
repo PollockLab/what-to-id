@@ -49,7 +49,8 @@ return function(ctx){
   }
   // every card still without its observation, in one request
   function missing(){
-    clearTimeout(TT);var lis=[].slice.call(document.querySelectorAll('li.card[data-id]')).filter(function(li){return li.querySelector('.ph.bad');});
+    clearTimeout(TT);var lis=[].slice.call(document.querySelectorAll('li.card[data-id]')).filter(function(li){return li.querySelector('.ph.bad');}),a=document.activeElement,c=a&&a.closest('.ph.bad');
+    if(c)c.closest('li').focus({preventScroll:true});  // the Retry pressed goes away
     lis.forEach(function(li){var ph=li.querySelector('.ph');ph.classList.remove('bad','in');ph.textContent='Loading photo';CARD.face(li);});if(lis.length)photos(lis);
   }
   // a card whose observation did not load: "Photo unavailable" and Retry, which asks again for all such cards

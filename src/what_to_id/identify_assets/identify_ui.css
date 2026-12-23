@@ -25,6 +25,7 @@ ol{gap:16px 12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
 .card .title>:not(.face),.card>.when,.card>a.btn,.card>.det>:not(.sp){display:none}
 .card>.det{padding:0 2px}.card>.det .sp{background:none;border:0;padding:0;color:var(--muted);font:inherit;font-size:.85em;text-decoration:underline;cursor:pointer;display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .face .hl,.face .from{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:600px){.face .from{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.4;min-height:2.8em}}  /* the place matters for an ID; its room is held before it lands */
 .face .hl{font-size:var(--fs-body);font-weight:600}
 .face .from{font-size:var(--fs-meta);color:var(--muted)}
 .card .badge,.card .kind{align-self:flex-start}
