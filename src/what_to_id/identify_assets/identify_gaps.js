@@ -6,7 +6,8 @@
 // Presets are sets of weights. Ties go to the confidence order when base= is absent and a prioritizer is on, else to the base order (hash base=new|old|rand:<seed>).
 // The best cards of a level are put in the visitor's own order (mix, below): people who identify at the same time then start on different records. Hash mix=off keeps the exact order,
 // mix=<seed> pins one visitor's; without it the seed is the visitor's own, drawn once and kept in localStorage.
-// Gaps come from where-to-blitz's checklist layer (one 25 km PNG per group, read at run time) for every record of every level. A failed load leaves every gap at 0.
+// Gaps come from where-to-blitz's checklist layer (one 25 km PNG per group, read at run time) for every record of every level,
+// unless the records came with their survey days (P.gap, identify_listed.js). A failed load leaves every gap at 0.
 // IdentifyGaps(ctx), ctx {P, groups (META.groups), keep(i) the records to read, pct(i) the place of a level 3 record in its level 0..1, band(i) 0..3,
 // hasRank(), conf(i,lv) and fine(i,lv) the tiered confidence score 0..3 and its finer order (higher better), cont(i,lv) the confidence 0..1, flag(i,inv) 1 at risk | 2 invasive, risk(i) 0..1 the level 3 record's expected at-risk value (the pri order),
 // hasOut(), out(i) 1 outside its range, redraw(late) with late true when records arrived, mayVary() the site has a varied file, hasVaried(), varied() its uint16 array by record, hasRare(), rare() its uint8 array by record (higher rarer, 255 unknown)}. IdentifyGaps.compare(o) is the pure comparator.
@@ -120,8 +121,16 @@ var F=function(ctx){
     var hit=PRESETS.filter(function(x){return !st.legacy&&KEYS.every(function(k){return st.w[k]===(x[2][k]||0);})&&(!x[3]||st.base===x[3]);})[0];
     return hit?hit[0]:null;
   }
+  function tierOf(d,lit){return d>=lit?0:d<lit/2?2:1;}
+  // the survey days that came with the records: gaps from the first draw; false without them, or for groups they do not name (split plants)
+  function ahead(){
+    var g=P.gap;if(!g||!ctx.groups.every(function(x){return x in g.layer;}))return false;
+    var of=ctx.groups.map(function(x){return [g.layer[x],g.lit];});tier=new Uint8Array(P.n);days=g.days;names=[];
+    for(var i=0;i<P.n;i++)if(days[i]!==NODAYS){tier[i]=tierOf(days[i],g.lit);names[i]=of[P.grp[i]];}
+    state='ready';settle();return true;
+  }
   function load(){
-    json(DIR+'checklist.json').then(function(j){
+    (P.wait?P.place():Promise.resolve()).then(function(){return json(DIR+'checklist.json');}).then(function(j){
       var t=j&&j.schema_version===3&&j.tiers&&j.tiers[RES],L=t&&t.lattice,lit=j&&j.rule_of_thumb_units;
       if(!L||!(lit>0))throw new Error('unexpected sidecar');
       var gs=ctx.groups.map(function(g){return t.groups[g]?g:ALL;}),used=[],pic={};
@@ -137,7 +146,7 @@ var F=function(ctx){
           var k=(row*v.w+col)*4,a=v.d[k+3];
           if(a<32)continue;  // outside Canada: no data
           var d=a<128?0:v.d[k+1]*256+v.d[k+2];  // a Canadian cell without a record of the group has no observer-days
-          dy[i]=d;tr[i]=d>=lit?0:d<lit/2?2:1;nm[i]=[g,lit];
+          dy[i]=d;tr[i]=tierOf(d,lit);nm[i]=[g,lit];
         }
         tier=tr;days=dy;names=nm;state='ready';});
     }).catch(function(){state='failed';}).then(function(){ctx.redraw(true);settle();});
@@ -287,7 +296,7 @@ var F=function(ctx){
     h.onpointermove(e);
   }
   build();
-  load();
+  if(!ahead())load();
   return {
     ready:ready,  // settles once the checklist has loaded or failed and the redraw is done
     reread:function(){st=read();if(UI)show();},  // the address changed under it (Clear filters, back)
@@ -334,7 +343,8 @@ var F=function(ctx){
         full='Survey days: '+days[i]+' of '+names[i][1]+' observer-days in this 25 km cell';
       b.type='button';b.dataset.explain='survey-days';b.title=full+'. Click to keep cells with '+days[i]+' or fewer';b.setAttribute('aria-label',full+'. Keep cells with '+days[i]+' or fewer');
       b.onclick=function(){st.gap=days[i]>=LIT?null:[0,days[i]];change();};
-      a.href=BASE+'?at='+P.lonlat[2*i+1].toFixed(3)+','+P.lonlat[2*i].toFixed(3)+'&res='+RES+'&g='+encodeURIComponent(names[i][0])+'&goal=cl';
+      function to(){a.href=BASE+'?'+(P.wait?'':'at='+P.lonlat[2*i+1].toFixed(3)+','+P.lonlat[2*i].toFixed(3)+'&')+'res='+RES+'&g='+encodeURIComponent(names[i][0])+'&goal=cl';}
+      to();if(P.wait)P.place().then(to,function(){});
       a.innerHTML='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>';a.target='_blank';a.rel='noopener';a.title=names[i][1]+' make a checklist (where-to-blitz)';a.setAttribute('aria-label','Open this cell in where-to-blitz');
       w.append(b,a);return w;
     },

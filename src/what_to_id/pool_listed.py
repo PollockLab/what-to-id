@@ -1,13 +1,20 @@
-"""The Identify page's listed records: the pool's rows that have a level, in one file.
+"""The Identify page's listed records: the pool's rows that have a level, in two files.
 
-Most of the pool has no level, and only the All needing ID tab shows those rows. The page reads this
-file in place of the shards until that tab is asked for. Layout, before gzip:
+Most of the pool has no level, and only the All needing ID tab shows those rows. The page reads
+these files in place of the shards until that tab is asked for. Coordinates are close to half the
+bytes and only an area or a map needs them, so they follow in a file of their own. pool-rows.bin,
+before gzip:
 
 - uint32 LE, the JSON's length, then the JSON: `n` the rows held, `groups` every pool record counted
   by the shards' group code, `flags` the same for the introduced (1) and threatened (2) records,
-  `taxa` how many taxon counts follow
-- the rows in pool order, as one shard (map_points), ids as steps over the whole file
+  `taxa` how many taxon counts follow, `gap` when the days column is there: `lit` and `layer`
+  (survey_gap.survey_days) and `cap`, the most days it tells apart
+- the rows in pool order, as one shard (map_points) without its two coordinate columns, ids as steps
+  over the whole file
+- with `gap`, a byte a row: the observer-days of its survey cell, at most `cap`, 255 without data
 - every pool record counted by its taxon's place in the taxa file, uint32 as byte planes
+
+pool-places.bin: the same rows' two coordinate columns.
 
 The rows' places in the pool are the levels file's entries with a level.
 """
@@ -19,16 +26,21 @@ from pathlib import Path
 
 import numpy as np
 
+from what_to_id import survey_gap
 from what_to_id.map_points import FLAG_BITS, _decode_shard, _gz, _planes, _step
 
-LISTED_NAME = "pool-listed.bin"
+ROWS_NAME, PLACES_NAME = "pool-rows.bin", "pool-places.bin"
+PLACES = ("lon", "lat")
 
 
-def pack_listed(site: Path, meta: dict, level: np.ndarray) -> bytes | None:
-    """The file for `level`, one per pool record and 0 for none; None when no row has one."""
+def pack_listed(
+    site: Path, meta: dict, level: np.ndarray, days: tuple[np.ndarray, dict] | None = None
+) -> tuple[bytes | None, bytes | None]:
+    """The rows and places files for `level`, one per pool record and 0 for none; None, None when
+    no row has one. `days` is `survey_gap.survey_days` over the pool."""
     on = level > 0
     if not on.any():
-        return None
+        return None, None
     held = sum(s["n"] for s in meta["shards"])
     if held != len(level):
         raise ValueError(f"the shards hold {held} records, the levels {len(level)}")
@@ -51,14 +63,24 @@ def pack_listed(site: Path, meta: dict, level: np.ndarray) -> bytes | None:
         parts.append({k: v[keep] for k, v in d.items()})
         at += s["n"]
     rows = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
-    head = json.dumps(
-        {
-            "n": int(on.sum()),
-            "groups": np.trim_zeros(groups, "b").tolist(),
-            "flags": {str(b): np.trim_zeros(c, "b").tolist() for b, c in flags.items()},
-            "taxa": len(taxa),
-        },
-        separators=(",", ":"),
-    ).encode()
-    body = b"".join(_planes(_step(k, v)) for k, v in rows.items())
-    return _gz(struct.pack("<I", len(head)) + head + body + _planes(taxa.astype("<u4")))
+    head = {
+        "n": int(on.sum()),
+        "groups": np.trim_zeros(groups, "b").tolist(),
+        "flags": {str(b): np.trim_zeros(c, "b").tolist() for b, c in flags.items()},
+        "taxa": len(taxa),
+    }
+    cols = [_planes(_step(k, v)) for k, v in rows.items() if k not in PLACES]
+    if days:
+        cap = max(survey_gap.LIT, int(np.ceil(days[1]["lit"])))
+        if cap >= 255:
+            raise ValueError(f"{cap} survey days do not fit a byte")
+        head["gap"] = days[1] | {"cap": cap}
+        d = days[0][on]
+        cols.append(
+            np.where(d == survey_gap.NO_DAYS, 255, np.minimum(d, cap)).astype("u1").tobytes()
+        )
+    text = json.dumps(head, separators=(",", ":")).encode()
+    body = b"".join(cols) + _planes(taxa.astype("<u4"))
+    return _gz(struct.pack("<I", len(text)) + text + body), _gz(
+        b"".join(_planes(rows[k]) for k in PLACES)
+    )

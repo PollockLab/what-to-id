@@ -51,6 +51,7 @@ return function(ctx){
       if(ph[0].edge)ph[0].edge();
       m.classList.toggle('none',!x);cv.hidden=!x;
       if(!x){cap.textContent=T.rangeNone;return;}
+      if(x.wait){cap.textContent='';x.wait.then(function(){if(c.isConnected)c.paint();},function(){});return;}
       cv.setAttribute('role','img');cv.setAttribute('aria-label',T.rangeLabel(t.name,x.inside));
       cap.textContent=x.inside?T.rangeIn:T.rangeOut;if(maps.indexOf(c)<0)maps.push(c);
     };

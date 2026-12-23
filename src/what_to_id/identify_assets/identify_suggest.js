@@ -164,9 +164,9 @@ function near(){
 }
 function parks(){
   if(PS||o.embedded||!IDENTIFY_CONFIG.bc)return;  // the park list is BC's
-  PS=1;
-  o.get(META.parks).then(function(buf){
-    var j=JSON.parse(new TextDecoder().decode(buf)),P=o.P(),i,c={},cell={},n=P.n;
+  PS=1;var Q=o.P();
+  Promise.all([o.get(META.parks),Q&&Q.wait&&Q.place()]).then(function(b){
+    var j=JSON.parse(new TextDecoder().decode(b[0])),P=o.P(),i,c={},cell={},n=P.n;
     // shortcut: a record counts for every park whose box holds it, an upper bound (most parks have no polygon in the list); upgrade by testing polygons
     var list=j.parks.filter(function(r){return r[0].indexOf('-')<0&&r[4];});
     list.forEach(function(r){var b=r[4],x,y;

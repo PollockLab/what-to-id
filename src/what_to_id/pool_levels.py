@@ -73,8 +73,8 @@ It holds ``""`` only, the cold default, so a first visit downloads little:
 ``pool-levels-first-more.bin`` holds the other states as ``{"taxa": [...], "looks": [...], "s":
 {...}}`` (and ``"fr"``), its taxa and looks appended to the first file's, its indices counting on.
 
-``pool-listed.bin``: the pool records that have a level, so the page can filter without the shards
-(format in `pool_listed`).
+``pool-rows.bin``, ``pool-places.bin``: the pool records that have a level and their coordinates, so
+the page can filter without the shards (format in `pool_listed`).
 
 ``pool-taxa-fr.bin`` (``--fr``, the cache `taxonomy --fr` fills): gzipped JSON ``{taxon id: French
 common name}`` for taxa whose French name differs from the English one (META.files.taxa_fr), and
@@ -107,7 +107,7 @@ from what_to_id.identify import MISLABEL, NARROW, NONE, TAXONOMIST, WEIRD
 from what_to_id.map_points import _decode_shard
 from what_to_id.page_identify import DATES_NAME, FIRST_NAME
 from what_to_id.page_lookalike import _fetch, site_records
-from what_to_id.pool_listed import LISTED_NAME, pack_listed
+from what_to_id.pool_listed import PLACES_NAME, ROWS_NAME, pack_listed
 from what_to_id.taxonomy import PLANT_GROUPS, fr_names, load_fr
 from what_to_id.tree_page import map_meta
 
@@ -534,11 +534,13 @@ def build(
         site_files.publish(site, "fit", FIT_NAME, None)
     # level 3 in strict score order, as identify_app.js orders it with the rank file
     key = np.where(level == NARROW, -ranks(level, score), quantize(level, score))
-    first, more = pack_first(site, ids, tax, rows, level, key, looks, far, names, get)
+    days = pool_days(site, get) if get else None
+    first, more = pack_first(site, ids, tax, rows, level, key, looks, far, names, days)
     site_files.publish(site, "first", FIRST_NAME, first)
     site_files.publish(site, "first_more", FIRST_MORE_NAME, more)
-    listed = pack_listed(site, map_meta(site, keys=("shards",)), level)
-    site_files.publish(site, "listed", LISTED_NAME, listed)
+    listed, places = pack_listed(site, map_meta(site, keys=("shards",)), level, days)
+    site_files.publish(site, "rows", ROWS_NAME, listed)
+    site_files.publish(site, "places", PLACES_NAME, places)
     # the map's Outside usual range chip shows only with the file
     site_files.flag(site, "range", site_files.path(site, "range") is not None)
     if site_files.path(site, "range") is None:
@@ -562,37 +564,47 @@ def spread_first(ids: np.ndarray, lon: np.ndarray, lat: np.ndarray) -> np.ndarra
     return at[np.lexsort((turn[inv], nth))[:FIRST_ROWS]]
 
 
+def site_groups(site: Path) -> tuple[np.ndarray, list[str]]:
+    """The group code per record in shard order, and the groups' names."""
+    meta = map_meta(site, keys=("shards", "groups"))
+    parts = [
+        _decode_shard(
+            gzip.decompress((site / s["file"].split("?")[0]).read_bytes()),
+            s["n"],
+            meta.get("taxon_bytes", 2),
+        )["group"]
+        for s in meta["shards"]
+    ]
+    return np.concatenate(parts), meta["groups"]
+
+
+def pool_days(site: Path, get: Callable[[str], bytes]) -> tuple[np.ndarray, dict] | None:
+    """`survey_gap.survey_days` over the pool, None when the checklist does not load."""
+    grp, groups = site_groups(site)
+    # a split plant group reads the Plantae layer, as the page does by default
+    layer = ["Plantae" if g in PLANT_GROUPS else g for g in groups]
+    try:
+        return survey_gap.survey_days(*site_lonlat(site), grp, layer, get)
+    except (OSError, KeyError, ValueError) as exc:
+        print(f"pool_levels: no survey days, so no survey gaps ahead: {exc}", file=sys.stderr)
+        return None
+
+
 def pack_first(
-    site, ids, tax, taxa, level, q, looks, far, names=None, get=None
+    site, ids, tax, taxa, level, q, looks, far, names=None, days=None
 ) -> tuple[bytes, bytes]:
     """The gzipped first lists, no filter's and the rest (see the module doc), as `build()` in
     identify_app.js orders them by default with mix=off: highest score first (the weights of
-    identify_gaps.js over the survey gap, 0 without `get`, and `q`), then highest `q` (the score
+    identify_gaps.js over the survey gap, 0 without `days`, and `q`), then highest `q` (the score
     bucket, minus the rank for level 3, which is ordered by it alone), then newest id, PER_SPECIES
     of a taxon (of the suggested species on level 3) unless the level holds one taxon only. `far`
     per record is far outside its label's range, None without ranges."""
     meta = map_meta(site, keys=("shards", "groups", "bbox"))
-    grp = np.concatenate(
-        [
-            _decode_shard(
-                gzip.decompress((site / s["file"].split("?")[0]).read_bytes()),
-                s["n"],
-                meta.get("taxon_bytes", 2),
-            )["group"]
-            for s in meta["shards"]
-        ]
-    )
+    grp, _ = site_groups(site)
     on = (level > 0) & (grp < len(meta["groups"]))  # no group fails every group chip
     if far is not None:
         on &= (level != 1) | ~far
-    gap = np.zeros(len(ids))
-    if get:
-        try:  # a split plant group reads the Plantae layer, as the page does by default
-            layer = ["Plantae" if g in PLANT_GROUPS else g for g in meta["groups"]]
-            at = np.flatnonzero(on)
-            gap[at] = survey_gap.gaps(*(v[at] for v in (*site_lonlat(site), grp)), layer, get)
-        except (OSError, KeyError, ValueError) as exc:
-            print(f"pool_levels: no survey gaps in the first lists: {exc}", file=sys.stderr)
+    gap = survey_gap.gaps(days[0]) if days else np.zeros(len(ids))
     # the page's arithmetic, step by step: another order of it breaks ties differently
     pri = (CONF_WEIGHT * (q / (STEPS - 1)) + GAP_WEIGHT * gap) / 100
     shows = np.isin(level, (TAXONOMIST, NARROW, MISLABEL)) & pd.notna(looks)
@@ -692,7 +704,7 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, FileNotFoundError, OSError) as exc:
         print(f"pool_levels: {exc}", file=sys.stderr)
         return 1
-    keys = ("levels", "rank", "pct", "looks", "why", "range", "fit", "first", "listed")
+    keys = ("levels", "rank", "pct", "looks", "why", "range", "fit", "first", "rows", "places")
     paths = [site_files.path(a.out, k) for k in keys]
     sizes = ", ".join(f"{p.name} {p.stat().st_size / 1e6:.2f} MB" for p in paths if p)
     print(f"pool_levels: records per level {counts}; {sizes} gzipped")

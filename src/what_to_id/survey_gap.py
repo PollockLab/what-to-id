@@ -18,6 +18,8 @@ from what_to_id.inat import USER_AGENT
 URL = "https://pollocklab.github.io/where-to-blitz/cluster_results/checklist/"
 RES = "25000"
 ALL = "All biodiversity"  # a group without a layer of its own reads this one
+LIT = 30  # LIT0 in identify_gaps.js
+NO_DAYS = 65535  # NODAYS there: outside the layer
 
 
 def fetch(url: str) -> bytes:
@@ -83,25 +85,26 @@ def rgba(blob: bytes) -> np.ndarray:
     return out.reshape(h, w, 4)
 
 
-def gaps(
+def survey_days(
     lon: np.ndarray,
     lat: np.ndarray,
     grp: np.ndarray,
     groups: Sequence[str],
     get: Callable[[str], bytes],
-) -> np.ndarray:
-    """Per record 1 - observer-days / 30 of its cell for its group (`groups[grp]`), at least 0;
-    0 outside the layer. `get` (url -> bytes)."""
+) -> tuple[np.ndarray, dict]:
+    """Per record the observer-days of its cell for its group (`groups[grp]`), NO_DAYS outside the
+    layer, and {"lit": the days from which a cell is no gap, "layer": {group: the layer it reads}}.
+    `get` (url -> bytes)."""
     side = json.loads(get(URL + "checklist.json"))
     tier = side["tiers"][RES]
     if side["schema_version"] != 3 or not side["rule_of_thumb_units"] > 0:
         raise ValueError("unexpected checklist sidecar")
-    lat_, lit = tier["lattice"], 30  # LIT0 in identify_gaps.js
+    lat_ = tier["lattice"]
     x, y = lattice_xy(lat, lon)
     col = np.floor((x - lat_["x0"]) / lat_["res_m"])
     row = np.floor((lat_["y1"] - y) / lat_["res_m"])
     on = (col >= 0) & (row >= 0) & (col < lat_["ncol"]) & (row < lat_["nrow"])
-    out = np.zeros(len(lon), np.float64)
+    out = np.full(len(lon), NO_DAYS, np.int64)
     layer = np.array([g if g in tier["groups"] else ALL for g in groups])
     for g in np.unique(layer[np.unique(grp[on & (grp < len(groups))])]):
         px = rgba(get(URL + tier["groups"][g]["png"]))
@@ -111,5 +114,11 @@ def gaps(
         cell = px[row[i].astype(np.int64), col[i].astype(np.int64)].astype(np.int64)
         days = np.where(cell[:, 3] < 128, 0, cell[:, 1] * 256 + cell[:, 2])
         # under alpha 32 the cell is outside Canada; under 128 it has no record of the group
-        out[i] = np.where(cell[:, 3] < 32, 0, 1 - np.minimum(days, lit) / lit)
-    return out
+        out[i] = np.where(cell[:, 3] < 32, NO_DAYS, days)
+    names = dict(zip(groups, layer.tolist(), strict=True))
+    return out, {"lit": side["rule_of_thumb_units"], "layer": names}
+
+
+def gaps(days: np.ndarray) -> np.ndarray:
+    """1 - observer-days / LIT, at least 0; 0 outside the layer."""
+    return np.where(days == NO_DAYS, 0, 1 - np.minimum(days, LIT) / LIT)

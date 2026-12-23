@@ -14,6 +14,7 @@ from what_to_id import (
     pool_levels,
     pool_listed,
     site_files,
+    survey_gap,
     taxonomy,
     tree_page,
 )
@@ -486,12 +487,19 @@ def test_the_listed_file_holds_the_levelled_rows_and_every_records_counts(tmp_pa
     meta = tree_page.map_meta(site, keys=("shards",))
     assert len(meta["shards"]) > 2
     level = np.arange(N) % 4
-    raw = gzip.decompress(pool_listed.pack_listed(site, meta, level))
+    days = np.where(np.arange(N) % 7 == 0, survey_gap.NO_DAYS, np.arange(N) * 3)
+    info = {"lit": 32.5, "layer": {"Aves": "Aves"}}
+    files = pool_listed.pack_listed(site, meta, level, (days, info))
+    raw, places = (gzip.decompress(b) for b in files)
     size = int.from_bytes(raw[:4], "little")
     head = json.loads(raw[4 : 4 + size])
-    width = map_points.BYTES_PER_RECORD + meta.get("taxon_bytes", 2) - 2
-    end = 4 + size + width * head["n"]
-    rows = map_points._decode_shard(raw[4 + size : end], head["n"], meta.get("taxon_bytes", 2))
+    m = head["n"]
+    cut = 4 + size + 4 * m  # a shard's columns once the places are back between the ids and dates
+    gap = 4 + size + (map_points.BYTES_PER_RECORD - 4) * m
+    rows = map_points._decode_shard(raw[4 + size : cut] + places + raw[cut:gap], m, 2)
+    end = gap + m
+    want = np.where(days == survey_gap.NO_DAYS, 255, np.minimum(days, 33))[level > 0]
+    assert head["gap"] == info | {"cap": 33} and list(raw[gap:end]) == want.tolist()
     shards = [gzip.decompress((site / s["file"]).read_bytes()) for s in meta["shards"]]
     pool = [
         map_points._decode_shard(b, s["n"], 2) for b, s in zip(shards, meta["shards"], strict=True)
@@ -502,6 +510,10 @@ def test_the_listed_file_holds_the_levelled_rows_and_every_records_counts(tmp_pa
     planes = np.frombuffer(raw[end:], np.uint8).reshape(4, head["taxa"])
     counts = (planes.astype(np.int64) << (8 * np.arange(4))[:, None]).sum(0)
     assert sorted(counts[counts > 0]) == sorted(points["taxon_id"].value_counts())
-    assert pool_listed.pack_listed(site, meta, np.zeros(N)) is None
+    plain = gzip.decompress(pool_listed.pack_listed(site, meta, level)[0])
+    assert len(raw) - len(plain) == m + size - int.from_bytes(plain[:4], "little")
+    with pytest.raises(ValueError, match="do not fit a byte"):
+        pool_listed.pack_listed(site, meta, level, (days, info | {"lit": 255}))
+    assert pool_listed.pack_listed(site, meta, np.zeros(N)) == (None, None)
     with pytest.raises(ValueError, match="the shards hold"):
         pool_listed.pack_listed(site, meta, level[:-1])

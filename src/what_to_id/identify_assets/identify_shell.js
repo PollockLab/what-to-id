@@ -19,10 +19,10 @@ function count(){
   var tb=document.querySelector('[role=tab][aria-selected=true] b'),pr=/up to (\d+) per/.exec(cap),ct=/, (the most confident \d+% of [\d,.\s ]*\d)/.exec(cap),
     rel=tb&&tb.textContent?(pr?' · '+pr[1]+' per species':'')+' of '+(tb.title||tb.textContent)+' records'+(ct?', '+ct[1]:''):'';
   var ck=document.body.dataset.checking,bad=/^Could not/.test(st);  // ck: lookups pending that hide cards (identify_www.js)
-  $('count').textContent=ck?'Checking '+ck+' species…':n?n+' cards':/^(Loading|Reading the provinces|Could not)/.test(st)?st:busy?'Loading records…':'';$('count').title=cap;  // raw English, translated when it lands
+  $('count').textContent=ck?'Checking '+ck+' species…':n?n+' cards':/^(Loading|Reading the p(rovinc|lac)es|Could not)/.test(st)?st:busy?'Loading records…':'';$('count').title=cap;  // raw English, translated when it lands
   if(n&&rel&&!ck){var r=document.createElement('span');r.className='rel';r.textContent=rel;$('count').appendChild(r);}  // a phone keeps the short heading
   $('count').classList.toggle('err',bad&&!/Trying again/.test(st));  // read whole; a countdown stays on one line, so the cards do not move
-  if(n&&/^(Loading all the records|Reading the provinces)/.test(st)){var l=document.createElement('span');l.className='ld';l.textContent=st;$('count').appendChild(l);}  // the pool or the province file is still coming: the status sits in the help sheet
+  if(n&&/^(Loading all the records|Reading the p(rovinc|lac)es)/.test(st)){var l=document.createElement('span');l.className='ld';l.textContent=st;$('count').appendChild(l);}  // the pool or the province file is still coming: the status sits in the help sheet
   if(bad&&(n||ck)){var e=document.createElement('span');e.className='bad';e.textContent=st;$('count').appendChild(e);}  // a load error stays beside the count
   $('pshow').textContent=n?'Show '+n+' cards':'Close';
   [].forEach.call(document.querySelectorAll('.sdone .n'),function(s){s.textContent=n||(busy?'…':'0');});
