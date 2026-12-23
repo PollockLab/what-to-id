@@ -364,7 +364,7 @@ def identify_delta(
     """`base` brought up to `pool`: see the module docstring.
 
     `E` holds vectors for `ids`; `reconstruct(ids)` returns (ids, vectors) for the ones to score
-    that `E` lacks.
+    that `E` lacks, None (a table with no search index, as Canada's) leaves those unscored.
     """
     frozen = freeze_cutoffs(base, pool)
     pool = pool.dropna(subset=["id", "taxon_id"]).drop_duplicates("id")  # a full run skips the rest
@@ -438,7 +438,8 @@ def main(argv: list[str] | None = None) -> int:
         return reconstruct(out_dir, manifest, want)
 
     ids, first = np.unique(ids.astype(np.int64), return_index=True)  # a record in two deltas
-    out = identify_delta(base, pool, E[first], ids, taxa, T, tree, bc, from_index)
+    rebuild = from_index if manifest.get("parts") else None  # Canada's table has no index
+    out = identify_delta(base, pool, E[first], ids, taxa, T, tree, bc, rebuild)
     tmp = out_dir / "identify.parquet.tmp"
     out.to_parquet(tmp, index=False)
     tmp.replace(out_dir / "identify.parquet")
