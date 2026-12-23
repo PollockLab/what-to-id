@@ -97,3 +97,17 @@ def test_cards_dim_while_the_province_file_is_read(browser, provinces):
     page.wait_for_function("!document.getElementById('grid').hasAttribute('aria-busy')")
     assert all(o == 1 for o in page.eval_on_selector_all("#grid .card", f"l => l.map({OPACITY})"))
     assert page.errors == []
+
+
+def test_the_chosen_tab_is_marked_while_its_records_load(browser, national):
+    base, _ = national
+    page = browser.new_page()
+    eb.stub_inat(page, None)
+    held = []
+    page.route(POOL, lambda r: held.append(r))
+    # a filter with no first list built, so nothing is drawn before the records
+    page.goto(f"{base}/identify.html#months=6&lvl=all")
+    page.wait_for_function("/^Loading/.test(document.querySelector('#status').textContent)")
+    page.wait_for_selector("#tabs [data-lv='6'][aria-selected=true][tabindex='0']")
+    assert page.locator("#tabs [aria-selected=true]").count() == 1
+    assert page.locator("#grid .card").count() == 0

@@ -227,10 +227,10 @@ function turn(){
 }
 function study(){return SP=SP||IdentifyStudy.open({url:CFG.study,status:status,size:CFG.deal,draw:drawIds,count:function(){},active:function(){return BT;},
   close:function(){if(CMP)CMP.close();},track:function(n){track('study-'+n);}}).then(function(t){return ST=t;});}
+function mark(lv){[].forEach.call($('tabs').children,function(t){var on=BT?!t.dataset.lv:+t.dataset.lv===lv;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;});}
 // Draws the chosen level from its first card; STAY (the records replacing the first list) keeps the cards drawn and the scroll.
 function paint(){
-  if(BAR)BAR.update();
-  [].forEach.call($('tabs').children,function(t){var on=BT?!t.dataset.lv:+t.dataset.lv===LV;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;});
+  if(BAR)BAR.update();mark(LV);
   if(BT){$('grid').removeAttribute('aria-busy');LKF();study().then(function(t){if(BT)t.show();});return;}
   var x=CFG.levels.filter(function(l){return l[0]===LV;})[0];
   if(GP)GP.draw(LV);  // before any wait for photos: its panel may be open
@@ -350,7 +350,7 @@ function early(){
   if(six&&s&&!s.rows[6])s=null;  // All needing ID: the national default's list only, and only a first file that holds it
   if(!s&&POOL.settled()||s&&(!POOL.plain()||sv===3&&META.files.varied))POOL.want();
   if(s===SHOWN)return;SHOWN=s;P=s&&FIRST.P;$('grid').setAttribute('aria-busy',String(!s));if(!SPLIT)IdentifyBar.press(META,sel());
-  if(!s){view=[];$('grid').textContent='';$('none').hidden=$('more').hidden=$('batch').hidden=true;
+  if(!s){view=[];if(sv)mark(sv);$('grid').textContent='';$('none').hidden=$('more').hidden=$('batch').hidden=true;
     [].forEach.call($('tabs').querySelectorAll('[data-lv] b'),function(t){t.textContent='';});say();return;}
   // a tab of several kinds starts as its first kind's list (or the chosen kind's), its count their sum
   view=s.rows.slice();S.total=s.total.slice();KC=s.total.slice();MINE=[];
