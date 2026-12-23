@@ -219,9 +219,9 @@ def test_the_bulk_files_wait_for_the_first_card(browser, site):
     page.wait_for_load_state("networkidle")
     names = [n for n, _ in seen]
     assert files["first"] in names
-    shards = [n for n, up in seen if re.fullmatch(r"pool-\d+\.\w+\.bin", n)]
-    bulk = shards + [files["levels"], files["pct"], files["looks"]]
-    assert shards and all(up for n, up in seen if n in bulk)
+    assert not [n for n in names if re.fullmatch(r"pool-\d+\.\w+\.bin", n)]  # no shard
+    bulk = [files["listed"], files["levels"], files["pct"], files["looks"]]
+    assert set(bulk) <= set(names) and all(up for n, up in seen if n in bulk)
     # the percentiles and look-alikes follow the records in the background: the count reads both
     # (the rank waits for level 3)
     assert files["rank"] not in names

@@ -59,7 +59,7 @@ def test_each_segment_opens_its_own_panel_and_a_click_outside_closes_it(browser,
 
 
 def test_a_group_row_filters_the_cards_and_the_segment_names_it(browser, site):
-    base, pts = site
+    base, pts = site[0], ib.listed(site[1])
     page = ib.open_identify(browser, base, "#lvl=1", size=(1100, 800))
     page.wait_for_function("__identify.ids().length > 0")
     page.click("#bwhat")
@@ -212,7 +212,7 @@ def totals_site(tmp_path_factory):
 
 def test_the_when_histogram_has_the_maps_two_layers_and_its_tooltip(browser, totals_site):
     base, frame = totals_site
-    page = ib.open_identify(browser, base, "#lvl=1", size=(1100, 800))
+    page = ib.open_identify(browser, base, "#lvl=all", size=(1100, 800))
     page.wait_for_function("__identify.ids().length > 0")
     page.click("#bwhen")
     # the light layer is drawn behind the dark one: both of the map's colours land on the canvas
@@ -226,7 +226,7 @@ def test_the_when_histogram_has_the_maps_two_layers_and_its_tooltip(browser, tot
             break
     m = re.fullmatch(
         r"([A-Z][a-z]+ \d{4}): ([\d,]+) of ([\d,]+) still need an ID \((<1|\d+)%\), "
-        r"([\d,]+) in Easy confirms",
+        r"([\d,]+) in All needing ID",
         tip,
     )
     assert m, tip

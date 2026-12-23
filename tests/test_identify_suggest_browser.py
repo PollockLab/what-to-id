@@ -68,10 +68,11 @@ def test_a_group_row_sets_the_groups_key_and_a_second_tap_clears_it(browser, sit
     assert f"{n:,} to identify" in first.inner_text()
     first.click()
     assert f"groups={g}" in hash_(page)
-    assert ib.ids(page) == sorted(pts["id"][pts["iconic_taxon"] == g].tolist())
+    kept = ib.listed(pts)
+    assert ib.ids(page) == sorted(kept["id"][kept["iconic_taxon"] == g].tolist())
     assert page.locator(f"#sgwhat .sgr[data-k='g:{g}']").get_attribute("aria-pressed") == "true"
     page.locator(f"#sgwhat .sgr[data-k='g:{g}']").click()
-    assert "groups=" not in hash_(page) and len(ib.ids(page)) == N
+    assert "groups=" not in hash_(page) and len(ib.ids(page)) == len(kept)
     assert page.errors == []
 
 
@@ -114,14 +115,14 @@ def test_a_recent_group_is_tagged_on_its_own_row(browser, site):
 
 
 def test_the_when_cards_set_the_dates_the_presets_set(browser, site):
-    base, pts = site
+    base, pts = site[0], ib.listed(site[1])
     page = opened(browser, base, "when")
     row(page, "when", "Last 7 days").click()
     assert "from=" in hash_(page)
     last = ib.day(pts).max()
     assert ib.ids(page) == sorted(pts["id"][ib.day(pts) >= last - np.timedelta64(6, "D")].tolist())
     row(page, "when", "All dates").click()
-    assert "from=" not in hash_(page) and len(ib.ids(page)) == N
+    assert "from=" not in hash_(page) and len(ib.ids(page)) == len(pts)
 
 
 def test_since_your_last_visit_uses_the_date_kept_on_this_device(browser, site):
@@ -139,7 +140,7 @@ def test_since_your_last_visit_uses_the_date_kept_on_this_device(browser, site):
 
 
 def test_near_me_does_nothing_until_tapped_then_draws_a_removable_circle(browser, site):
-    base, pts = site
+    base, pts = site[0], ib.listed(site[1])
     page = opened(browser, base, "where", geo=0)
     assert "area=" not in hash_(page)
     row(page, "where", "Near me").click()
@@ -156,12 +157,12 @@ def test_near_me_does_nothing_until_tapped_then_draws_a_removable_circle(browser
 
 
 def test_a_blocked_location_shows_why_and_changes_nothing(browser, site):
-    base, pts = site
+    base, pts = site[0], ib.listed(site[1])
     page = opened(browser, base, "where", geo=1)
     before = hash_(page)
     row(page, "where", "Near me").click()
     page.wait_for_selector("#sgwhere .sgm:has-text('blocked')")
-    assert hash_(page) == before and len(ib.ids(page)) == N
+    assert hash_(page) == before and len(ib.ids(page)) == len(pts)
 
 
 def test_a_suggested_park_sets_bcpark(browser, site):
@@ -169,7 +170,7 @@ def test_a_suggested_park_sets_bcpark(browser, site):
     page = opened(browser, base, "where")
     page.wait_for_selector("#sgwhere .sgr[data-k^='p:']")
     park = page.locator("#sgwhere .sgr[data-k^='p:']").first
-    assert re.search(r"Up to [\d,]+ to identify", park.inner_text())
+    assert re.search(r"Up to [\d,]+ in a level", park.inner_text())
     key = park.get_attribute("data-k")[2:]
     park.click()
     assert f"bcpark={key}" in hash_(page)
@@ -207,7 +208,7 @@ def test_where_puts_the_map_first_with_three_suggestions_and_an_explore_link(bro
 
 
 def test_the_who_chips_keep_the_records_with_that_many_outside_ids(browser, site):
-    base, pts = site
+    base, pts = site[0], ib.listed(site[1])
     page = opened(browser, base, "who")
     row(page, "who", "Nobody has looked").click()
     assert "look=nobody" in hash_(page)
@@ -217,18 +218,18 @@ def test_the_who_chips_keep_the_records_with_that_many_outside_ids(browser, site
     want = (pts["ident_count"] == 1) & (pts["agree"] == 0)
     assert ib.ids(page) == sorted(pts["id"][want].tolist())
     row(page, "who", "Needs a second opinion").click()
-    assert "look=" not in hash_(page) and len(ib.ids(page)) == N
+    assert "look=" not in hash_(page) and len(ib.ids(page)) == len(pts)
 
 
 def test_the_who_choice_shows_on_the_pill_and_clear_filters_resets_it(browser, site):
-    base, pts = site
+    base, pts = site[0], ib.listed(site[1])
     page = opened(browser, base, "who")
     row(page, "who", "Nobody has looked").click()
     page.wait_for_function("document.querySelector('#bwho b').textContent === 'Nobody has looked'")
     page.locator("#fclear").wait_for(state="visible")
     page.click("#fclear")
     page.wait_for_function("document.querySelector('#bwho b').textContent === 'Anyone'")
-    assert "look=" not in hash_(page) and len(ib.ids(page)) == N
+    assert "look=" not in hash_(page) and len(ib.ids(page)) == len(pts)
     page.locator("#fclear").wait_for(state="hidden")
     assert page.errors == []
 

@@ -73,6 +73,9 @@ It holds ``""`` only, the cold default, so a first visit downloads little:
 ``pool-levels-first-more.bin`` holds the other states as ``{"taxa": [...], "looks": [...], "s":
 {...}}`` (and ``"fr"``), its taxa and looks appended to the first file's, its indices counting on.
 
+``pool-listed.bin``: the pool records that have a level, so the page can filter without the shards
+(format in `pool_listed`).
+
 ``pool-taxa-fr.bin`` (``--fr``, the cache `taxonomy --fr` fills): gzipped JSON ``{taxon id: French
 common name}`` for taxa whose French name differs from the English one (META.files.taxa_fr), and
 the first file's ``"fr"`` holds the same for its taxa; Identify reads both in French only.
@@ -104,6 +107,7 @@ from what_to_id.identify import MISLABEL, NARROW, NONE, TAXONOMIST, WEIRD
 from what_to_id.map_points import _decode_shard
 from what_to_id.page_identify import DATES_NAME, FIRST_NAME
 from what_to_id.page_lookalike import _fetch, site_records
+from what_to_id.pool_listed import LISTED_NAME, pack_listed
 from what_to_id.taxonomy import PLANT_GROUPS, fr_names, load_fr
 from what_to_id.tree_page import map_meta
 
@@ -533,6 +537,8 @@ def build(
     first, more = pack_first(site, ids, tax, rows, level, key, looks, far, names, get)
     site_files.publish(site, "first", FIRST_NAME, first)
     site_files.publish(site, "first_more", FIRST_MORE_NAME, more)
+    listed = pack_listed(site, map_meta(site, keys=("shards",)), level)
+    site_files.publish(site, "listed", LISTED_NAME, listed)
     # the map's Outside usual range chip shows only with the file
     site_files.flag(site, "range", site_files.path(site, "range") is not None)
     if site_files.path(site, "range") is None:
@@ -686,7 +692,7 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, FileNotFoundError, OSError) as exc:
         print(f"pool_levels: {exc}", file=sys.stderr)
         return 1
-    keys = ("levels", "rank", "pct", "looks", "why", "range", "fit", "first")
+    keys = ("levels", "rank", "pct", "looks", "why", "range", "fit", "first", "listed")
     paths = [site_files.path(a.out, k) for k in keys]
     sizes = ", ".join(f"{p.name} {p.stat().st_size / 1e6:.2f} MB" for p in paths if p)
     print(f"pool_levels: records per level {counts}; {sizes} gzipped")

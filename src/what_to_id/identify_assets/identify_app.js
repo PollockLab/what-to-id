@@ -47,8 +47,8 @@ function kept(st){
   var ok=CH.groupPass(st.groups,META.groups,!!TF.inc);
   if(ok.indexOf(false)>=0)for(i=0;i<n;i++)if(!ok[P.grp[i]])out[i]=0;
   MF.rest(st,P.obs,P.up,P.flags,n,out);OX.rest(st,out,PIDS);
-  var I=SpaceMask.areaIndex(AREA),V=SpaceMask.areaIndex(VIEW),m=[I&&SpaceMask.area(I,P),V&&SpaceMask.area(V,P),KEEPIDS&&SpaceMask.ids(KEEPIDS,P),SUBIDS&&SpaceMask.ids(SUBIDS,P)];
-  m.forEach(function(v){if(v)for(var j=0;j<n;j++)out[j]&=v[j];});if(ADM&&PROV>=0)for(i=0;i<n;i++)if(ADM[i]!==PROV)out[i]=0;  // Where's province
+  var I=SpaceMask.areaIndex(AREA),V=SpaceMask.areaIndex(VIEW),m=[I&&SpaceMask.area(I,P),V&&SpaceMask.area(V,P),KEEPIDS&&SpaceMask.ids(KEEPIDS,P),SUBIDS&&SpaceMask.ids(SUBIDS,P),P.all&&LEVEL];
+  m.forEach(function(v){if(v)for(var j=0;j<n;j++)if(!v[j])out[j]=0;});if(ADM&&PROV>=0)for(i=0;i<n;i++)if(ADM[i]!==PROV)out[i]=0;  // Where's province
   if(UF.active())for(i=0;i<n;i++)if(out[i]&&UF.drop(i))out[i]=0;
   return out;
 }
@@ -81,7 +81,7 @@ function build(){
   KC=[];kc.forEach(function(x,k){if(x)KC[k]=x;});
   for(k=1;k<c.length;k++)c[k]+=c[k-1];
   var at=c.slice(),order=new Int32Array(c[c.length-1]);
-  for(k=0;k<n;k++){i=BYID[k];if(key[i])order[at[key[i]]++]=i;}  // key[i] is 0 unless the first loop kept the record
+  for(k=0;k<BYID.length;k++){i=BYID[k];if(key[i])order[at[key[i]]++]=i;}  // key[i] is 0 unless the first loop kept the record
   // A level is sorted and cut when first read (the shown one at the end of build), so a build pays for one level, not five; the counts are known from the filter pass.
   function rows_(lv){
     var tot=new Uint32Array(65536*NK),taken=new Uint32Array(65536*NK),rows=[],a=c[lv*W],b=c[(lv+1)*W],nd=[],cut,t,i,k,kf=kf0&&TAB[kf0]===lv?kf0:0;
@@ -101,7 +101,7 @@ function build(){
   for(lv=1;lv<=5;lv++){total[lv]=c[(lv+1)*W]-c[lv*W];(function(lv){Object.defineProperty(out,lv,{configurable:true,enumerable:true,get:function(){
     var r=rows_(lv);Object.defineProperty(out,lv,{value:r,writable:true,configurable:true,enumerable:true});return r;}});})(lv);}
   // All needing ID (6): every kept record, level or not, in the base order (newest first); its list only while it shows
-  out[6]=[];total[6]=ts;if(LV===6)for(k=n-1;k>=0;k--)if(SEL[i=BYID[k]]&&(CFG.bc||!wm||wok(i)))out[6].push(i);  // At risk / Introduced reach this list on the national page only: BC's keeps its order for a given hash
+  out[6]=[];total[6]=P.all?VIEW||KEEPIDS||SUBIDS?null:IdentifyListed.total(P,CH.groupPass(S.groups,META.groups,!!TF.inc)):ts;if(LV===6)for(k=n-1;k>=0;k--)if(SEL[i=BYID[k]]&&(CFG.bc||!wm||wok(i)))out[6].push(i);  // At risk / Introduced reach this list on the national page only: BC's keeps its order for a given hash
   if(LV===6&&!CFG.bc){if(wm)total[6]=out[6].length;out[6]=IdentifyList.spread(out[6],P.lonlat);}  // the tab's count follows the toggles, as the level tabs' do
   if(LV===6&&REC>=0&&(k=out[6].indexOf(REC))>0)out[6].unshift(out[6].splice(k,1)[0]);  // the #record= card leads here too
   view=out;S.total=total;S.all3=total[3]+u;if(LV>0&&LV<6)out[LV];  // the shown level now
@@ -193,7 +193,7 @@ document.addEventListener('wtid-account',function(){signin();SK='';paint();docum
 IN.account(document.getElementById('acct'));
 // The Batches tab's cards: the batch newest first, each a pool card when the pool holds it; drawn again only when
 // the batch or what a card can show (the pool, the look-alikes, the ranges, the sign in) changed.
-function find(id){var lo=0,hi=P.n-1,m,v;while(lo<=hi){m=(lo+hi)>>1;v=P.id[BYID[m]];if(v===id)return BYID[m];if(v<id)lo=m+1;else hi=m-1;}return -1;}
+function find(id){var lo=0,hi=BYID.length-1,m,v;while(lo<=hi){m=(lo+hi)>>1;v=P.id[BYID[m]];if(v===id)return BYID[m];if(v<id)lo=m+1;else hi=m-1;}return -1;}
 function drawIds(ids){
   if(BT&&WANT&&ids.indexOf(WANT)<0)ids=[WANT].concat(ids);  // a shared record no batch here holds: its card joins them
   var k=ids.join()+[!!BYID,!!LOOKS,!!R,!!IN.user()].join();if(k===SK)return;SK=k;
@@ -268,22 +268,22 @@ function kinds(){
     KF=k;IdentifyList.keep('kind',KF||'');track('kind-'+KF);if(MF)redraw();else{SHOWN=null;early();}});
 }
 function counts(){
-  [].forEach.call($('tabs').querySelectorAll('[data-lv]'),function(t){var lv=+t.dataset.lv,n=S.total[lv]||0,L=lv===3&&GP&&GP.label(),w=L&&RKW&&!RK&&!PC;if(w)PCF();t.children[1].textContent=w?'…':I18N.cf.format(n);t.children[1].title=w?'':nf.format(n);t.lastChild.textContent=L&&(RK||PC)?' · '+L.toLowerCase():'';t.classList.toggle('zero',!n&&!w);});
+  [].forEach.call($('tabs').querySelectorAll('[data-lv]'),function(t){var lv=+t.dataset.lv,no=S.total[lv]===null,n=S.total[lv]||0,L=lv===3&&GP&&GP.label(),w=L&&RKW&&!RK&&!PC;if(w)PCF();t.children[1].textContent=no?'':w?'…':I18N.cf.format(n);t.children[1].title=w||no?'':nf.format(n);t.lastChild.textContent=L&&(RK||PC)?' · '+L.toLowerCase():'';t.classList.toggle('zero',!n&&!w&&!no);});
 }
 // An empty level here points at the levels that do have records, rather than a dead end. Before the records land an
 // empty list means not loaded yet, which the status line says, so the box stays shut.
 function empty(){
   if(!LEVEL){$('none').hidden=true;return;}
-  var others=CFG.levels.filter(function(l){return l[0]!==LV&&S.total[l[0]];}).map(function(l){return [l[0],l[1],S.total[l[0]]];});
+  var others=CFG.levels.filter(function(l){return l[0]!==LV&&(S.total[l[0]]||S.total[l[0]]===null);}).map(function(l){return [l[0],l[1],S.total[l[0]]];});
   $('none').hidden=!!(view[LV]||[]).length;if($('none').hidden){$('none').textContent='';return;}
   // the map's advice (zoom out) does not fit an observer's empty list
-  if(!others.length&&UF&&UF.active()&&UF.flags().split(',').indexOf('observer')>=0)return IdentifyTabs.nobody($('none'),S.user,UF.first);
+  if(!others.some(function(l){return l[2];})&&UF&&UF.active()&&UF.flags().split(',').indexOf('observer')>=0)return IdentifyTabs.nobody($('none'),S.user,UF.first,!!P.all);
   IdentifyTabs.none($('none'),others,choose);
 }
 function choose(lv){
   LV=lv;mode(false);track('tab-'+lv);
   IdentifyList.level(lv);
-  if(!MF){SHOWN=undefined;return early();}  // its first list
+  if(!MF){SHOWN=undefined;return early();}if(lv===6&&P.all)return IdentifyListed.whole();  // its first list
   if(R)R.level(lv);if(R||lv===6)redraw();else paint();  // All needing ID builds its list only while it shows
 }
 // The data of a card's "Why this card?" (identify_why.js): its level and rule, its place (level 3), the look-alike, the range words and what the weights and filters did.
@@ -304,12 +304,12 @@ function tabs(){
 }
 function refresh(){
   if(PROV>=0&&!ADM&&ADMF)return need();  // a province is picked and its file not in: never draw the list without it
-  select();LV=LV||IdentifyList.saved(CFG.levels);build();
-  var kept=0,lev=0;
+  LV=LV||IdentifyList.saved(CFG.levels);if(LV===6&&P.all)return IdentifyListed.whole();
+  select();build();var kept=0,lev=0;
   for(var i=0;i<P.n;i++)if(SEL[i]){kept++;if(LEVEL[i])lev++;}
   S.kept=kept;
   // the leading number is the in-view count, which the split view's "to identify" reads
-  status(nf.format(kept)+(VIEW?' in view':' records')+' · '+nf.format(lev)+' ');
+  status((P.all&&(kept=S.total[6]),kept==null?'':nf.format(kept)+(VIEW?' in view':' records')+' · ')+nf.format(lev)+' ');
   var why=el('a',null,'in a level');why.href='#about';why.onclick=function(e){e.preventDefault();$('about').open=true;$('about').scrollIntoView({block:'nearest'});};
   $('status').append(why,MORE.size?' · '+PER_SPECIES+' per species':'');
   counts();if(WW)WW.sync();$('unpick').hidden=SPLIT||!S.picks.length;
@@ -415,18 +415,18 @@ async function load(){
   META=await mp;
   WW=IdentifyWWW({value:META.value,place:META.place_id,invasive:META.invasive,taxa:function(){return TAXA;},look:function(i){return looksOf(i)||(P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null);},why:whyOf,redraw:function(){if(MF)redraw();else POOL.want();}});  // the suggestion, else the record's own taxon
   if(SPLIT)POOL.want();  // the split view counts and filters every record from the start
-  await drawn_;var F,d;
+  await drawn_;var F,d,part;
   while(!d){
     await POOL.gate();await CARD.row(2e4);F=POOL.files(META);
     // the varied file is the farthest-first order (level 3's default order weighs variety), rare the rarity weight's: both optional; level 3 opens on its rank
-    try{d=await Promise.all([F.shards(),F.taxa(),F.file('levels'),IdentifyList.saved(CFG.levels)===3?F.opt('rank'):null,F.opt('varied'),F.opt('rare'),/(?:^|&)prov=/.test(location.hash.slice(1))?F.opt('admin1'):null]);}
+    part=!SPLIT&&IdentifyListed.serves(META,LV||IdentifyList.saved(CFG.levels));try{d=await Promise.all([part?F.listed():F.shards(),F.taxa(),F.file('levels'),IdentifyList.saved(CFG.levels)===3?F.opt('rank'):null,F.opt('varied'),F.opt('rare'),/(?:^|&)prov=/.test(location.hash.slice(1))?F.opt('admin1'):null]);}
     catch(e){POOL.fail();$('grid').removeAttribute('aria-busy');failed(e,function(){POOL.want();});}  // the first cards stay, and Retry or the next press asks again
   }
   var VR=null,RR=null,rg=F.opt('range'),ftp=META.files.fit?F.opt('fit'):null;  // no range maps without range; fit: level 3's fits-the-suggestion bits
   function lk(){return F.opt('looks');}function rk(){return F.opt('rank');}  // level 3 by score bucket without the rank
   ADMF=function(){return F.opt('admin1').then(function(b){if(!b)F.drop('admin1');return b;});};  // read when a province is picked (the address's at once): no province filter without it, asked again after a failure
   function rank(b){var r=D.rank(b,KIND);if(r){RK=r[0];N3=r[1];}return !!r;}
-  P=L.pool(d[0],META.bbox);BYID=D.byId(P);setadm(d[6]);TAXA=d[1];LOOKS=null;LKS=false;
+  P=part?IdentifyListed.pool(d[0],d[2],META,D.byId):L.pool(d[0],META.bbox);BYID=P.byId||D.byId(P);setadm(d[6]);TAXA=d[1];LOOKS=null;LKS=false;
   var lvs=D.levels(d[2],P.n,TAB,SUBK);LEVEL=lvs.level;KIND=lvs.kind;SUB=lvs.sub;Q=lvs.q;
   rank(d[3]);VR=D.varied(d[4],P.n);RR=D.rare(d[5],P.n);var ftd=ftp?ftp.then(function(b){FT=D.fit(b,KIND);}):Promise.resolve();
   GP=IdentifyGaps({P:P,groups:META.groups,keep:function(i){return LEVEL[i]>0;},band:function(i){return IdentifyNarrow.band(RK[i],N3);},

@@ -82,7 +82,7 @@ def open_map(browser, base, hash_):
 
 @pytest.mark.parametrize(("hash_", "verdict"), CASES, ids=[c[0] for c in CASES])
 def test_a_map_filter_in_the_hash_keeps_the_same_records_in_identify(browser, site, hash_, verdict):
-    base, pts = site
+    base, pts = site[0], ib.listed(site[1])
     m = open_map(browser, base, hash_)
     carried = m.evaluate("location.hash")
     assert all(t in carried for t in hash_.split("&")) and m.errors == []
@@ -100,7 +100,7 @@ def test_a_map_filter_in_the_hash_keeps_the_same_records_in_identify(browser, si
 
 
 def test_the_what_panel_holds_the_shortcuts_show_only_accuracy_and_projects(browser, site):
-    base, pts = site
+    base, pts = site[0], ib.listed(site[1])
     page = ib.open_identify(browser, base, "", size=(1440, 900))
     page.wait_for_function("__identify.ids().length > 0")
     page.click("#bwhat")

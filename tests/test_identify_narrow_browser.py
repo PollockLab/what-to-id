@@ -154,7 +154,7 @@ def test_a_record_with_a_species_id_is_dropped(browser, site):
 
 
 def test_the_group_control_sets_the_groups_filter(browser, site):
-    base, pts = site
+    base, pts = site[0], ib.listed(site[1])
     page = ib.open_identify(browser, base, "#lvl=1")
     page.wait_for_function("__identify.ids().length > 0")
     page.click("#bwhat")

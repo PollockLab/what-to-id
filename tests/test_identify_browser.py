@@ -137,6 +137,11 @@ def open_identify(browser, base, hash_="", size=(1000, 900), touch=False):
     return page
 
 
+def listed(pts):
+    """The rows every tab but All needing ID holds: those with a level."""
+    return pts[pts["level"] > 0]
+
+
 def ids(page):
     return sorted(page.evaluate("__identify.ids()"))
 
@@ -167,7 +172,7 @@ CASES = [
 
 @pytest.mark.parametrize(("hash_", "verdict"), CASES, ids=[c[0] or "all" for c in CASES])
 def test_a_selection_keeps_exactly_the_records_the_map_filter_keeps(browser, site, hash_, verdict):
-    base, pts = site
+    base, pts = site[0], listed(site[1])
     page = open_identify(browser, base, hash_)
     want = sorted(pts["id"][verdict(pts)].tolist())
     assert want and ids(page) == want
@@ -175,13 +180,13 @@ def test_a_selection_keeps_exactly_the_records_the_map_filter_keeps(browser, sit
 
 
 def test_the_area_and_the_lasso_narrow_the_same_ids_as_the_map_keeps(browser, site):
-    base, pts = site
+    base, pts = site[0], listed(site[1])
     page = open_identify(browser, base)
     west = float(np.median(pts["lon"]))
     ring = [west, 48, -122, 48, -122, 50, west, 50]  # the east half of the points
     area = page.evaluate("r => MapArea.encode([r])", ring)
     page.evaluate("a => postMessage({type: 'wtid-area', area: a}, location.origin)", area)
-    page.wait_for_function("__identify.ids().length < 2100")
+    page.wait_for_function(f"__identify.ids().length < {len(pts)}")
     inside = pts["lon"] > west
     assert ids(page) == sorted(pts["id"][inside].tolist())
     lasso = sorted(pts["id"][inside].tolist())[::3] + [1]  # one id the pool does not hold
@@ -263,13 +268,13 @@ def test_cards_follow_the_chosen_level_with_a_few_per_species_and_photos_in_batc
 
 
 def test_the_selection_changes_what_the_cards_show(browser, site):
-    base, pts = site
+    base, pts = site[0], listed(site[1])
     page = open_identify(browser, base, "#groups=Aves")
     page.wait_for_function("document.querySelectorAll('.card').length > 0")
     shown = {i for lv in page.evaluate("__identify.view()") if lv for i in lv}
     assert shown <= set(pts["id"][pts["iconic_taxon"] == "Aves"])
     page.evaluate("location.hash = ''")
-    page.wait_for_function("__identify.ids().length === 2100")
+    page.wait_for_function(f"__identify.ids().length === {len(pts)}")
     assert page.errors == []
 
 
@@ -311,21 +316,20 @@ def test_french_keys_have_no_edge_blanks_since_lookup_trims_the_text():
 
 
 def test_a_viewport_narrows_the_ids_and_the_status_count_and_empty_restores_them(browser, site):
-    base, pts = site
+    base, pts = site[0], listed(site[1])
     page = open_identify(browser, base)
     west = float(np.median(pts["lon"]))
     view = page.evaluate("r => MapArea.encode([r])", [west, 48, -122, 48, -122, 50, west, 50])
     page.evaluate("a => postMessage({type: 'wtid-view', area: a}, location.origin)", view)
-    page.wait_for_function("__identify.ids().length < 2100")
+    page.wait_for_function(f"__identify.ids().length < {len(pts)}")
     want = sorted(pts["id"][pts["lon"] > west].tolist())
     assert ids(page) == want
     status = page.locator("#status").inner_text()
-    assert status.startswith(f"{len(want):,} in view") and "3 per species" in status
+    assert status.startswith(f"{len(want):,} in a level") and "3 per species" in status
     page.evaluate("postMessage({type: 'wtid-view', area: ''}, location.origin)")
-    page.wait_for_function("__identify.ids().length === 2100")
-    assert page.locator("#status").inner_text().startswith("2,100 ")
-    levelled = page.evaluate("__identify.levelled()")
-    assert f"· {levelled:,} in a level" in page.locator("#status").inner_text()
+    page.wait_for_function(f"__identify.ids().length === {len(pts)}")
+    status = page.locator("#status").inner_text()
+    assert status.startswith("2,100 records · ") and f"· {len(pts):,} in a level" in status
     reveal(page, "#status a")
     page.locator("#status a", has_text="in a level").click()
     assert page.locator("#about").get_attribute("open") is not None

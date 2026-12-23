@@ -129,6 +129,27 @@ def test_french_has_the_empty_card_panel_and_link_lines(browser, site):
     )
 
 
+def test_french_has_the_level_counts_of_the_chart_tip_and_the_empty_user_list(browser, site):
+    page = ib.open_identify(browser, site)
+    set_to(page, "lang", "fr")
+    for said, want in (
+        (
+            "March 2024: 1 in a level, 0 in Easy confirms",
+            "mars 2024 : 1 dans un niveau, 0 dans Confirmations faciles",
+        ),
+        (
+            "Week of 3 August 2026: 5 of 20 still need an ID (25%), 2 in All needing ID",
+            "Semaine du 3 août 2026 : 5 sur 20 à identifier (25\u00a0%), "
+            "2 dans Toutes à identifier",
+        ),
+        (
+            "No records observed by JDoe in a level here. ",
+            "Aucune observation de JDoe dans un niveau ici. ",
+        ),
+    ):
+        assert page.evaluate("s => I18N.tr(s)", said) == want
+
+
 def test_a_french_browser_opens_in_french_and_a_missing_name_falls_back(browser, site):
     page = browser.new_context(locale="fr-CA").new_page()
     page.goto(f"{site}/identify.html")
