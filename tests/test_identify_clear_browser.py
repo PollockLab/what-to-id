@@ -70,5 +70,6 @@ def test_an_empty_list_clears_the_filters_on_a_phone(browser, site):
     page.wait_for_selector("#none:not([hidden])")
     page.click("#none button:text-is('Clear filters')")
     page.wait_for_selector("#none", state="hidden")
-    assert page.evaluate("document.activeElement.textContent.trim()") == "Filters"
+    # the count on the button follows the address a moment later
+    page.wait_for_function("document.activeElement.textContent.trim() === 'Filters'")
     assert page.evaluate("__identify.total()[1]") == want and page.errors == []
