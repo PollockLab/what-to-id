@@ -33,7 +33,7 @@ function say(){if(!MF)status(POOL.asked()?'Loading all the records…'+POOL.pct(
 function failed(e){status('Could not load the records: '+e.message,1);}
 // the compare panel over the first lists' columns, then over the pool's; embedded, once the records are in (the map beside it takes the pick until then)
 function compare(){
-  if(!CMP)CMP=IdentifyCompare({inat:IN,place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain});
+  if(!CMP)CMP=IdentifyCompare({inat:IN,place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain,end:ended});
   else CMP.data(TAXA,P.tax);
 }
 function get(url){return fetchOnce(url).then(L.gunzip,function(e){
@@ -204,7 +204,7 @@ function drawIds(ids){
   if(lis.length){photos(lis);if(CMP&&LOOKS){CMP.fill(lis);lis.forEach(CARD.paint);}}
   var wl=BT&&WANT&&ol.querySelector('.card[data-id="'+WANT+'"]');if(wl){WANT=null;CMP.open(wl);}
 }
-function mode(b){BT=b;document.body.classList.toggle('bt',b);if(!b)SK='';}  // leaving aborts the batch's photos
+function ended(){if(BT&&ST)ST.end();}function mode(b){BT=b;document.body.classList.toggle('bt',b);if(!b)SK='';}  // leaving aborts the batch's photos
 // The next LIMIT cards of the chosen level; the button is the scroll sentinel and stays as the fallback.
 function more(){
   var rows=view[LV]||[],ol=$('grid'),to=Math.min(rows.length,shown),lis=[],b=$('more'),nc=drawn>FROM?0:getComputedStyle(ol).gridTemplateColumns.split(' ').length;
@@ -225,13 +225,13 @@ function turn(){
   if(AB)AB.abort();AB=new AbortController();  // the photos still loading for cards that go
   $('grid').textContent='';drawn=FROM;shown=FROM+LIMIT;KEPT=[];more();
 }
-function study(){return SP=SP||fetch(CFG.study).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(d){
-  return ST=IdentifyStudy.tab({data:d,size:CFG.deal,draw:drawIds,count:function(){},active:function(){return BT;},track:function(n){track('study-'+n);}});});}
+function study(){return SP=SP||IdentifyStudy.open({url:CFG.study,status:status,size:CFG.deal,draw:drawIds,count:function(){},active:function(){return BT;},
+  close:function(){if(CMP)CMP.close();},track:function(n){track('study-'+n);}}).then(function(t){return ST=t;});}
 // Draws the chosen level from its first card; STAY (the records replacing the first list) keeps the cards drawn and the scroll.
 function paint(){
   if(BAR)BAR.update();
   [].forEach.call($('tabs').children,function(t){var on=BT?!t.dataset.lv:+t.dataset.lv===LV;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;});
-  if(BT){$('grid').removeAttribute('aria-busy');LKF();study().then(function(t){if(BT)t.show();},function(e){status('Could not load the batches: '+e.message,1);});return;}
+  if(BT){$('grid').removeAttribute('aria-busy');LKF();study().then(function(t){if(BT)t.show();});return;}
   var x=CFG.levels.filter(function(l){return l[0]===LV;})[0];
   if(GP)GP.draw(LV);  // before any wait for photos: its panel may be open
   $('desc').textContent=x[2];kinds();$('panel').setAttribute('aria-labelledby','tab'+LV);
@@ -407,7 +407,7 @@ function inbox(){
     else if(d.type==='wtid-subset'&&(d.ids===null||Array.isArray(d.ids))){SUBIDS=d.ids&&Uint32Array.from(d.ids).sort();again();}  // the photo search's hits
   });
   SYNC=MapFilter.sync({key:key,apply:function(str){if(MF){clearTimeout(TK);TK=setTimeout(function(){take(str,false);},60);}else{PEND=str;again();}},hash:false});
-  addEventListener('hashchange',function(){if(GP)GP.reread();if(WW)WW.sync();if(MF)take(location.hash.slice(1),true);else again();});  // a new address (Clear filters, back) sets every filter
+  addEventListener('hashchange',function(e){if(IdentifyList.same(e.oldURL,e.newURL))return;if(GP)GP.reread();if(WW)WW.sync();if(MF)take(location.hash.slice(1),true);else again();});  // a new address (Clear filters, back) sets every filter
 }
 async function load(){
   status('Reading the map data…');
@@ -487,7 +487,7 @@ function start(){
   if(!CFG.map)document.body.classList.add('nomap');
   if(BT||!CFG.map){
     // Batches never read the pool (68 MB for Canada): the panel compares with the taxon iNaturalist gives the record; #record=<id> (a shared link) opens on its card
-    CMP=IdentifyCompare({inat:IN,place:CFG.place,taxa:[],tax:[],look:function(){return null;},obs:function(id){return CACHE.get(id);},lend:CARD.lend});if(rec)WANT=+rec[1];
+    CMP=IdentifyCompare({inat:IN,place:CFG.place,taxa:[],tax:[],look:function(){return null;},obs:function(id){return CACHE.get(id);},lend:CARD.lend,end:ended});if(rec)WANT=+rec[1];
     // the replies to the viewer's IDs, counted in the sign in line; its rows need the pool, so only the person is handed over
     IdentifySuggest({S:{},META:{},user:function(){var u=IN.user();return u?u.login:'';}});document.dispatchEvent(new Event('wtid-person'));
     status(CFG.study?'':'No records to show yet.');return;}
