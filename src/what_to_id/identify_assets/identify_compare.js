@@ -183,7 +183,7 @@ return function(ctx){
   // Add ID: any taxon, under the bar when signed in (/ focuses it).
   // Agree (a): the card's own Agree, mirrored while it posts; signed out, Sign in to agree. Hidden without the app or a taxon.
   function agree(li){
-    var b=box.querySelector('#cpa'),IN=ctx.inat,dt=box.querySelector('#cpdet'),ab=li.querySelector('.acts .act')||dt.querySelector('.acts .act');if(AO)AO.disconnect();
+    var b=box.querySelector('#cpa'),IN=ctx.inat,dt=box.querySelector('#cpdet'),ab=IN&&IN.on&&IN.user()&&(li.querySelector('.acts .act')||dt.querySelector('.acts .act'));if(AO)AO.disconnect();
     var pk=box.querySelector('#cpid'),me=IN&&IN.on&&IN.user()?li.dataset.id:'';
     // keep a picker for the same observation: obs() re-runs this on every card change, mid-typing too
     if(pk.dataset.obs!==me){pk.dataset.obs=me;pk.replaceChildren();if(me)pk.append(IN.picker(+li.dataset.id));}
@@ -194,6 +194,7 @@ return function(ctx){
       b.textContent=x.textContent+(x.disabled||matchMedia('(pointer: coarse)').matches?'':' (a)');b.disabled=x.disabled;b.title=x.getAttribute('aria-label');};
     sync();b.onclick=function(){now().click();};AO=new MutationObserver(sync);[li,dt].forEach(function(n){AO.observe(n,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled']});});
   }
+  document.addEventListener('wtid-account',function(){if(cur)agree(cur);});  // a sign in that ends while the panel is open
   function obs(li){
     var id=+li.dataset.id,o=ctx.obs(id)||own.get(id),v=box.querySelector('#cpobs'),ps=o&&o.photos||[],w=el('a','cpwhen');
     v.replaceChildren();if(cur===li)agree(li);
@@ -216,11 +217,12 @@ return function(ctx){
   document.addEventListener('wtid-posted',function(e){if(e.detail.on)reveal(document.querySelector('li.card[data-id="'+e.detail.obs+'"]'));});
   function open(li,quiet){
     if(!box)build();
-    cur=li;var all=cards(),t=named(li),c=box.querySelector('#cpc'),nm=li.querySelector('.title i');
+    cur=li;var all=cards(),t=named(li),c=box.querySelector('#cpc'),nm=li.querySelector('.title i'),
+      sug=t&&li.dataset.lv!=='1'&&!(nm&&nm.textContent===t[0]);  // a name other than the record's own
     var h=box.querySelector('#cphead');h.replaceChildren(nm?I18N.nm(nm.textContent):el('i',null,'Record'));
-    if(t&&li.dataset.lv!=='1')h.append(' → ',I18N.nm(t[0]),'?');
+    if(sug)h.append(' → ',I18N.nm(t[0]),'?');
     box.querySelector('#cpat').textContent=(all.indexOf(li)+1)+' of '+all.length+' shown';
-    box.querySelector('#cplive').textContent=(all.indexOf(li)+1)+' of '+all.length+', '+(nm?nm.textContent:'Record')+(t&&li.dataset.lv!=='1'?' to '+t[0]:'');
+    box.querySelector('#cplive').textContent=(all.indexOf(li)+1)+' of '+all.length+', '+(nm?nm.textContent:'Record')+(sug?' to '+t[0]:'');
     c.replaceChildren();if(t)c.append(IdentifyNarrow.copy(t[0]));
     var y=why(li),wy=box.querySelector('#cpwhy');wy.replaceChildren();if(y)wy.append(IdentifyNarrow.why(y[0],y[1]));
     explain(li);

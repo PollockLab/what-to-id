@@ -4,7 +4,7 @@
 // only the JWT and the user's id and login, in localStorage: every tab of the site shares it, until Sign out, a 401 or the JWT's exp. Nothing here logs a token.
 var IdentifyInat=(function(){
 'use strict';
-var WWW='https://www.inaturalist.org',API='https://api.inaturalist.org/v1/',KEY='wtid-inat',FLOW='wtid-inat-flow',NOTE='wtid-inat-note',COUNT='wtid-inat-n',FILED='wtid-inat-filed',SKIP='wtid-inat-nofile',RECEIPTS='wtid-receipts',SWEPT='wtid-swept',DAY=864e5;
+var WWW='https://www.inaturalist.org',API='https://api.inaturalist.org/v1/',KEY='wtid-inat',FLOW='wtid-inat-flow',NOTE='wtid-inat-note',COUNT='wtid-inat-n',FILED='wtid-inat-filed',SKIP='wtid-inat-nofile',DRAFT='wtid-inat-draft',RECEIPTS='wtid-receipts',SWEPT='wtid-swept',DAY=864e5;
 function get(k){try{return JSON.parse(sessionStorage.getItem(k));}catch(e){return null;}}
 function put(k,v){try{if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}catch(e){return null;}}
@@ -20,6 +20,7 @@ function receipts(){var n=Date.now(),l=ls(RECEIPTS)||[],k=l.filter(function(r){r
 function b64(bytes){return btoa(String.fromCharCode.apply(null,new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function random(){return b64(crypto.getRandomValues(new Uint8Array(32)));}
 var N=0,POSTED=new Map(),LAST=0,Q=Promise.resolve(),BUSY=0,LATER=[],IDLE=0,SWEEP=0,SWEEPING=false,AGAIN=0,FOLLOW=false;  // POSTED: observation:taxon -> the identification's id, this visit
+function named(u){return typeof I18N==='undefined'?u:I18N.api(u);}  // common names in the page's language; only Identify has one
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
 // the picker's look, once per page; both pages' tokens, with plain fallbacks
 function style(){if(document.getElementById('idpick-css'))return;var s=el('style');s.id='idpick-css';s.textContent=
@@ -79,7 +80,9 @@ return function(cfg){
   function note(){var n=get(NOTE);put(NOTE,null);return n||'';}
   // signed in or out: the account control and the page follow (wtid-account)
   function out(n){ls(KEY,null);put(COUNT,null);put(FILED,null);ls(SWEPT,0);if(n)put(NOTE,n);document.dispatchEvent(new Event('wtid-account'));}
-  function expired(r){if(r.status===401)out('iNaturalist signed you out. Sign in again.');return r;}
+  // an ID on its way when the sign in ends is kept in this tab (DRAFT {obs, taxon, remark}); its box opens with it after the next one
+  function lapse(){out(get(DRAFT)?'iNaturalist signed you out. Sign in again to post your ID':'iNaturalist signed you out. Sign in again.');}
+  function expired(r){if(r.status===401)lapse();return r;}
   // The one place to sign in, the header's #acct on every page that posts: Sign in with iNaturalist, or the login with
   // the IDs posted in this tab, a link to them on iNaturalist, and Sign out. Signed out, <html data-acct=out> hides what posts.
   function account(box){
@@ -118,10 +121,10 @@ return function(cfg){
   }
   // A write as the viewer. iNaturalist asks for about a request a second: writes go one at a time, a second apart.
   function call(path,method,body){
-    if(!sign())return Promise.reject(new Error('Not signed in'));
+    if(!sign()){lapse();return Promise.reject(new Error('Not signed in'));}
     clearTimeout(IDLE);BUSY++;
     var go=Q.then(function(){return new Promise(function(r){setTimeout(r,Math.max(0,LAST+1000-Date.now()));});}).then(function(){
-      var s=sign();if(!s)throw new Error('Not signed in');LAST=Date.now();
+      var s=sign();if(!s){lapse();throw new Error('Not signed in');}LAST=Date.now();
       return fetch(API+path,{method:method,headers:{Authorization:s.jwt,'Content-Type':'application/json'},body:JSON.stringify(body)});
     }).then(expired).then(ok);
     Q=go.catch(function(){}).then(function(){if(!--BUSY&&LATER.length)IDLE=setTimeout(add,2000);});return go;
@@ -228,7 +231,7 @@ return function(cfg){
       var s=sign();if(!s)return;
       if(cv)return list(cv);
       m.textContent='Asking iNaturalist for suggestions…';
-      fetch(API+'computervision/score_observation/'+obs,{headers:{Authorization:s.jwt}}).then(expired).then(ok).then(function(j){
+      fetch(named(API+'computervision/score_observation/'+obs),{headers:{Authorization:s.jwt}}).then(expired).then(ok).then(function(j){
         var l=[],a=j.common_ancestor&&j.common_ancestor.taxon;
         if(a)l.push({head:'Pretty sure this is in the '+(a.rank||'taxon')+':'},a);
         if((j.results||[]).length)l.push({head:'Top suggestions:'});
@@ -240,7 +243,7 @@ return function(cfg){
       clearTimeout(t);var q=i.value.trim();m.textContent='';q0=q;
       if(!q)return vision();
       if(q.length<2){list([]);return;}
-      t=setTimeout(function(){fetch(API+'taxa/autocomplete?is_active=true&per_page=8&q='+encodeURIComponent(q)).then(ok).then(function(j){
+      t=setTimeout(function(){fetch(named(API+'taxa/autocomplete?is_active=true&per_page=8&q='+encodeURIComponent(q))).then(ok).then(function(j){
         if(q0!==q)return;list(j.results||[]);if(!hits.length)m.textContent='No taxon named '+q;},function(){m.textContent='iNaturalist did not answer';});},200);
     };
     i.onkeydown=function(e){
@@ -269,7 +272,7 @@ return function(cfg){
     // a Suggest ID pressed before the answer is in waits for it, and posts only if there was nothing to ask
     function ask(x){
       dq.hidden=true;busy=true;want=false;
-      (now||(now=fetch(API+'observations/'+obs+'?fields=taxon.id,taxon.name,taxon.preferred_common_name,taxon.ancestor_ids',{signal:AbortSignal.timeout(4000)}).then(ok)
+      (now||(now=fetch(named(API+'observations/'+obs+'?fields=taxon.id,taxon.name,taxon.preferred_common_name,taxon.ancestor_ids'),{signal:AbortSignal.timeout(4000)}).then(ok)
         .then(function(j){return (j.results[0]||{}).taxon||null;},function(){now=null;return null;}))).then(function(t){
         if(pick!==x)return;busy=false;
         if(!t||t.id===x.id||(t.ancestor_ids||[]).indexOf(x.id)<0){if(want){want=false;go.disabled=no.disabled=rm.disabled=false;post();}return;}
@@ -286,14 +289,16 @@ return function(cfg){
       if(go.disabled)return;  // Cmd+Enter while one is on its way
       var x=pick,nm=x.preferred_common_name||x.name;go.disabled=no.disabled=rm.disabled=true;m.textContent='Posting '+nm+'…';
       if(busy){want=true;return;}
-      sending=true;identify(obs,x.id,rm.value.trim(),dq.hidden?null:!!(dq.querySelector('input:checked')||{}).value).then(function(j){
-        sending=false;back=null;reset();i.value='';m.textContent='';wd.replaceChildren('Posted '+nm+'. ');
+      put(DRAFT,{obs:obs,taxon:x,remark:rm.value});sending=true;identify(obs,x.id,rm.value.trim(),dq.hidden?null:!!(dq.querySelector('input:checked')||{}).value).then(function(j){
+        put(DRAFT,null);sending=false;back=null;reset();i.value='';m.textContent='';wd.replaceChildren('Posted '+nm+'. ');
         var w=el('button','idno','Withdraw');w.type='button';
         w.onclick=function(){w.disabled=true;withdraw(j.id).then(function(){wd.textContent='Withdrew '+nm;i.focus();},function(e){w.disabled=false;m.textContent='Not withdrawn. '+e.message;});};
         if(j&&j.id)wd.append(w);
-      },function(e){sending=false;go.disabled=no.disabled=rm.disabled=false;go.focus();m.textContent=user()?'Not posted: '+e.message:'Signed out. Sign in again to post';});
+      },function(e){if(user())put(DRAFT,null);sending=false;go.disabled=no.disabled=rm.disabled=false;go.focus();m.textContent=user()?'Not posted: '+e.message:'Signed out. Sign in again to post';});
     }
-    f.append(hd,i,cp,ul,dq,rm,bar,wd,m);return f;
+    f.append(hd,i,cp,ul,dq,rm,bar,wd,m);
+    var kept=user()&&get(DRAFT);if(kept&&kept.obs===obs){put(DRAFT,null);choose(kept.taxon);rm.value=kept.remark;}
+    return f;
   }
   return {on:on,start:start,finish:finish,account:account,user:user,identify:identify,withdraw:withdraw,picker:picker,out:function(){out();}};
 };

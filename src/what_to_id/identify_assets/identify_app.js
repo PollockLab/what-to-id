@@ -94,6 +94,7 @@ function build(){
   // All needing ID (6): every kept record, level or not, in the base order (newest first); its list only while it shows
   out[6]=[];total[6]=ts;if(LV===6)for(k=n-1;k>=0;k--)if(SEL[i=BYID[k]]&&(CFG.bc||!wm||wok(i)))out[6].push(i);  // At risk / Introduced reach this list on the national page only: BC's keeps its order for a given hash
   if(LV===6&&!CFG.bc){if(wm)total[6]=out[6].length;out[6]=IdentifyList.spread(out[6],P.lonlat);}  // the tab's count follows the toggles, as the level tabs' do
+  if(LV===6&&REC>=0&&(k=out[6].indexOf(REC))>0)out[6].unshift(out[6].splice(k,1)[0]);  // the #record= card leads here too
   view=out;S.total=total;S.all3=total[3]+u;if(LV>0&&LV<6)out[LV];  // the shown level now
 }
 // the look-alike's index in LOOKS.names, -1 for none: a cheaper key than its name
@@ -495,13 +496,13 @@ async function load(){
   WHYF=function(){WHYF=null;  // the runner-up file is large and only level 3 shows it: fetched once its first cards are drawn
     Promise.all([lk(),file('why').catch(function(){return null;})]).then(function(b){if(b[0]&&b[1]){WHY=D.looks(b[1],1,KIND);if(LV===3){retitle();if(GP.risk()){STAY=true;redraw();}}}});};
   if(LV===3&&!BT)setTimeout(WHYF,0);rg.then(PCF,PCF);  // the percentiles and look-alikes follow the records in the background: level 3's count reads both
-  Promise.all([rg,ftd]).then(function(d){var b=d[0];if(!b)return;
-    R=IdentifyRanges(b,{P:P,sdm:META.sdm,name:function(i){return P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null;},look:looksOf,code:lookCode,fit:function(i){return LOOKS||!FT?null:FT[i];},ver:function(){return LOOKS||FT;},redraw:redraw});
+  Promise.all([rg,ftd]).then(function(d){var b=d[0];  // Canada has no range file: a record's link opens without it
+    if(b)R=IdentifyRanges(b,{P:P,sdm:META.sdm,name:function(i){return P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null;},look:looksOf,code:lookCode,fit:function(i){return LOOKS||!FT?null:FT[i];},ver:function(){return LOOKS||FT;},redraw:redraw});
     // #record=<id> (a shared link, the map's token): its level, its card first, its panel open
     var rec=/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1))||(WANT&&[0,WANT]);WANT=null;  // or a preview card clicked before the records landed: the preview is replaced, so it comes first as a link's would
     for(var i=0;rec&&i<P.n;i++)if(P.id[i]===+rec[1]){REC=i;break;}
-    if(REC>=0&&LEVEL[REC])LV=LEVEL[REC];
-    R.level(LV,true);redraw(true);CMP.again();if(S.only.range)refresh();
+    if(REC>=0)LV=LEVEL[REC]||6;
+    if(R)R.level(LV,true);if(R||REC>=0){redraw(true);CMP.again();}if(R&&S.only.range)refresh();
     // once the checklist has settled: its redraw closes the popover
     GP.ready.then(function(){var li=REC>=0&&document.querySelector('.card[data-id="'+P.id[REC]+'"]');
       if(li&&CMP)CMP.open(li);});});

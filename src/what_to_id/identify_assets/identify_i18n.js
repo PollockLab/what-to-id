@@ -37,8 +37,9 @@ function text(n){
 }
 function walk(n){
   if(n.nodeType===3)return text(n);
-  if(n.nodeType!==1||SKIP.test(n.nodeName))return;
+  if(n.nodeType!==1)return;
   ATTR.forEach(function(a){if(n.hasAttribute(a))attr(n,a);});
+  if(SKIP.test(n.nodeName))return;
   for(var c=n.firstChild;c;c=c.nextSibling)walk(c);
 }
 function attr(n,a){var v=n.getAttribute(a),f=tr(v);if(f!==v)n.setAttribute(a,f);}
