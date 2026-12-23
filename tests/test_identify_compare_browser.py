@@ -38,7 +38,12 @@ def open_compare(browser, base, size=(1280, 900)):
             ]
             body = {  # only the similar species come back whole; the others keep the table's row
                 "results": [
-                    {"id": i, "name": f"Sim {i}", "taxon_photos": photos}
+                    {
+                        "id": i,
+                        "name": f"Sim {i}",
+                        "taxon_photos": photos,
+                        "wikipedia_summary": "Feathery " * 20,
+                    }
                     for i in ids
                     if i in SIMILAR
                 ]
@@ -161,4 +166,20 @@ def test_the_panel_holds_the_record_beside_the_candidates_on_a_wide_screen(brows
     left, right = page.locator(".cpl").bounding_box(), page.locator(".cpr").bounding_box()
     assert right["y"] >= left["y"] + left["height"] - 1
     assert page.evaluate("document.querySelector('#cpanel').scrollWidth <= 390")
+    assert page.errors == []
+
+
+def test_the_shortcuts_are_folded_and_identify_is_as_tall_as_its_neighbours(browser, site):
+    page = open_compare(browser, site)
+    keys = page.locator("#cpkeys")
+    assert keys.locator("summary").inner_text() == "Keyboard shortcuts"
+    assert keys.locator("p").is_hidden()
+    keys.locator("summary").click()
+    assert keys.locator("p").inner_text().startswith("Up and down: species.")
+    summary = page.locator("#cprefs .cpref").nth(1).locator(".cpsum").inner_text()
+    assert summary.endswith("Feathery…")  # cut between words
+    for width in (1280, 390):
+        page.set_viewport_size({"width": width, "height": 844})
+        tall = [page.locator(b).bounding_box()["height"] for b in ("#cps", "#cpo")]
+        assert tall[1] >= tall[0], width
     assert page.errors == []

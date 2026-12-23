@@ -13,7 +13,7 @@ function svg(d){var NS='http://www.w3.org/2000/svg',s=document.createElementNS(N
 // the first sentence of iNaturalist's Wikipedia summary as text, at most 140 characters, and the whole summary; null without one
 function gist(html){
   var d=html?(new DOMParser().parseFromString(html,'text/html').body.textContent||'').trim():'',s=(/^.*?[.!?](?=\s|$)/.exec(d)||[d])[0];
-  return d?[s.length>140?s.slice(0,139).trimEnd()+'…':s,d]:null;
+  return d?[s.length>140?s.slice(0,139).replace(/\s+\S*$/,'')+'…':s,d]:null;
 }
 return function(ctx){
   var T=ctx.T,maps=[],slow=matchMedia('(prefers-reduced-motion: reduce)');

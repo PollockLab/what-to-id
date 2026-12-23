@@ -77,7 +77,7 @@ return function(ctx){
       '<button id="cpsh"></button><button type="button" id="cpx" class="arrow" aria-label="Close (Esc)">'+ic('M6 6l12 12M18 6L6 18')+'</button></div>'+
       '<p id="cplive" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>'+
       '<div class="cpbody"><div class="cpl"><div id="cpobs"></div><button type="button" id="cprev" class="more" aria-keyshortcuts="r" title="Show the current ID (r)">Show the current ID</button><div id="cpdet"></div></div>'+
-      '<div class="cpr"><p id="cpkeys" class="muted"></p><div id="cpwhy"></div><details id="cpexp"><summary>Why this card?</summary><ul></ul></details><div id="cprefs"></div></div></div>'+
+      '<div class="cpr"><div id="cpwhy"></div><details id="cpexp"><summary>Why this card?</summary><ul></ul></details><div id="cprefs"></div><details id="cpkeys"><summary>Keyboard shortcuts</summary><p class="muted"></p></details></div></div>'+
       '<div class="cpbar"><div id="cpid"></div><button type="button" id="cpk" class="arrow" aria-label="Previous card (k)" aria-keyshortcuts="k">'+ic('M15 6l-6 6 6 6')+'</button>'+
       '<button type="button" id="cpj" class="arrow" aria-label="Next card (j)" aria-keyshortcuts="j">'+ic('M9 6l6 6-6 6')+'</button>'+
       '<button type="button" id="cps" class="more" aria-keyshortcuts="s" title="Skip (s)">Skip</button>'+
@@ -85,7 +85,7 @@ return function(ctx){
     document.body.appendChild(box);
     WtidCarry.share(box.querySelector('#cpsh'),function(){return cur?['record='+cur.dataset.id]:[];});
     if(matchMedia('(pointer: coarse)').matches){box.querySelector('#cpo').textContent='Identify';box.querySelector('#cpkeys').hidden=true;}  // no Enter key on touch
-    else box.querySelector('#cpkeys').append(TXT.keys,ctx.range?' ':'',ctx.range?el('span',null,TXT.dot):'');
+    else box.querySelector('#cpkeys p').append(TXT.keys,ctx.range?' ':'',ctx.range?el('span',null,TXT.dot):'');
     box.querySelector('#cprefs').addEventListener('click',function(e){var c=e.target.closest('.cpref');if(c)pick_(rows.indexOf(c));});
     var redraw=function(){if(box&&!box.hidden)RF.repaint();};  // the maps read the theme's colours when drawn
     matchMedia('(prefers-color-scheme:dark)').addEventListener('change',redraw);
