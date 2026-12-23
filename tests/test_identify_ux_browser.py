@@ -17,6 +17,20 @@ INTRO_HEIGHT = (
 )
 
 
+REFOCUS = (
+    "() => { const n = Date.now; Date.now = () => n() + 61000; dispatchEvent(new Event('focus')); }"
+)
+KEEP_PHOTOS = """() => document.querySelectorAll('#grid .ph.bad').forEach(p => {
+  p.classList.remove('bad'); p.replaceChildren(new Image()); })"""
+DATED = "[...document.querySelectorAll('#grid .when')].every(w => /\\d{4}-/.test(w.textContent))"
+
+
+HELD = (  # retries wait in R until the test runs them
+    "var T0=setTimeout;window.R=[];"
+    "setTimeout=(f,ms)=>ms>=1e4&&ms<=4e5?(f.name==='missing'&&R.push(f),1):T0(f,ms)"
+)
+
+
 def opened(browser, base, hash_="#lvl=3", fail=None, init=None):
     """ib.open_identify, except the observations answer 429 while fail["on"] is set."""
     page = browser.new_page(viewport={"width": 1000, "height": 900})
@@ -109,38 +123,27 @@ def test_the_intro_is_one_line_and_opens_to_the_steps_in_both_languages(browser,
 def test_a_card_with_its_photo_but_no_answer_is_asked_again_quietly(browser, site):
     base, _ = site
     fail = {"on": True}
-    quick = "var T0=setTimeout;setTimeout=(f,ms)=>T0(f,ms>=1e4&&ms<=4e5?ms/10:ms)"
-    page = opened(browser, base, fail=fail, init=quick)
-    page.wait_for_function("document.querySelector('#grid .card .ph.bad')")
-    page.evaluate(
-        """() => document.querySelectorAll('#grid .ph.bad').forEach(p => {
-          p.classList.remove('bad'); p.replaceChildren(new Image()); })"""
-    )
-    page.wait_for_function("!document.querySelector('#count').innerText.includes('Could not load')")
+    page = opened(browser, base, fail=fail, init=HELD)
+    page.wait_for_function("R.length === 1")
+    page.wait_for_load_state("networkidle")
+    page.evaluate(KEEP_PHOTOS)
+    page.evaluate("R[0]()")
+    page.wait_for_function("R.length === 2")
+    assert "Could not load" not in page.inner_text("#count")
     fail["on"] = False
-    page.wait_for_function(
-        "[...document.querySelectorAll('#grid .when')].every(w => /\\d{4}-/.test(w.textContent))"
-    )
+    page.evaluate("R[1]()")
+    page.wait_for_function(DATED)
     assert "Could not load" not in page.inner_text("#count") and page.errors == []
 
 
 def test_a_photo_error_goes_when_its_cards_have_gone(browser, site):
     base, _ = site
-    fail = {"on": True}
-    quick = "var T0=setTimeout;setTimeout=(f,ms)=>T0(f,ms>=1e4&&ms<=4e5?ms/10:ms)"
-    page = opened(browser, base, fail=fail, init=quick)
-    page.wait_for_function("document.querySelector('#grid .card .ph.bad')")
+    page = opened(browser, base, fail={"on": True}, init=HELD)
+    page.wait_for_function("document.querySelector('#status').textContent.includes('Could not')")
+    page.wait_for_load_state("networkidle")
     page.evaluate("document.querySelector('#grid').replaceChildren()")
-    page.wait_for_function(
-        "!document.querySelector('#status').innerText.includes('Could not load')"
-    )
-    assert page.errors == []
-
-
-HELD = (  # retries wait in R until the test runs them
-    "var T0=setTimeout;window.R=[];"
-    "setTimeout=(f,ms)=>ms>=1e4&&ms<=4e5?(f.name==='missing'&&R.push(f),1):T0(f,ms)"
-)
+    page.evaluate("R[0]()")
+    assert "Could not" not in page.text_content("#status") and page.errors == []
 
 
 def announced(page):
@@ -158,10 +161,7 @@ def test_a_recheck_that_answers_repairs_the_cards_and_ends_the_waits(browser, si
             page.evaluate("n => R[n - 1]()", n)
     assert announced(page) >= 40
     fail["on"] = False
-    page.evaluate(
-        "() => { const n = Date.now; Date.now = () => n() + 61000;"
-        " dispatchEvent(new Event('focus')); }"
-    )
+    page.evaluate(REFOCUS)
     page.wait_for_selector("#grid .card .ph img", state="attached")
     assert page.locator("#grid .card .ph.bad").count() == 0
     assert "Could not" not in page.text_content("#status")
@@ -170,6 +170,19 @@ def test_a_recheck_that_answers_repairs_the_cards_and_ends_the_waits(browser, si
     page.locator("[role=tab][aria-selected=false]:visible:not([disabled])").first.click()
     page.wait_for_function("document.querySelector('#status').textContent.includes('Trying')")
     assert announced(page) <= 20 and page.errors == []
+
+
+def test_a_recheck_that_answers_first_dates_a_card_with_its_photo(browser, site):
+    base, _ = site
+    fail = {"on": True}
+    page = opened(browser, base, fail=fail, init=HELD)
+    page.wait_for_function("document.querySelector('#grid .card .ph.bad')")
+    page.wait_for_load_state("networkidle")
+    page.evaluate(KEEP_PHOTOS)
+    fail["on"] = False
+    page.evaluate(REFOCUS)
+    page.wait_for_function(DATED)
+    assert page.errors == []
 
 
 def test_a_refused_retry_is_said_again_after_giving_up(browser, site):
