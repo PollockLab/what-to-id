@@ -303,6 +303,71 @@ jobs:
       - name: Warn that the national levels were not refreshed
         if: steps.levels.outcome == 'failure'
         run: echo "::warning::the national levels refresh failed; the Identify page uses the table as it was"
+      # The range tables rebuilt on the refreshed levels (what_to_id.level_ranges), so that a record scored today
+      # gets its out-of-range note. The Open Range Map cells come from orm-ca-cells.parquet on the release (built
+      # off CI); without it the step warns and the live tables stay. Published as the levels are: the three tables
+      # under new names, then the manifest that names them, the two newest of each kept. A manifest without the
+      # three range keys (the undo for the range tables) fails the step, so the undo holds.
+      - name: Rebuild the national range tables
+        id: ranges
+        if: steps.levels.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          d=state-ca/identify r=state-ca/ranges
+          mkdir -p "$r"/{live,out}
+          if ! gh release download identify-ca -D "$r" -p orm-ca-cells.parquet --clobber; then
+            echo "::warning::no orm-ca-cells.parquet on identify-ca; the national range tables stay as they were"; exit 0
+          fi
+          pip install --require-hashes -r requirements-geo.lock
+          # the manifest as the refresh left it: the one edited here, and the one put back if its upload fails
+          gh release download identify-ca -D "$r/live" -p manifest.json --clobber
+          tables=(range_notes:range-notes ranges:level-ranges range_cells:level-range-cells)
+          for t in "${tables[@]}"; do
+            gh release download identify-ca -O "$r/live/${t#*:}.parquet" --clobber \
+              -p "$(jq -er ".identify.${t%:*}" "$r/live/manifest.json")"
+          done
+          python -m what_to_id.level_ranges --levels "$d/out/$(jq -er .identify.name "$r/live/manifest.json")" \
+            --pool state-ca/pool.parquet --cells "$r/orm-ca-cells.parquet" --out-dir "$r/out"
+          # notes, ranges and grid cells each grow with the pool; a tenth fewer of any means a bad input
+          python -c "
+          import sys, pyarrow.parquet as pq
+          def counts(d):
+              notes = pq.read_table(d + '/range-notes.parquet', columns=['range_note']).column(0)
+              rows = (pq.ParquetFile(f'{d}/{f}.parquet').metadata.num_rows for f in ('level-ranges', 'level-range-cells'))
+              return [len(notes) - notes.null_count, *rows]
+          old, new = (counts(f'{sys.argv[1]}/{d}') for d in ('live', 'out'))
+          why = f'notes, ranges and cells {new} from {old}'
+          few = any(n < 0.9 * o for o, n in zip(old, new))
+          sys.exit('::error::the rebuilt national range tables are not published: ' + why if few else 0)
+          " "$r"
+          stamp="$(date -u +%Y%m%d-%H%M%S)"
+          cp "$r/live/manifest.json" "$r/manifest.json"
+          for t in "${tables[@]}"; do
+            name="${t#*:}-$stamp.parquet"
+            mv "$r/out/${t#*:}.parquet" "$r/out/$name"
+            gh release upload identify-ca "$r/out/$name"
+            jq --arg name "$name" ".identify.${t%:*} = \$name" "$r/manifest.json" > "$r/next.json"
+            mv "$r/next.json" "$r/manifest.json"
+          done
+          for try in 1 2 3; do
+            if gh release upload identify-ca "$r/manifest.json" --clobber; then break; fi
+            if [ "$try" = 3 ]; then gh release upload identify-ca "$r/live/manifest.json" --clobber || true; exit 1; fi
+            sleep 20
+          done
+          assets="$(gh release view identify-ca --json assets -q '.assets[].name')" || assets=""  # pruning can wait a day
+          for t in "${tables[@]}"; do
+            old="$({ grep -E "^${t#*:}-.+\.parquet$" <<<"$assets" || true; } | sort -r)"
+            if [ "$(wc -l <<<"$old")" -ge 2 ]; then
+              for f in "${t#*:}.parquet" $(tail -n +3 <<<"$old"); do
+                gh release delete-asset identify-ca "$f" -y || true
+              done
+            fi
+          done
+      - name: Warn that the national range tables were not rebuilt
+        if: steps.ranges.outcome == 'failure'
+        run: echo "::warning::the national range tables were not rebuilt; records scored since the last rebuild get no range note"
       # The full Identify page on the national map, as the BC one (refresh puts it in canada/ over the Batches-only page).
       # Its levels come from the identify table on the identify-ca release (manifest.json and the identify.parquet it
       # names), not from ATLAS_HF_REPO_CA. Without the release or its table an empty table gives every record level 0,
