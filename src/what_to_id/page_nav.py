@@ -265,7 +265,8 @@ def bc_links(html: str) -> str:
     for page, label, _ in HELP_LINKS:
         if page not in NATIONAL_PAGES | ca:  # no href=: the glossary's JSON (More links) too
             html = html.replace(f'"{page}', f'"{bc_base()}{page}')
-            html = html.replace(f">{label}</a>", f">{label}{' (BC)' * root_is_canada()}</a>")
+            mark = root_is_canada() and page != "predation.html"  # no national one to tell from
+            html = html.replace(f">{label}</a>", f">{label}{' (BC)' * mark}</a>")
     return html
 
 

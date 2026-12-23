@@ -148,8 +148,8 @@ def test_national_page_says_canada_and_sends_bcs_pages_to_bc(monkeypatch):
     monkeypatch.setenv("NATIONAL_CONFUSION", "true")  # as map.yml's step that builds it
     html = page_confusion.render("d.bin")
     assert "· Canada</span>" in html and "· BC</span>" not in html
-    assert 'href="bc/predation.html"' in html and ">Predation (BC)</a>" in html
-    assert html.count(" (BC)</a>") == 1
+    assert 'href="bc/predation.html"' in html and ">Predation</a>" in html
+    assert "(BC)" not in html
     note = page_confusion.SINCE.format("bc/")  # the one link to BC's page of a national one
     assert note in html and 'href="bc/confusion.html">its own page' in note
     for page in ("identify.html", "confusion.html", "pollination.html", "terms.html"):
