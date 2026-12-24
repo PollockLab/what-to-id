@@ -234,6 +234,36 @@ def test_apply_skips_vectors_that_left_the_pool(index, new_vectors, tmp_path):
     assert not np.isin(ai._existing_ids(index, ai.read_manifest(index)), gone).any()
 
 
+def test_apply_reads_raw_deltas_and_skips_the_rows_already_indexed(
+    index, new_vectors, tmp_path, monkeypatch
+):
+    pool, old = make_pool(index, new_vectors, tmp_path)
+    ids = np.array(list(new_vectors))
+    E = np.stack(list(new_vectors.values())).astype(np.float16)
+    np.savez(  # a day the index already holds in part
+        tmp_path / "raw-delta-1.npz",
+        ids=np.concatenate([old[:3], ids[:25]]),
+        E=np.concatenate([np.zeros((3, D), np.float16), E[:25]]),
+    )
+    np.savez(tmp_path / "raw-delta-2.npz", ids=ids[25:], E=E[25:])
+    np.savez(tmp_path / "raw-delta-3.npz", ids=np.empty(0, np.int64), E=np.empty((0, 0), "f2"))
+    raw = [str(tmp_path / f"raw-delta-{n}.npz") for n in (1, 2, 3)]
+    before = ai.read_manifest(index)["count"]
+
+    with pytest.raises(ValueError, match="model mismatch"):  # the pinned encoder is not the index's
+        au.apply(index, [], pool, "delta-20260301", raw_vectors=raw)
+    monkeypatch.setattr(au, "pinned_info", lambda: {"id": "fixture", "revision": "0"})
+    args = ["apply", "--index", str(index), "--pool", str(pool), "--raw-vectors"]
+    assert au.main([*args, str(tmp_path / "raw-delta-*.npz"), "--part", "delta-20260301"]) == 0
+    m = ai.read_manifest(index)
+    assert m["count"] == before + N_NEW and m["parts"][-1]["count"] == N_NEW
+    found, _ = ai.search(index, np.stack([new_vectors[i] for i in ids[:5].tolist()]), 1, 16)
+    assert found[:, 0].tolist() == ids[:5].tolist()
+
+    again = au.apply(index, [], pool, "delta-20260302", raw_vectors=raw)  # the next day, same files
+    assert again["added"] == 0 and ai.read_manifest(index)["parts"] == m["parts"]
+
+
 def test_delta_neighbors_merges_exact_and_adc_candidates(index, new_vectors, monkeypatch):
     ids = np.array(list(new_vectors))
     E = np.stack(list(new_vectors.values()))
@@ -248,6 +278,10 @@ def test_delta_neighbors_merges_exact_and_adc_candidates(index, new_vectors, mon
     np.fill_diagonal(sims, -np.inf)
     assert (nb[:, 0] == ids[sims.argmax(1)]).all()
     np.testing.assert_allclose(cos[:, 0], sims.max(1), atol=2e-3)
+    # the same rows in query blocks smaller than the day's rows
+    monkeypatch.setattr("what_to_id.atlas_neighbors.QUERY_BLOCK", 2)
+    nb2, cos2 = au.delta_neighbors(index, E, ids)
+    assert (nb2 == nb).all() and np.allclose(cos2, cos)
     # an index hit scoring above every exact one leads the row; -1 padding rows are ignored
     hit = np.full((len(E), 12), -1)
     hit[:, 0] = 4_000_000_000

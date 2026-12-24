@@ -7,7 +7,8 @@
 
 A pool with no search index (Canada's) plans against the vector files that already cover it
 (`plan --have 'base_*.npz' 'raw-delta-*.npz'`) and applies with `apply-raw`, which only writes the
-float16 raw delta that scripts/daily.sh fetch-embeddings reads.
+float16 raw delta that scripts/daily.sh fetch-embeddings reads. Its search index, once there is
+one, takes those raw deltas with `apply --raw-vectors 'raw-delta-*.npz'`.
 
 `plan` lists pool observations the index does not hold. `encode` embeds its slice on CPU with
 BioCLIP 2.5 and saves after every chunk, so a timeout keeps the finished work. `apply` appends a
@@ -34,8 +35,8 @@ import pandas as pd
 
 from what_to_id import atlas_index, atlas_layout
 from what_to_id.atlas_index_io import check_ids, read_manifest, unit_rows
-from what_to_id.atlas_neighbors import _topk_numpy, merge_neighbors, write_neighbor_records
-from what_to_id.atlas_update_encoder import Encoder
+from what_to_id.atlas_neighbors import _all_topk_numpy, merge_neighbors, write_neighbor_records
+from what_to_id.atlas_update_encoder import Encoder, pinned_info
 
 log = logging.getLogger("what_to_id")
 
@@ -130,6 +131,19 @@ def _load_vectors(path: str | Path) -> dict:
             "failed": z["failed"].astype(np.int64),
             "info": json.loads(str(z["model"])),
         }
+
+
+def _load_raw(path: str | Path, live: np.ndarray, indexed: np.ndarray) -> dict:
+    """The rows of a raw delta (`apply_raw`) in the pool and not ``indexed``, as `_load_vectors`.
+
+    A raw delta has no model record: it is taken as the pinned encoder's, which wrote it. The
+    vectors of a file with no such row are not read.
+    """
+    with np.load(path, allow_pickle=False) as z:
+        ids = z["ids"].astype(np.int64)
+        new = np.isin(ids, live) & ~np.isin(ids, indexed)
+        E = z["E"][new].astype(np.float32) if new.any() else None
+    return {"ids": ids[new], "E": E, "info": pinned_info()}
 
 
 def encode(
@@ -227,7 +241,8 @@ def delta_neighbors(index_dir, E, ids, *, k: int = NEIGHBOR_K, nprobe: int = DEF
     cand_ids = [np.empty(0, dtype=np.int64)] * n
     cand_cos = [np.empty(0, dtype=np.float32)] * n
     if n > 1:
-        vals, idx = _topk_numpy(E, E, 0, min(k, n - 1))
+        # in query blocks: one block of all new rows needs 16 bytes x n^2
+        vals, idx, _ = _all_topk_numpy(E, min(k, n - 1))
         cand_ids = [np.asarray(ids)[row] for row in idx]
         cand_cos = list(vals)
     if read_manifest(index_dir)["count"]:
@@ -279,13 +294,21 @@ def apply(
     part: str,
     *,
     compact: bool = False,
+    raw_vectors: list[str] = (),
     raw_out: str | Path | None = None,
     nprobe: int = DEFAULT_NPROBE,
     max_drop: float = MAX_DROP,
 ) -> dict:
-    """Append ``vectors`` as part ``part`` with a neighbour delta; optionally compact."""
+    """Append ``vectors`` as part ``part`` with a neighbour delta; optionally compact.
+
+    ``raw_vectors`` are raw deltas of any day: only their rows the index lacks are read, so the
+    same files can be given every day.
+    """
     manifest = read_manifest(index)
+    live = _pool_ids(pool)
+    indexed = atlas_index._existing_ids(index, manifest)
     parts = [(v, _load_vectors(v)) for v in vectors]
+    parts += [(v, p) for v in raw_vectors if len((p := _load_raw(v, live, indexed))["ids"])]
     for v, p in parts:
         if p["E"].shape[1:] != (manifest["dims"],):
             raise ValueError(f"dims mismatch: {v} has {p['E'].shape[1:]}, index {manifest['dims']}")
@@ -298,8 +321,6 @@ def apply(
     )
     if len(ids):
         check_ids(ids, len(ids))  # duplicates across or within files, ids beyond uint32
-    live = _pool_ids(pool)
-    indexed = atlas_index._existing_ids(index, manifest)
     keep = np.isin(ids, live) & ~np.isin(ids, indexed)
     result = {"vectors": int(len(ids)), "added": int(keep.sum())}
     if not keep.all():
@@ -379,6 +400,9 @@ def main(argv: list[str] | None = None, *, factory: EncoderFactory = _load_encod
     sp = sub.add_parser("apply")
     sp.add_argument("--index", required=True)
     sp.add_argument("--vectors", nargs="*", default=[], help="vec-*.npz files or glob patterns")
+    sp.add_argument(
+        "--raw-vectors", nargs="*", default=[], help="raw-delta-*.npz files or glob patterns"
+    )
     sp.add_argument("--pool", required=True)
     sp.add_argument("--part", required=True, help="new part name, e.g. delta-20260101")
     sp.add_argument("--compact", action="store_true")
@@ -409,9 +433,10 @@ def main(argv: list[str] | None = None, *, factory: EncoderFactory = _load_encod
             )  # fmt: skip
         else:
             files = sorted({f for pat in a.vectors for f in (glob.glob(pat) or [pat])})
+            raw = sorted({f for pat in a.raw_vectors for f in (glob.glob(pat) or [pat])})
             result = apply(
-                a.index, files, a.pool, a.part, compact=a.compact, raw_out=a.raw_out,
-                nprobe=a.nprobe, max_drop=a.max_drop,
+                a.index, files, a.pool, a.part, compact=a.compact, raw_vectors=raw,
+                raw_out=a.raw_out, nprobe=a.nprobe, max_drop=a.max_drop,
             )  # fmt: skip
     except (ValueError, FileNotFoundError, KeyError) as exc:
         print(f"atlas_update {a.cmd}: {exc}", file=sys.stderr)
