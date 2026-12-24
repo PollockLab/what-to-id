@@ -36,11 +36,11 @@ class _Api:
     """iNaturalist's answer to the changed-records query over ``records``; ``down`` fails it."""
 
     def __init__(self, records):
-        self.records, self.calls, self.down = list(records), [], False
+        self.records, self.calls, self.down, self.fail_at = list(records), [], False, 0
 
     def get(self, url, params=None, timeout=None):
         self.calls.append(dict(params))
-        if self.down:
+        if self.down or 0 < self.fail_at <= len(self.calls):
             raise requests.ConnectionError
         since, below = pd.Timestamp(params["updated_since"]), params.get("id_below", 10**9)
         hits = [
@@ -131,6 +131,17 @@ def test_a_failed_request_leaves_the_log_and_the_cursor_as_they_were(tmp_path):
         "resolved-ca.parquet",
         "sync-ca.json",
     ]
+
+
+def test_a_request_that_fails_mid_run_keeps_the_pages_already_read(tmp_path):
+    api = _Api([_rec(i, "research") for i in range(1000, 1450)])
+    api.fail_at = 2
+    got, log, state = _run(tmp_path, api)
+    assert sorted(log["id"]) == list(range(1250, 1450)) and state["resume"]["id_below"] == 1250
+    assert "a request failed" in state["stopped"] and state["since"] == "2026-12-08"
+    api.fail_at = 0
+    got, log, state = _run(tmp_path, api)
+    assert sorted(log["id"]) == list(range(1000, 1450)) and "resume" not in state
 
 
 def test_a_cursor_without_its_log_starts_over(tmp_path):

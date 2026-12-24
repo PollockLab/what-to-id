@@ -15,7 +15,8 @@ The requests are Paced (map_projects). When the run's requests or seconds are sp
 the pages it read hold and saves ``resume`` in the state: the id the walk reached, and the newest
 update of the walk's first stretch, which is the next ``since`` once the walk is done, so a record
 updated while the walk waited is asked for again. The next run carries on from that id with the
-same ``since``. A request that fails ends the run with the log and the state as they were. A state
+same ``since``. A request that fails after a page was read ends the run the same
+way; one that fails before any page leaves the log and the state as they were. A state
 without its log starts over from ``--since``.
 """
 
@@ -26,6 +27,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import requests
 
 from what_to_id.inat import PER_PAGE, make_session
 from what_to_id.inat_sync import changed_pages, sort_page
@@ -58,13 +60,19 @@ def sync_left(
     start -= pd.Timedelta(hours=overlap_hours)
     back: list[dict] = []
     gone: dict[int, str] = {}
-    newest, below, why = None, resume.get("id_below"), None
+    newest, below, why, pages = None, resume.get("id_below"), None, 0
     try:
         for res in changed_pages(start, d1=d1, session=session, sleep=0, id_below=below):
             newest = sort_page(res, back, gone, newest)
             below = res[-1]["id"] if len(res) == PER_PAGE else None
+            pages += 1
     except Stop as e:
         why = str(e)
+    except requests.RequestException as e:
+        if not pages:
+            raise  # nothing read: the job fails, and its warning shows
+        why = f"a request failed: {e!r}"  # the pages read so far are kept
+        print(f"::warning::the national sync stopped early, {why}")
     newest = resume.get("newest") or (newest and newest.isoformat())
     now = pd.Timestamp.now(tz="UTC")
     # the pool's rows for the ids that left; -1 is no record's id, so no id reads no row
