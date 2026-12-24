@@ -1,5 +1,5 @@
 // When the pool loads, and the files it is made of. The first lists (pool-levels-first.bin) draw the landing on their own; the records (about 15 MB for
-// Canada and 9 of coordinates after them, 72 with those that have no level) wait until something needs them: a filter or Prioritize pressed, the end of a first list, a level or selection the first lists do not hold, a
+// Canada and 9 of coordinates after them, 72 with those that have no level) wait until something needs them: a filter or Prioritize pressed, the end of a first list, a level or selection the first lists do not hold (a province with another filter), a
 // shared record, or the document event wtid-pool. The control pressed shows how far the download is, and is pressed again once the records are in.
 // IdentifyPool(o), o {url(file), get(url) (its bytes), sel() (the selection), first(json) (a first list landed), shown() (a list is drawn), panel() (a record is
 // open), say() (write the status)}. Needs fetch_once.js and identify_list.js.
@@ -43,9 +43,10 @@ function make(o){
     css.setProperty('--poolb',JSON.stringify(I18N.tr(' '+p+'% of '+mb+' MB')));if(step)o.say();
   };
   document.addEventListener('wtid-pool',function(){want();});
-  // A first list alone answers this address: no filter or one group, the default order, no record, no login kept for the Who filter.
+  // A first list alone answers this address: no filter, one group or one province (its own file), the default order, no record, no login kept for the Who filter.
   function plain(){
-    return IdentifyList.plain(location.hash.slice(1))&&location.hash.slice(1).split('&').every(function(t){return !t||/^(groups|lvl|kind|mix|lang)=/.test(t);});
+    var t=location.hash.slice(1).split('&').filter(function(x){return x&&!/^prov=/.test(x);});
+    return IdentifyList.plain(t.join('&'))&&t.every(function(x){return /^(groups|lvl|kind|mix|lang)=/.test(x);});
   }
   // Reads the first lists: resolves once their cards are drawn, 2 s at most. The others (first_more) follow the cold default's paint, at once (and the
   // paint waits) for a selection only they hold. With no list to draw once both answered, the records are asked for.
