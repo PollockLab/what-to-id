@@ -123,7 +123,7 @@ function MapArea(ctx){
     '<button type="button" class="atog" tabindex="-1" aria-label="Show the parks" aria-controls="'+UID+'">'+
     '▾</button></div><div class="apanel" hidden><div class="ahdr"><span></span><button type="button">'+
     'Clear all</button></div><div class="alist" id="'+UID+'" role="listbox" aria-multiselectable="true" '+
-    'aria-label="'+(BCP?'BC parks':'Parks')+'"></div><p class="amore" hidden></p>'+(BCP?'':'<p class="acredit">'+credit()+'</p>')+'</div></div><div class="achips" hidden></div>'+
+    'aria-label="'+(BCP?'BC parks':'Parks')+'"></div><p class="amore" hidden></p>'+(BCP?'':'<details class="acredit"><summary>'+(french()?'Données des parcs et licences':'Park data and licences')+'</summary>'+credit()+'</details>')+'</div></div><div class="achips" hidden></div>'+
     '<p class="anote" aria-live="polite" hidden></p><a class="abox" target="_blank" rel="noopener" hidden></a>'+
     '<p class="alive" aria-live="polite"></p>';
   // a phone starts with the panel folded behind its toggle (map_area.css shows the toggle only there)
@@ -340,7 +340,10 @@ function MapArea(ctx){
     else if(k==='Escape'&&OPEN){e.preventDefault();close();}
     else if(k==='Backspace'&&!q.value&&(ps=parked()).length){e.preventDefault();remove(ps[ps.length-1]);
       say(ps[ps.length-1].label+' removed, '+parksN(ps.length-1)+' selected.');}
-    else if(k==='Tab')close();};
+    // Tab goes to the credit's summary, the way to it and its links without a pointer; leaving the box closes the list
+    else if(k==='Tab'){var c=OPEN&&!e.shiftKey&&panel.querySelector('.acredit summary');
+      if(c){e.preventDefault();c.focus();}else close();}};
+  box.addEventListener('focusout',function(e){if(e.relatedTarget&&!box.contains(e.relatedTarget))close();});
   // clicks in the list and on the toggle keep the focus in the box
   [panel,tog].forEach(function(e){e.onmousedown=function(ev){ev.preventDefault();};});
   tog.onclick=function(){if(OPEN)close();else{q.focus();open();}};
