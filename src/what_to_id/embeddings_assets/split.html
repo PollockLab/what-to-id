@@ -308,7 +308,8 @@ addEventListener('message',function(e){
 });
 var TP=false;addEventListener('message',function(e){var d=e.data;  // the tree counts the address's province by itself (tree_view.js)
   if(e.origin===location.origin&&frames.tree&&e.source===frames.tree.contentWindow&&d&&d.type==='wtid-own'){TP=d.prov===true;WtidCarry.sweep();}});
-WtidCarry.own(function(){var k=MapFilter.KEYS;if(TP&&visible('tree'))k=k.concat('prov');
+// a tree alone with no map frame (a phone) has no pane to apply the shared filters: the note names them
+WtidCarry.own(function(){var k=frames.map||visible('identify')||visible('space')?MapFilter.KEYS:[];if(TP&&visible('tree'))k=k.concat('prov');
   Object.keys(OWNF).forEach(function(n){if(n==='map'?frames.map:visible(n))k=k.concat(OWNF[n]);});return k;});  // the map's rail keeps its area
 // Clear filters (carry.js): the address without them, each pane made again on it; the focus stays on the bar
 WtidCarry.clear(document.getElementById('sbx'),function(t){
