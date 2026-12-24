@@ -225,3 +225,22 @@ def test_records_the_leavers_log_names_are_dropped_unless_back_in_its_pool(tmp_p
     for bad in (log, tmp_path / "none.parquet"):
         assert seed_map_pool.drop_left(pool, bad, pd.Series([2])) is pool
         assert "no records dropped" in capsys.readouterr().out
+
+
+def test_two_leavers_logs_drop_what_either_names_under_the_same_rule(tmp_path):
+    export = _export_file(tmp_path)  # adds 150
+    place = {"lat": [49.0, 49.1], "lon": [-123.0, -123.1]}
+    FRESH.assign(**place).to_parquet(tmp_path / "bc.parquet")
+    FRESH.assign(id=[300, 400], **place).to_parquet(tmp_path / "ca.parquet")
+    args = ["--export", str(export), "--out", str(tmp_path / "pool.parquet")]
+    for name in ("bc", "ca"):
+        args += ["--fresh", str(tmp_path / f"{name}.parquet")]
+    # BC's log names 300; the national one 150, 100 (back in BC's pool), 200 (cause unknown) and
+    # 400 (still needs an ID)
+    logs = {"resolved": ([300], [1]), "resolved-ca": ([150, 100, 200, 400], [1, 1, 4, 3])}
+    for name, (ids, reason) in logs.items():
+        log = pd.DataFrame({"id": ids, "reason": np.array(reason, dtype="uint8")})
+        log.to_parquet(tmp_path / f"{name}.parquet")
+        args += ["--left", str(tmp_path / f"{name}.parquet")]
+    assert seed_map_pool.main(args) == 0
+    assert list(pd.read_parquet(tmp_path / "pool.parquet")["id"]) == [100, 200, 400]

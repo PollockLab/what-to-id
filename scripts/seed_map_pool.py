@@ -26,7 +26,8 @@ of the nearest record that has one.
 
 ``--left`` is the ``--fresh-place`` map's log of records that left needs-ID (resolved.parquet,
 map_resolved). Only that map's pool is reconciled, so the other pools still hold records the log
-says left; those are dropped unless the first fresh pool has them.
+says left; those are dropped unless the first fresh pool has them. It repeats: the national log
+(what_to_id.left_sync) names the records that left anywhere in the country.
 
 Then build the map and its tree from the result, for Canada:
 
@@ -193,15 +194,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tree", type=Path, help="taxonomy.json, for the export rows' ranks")
     ap.add_argument("--fresh-place", default="British Columbia")
     ap.add_argument("--fresh-since", default="2025-01-01")
-    ap.add_argument("--left", type=Path, help="resolved.parquet of the --fresh-place map")
+    ap.add_argument("--left", type=Path, action="append", default=[], help="a leavers log")
     ap.add_argument("--out", required=True, type=Path)
     a = ap.parse_args(argv)
     tree = json.loads(a.tree.read_text())["taxa"] if a.tree else {}
     rows = export_rows(a.export, place=a.fresh_place, since=a.fresh_since)
     fresh = [pd.read_parquet(p) for p in a.fresh]
     pool = seed(rows, fresh, tree, a.fresh_place, foreign_points(a.export))
-    if a.left:
-        pool = drop_left(pool, a.left, fresh[0]["id"])
+    for log in a.left:
+        pool = drop_left(pool, log, fresh[0]["id"])
     pool.to_parquet(a.out, index=False)
     kept = int(pool["id"].isin(rows["id"]).sum()) - sum(
         int(f["id"].isin(rows["id"]).sum()) for f in fresh
