@@ -112,6 +112,17 @@ START = """<h2 id="start">Identify a first photo</h2>
 helps when the photo does not show the species.</li>
 <li>Skip the photo if you cannot tell.</li>
 </ol>"""
+# The steps Identify's own How it works row gives, for a site whose Identify has no such row.
+STEP = "<ol>\n<li>Sign in on Identify, so your IDs count for the project.</li>\n"
+STEP_FR = "<ol>\n<li>Connectez-vous pour que vos identifications comptent pour le projet.</li>\n"
+BATCH = (
+    "<li>Skip",
+    "<li>Or open the whole batch on iNaturalist and come back here after.</li>\n<li>Skip",
+)
+BATCH_FR = (
+    "<li>Passez",
+    "<li>Ou ouvrez tout le lot sur iNaturalist, puis revenez ici.</li>\n<li>Passez",
+)
 # Linked from Batches on Identify: what the study changes, records and asks.
 STUDY = """<h2 id="study">How Batches rotates</h2>
 <p><a href="identify.html#lvl=b">Batches</a> on Identify serves records in a rotation. The
@@ -266,6 +277,9 @@ def render(
     )
     body, toc = index(body)
     french = FRENCH.replace("__SIGN_IN_FR__", SIGN_IN_FR if page_identify.INAT_CLIENT_ID else "")
+    if region != "BC":  # Canada's Identify has no steps of its own: all of them are here
+        body, french = body.replace("<ol>\n", STEP, 1), french.replace("<ol>\n", STEP_FR, 1)
+        body, french = body.replace(*BATCH), french.replace(*BATCH_FR)
     body = body.replace("</h1>\n", f"</h1>\n{french}<script>{FRENCH_JS}</script>\n", 1)
     html = (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">\n'

@@ -90,8 +90,13 @@ def test_the_national_how_it_works_says_canada_and_labels_what_stays_bcs(monkeyp
     assert "every iNaturalist observation in Canada" in html and "British Columbia" not in html
     assert "scripts/at_risk_ca_taxa.py" in html and "ranks it N1 or N2" in html
     assert '<dt id="all-of-bc">All of Canada</dt>' in html
+    # Canada's Identify has no steps row: the guide has them all, in both languages
+    assert "<li>Sign in on Identify, so your IDs count for the project.</li>" in html
+    assert html.count("come back here after") == html.count("puis revenez ici") == 1
+    assert "Connectez-vous pour que vos identifications comptent" in html
     for module in (terms_page, page_identify):
         monkeypatch.setattr(module, "PLACE_ID", 7085)
     html = terms_page.render()
     assert "every iNaturalist observation in British Columbia" in html and "(BC)" not in html
     assert "scripts/at_risk_bc_taxa.py" in html and '<dt id="all-of-bc">All of BC</dt>' in html
+    assert "count for the project" not in html  # BC's Identify keeps its own steps row

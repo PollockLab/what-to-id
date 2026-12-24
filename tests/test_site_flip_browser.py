@@ -81,12 +81,10 @@ def test_a_bare_link_and_batches_stay_on_the_canada_page(browser, base, stays):
     assert page.inner_text(".site-brand").replace(" ", " ") == "What to ID · Canada"
     menu = page.eval_on_selector_all("#hmenu a", "l=>l.map(a=>[a.getAttribute('href'),a.text])")
     # the pages this small site lacks have dropped out of the menu
-    assert [href.split("#")[0] for href, _ in menu] == [
-        *("bc/identify.html", "explore.html", "terms.html")
-    ]
+    assert [href.split("#")[0] for href, _ in menu] == ["explore.html", "terms.html"]
     fr = "lang=fr" in stays
     assert [text for _, text in menu] == (
-        ["C.-B.", "Explorer", "Comment ça marche"] if fr else ["BC", "Explore", "How it works"]
+        ["Explorer", "Comment ça marche"] if fr else ["Explore", "How it works"]
     )
 
 

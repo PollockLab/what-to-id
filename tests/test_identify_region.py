@@ -30,12 +30,14 @@ def test_canada_has_no_bc_copy(monkeypatch):
     # the shared map pieces (user box, glossary) still say "in BC"; this page's own copy does not
     assert not re.search(r"\bBC records|· BC\b", html)
     assert "not built yet" not in html  # no developer note on canada/
-    assert 'id="intro"' in html and 'href="../identify.html"' in html
+    # no How it works row (the menu has it) and no link to BC (Where's province pick has it)
+    assert 'id="intro"' not in html and "$('intro')" not in html
+    assert "rgn" not in html and 'href="../identify.html"' not in html
 
 
 def test_bc_has_no_canada_top(monkeypatch):
     html = render(monkeypatch, 7085)
-    assert 'class="lede"' not in html
+    assert 'class="lede"' not in html and '<details id="intro" class="intro">' in html
     assert '<a class="rgnl" href="canada/identify.html"' in html and "Canada (preview)" in html
 
 
