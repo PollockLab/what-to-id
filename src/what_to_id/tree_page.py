@@ -15,7 +15,7 @@ import re
 from html import escape
 from pathlib import Path
 
-from what_to_id import page_nav
+from what_to_id import page_nav, pool_taxa_prov
 from what_to_id.site_files import read_meta
 
 HERE = Path(__file__).parent
@@ -62,6 +62,9 @@ def build(out_dir: str | Path, map_url: str = "map.html") -> Path:
     """Write ``tree.html`` into ``out_dir`` (which holds the built map) and return its path."""
     out = Path(out_dir)
     meta = map_meta(out)
+    prov = read_meta((out / "map.html").read_text())  # a pool that names provinces (the national)
+    if pool_taxa_prov.KEY in prov.get("files", {}):
+        meta |= {"admin1": prov["admin1"], "taxa_prov": prov["files"][pool_taxa_prov.KEY]}
     taxa = out / meta["taxa"]
     rows = json.loads(gzip.decompress(taxa.read_bytes()))
     if rows and len(rows[0]) < 6:

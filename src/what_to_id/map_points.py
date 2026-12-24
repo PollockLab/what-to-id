@@ -8,6 +8,7 @@ import json
 import numpy as np
 import pandas as pd
 
+from what_to_id import pool_taxa_prov
 from what_to_id.map_observer import OBSERVER_NAME, observer_users
 from what_to_id.map_oneid import with_one_id
 from what_to_id.page import group_name
@@ -165,6 +166,11 @@ def encode_points(pool: pd.DataFrame, tree: dict | None = None) -> tuple[dict[st
         meta["admin1"], blob = admin1[0], _gz(admin1[1].tobytes())
         meta["files"] = {"admin1": hashed(ADMIN1_NAME, blob)}
         out[meta["files"]["admin1"]] = blob
+        blob = pool_taxa_prov.pack(
+            tidx[np.concatenate(order)], admin1[1], len(taxa), len(admin1[0])
+        )
+        meta["files"][pool_taxa_prov.KEY] = hashed(pool_taxa_prov.NAME, blob)
+        out[meta["files"][pool_taxa_prov.KEY]] = blob
         inside = df["admin1"].isin(ADMIN1).to_numpy()
         if inside.any() and not inside.all():  # the map opens on the place, not on its strays
             # all but the outermost record in a thousand per side: one far-north or mislabelled
