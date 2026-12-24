@@ -101,7 +101,7 @@ function build(){
   for(lv=1;lv<=5;lv++){total[lv]=c[(lv+1)*W]-c[lv*W];(function(lv){Object.defineProperty(out,lv,{configurable:true,enumerable:true,get:function(){
     var r=rows_(lv);Object.defineProperty(out,lv,{value:r,writable:true,configurable:true,enumerable:true});return r;}});})(lv);}
   // All needing ID (6): every kept record, level or not, in the base order (newest first); its list only while it shows
-  out[6]=[];total[6]=P.all?VIEW||KEEPIDS||SUBIDS?null:IdentifyListed.total(P,CH.groupPass(S.groups,META.groups,!!TF.inc)):ts;if(LV===6)for(k=n-1;k>=0;k--)if(SEL[i=BYID[k]]&&(CFG.bc||!wm||wok(i)))out[6].push(i);  // At risk / Introduced reach this list on the national page only: BC's keeps its order for a given hash
+  out[6]=[];total[6]=P.all?VIEW||KEEPIDS||SUBIDS?null:IdentifyListed.total(P,CH.groupPass(S.groups,META.groups,!!TF.inc),ADM,PROV):ts;if(LV===6)for(k=n-1;k>=0;k--)if(SEL[i=BYID[k]]&&(CFG.bc||!wm||wok(i)))out[6].push(i);  // At risk / Introduced reach this list on the national page only: BC's keeps its order for a given hash
   if(LV===6&&!CFG.bc){if(wm)total[6]=out[6].length;out[6]=IdentifyList.spread(out[6],P.lonlat);}  // the tab's count follows the toggles, as the level tabs' do
   if(LV===6&&REC>=0&&(k=out[6].indexOf(REC))>0)out[6].unshift(out[6].splice(k,1)[0]);  // the #record= card leads here too
   view=out;S.total=total;S.all3=total[3]+u;if(LV>0&&LV<6)out[LV];  // the shown level now

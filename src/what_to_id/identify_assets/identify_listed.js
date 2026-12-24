@@ -36,9 +36,11 @@ function pool(buf,raw,META,byId,get,places){
   return P;
 }
 // Every record the groups that pass (ok, one per group) hold; null when the address filters by more than groups, which only the shards can count.
-function total(P,ok){
-  var h=location.hash.slice(1);
+// A province alone (pv, its index in adm, the province of every record) counts its records: one without a level has no group here, so not with a group.
+function total(P,ok,adm,pv){
+  var h=location.hash.slice(1),one=adm&&pv>=0,n=0;if(one)h=h.replace(/(^|&)prov=[^&]*/,'');
   if(!IdentifyList.plain(h)||!h.split('&').every(function(t){return !t||/^(groups|lvl|kind|mix|lang|conf|gap|pri|base|sort|record|run)=/.test(t);}))return null;
+  if(one){if(ok.indexOf(false)>=0)return null;adm.forEach(function(a){if(a===pv)n++;});return n;}
   return P.all.groups.reduce(function(x,c,j){return x+(ok[j]?c:0);},0);
 }
 // All needing ID shows every record: the page starts over with the shards, the address keeping the filters but not an open card, which would open its own level.
