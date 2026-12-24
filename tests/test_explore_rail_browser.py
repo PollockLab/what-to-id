@@ -3,7 +3,15 @@ open at 1280 px, folded and remembered, kept as the rail alone while the map pan
 a phone a sheet from the state bar's Filters. Runs offline on the site and stand-ins of
 test_explore_home_browser.py."""
 
+import pytest
+
+from what_to_id import split_page, tree_page
+from what_to_id.map_points import encode_points
+from what_to_id.page_map import render_map
+
 from . import test_explore_home_browser as eh
+from .embeddings_fixture import TREE, pool_frame
+from .test_tree_browser import serve
 
 browser, site, open_page, map_frame, BLOCK = (
     eh.browser,
@@ -199,5 +207,72 @@ def test_a_dropped_or_uploaded_area_is_one_named_chip_and_a_non_polygon_is_refus
         {"name": "up.geojson", "mimeType": "application/geo+json", "buffer": SQUARE.encode()}
     )
     page.wait_for_function("document.getElementById('sbc').textContent.includes('up.geojson')")
+    assert page.errors == []
+    page.close()
+
+
+@pytest.fixture(scope="module")
+def tree_site(tmp_path_factory):
+    """The real map beside the taxonomy tree."""
+    root = tmp_path_factory.mktemp("explore-rail-tree")
+    blobs, meta = encode_points(pool_frame(range(1, 301)), TREE)
+    for name, blob in blobs.items():
+        (root / name).write_bytes(blob)
+    (root / "map.html").write_text(render_map(meta, freeze=None))
+    (root / "embeddings.html").write_text("<!doctype html><title>stand-in photo space</title>")
+    tree_page.build(root)
+    split_page.build(root)
+    server, url = serve(root)
+    yield url
+    server.shutdown()
+
+
+def test_with_the_map_hidden_the_tree_counts_what_the_rail_keeps(browser, tree_site):
+    page = open_page(browser, f"{tree_site}/explore.html?view=tree-only#months=8")
+    page.wait_for_function("document.getElementById('map')?.classList.contains('rail')")
+    frame = next(f for f in page.frames if "map.html" in f.url)
+    frame.wait_for_function(f"/^\\d+ of 300 /.test({COUNT})")
+    kept = frame.evaluate(COUNT).split()[0]
+    tree = page.frame_locator("#tree")
+    page.locator("#sbc li", has_text="August").wait_for()  # the bar shows the filter as applied
+    assert kept != "300" and page.locator("#site-held").inner_text() == ""
+    tree.locator("#outline .tc", has_text=f"{kept} ·").first.wait_for()
+    page.click("#sbx")  # Clear filters: the whole table again
+    tree.locator("#outline .tc", has_text="300 ·").first.wait_for()
+    assert page.errors == []
+    page.close()
+
+
+def test_on_a_phone_the_tree_counts_what_the_filters_sheet_keeps(browser, tree_site):
+    page = open_page(browser, f"{tree_site}/explore.html?view=tree-only#months=8", width=390)
+    tree = page.frame_locator("#tree")
+    tree.locator("#outline .tc", has_text="300 ·").first.wait_for()  # no map frame, no counts
+    assert page.evaluate("!document.getElementById('map')")
+    page.click("#sbf")  # the sheet is the map's frame, and the bar then shows its count and chips
+    page.wait_for_function("document.querySelectorAll('#sbc li').length === 1")
+    kept = page.inner_text("#sbn").split()[0]
+    assert kept != "300"
+    tree.locator("#outline .tc", has_text=f"{kept} ·").first.wait_for()
+    assert page.errors == []
+    page.close()
+
+
+def test_a_lasso_cleared_while_the_map_is_hidden_no_longer_cuts_the_tree(browser, tree_site):
+    page = open_page(browser, f"{tree_site}/explore.html?view=map-space-tree")
+    tree = page.query_selector("#tree").content_frame()
+    root = "document.querySelector('#outline .tc')?.textContent.trim().startsWith('%s ')"
+    tree.wait_for_function(root % 300)
+    space = page.query_selector("#space").content_frame()
+    keep = """ids => parent.postMessage(
+      {type: 'wtid-keep', ids: ids && new Uint32Array(ids), view: false}, location.origin)"""
+    space.evaluate(keep, list(range(1, 11)))  # the photo space's lasso keeps ten records
+    tree.wait_for_function(root % 10)
+    page.click("[data-p='map']")  # the map's frame is now the rail
+    page.wait_for_function("document.getElementById('map').classList.contains('rail')")
+    space.evaluate(keep, None)  # lasso cleared: the rail hears it, hidden pane or not
+    page.wait_for_function("document.getElementById('sbn').textContent === '300 of 300'")
+    page.click("[data-p='space']")  # the tree alone, counted by the rail
+    page.wait_for_function("document.getElementById('space').hidden")
+    tree.wait_for_function(root % 300)
     assert page.errors == []
     page.close()
