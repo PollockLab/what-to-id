@@ -126,6 +126,8 @@ jobs:
           gh release download "$STATE_TAG" -D state-ca/bc -p pool.parquet --clobber
           gh release download pool-state-ca -D state-ca/ca -p pool.parquet --clobber
           gh release download export-ca -D state-ca/export -p export-needs-id.parquet --clobber
+          # BC's log of records that left needs-ID: the national pool drops them (seed_map_pool --left)
+          gh release download "$STATE_TAG" -D state-ca/bc -p resolved.parquet --clobber || true
       - name: Restore the taxon tree
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -171,7 +173,7 @@ jobs:
         run: |
           python scripts/seed_map_pool.py --export state-ca/export/export-needs-id.parquet \
             --fresh state-ca/bc/pool.parquet --fresh state-ca/ca/pool.parquet \
-            --tree state-ca/taxonomy.json --out state-ca/pool.parquet
+            --left state-ca/bc/resolved.parquet --tree state-ca/taxonomy.json --out state-ca/pool.parquet
       # confusion.html for Canada, with a province select: the tables on the confusion-ca release (manifest.json
       # and the parquets it names, from the fir job in scripts/confusion_ca_fir.sbatch), apart from the study's index.
       # Without the release or its tables no page is built, and site_flip sends confusion.html to bc/. The national

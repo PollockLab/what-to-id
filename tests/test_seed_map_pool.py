@@ -209,3 +209,19 @@ def test_a_pool_without_provinces_writes_no_plane():
     blobs, meta = encode_points(pool.assign(taxon_name="a"))
     assert "admin1" not in meta and "files" not in meta and "view" not in meta
     assert not [n for n in blobs if "admin1" in n]
+
+
+def test_records_the_leavers_log_names_are_dropped_unless_back_in_its_pool(tmp_path, capsys):
+    pool = pd.DataFrame({"id": [1, 2, 3, 4, 5, 6]})
+    log = tmp_path / "resolved.parquet"
+    # 1 left as Research Grade, 2 is back in BC's pool, 3 left for a cause unknown, 4 was
+    # backfilled, 6 still needs ID
+    reason = np.array([1, 1, 4, 5, 3], dtype="uint8")
+    pd.DataFrame({"id": [1, 2, 3, 4, 6], "reason": reason}).to_parquet(log)
+    got = seed_map_pool.drop_left(pool, log, pd.Series([2]))
+    assert list(got["id"]) == [2, 3, 5, 6]
+    assert "2 records dropped" in capsys.readouterr().out
+    log.write_bytes(b"not parquet")
+    for bad in (log, tmp_path / "none.parquet"):
+        assert seed_map_pool.drop_left(pool, bad, pd.Series([2])) is pool
+        assert "no records dropped" in capsys.readouterr().out
