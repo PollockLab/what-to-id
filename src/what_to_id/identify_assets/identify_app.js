@@ -16,7 +16,7 @@ var CARD=IdentifyCard({ref:function(n){return CMP?CMP.ref(n):Promise.resolve(nul
 // CFG.merge: the kinds (levels) a tab shows, in order; SUBK a kind's place in its tab
 Object.keys(CFG.merge).forEach(function(t){CFG.merge[t].forEach(function(k,j){TAB[k]=+t;SUBK[k]=j;});NK=Math.max(NK,CFG.merge[t].length);});
 var SP=null,META=null,SYNC=null,MORE=new Map(),TAXA=null,P=null,BYID=null,LEVEL=null,Q=null,LOOKS=null,LKS=false,WHY=null,WHYF=null,RK=null,PC=null,FT=null,N3=0,GP=null,R=null,MF=null,TF=null,PEND=null,WANT=null,RING=null,OX=null,PIDS=null,REC=-1,S={},KEEPIDS=null,SUBIDS=null,AREA='',VIEW='',ADM=null,ADMF=null,PROV=-1,MPROV='',SEL=null,view=[],shown=0,drawn=0,SW=0,LV=0,FROM=0,CACHE=new Map(),KEPT=[],PT=0,GO=false,FIRST=null,SHOWN,STAY=false,X=null,WW=null,BAR=null;
-var RKF=function(){},LKF=RKF,PCF=RKF,RKW=true;  // fetch rank (level 3 only) / look-alikes (levels 2, 3, 5, Batches, Compare) once; level 3's count waits for the percentiles (the rank when the map lists none) under Best x%
+var RKF=function(){},LKF=RKF,PCF=RKF,RKW=true,HOLD=false;  // fetch rank (level 3 only) / look-alikes (levels 2, 3, 5, Batches, Compare) once; level 3's count waits for the percentiles (the rank when the map lists none) under Best x%
 // a card's Agree row and the Batches account line (identify_agree.js), its observation (identify_photos.js), the batch links (identify_batch.js)
 var AG=IdentifyAgree({inat:IN,taxa:function(){return TAXA;},pair:function(i){return CMP&&CMP.pair(i);},track:track,study:CFG.study}),signin=AG.signin,
   PH=IdentifyPhotos({cache:CACHE,card:CARD,inat:IN,acts:AG.acts,signal:function(){return AB&&AB.signal;},cmp:function(){return CMP;},looks:function(){return LOOKS;},bt:function(){return BT;},x:function(){return X;},swap:swap,drop:drop,recount:recount,status:status}),photos=PH.photos,fill=PH.fill,
@@ -267,8 +267,8 @@ function kinds(){
   IdentifyTabs.kinds($('kind'),(CFG.merge[LV]||[]).map(function(k){return [k,kindName(k),KC[k]||0];}),S.total[LV]||0,TAB[KF]===LV?KF:0,function(k){
     KF=k;IdentifyList.keep('kind',KF||'');track('kind-'+KF);if(MF)redraw();else{SHOWN=null;early();}});
 }
-function counts(){
-  [].forEach.call($('tabs').querySelectorAll('[data-lv]'),function(t){var lv=+t.dataset.lv,no=S.total[lv]===null,n=S.total[lv]||0,L=lv===3&&GP&&GP.label(),w=L&&RKW&&!RK&&!PC;if(w)PCF();t.children[1].textContent=no?'':w?'…':I18N.cf.format(n);t.children[1].title=w||no?'':nf.format(n);t.lastChild.textContent=L&&(RK||PC)?' · '+L.toLowerCase():'';t.classList.toggle('zero',!n&&!w&&!no);});
+function counts(){  // a count the range file or the percentiles will change waits for them (HOLD, set in load): the first list's level 3 number, the loaded default's (S.b3), stays while the address is the one it was drawn for
+  [].forEach.call($('tabs').querySelectorAll('[data-lv]'),function(t){var lv=+t.dataset.lv,e=lv===3&&!GP?S.b3:undefined,no=e===null||S.total[lv]===null,n=e!=null?e:S.total[lv]||0,L=lv===3&&(GP?GP.label():e!=null&&'Best 5%'),w=L&&GP&&RKW&&!RK&&!PC;if(w)PCF();if((HOLD||w&&S.b3!=null)&&S.at===location.hash&&(lv===1||lv===3))return;t.children[1].textContent=no?'':w?'…':I18N.cf.format(n);t.children[1].title=w||no?'':nf.format(n);t.lastChild.textContent=L&&(RK||PC||!GP)?' · '+L.toLowerCase():'';t.classList.toggle('zero',!n&&!w&&!no);});
 }
 // An empty level here points at the levels that do have records, rather than a dead end. Before the records land an
 // empty list means not loaded yet, which the status line says, so the box stays shut.
@@ -353,7 +353,7 @@ function early(){
   if(!s){view=[];if(sv)mark(sv);$('grid').textContent='';$('none').hidden=$('fin').hidden=$('more').hidden=$('batch').hidden=true;
     [].forEach.call($('tabs').querySelectorAll('[data-lv] b'),function(t){t.textContent='';});say();return;}
   // a tab of several kinds starts as its first kind's list (or the chosen kind's), its count their sum
-  view=s.rows.slice();S.total=s.total.slice();KC=s.total.slice();MINE=[];
+  view=s.rows.slice();S.total=s.total.slice();KC=s.total.slice();MINE=[];S.b3=IdentifyGaps.early(s.best);S.at=location.hash;
   Object.keys(CFG.merge).forEach(function(tb){var ks=CFG.merge[tb];
     S.total[tb]=ks.reduce(function(x,k){return x+(s.total[k]||0);},0);view[tb]=s.rows[KF&&TAB[KF]===+tb?KF:ks[0]];});
   view=view.map(function(r,lv){var v=r.slice(),ks=TAB[KF]!==lv&&CFG.merge[lv];if(lv<6)IdentifyGaps.lead(v,P.id,r.n);  // in the visitor's own order, as the records will be
@@ -420,7 +420,7 @@ async function load(){
     var h=location.hash,l3=IdentifyList.saved(CFG.levels)===3;part=!SPLIT&&IdentifyListed.serves(META,LV||IdentifyList.saved(CFG.levels));try{d=await Promise.all([part?F.listed():F.shards(),F.taxa(),F.file('levels'),l3?F.opt('rank'):null,l3||/[#&]base=var/.test(h)?F.opt('varied'):null,/[#&]pri=[^&]*rare/.test(h)?F.opt('rare'):null,/[#&]prov=/.test(h)?F.opt('admin1'):null,part&&/[#&]area=/.test(h)?F.file('places'):null]);}
     catch(e){POOL.fail();$('grid').removeAttribute('aria-busy');failed(e,function(){POOL.want();});}  // the first cards stay, and Retry or the next press asks again
   }
-  var VR=null,RR=null,rg=F.opt('range'),ftp=META.files.fit?F.opt('fit'):null;  // no range maps without range; fit: level 3's fits-the-suggestion bits
+  HOLD=!!META.files.range;var VR=null,RR=null,rg=F.opt('range'),ftp=META.files.fit?F.opt('fit'):null;  // no range maps without range; fit: level 3's fits-the-suggestion bits
   function lk(){return F.opt('looks');}function rk(){return F.opt('rank');}  // level 3 by score bucket without the rank
   ADMF=function(){return F.opt('admin1').then(function(b){if(!b)F.drop('admin1');return b;});};  // read when a province is picked (the address's at once): no province filter without it, asked again after a failure
   function rank(b){var r=D.rank(b,KIND);if(r){RK=r[0];N3=r[1];}return !!r;}
@@ -461,7 +461,7 @@ async function load(){
   WHYF=function(){WHYF=null;  // the runner-up file is large and only level 3 shows it: fetched once its first cards are drawn
     Promise.all([lk(),F.opt('why')]).then(function(b){if(b[0]&&b[1]){WHY=D.looks(b[1],1,KIND);if(LV===3){retitle();if(GP.risk()){STAY=true;redraw();}}}});};
   if(LV===3&&!BT)setTimeout(WHYF,0);rg.then(PCF,PCF);  // the percentiles and look-alikes follow the records in the background: level 3's count reads both
-  Promise.all([rg,ftd]).then(function(d){var b=d[0];  // Canada has no range file: a record's link opens without it
+  Promise.all([rg,ftd]).then(function(d){var b=d[0];HOLD=false;if(!b)counts();  // Canada has no range file: a record's link opens without it
     if(b)R=IdentifyRanges(b,{P:P,sdm:META.sdm,name:function(i){return P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null;},look:looksOf,code:lookCode,fit:function(i){return LOOKS&&!P.wait||!FT?null:FT[i];},ver:function(){return P.wait?FT:LOOKS||FT;},redraw:redraw});
     // #record=<id> (a shared link, the map's token): its level, its card first, its panel open
     var rec=/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1))||(WANT&&[0,WANT]);WANT=null;  // or a preview card clicked before the records landed: the preview is replaced, so it comes first as a link's would

@@ -51,10 +51,17 @@ def test_the_tab_count_waits_with_a_placeholder_until_the_percentiles_are_read(b
     # the look-alikes arrive, the percentiles it waits with do not
     page.route(f"**/{files['pct']}*", lambda r: held.append(r))
     page.goto(f"{base}/identify.html")
+    page.wait_for_selector("#grid .card")
+    count = page.locator('#tabs [data-lv="3"]').locator("xpath=*[2]")
+    first = count.inner_text()
     page.wait_for_function(eb.POOL)
     page.wait_for_timeout(500)
-    count = page.locator('#tabs [data-lv="3"]').locator("xpath=*[2]")
-    assert held and count.inner_text() == "…"
+    # the first list's number is the one the percentiles will give: it stays, no placeholder
+    assert held and first.isdigit() and count.inner_text() == first
+    page.evaluate("location.hash = 'conf=20'")  # another share: unknown until they are read
+    page.wait_for_function(
+        "document.querySelector('#tabs [data-lv=\"3\"]').children[1].textContent === '…'"
+    )
     assert not [u for u in requested if files["rank"] in u]  # level 3 alone reads the rank
     for r in held:
         r.continue_()
@@ -77,6 +84,9 @@ def test_the_tab_count_falls_back_to_the_rank_when_the_percentiles_fail(browser,
     page.wait_for_function(
         "/^[0-9]/.test(document.querySelector('#tabs [data-lv=\"3\"]').children[1].textContent)"
     )
+    page.wait_for_load_state(
+        "networkidle"
+    )  # the first list's number shows before the rank is asked
     assert [u for u in requested if files["rank"] in u]
 
 

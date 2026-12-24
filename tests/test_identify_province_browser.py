@@ -305,6 +305,7 @@ def test_a_province_in_the_address_shows_its_first_cards_before_the_records(brow
         page.inner_text("#tabs [data-lv='6'] b") == "840"
     )  # the province's records, not the pool's
     assert page.evaluate("window.__identify") is None
+    best = page.inner_text("#tabs [data-lv='3']")  # the province's Best 5%, as the records count it
     assert not [u for u in asked if "first-more" in u]  # its own file, in the groups' place
     for other in ("months=9", "risk=1", "groups=Aves"):  # a second filter: no list is built for it
         page.evaluate(f"location.hash = 'prov=Ontario&lvl=1&mix=off&{other}'")
@@ -315,6 +316,10 @@ def test_a_province_in_the_address_shows_its_first_cards_before_the_records(brow
     page.wait_for_selector("#grid .card .ph img")
     assert [c[0] for c in fb.cards(page)][:12] == want == page.evaluate("__identify.view()[1]")[:12]
     assert page.inner_text("#tabs [data-lv='6'] b") == "840"  # the count stays with the records in
+    page.wait_for_load_state("networkidle")
+    n = page.evaluate("__identify.total()[3]")
+    assert 0 < n < 100 and best.split()[-1] == str(n)  # a phone's tab leaves the cut's name out
+    assert page.inner_text("#tabs [data-lv='3']") == best
     assert page.errors == []
 
 
