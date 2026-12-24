@@ -249,8 +249,15 @@ def levelled(tmp_path_factory):
     pytest.importorskip("pyarrow")
     frame = pool_frame(np.random.default_rng(1).choice(2**32 - 2, N, replace=False) + 1)
     frame["admin1"] = np.resize(np.array(PLACES, dtype=object), N)
+    # more taxa than a first list holds, and a small province of one-record taxa: its file's own
+    i = np.arange(N)
+    frame.loc[i % 50 == 3, "admin1"] = "Yukon"
+    frame["taxon_id"] = np.where(i % 50 == 3, 3000 + i, 2000 + i % 100)
+    frame["taxon_name"] = "Taxon " + frame["taxon_id"].astype(str)
+    tree = {int(t): [900, f"Taxon {t}", "", "species"] for t in frame["taxon_id"].unique()}
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(page_identify, "PLACE_ID", 6712)
+        mp.setattr(ib, "TREE", ib.TREE | tree)
         score = np.random.default_rng(2).normal(size=N).astype("float32")
         server, _ = ib.serve(tmp_path_factory.mktemp("province-first"), frame, score)
     yield f"http://127.0.0.1:{server.server_port}"
@@ -307,7 +314,29 @@ def test_a_province_in_the_address_shows_its_first_cards_before_the_records(brow
     eb.land(page, held)
     page.wait_for_selector("#grid .card .ph img")
     assert [c[0] for c in fb.cards(page)][:12] == want == page.evaluate("__identify.view()[1]")[:12]
+    assert page.inner_text("#tabs [data-lv='6'] b") == "840"  # the count stays with the records in
     assert page.errors == []
+
+
+def test_a_province_files_own_taxa_name_its_cards_as_the_records_do(browser, levelled):
+    own = len(fb.first_file(levelled, "first")["taxa"])  # the province file's indices count on
+    rows = _first(levelled, "Yukon")["rows"][2][:12]  # Close calls: its level 1 is all in Canada's
+    assert any(own <= r[1] < 0xFFFF for r in rows) and any(r[1] < own for r in rows)
+    page = browser.new_page(viewport={"width": 380, "height": 800})
+    page.errors, held = [], []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    eb.stub_inat(page, None)
+    page.route(ib.WTB, lambda r: r.abort())
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
+    page.goto(f"{levelled}/identify.html#prov=Yukon&lvl=5&kind=2&mix=off")
+    page.wait_for_selector("#grid .card .ph img")
+    early = [c[:2] for c in fb.cards(page)]
+    assert [c[0] for c in early] == [r[0] for r in rows] and page.evaluate(
+        "window.__identify"
+    ) is None
+    eb.land(page, held)
+    page.wait_for_selector("#grid .card .ph img")
+    assert [c[:2] for c in fb.cards(page)][: len(early)] == early and page.errors == []
 
 
 def test_an_address_without_a_province_or_a_site_without_the_file_reads_none(browser, levelled):
