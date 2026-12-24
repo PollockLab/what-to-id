@@ -33,7 +33,7 @@ function tr(s){
 function text(n){
   var p=n.parentNode,o=ORIG.get(n),f;
   if(!p||SKIP.test(p.nodeName)||p.closest&&p.closest('i,.com,.cn')||o&&o.fr===n.data)return;
-  f=tr(n.data);if(f!==n.data){ORIG.set(n,{en:n.data,fr:f});n.data=f;}
+  f=p.matches&&p.matches('.card>.kind')&&D.one&&D.one[n.data]||tr(n.data);if(f!==n.data){ORIG.set(n,{en:n.data,fr:f});n.data=f;}
 }
 function walk(n){
   if(n.nodeType===3)return text(n);

@@ -9,6 +9,7 @@ from what_to_id import page_identify, pool_levels, taxonomy
 
 from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
+from . import test_map_picker as mp
 from .embeddings_fixture import pool_frame
 
 browser = eb.browser
@@ -103,6 +104,47 @@ def test_french_has_every_explanation_the_page_offers(browser, site):
         "(JSON.parse(document.getElementById('explain-data').textContent))"
     )
     assert left == []
+    # one card's kind label is singular; the kind control above the cards keeps the plural
+    page.wait_for_selector("#grid .card .kind", state="attached")
+    assert page.locator("#grid .card .kind").first.text_content() == "Peut-être mal étiquetée"
+    assert "Peut-être mal étiquetées" in page.inner_text("#kind")
+
+
+def test_the_national_map_control_is_french_and_the_bc_one_is_not(browser):
+    # Identify's Où panel frames the map bare, which reads the language from the same storage key
+    ctx = browser.new_context()
+    ctx.add_init_script("localStorage.setItem('wtid-lang', 'fr')")
+    words = (
+        "[...document.querySelectorAll('.area button:not(.atog), .afile')].map(e => e.textContent)"
+    )
+    pg = mp._page(ctx, "?embed=1&bare=1#place=6712")
+    assert pg.evaluate(words) == [
+        "Où",
+        "Tracer",
+        "Téléverser une zone",
+        "Terminer",
+        "Annuler",
+        "Effacer la zone",
+        "Tout effacer",
+    ]
+    box = pg.get_by_role("combobox")
+    assert box.get_attribute("placeholder") == "Trouver des parcs"
+    assert box.get_attribute("aria-label") == "Parcs et aires protégées"
+    box.focus()
+    pg.wait_for_selector("[role=option]")
+    heads = pg.eval_on_selector_all(".ahead", "e => e.map(x => x.textContent)")
+    assert heads == ["Dans la vue", "Tous les parcs"] and pg.errors == []
+    assert pg.text_content(".ahdr span") == "0 sélectionné"
+    alone = mp._page(ctx, "#place=6712")  # the map's own page is English, whatever the reader chose
+    assert alone.evaluate(words)[:3] == ["Where", "Draw", "Upload area"]
+    bc = mp._page(ctx, "?embed=1&bare=1")
+    assert bc.evaluate(words)[:3] == ["Where", "Draw", "Upload area"]
+    assert bc.get_by_role("combobox").get_attribute("placeholder") == "Find parks"
+    ctx.close()
+    ctx = browser.new_context(locale="fr-CA")  # a French browser alone, nothing chosen
+    alone = mp._page(ctx, "#place=6712")
+    assert alone.evaluate(words)[:3] == ["Where", "Draw", "Upload area"]
+    ctx.close()
 
 
 def test_french_counts_translate_the_tab_names_and_leave_bare_numbers_alone(browser, site):

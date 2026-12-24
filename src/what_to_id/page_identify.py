@@ -266,9 +266,9 @@ def render(
     ):  # the daily run: without it the page reads as last touched on the dates above
         when = f"{when}. Updated daily with new records, last on {updated}"
     no_score = (  # the daily run scores new records, so "not in the download" no longer explains it
-        # Canada's photo vectors cover records observed since 2025, so most unscored ones are older
-        "the record was observed before 2025, or has no score yet (Canada's photos are scored for "
-        "records observed since 2025)"
+        # Canada's table holds records of every year
+        "the record has no score yet (its photo has not been scored, or it is new and the "
+        "daily update has not reached it)"
         if not bc
         else "the record has no score yet (new records are scored in the daily update, which can "
         "take a day or two to reach them)"
