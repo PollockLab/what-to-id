@@ -23,6 +23,14 @@ class Encoder:
     dims: int = DIMS
 
 
+def pinned_info() -> dict:
+    """The model record of the pinned encoder; the backbone id keeps its hf-hub: prefix."""
+    from what_to_id import embed
+    from what_to_id.atlas_text_encoder import REVISION
+
+    return {"id": embed.BACKBONES["bioclip25"][1], "revision": REVISION}
+
+
 def load_encoder(work: Path, threads: int = 4, batch: int = 8) -> Encoder:
     """Download and verify the pinned BioCLIP 2.5 snapshot, then wrap `embed` for one chunk."""
     import pandas as pd
@@ -74,5 +82,4 @@ def load_encoder(work: Path, threads: int = 4, batch: int = 8) -> Encoder:
         failed += [(int(ok_ids[i]), err) for i, err in bad_rows]
         return [int(ok_ids[i]) for i in kept], E.reshape(len(kept), DIMS), failed
 
-    # the backbone id the bulk vectors and the index manifest carry, hf-hub: prefix included
-    return Encoder(encode, {"id": embed.BACKBONES["bioclip25"][1], "revision": REVISION}, DIMS)
+    return Encoder(encode, pinned_info(), DIMS)

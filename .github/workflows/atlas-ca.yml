@@ -2,8 +2,10 @@ name: atlas-ca
 
 # Embeds the photos of the Canada pool (the pool-state-ca release) that no vector covers yet, with
 # BioCLIP 2.5 on CPU, and keeps them as a raw float16 delta on the atlas-state-ca release, which
-# daily-ca.yml reads with the base release. Like atlas.yml, minus the search index: Canada has none, so
-# what is already covered is read from the base parts and the earlier deltas, not from an index.
+# daily-ca.yml reads with the base release. Like atlas.yml, but what is already covered is read from
+# the base parts and the earlier deltas, not from an index. The last job, `index`, then adds the raw
+# deltas to the Canada search index and does nothing until the repository variable ATLAS_HF_REPO_CA
+# (a Hugging Face dataset repo of its own, never BC's ATLAS_HF_REPO) is set; it needs secret HF_TOKEN.
 #
 # Eight runners of 3 hours take about 28k photos a day against up to about 15k arrivals in July.
 # Each saves after every chunk and stops before its deadline; whatever is not embedded is planned
@@ -164,3 +166,61 @@ jobs:
           gh release view "$RAW_TAG" >/dev/null 2>&1 ||
             gh release create "$RAW_TAG" --title "$RAW_TAG" --notes "Raw float16 vectors of the Canada atlas deltas, read by daily-ca.yml."
           gh release upload "$RAW_TAG" "$raw" # no --clobber: raw vectors are kept, never replaced
+
+  # The Canada search index (search.html and embeddings.html at the site root) gets the records it
+  # lacks, as atlas.yml does for BC's: one delta part with its neighbours and layout, and on Sundays or
+  # past 12 layout parts a compaction. It is offered every raw delta on the release and reads only the
+  # rows the index lacks, so a day this job failed is caught up by the next run. Its own job, after
+  # the raw upload: a failure here never holds back the vectors daily-ca.yml reads.
+  index:
+    needs: [plan, apply]
+    if: >-
+      !cancelled() && vars.ATLAS_HF_REPO_CA != '' && vars.ATLAS_HF_REPO_CA != vars.ATLAS_HF_REPO &&
+      needs.plan.result == 'success' &&
+      (needs.apply.result == 'success' || needs.apply.result == 'skipped') &&
+      !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      ATLAS_HOST: hf
+      ATLAS_HF_REPO: ${{ vars.ATLAS_HF_REPO_CA }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - run: pip install --require-hashes -r requirements.lock
+      - run: pip install huggingface_hub==1.10.1 click==8.5.0 # the hf CLI, for atlas_sync.sh
+      - name: Fetch the pool, the raw deltas and the index
+        run: |
+          set -euo pipefail
+          mkdir -p state deltas
+          gh release download "$STATE_TAG" -D state -p pool.parquet --clobber
+          # shortcut: every delta is downloaded each day and there is one more a day, fetch only
+          # those newer than the last index part once they no longer fit the runner disk
+          gh release download "$RAW_TAG" -D deltas -p 'raw-delta-*.npz'
+          scripts/atlas_sync.sh pull index
+      - name: Append the new photos
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          compact=()
+          # weekly, or sooner once the layout has grown past 12 parts, as in atlas.yml
+          if [ "$(date -u +%u)" = 7 ] || [ "$(jq '.layout.parts | length' index/manifest.json)" -gt 12 ]; then
+            compact=(--compact)
+            echo "ATLAS_SQUASH=true" >>"$GITHUB_ENV" # drop the history of replaced parts
+          fi
+          python -m what_to_id.atlas_update apply --index index --pool state/pool.parquet \
+            --part "delta-$(date -u +%Y%m%d-%H%M)" --raw-vectors deltas/raw-delta-*.npz \
+            ${compact[@]+"${compact[@]}"} | tee apply.json
+          {
+            echo "### Atlas index, Canada"
+            echo '```json'
+            cat apply.json
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+      - name: Upload the index
+        run: scripts/atlas_sync.sh push index
