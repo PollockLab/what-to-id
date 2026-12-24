@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 
 import numpy as np
 import pandas as pd
@@ -27,6 +27,51 @@ from what_to_id.inat import (
 ID_CEILING = 2**31 - 1
 
 
+def changed_pages(
+    since: str | datetime.date | pd.Timestamp,
+    *,
+    d1: str,
+    session: requests.Session | None = None,
+    sleep: float = SLEEP,
+    id_below: int | None = None,
+) -> Iterator[list[dict]]:
+    """The pages of ``changed_since``'s query, newest id first, from the ids under ``id_below``."""
+    params = {
+        **PLACE,
+        "quality_grade": "needs_id,research,casual",
+        "d1": _check_date("d1", d1),
+        "updated_since": _check_created_d1(since),
+        "per_page": PER_PAGE,
+        "order_by": "id",
+        "order": "desc",
+    }
+    session = session or make_session()
+    while True:
+        res = _results(session, params if id_below is None else {**params, "id_below": id_below})
+        yield res
+        if len(res) < PER_PAGE:
+            return
+        id_below = res[-1]["id"]
+        if sleep:
+            time.sleep(sleep)
+
+
+def sort_page(
+    res: list[dict], rows: list[dict], gone: dict[int, str], newest: pd.Timestamp | None
+) -> pd.Timestamp | None:
+    """Sort a page into ``rows`` (now in the pool) and ``gone``; the newest update so far."""
+    for obs in res:
+        row = flatten(obs) if obs.get("quality_grade") == "needs_id" else None
+        if row is None:
+            gone[int(obs["id"])] = obs.get("quality_grade") or ""
+        else:
+            rows.append(row)
+        if obs.get("updated_at"):
+            t = pd.Timestamp(obs["updated_at"]).tz_convert("UTC")
+            newest = t if newest is None else max(newest, t)
+    return newest
+
+
 def changed_since(
     since: str | datetime.date | pd.Timestamp,
     *,
@@ -43,39 +88,12 @@ def changed_since(
     grade}``, and the newest ``updated_at`` seen, which is the next run's ``since``. A record
     deleted from iNaturalist, moved out of BC or redated before ``d1`` is not returned.
     """
-    params = {
-        **PLACE,
-        "quality_grade": "needs_id,research,casual",
-        "d1": _check_date("d1", d1),
-        "updated_since": _check_created_d1(since),
-        "per_page": PER_PAGE,
-        "order_by": "id",
-        "order": "desc",
-    }
-    session = session or make_session()
     rows: list[dict] = []
     gone: dict[int, str] = {}
     newest: pd.Timestamp | None = None
-    id_below = None
-    while True:
-        p = dict(params)
-        if id_below is not None:
-            p["id_below"] = id_below
-        res = _results(session, p)
-        for obs in res:
-            row = flatten(obs) if obs.get("quality_grade") == "needs_id" else None
-            if row is None:
-                gone[int(obs["id"])] = obs.get("quality_grade") or ""
-            else:
-                rows.append(row)
-            if obs.get("updated_at"):
-                t = pd.Timestamp(obs["updated_at"]).tz_convert("UTC")
-                newest = t if newest is None else max(newest, t)
-        if len(res) < PER_PAGE:
-            return _frame(rows), gone, None if newest is None else newest.isoformat()
-        id_below = res[-1]["id"]
-        if sleep:
-            time.sleep(sleep)
+    for res in changed_pages(since, d1=d1, session=session, sleep=sleep):
+        newest = sort_page(res, rows, gone, newest)
+    return _frame(rows), gone, None if newest is None else newest.isoformat()
 
 
 class _Cap(Exception):

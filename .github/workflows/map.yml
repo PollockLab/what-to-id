@@ -63,6 +63,16 @@ name: map
 # and user_id. The taxon
 # tree for it lives in the Actions cache (canada-tree-*), filled at one request per 5 s; the first run
 # takes about 25 minutes of it, later runs only ask for new taxa.
+#
+# Nothing reconciles the national pool: it is seeded again on each build, so a record identified since
+# stays in it. The canada-sync job, beside the other two, asks iNaturalist for every record in Canada
+# updated since its last run and logs those of the pool that left needs-ID into resolved-ca.parquet on
+# the map-state release, with its cursor in sync-ca.json (what_to_id.left_sync); the next build's seed
+# drops them, with or without the job. The job is off: it runs after a daily build and on the schedule
+# once the repository variable CANADA_SYNC is "1", and on a manual run with "sync" ticked. The first
+# walk starts at CANADA_SYNC_SINCE (default 2026-12-08, the export's date) and takes several runs: a run
+# stops after 30 minutes or CANADA_SYNC_CALLS requests (default 6000), logs what it read, and the next
+# carries on. Neither file is read by daily-ca.yml, atlas-ca.yml or scripts/daily.sh.
 # A dry run of daily-ca.yml does not deploy: it titles itself "dry run daily-ca" (run-name), the one thing
 # workflow_run exposes of the run's inputs.
 on:
@@ -75,6 +85,10 @@ on:
     inputs:
       fetch:
         description: Also fetch the day's changes and the Food web data from iNaturalist and GloBI
+        type: boolean
+        default: false
+      sync:
+        description: Also log the national records that left needs-ID (iNaturalist, up to 30 minutes of requests)
         type: boolean
         default: false
 
@@ -128,6 +142,8 @@ jobs:
           gh release download export-ca -D state-ca/export -p export-needs-id.parquet --clobber
           # BC's log of records that left needs-ID: the national pool drops them (seed_map_pool --left)
           gh release download "$STATE_TAG" -D state-ca/bc -p resolved.parquet --clobber || true
+          # and the national one, of the canada-sync job
+          gh release download "$STATE_TAG" -D state-ca -p resolved-ca.parquet --clobber || true
       - name: Restore the taxon tree
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -173,7 +189,8 @@ jobs:
         run: |
           python scripts/seed_map_pool.py --export state-ca/export/export-needs-id.parquet \
             --fresh state-ca/bc/pool.parquet --fresh state-ca/ca/pool.parquet \
-            --left state-ca/bc/resolved.parquet --tree state-ca/taxonomy.json --out state-ca/pool.parquet
+            --left state-ca/bc/resolved.parquet --left state-ca/resolved-ca.parquet \
+            --tree state-ca/taxonomy.json --out state-ca/pool.parquet
       # confusion.html for Canada, with a province select: the tables on the confusion-ca release (manifest.json
       # and the parquets it names, from the fir job in scripts/confusion_ca_fir.sbatch), apart from the study's index.
       # Without the release or its tables no page is built, and site_flip sends confusion.html to bc/. The national
@@ -470,6 +487,76 @@ jobs:
           path: out/national
           retention-days: 1
           compression-level: 0 # the data files are gzipped already
+
+  # Logs the national records that left needs-ID, for the next build's seed to drop (see the header). A job of its
+  # own because refresh waits for canada-map to end before it deploys. It seeds its own copy of the pool, without
+  # the logs, and only reads it. A failure, here or in the upload, fails neither the run nor the site.
+  canada-sync:
+    if: >-
+      vars.CANADA_MAP_ENABLED == 'true' && (
+      (github.event_name == 'workflow_dispatch' && inputs.sync == true) ||
+      (vars.CANADA_SYNC == '1' && (
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && vars.DAILY_ENABLED == 'true' &&
+       !startsWith(github.event.workflow_run.display_title, 'dry run')) ||
+      (github.event_name == 'schedule' && vars.MAP_DAILY_ENABLED == 'true'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    continue-on-error: true
+    permissions:
+      contents: write # the log and its cursor go up to the map-state release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONPATH: src
+      WHAT_TO_ID_USER_AGENT: what-to-id national sync (https://github.com/PollockLab/what-to-id)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - run: pip install --require-hashes -r requirements.lock
+      - name: Fetch the three pools, the national log and its cursor
+        run: |
+          set -euo pipefail
+          mkdir -p state-ca/bc state-ca/ca state-ca/export
+          gh release download "$STATE_TAG" -D state-ca/bc -p pool.parquet --clobber
+          gh release download pool-state-ca -D state-ca/ca -p pool.parquet --clobber
+          gh release download export-ca -D state-ca/export -p export-needs-id.parquet --clobber
+          # a file the release lists must download: a cursor without its log starts the walk over, and the
+          # upload would then put a log of that walk's first pages in place of the whole one
+          assets="$(gh release view "$STATE_TAG" --json assets -q '.assets[].name')"
+          for f in resolved-ca.parquet sync-ca.json; do
+            if grep -qx "$f" <<<"$assets"; then gh release download "$STATE_TAG" -D state-ca -p "$f" --clobber; fi
+          done
+      - name: Seed a copy of the national pool
+        run: |
+          python scripts/seed_map_pool.py --export state-ca/export/export-needs-id.parquet \
+            --fresh state-ca/bc/pool.parquet --fresh state-ca/ca/pool.parquet --out state-ca/pool.parquet
+      # One request per 4 s, as the national project lists. No request starts after 1800 s, so the step ends inside the
+      # job's hour however slow the answers are; a run that spends them, or the requests, saves how far it got.
+      # left_sync writes the log only whole and checked; a request that fails leaves both files as they were.
+      - name: Log the records that left needs-ID
+        env:
+          WHAT_TO_ID_PLACE_ID: "6712"
+          SINCE: ${{ vars.CANADA_SYNC_SINCE || '2026-12-08' }}
+          CALLS: ${{ vars.CANADA_SYNC_CALLS || '6000' }}
+        run: |
+          set -euo pipefail
+          python -m what_to_id.left_sync --pool state-ca/pool.parquet --log state-ca/resolved-ca.parquet \
+            --state state-ca/sync-ca.json --since "$SINCE" --d1 "$D1" --sleep 4 --budget "$CALLS" --deadline 1800
+          # --clobber deletes a file before it uploads the new one, so a failed upload is tried again. The log goes
+          # first: with the old cursor the next run asks again for what this one read. Without a log it starts over.
+          for f in resolved-ca.parquet sync-ca.json; do
+            for try in 1 2 3; do
+              if gh release upload "$STATE_TAG" "state-ca/$f" --clobber; then break; fi
+              if [ "$try" = 3 ]; then exit 1; fi
+              sleep 20
+            done
+          done
+      - name: Warn that the national sync failed
+        if: failure()
+        run: echo "::warning::the national sync failed; the map drops the records the last log names"
 
   refresh:
     if: >-
