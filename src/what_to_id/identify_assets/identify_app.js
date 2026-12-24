@@ -426,14 +426,14 @@ async function load(){
   function rank(b){var r=D.rank(b,KIND);if(r){RK=r[0];N3=r[1];}return !!r;}
   P=part?IdentifyListed.pool(d[0],d[2],META,D.byId,function(){return F.file('places');},d[7]):L.pool(d[0],META.bbox);BYID=P.byId||D.byId(P);setadm(d[6]);TAXA=d[1];LOOKS=null;LKS=false;
   var lvs=D.levels(d[2],P.n,TAB,SUBK);LEVEL=lvs.level;KIND=lvs.kind;SUB=lvs.sub;Q=lvs.q;
-  rank(d[3]);VR=D.varied(d[4],P.n);RR=D.rare(d[5],P.n);var ftd=ftp?ftp.then(function(b){FT=D.fit(b,KIND);}):Promise.resolve();
+  rank(d[3]);VR=D.varied(d[4],P.n);RR=D.rare(d[5],P.n)||(F.has('rare')?0:null);var ftd=ftp?ftp.then(function(b){FT=D.fit(b,KIND);}):Promise.resolve();
   GP=IdentifyGaps({P:P,groups:META.groups,keep:function(i){return LEVEL[i]>0;},band:function(i){return IdentifyNarrow.band(RK[i],N3);},
     pct:function(i){return RK?(RK[i]+1)/N3:PC?PC[i]/100:null;},hasRank:function(){return !!RK;},
     conf:function(i,lv){return RK&&lv===3?3-IdentifyNarrow.band(RK[i],N3):Q[i]*3/(STEPS-1);},
     cont:function(i,lv){return RK&&lv===3?1-RK[i]/N3:Q[i]/(STEPS-1);},
     fine:function(i,lv){return RK&&lv===3?-RK[i]:Q[i];},
     flag:function(i,inv){return LKS&&WW?WW.flag(i,inv):0;},risk:function(i){return LKS&&WW?WW.score(i):0;},hasOut:function(){return !!R;},out:function(i){return R?R.outside()[i]:0;},
-    mayVary:function(){return !!META.files.varied;},hasVaried:function(){return !!VR;},varied:function(){return VR;},hasRare:function(){return !!RR;},rare:function(){return RR;},
+    mayVary:function(){return !!META.files.varied;},hasVaried:function(){return !!VR;},varied:function(){return VR;},hasRare:function(){return !!RR;},mayRare:function(){return !!META.files.rare;},needRare:rrf,rare:function(){return RR;},
     redraw:redraw});  // a failed or missing checklist leaves every gap at 0
   X=IdentifyUnconfirmed({P:P,taxa:TAXA,ranks:META.ranks,area:function(){return AREA;},redraw:redraw});
   // Not yet identified by me asks iNaturalist within the pool's extent: Identify has no map viewport of its own
@@ -447,14 +447,14 @@ async function load(){
     prio:{w:function(){return GP.weights();},gap:function(){return GP.tiers();},out:function(){return R&&R.outside();}}});
   RKF=function(){if(RK||F.has('rank'))return;LKF();Promise.all([rk(),lk()]).then(function(d){var ok=rank(d[0]);RKW=false;ok&&LV===3?redraw(true):(rebuild(),counts());});};  // the count waits until the rank is read, not just fetched
   PCF=function(){if(RK||F.has('rank')||PC||F.has('pct'))return;if(!META.files.pct)return RKF();if(!ftp)LKF();Promise.all([F.opt('pct'),ftd]).then(function(d){if(!(PC=D.pct(d[0],KIND)))return RKF();return FT?0:(LKF(),lk());}).then(function(){if(PC){RKW=false;rebuild();counts();}});};  // the count needs the percentiles, not the rank, so the rank waits for level 3
-  var lkd=false;LKF=function(){if(lkd)return;lkd=true;lk().then(function(b){LKS=true;if(!b){if(LV===3&&WW){STAY=true;redraw();}return;}LOOKS=D.looks(b,0,KIND);retitle();
+  var lkd=false;LKF=function(){if(lkd)return;lkd=true;if(P.wait)P.place().then(function(){if(LV===3&&!FT)redraw(true);},function(){});lk().then(function(b){LKS=true;if(!b){if(LV===3&&WW){STAY=true;redraw();}return;}LOOKS=D.looks(b,0,KIND);retitle();
     var cs=[].slice.call($('grid').querySelectorAll('.card'));CMP.fill(cs);cs.forEach(CARD.paint);CMP.again();if(BT)paint();
     if(LV===3){STAY=true;redraw();}else rebuild();});};  // level 3's cap reads the suggestions; LKS: at-risk ranks only once they settle, so the order does not jump when they land, and falls back to each record's own taxon when there are none
   var co=CMP.open;CMP.open=function(){LKF();return co.apply(this,arguments);};if(WW.active()||CMP.shown())LKF();
   STAY=!!SHOWN;take(location.hash.slice(1),AREA==='');
   F.opt('varied').then(function(b){if(!VR&&(VR=D.varied(b,P.n))&&(LV===3||/[#&]base=var/.test(location.hash)))redraw(true);});
-  F.opt('rare').then(function(b){if(RR||!(RR=D.rare(b,P.n)))return;if(GP.weights().rare)redraw(true);else if(LV<6)GP.draw(LV);});
-  if(PEND!==null){take(PEND,false);PEND=null;}if(P.wait)P.place().then(function(){if(LV===3&&!FT)redraw(true);},function(){});  // a failure here is said, and asked again, only when an area needs the places
+  function rrf(){F.opt('rare').then(function(b){if(RR)return;RR=D.rare(b,P.n)||0;if(RR&&GP.weights().rare)redraw(true);else if(LV<6)GP.draw(LV);});}  // the rarity file waits for a rarity weight (RR: null not asked, 0 failed)
+  if(PEND!==null){take(PEND,false);PEND=null;}// the places wait for a reader: the look-alikes (level 3's range fit by cell), an area, a range map, a suggested place; a failure is said, and asked again, only when an area needs them
   var wl=WANT&&document.querySelector('.card[data-id="'+WANT+'"]');if(wl){CMP.open(wl);WANT=null;}
   if(RING!==null){CMP.pick(RING);RING=null;}  // a first card opened before the records landed, if the records kept it; else the range path below puts it first
   function retitle(){[].forEach.call($('grid').children,function(li){var t=li.querySelector('.title');if(t&&li.dataset.i){t.replaceWith(title(+li.dataset.i,+li.dataset.lv));CARD.face(li);}});}
