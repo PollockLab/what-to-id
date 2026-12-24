@@ -63,9 +63,11 @@ the file is not written; the levels are.
 MapFilter writes it), with no area, view or taxa and the range file's default (Clear matches leave
 out records far outside). Gzipped JSON ``{"bbox": META.bbox, "taxa": [[latin, common, taxon id],
 ...], "looks": [...], "groups": [records per META.groups entry], "s": {state: {"total": [...],
-"n": [...], "rows": [...]}}}``, per level 0..5: the records in it, the cards after the per-species
-cut, and the first FIRST_ROWS cards as ``[id, taxa index (65535 none), looks index (65535 none), how
-many more of its taxon the cut left out]``. Identify draws the life-form row from ``groups``.
+"n": [...], "rows": [...], "best": n}}}``, per level 0..5: the records in it, the cards after the
+per-species cut, and the first FIRST_ROWS cards as ``[id, taxa index (65535 none), looks index
+(65535 none), how many more of its taxon the cut left out]``; ``best``, the level 3 records its
+tab counts by default (the Best 5%, in the suggestion's range with the fit file). Identify draws
+the life-form row from ``groups``.
 On the national site ``""`` also holds level 6, All needing ID (most of Canada's records have no
 level), as the page lists it with no filter: the pool's total, and the first FIRST_ROWS records, a
 record in turn from each 6 degree cell (`spread_first`), looks index 65535.
@@ -516,7 +518,7 @@ def build(
     site_files.publish(site, "rare", RARE_NAME, rare)
     site_files.publish(site, "range", RANGE_NAME, None)  # a stale one would no longer line up
     site_files.publish(site, "fit", FIT_NAME, None)
-    far = None
+    far = fit = None
     (site / DATES_NAME).unlink(missing_ok=True)
     if parquet_from_manifest:
         (site / DATES_NAME).write_text(json.dumps(scoring_dates(manifest)))
@@ -525,19 +527,23 @@ def build(
             km, note = range_planes(ids, hit, tables[0])
             site_files.publish(site, "range", RANGE_NAME, pack_range(km, note, *tables[1:]))
             lon, lat = site_lonlat(site)
-            site_files.publish(site, "fit", FIT_NAME, pack_fit(level, looks, lon, lat, *tables[1:]))
+            blob = pack_fit(level, looks, lon, lat, *tables[1:])
+            site_files.publish(site, "fit", FIT_NAME, blob)
+            fit = np.unpackbits(np.frombuffer(gzip.decompress(blob), np.uint8), bitorder="little")
             code = okm_code(km)
             far = (code >= FAR_CODE) & (code != NO_BYTE)
     except (KeyError, ValueError) as exc:
         why = f"the range tables do not fit: {exc}"
-        far = None
+        far = fit = None
         site_files.publish(site, "range", RANGE_NAME, None)
         site_files.publish(site, "fit", FIT_NAME, None)
     # level 3 in strict score order, as identify_app.js orders it with the rank file
     key = np.where(level == NARROW, -ranks(level, score), quantize(level, score))
     days = pool_days(site, get) if get else None
     prov = pool_first_prov.read(site)
-    first, more, own = pack_first(site, ids, tax, rows, level, key, looks, far, names, days, prov)
+    first, more, own = pack_first(
+        site, ids, tax, rows, level, key, looks, far, names, days, prov, fit
+    )
     site_files.publish(site, "first", FIRST_NAME, first)
     site_files.publish(site, "first_more", FIRST_MORE_NAME, more)
     pool_first_prov.publish(site, own)
@@ -594,7 +600,7 @@ def pool_days(site: Path, get: Callable[[str], bytes]) -> tuple[np.ndarray, dict
 
 
 def pack_first(
-    site, ids, tax, taxa, level, q, looks, far, names=None, days=None, prov=None
+    site, ids, tax, taxa, level, q, looks, far, names=None, days=None, prov=None, fit=None
 ) -> tuple[bytes, bytes, dict[str, bytes]]:
     """The gzipped first lists, no filter's, the rest, and one per state of `prov`
     (`pool_first_prov`; see the module doc), as `build()` in
@@ -602,12 +608,18 @@ def pack_first(
     identify_gaps.js over the survey gap, 0 without `days`, and `q`), then highest `q` (the score
     bucket, minus the rank for level 3, which is ordered by it alone), then newest id, PER_SPECIES
     of a taxon (of the suggested species on level 3) unless the level holds one taxon only. `far`
-    per record is far outside its label's range, None without ranges."""
+    per record is far outside its label's range, None without ranges; `fit` the fit file's bits
+    (one per level 3 record), None without it."""
     meta = map_meta(site, keys=("shards", "groups", "bbox"))
     grp, _ = site_groups(site)
     on = (level > 0) & (grp < len(meta["groups"]))  # no group fails every group chip
     if far is not None:
         on &= (level != 1) | ~far
+    # what the page's level 3 tab counts by default: past() in identify_gaps.js, then the fit bits
+    n3 = level == NARROW
+    best = n3 & ((1 - q) / max(n3.sum(), 1) <= 5 / 100)
+    if fit is not None:
+        best[n3] &= fit[: n3.sum()] == 1
     gap = survey_gap.gaps(days[0]) if days else np.zeros(len(ids))
     # the page's arithmetic, step by step: another order of it breaks ties differently
     pri = (CONF_WEIGHT * (q / (STEPS - 1)) + GAP_WEIGHT * gap) / 100
@@ -653,6 +665,7 @@ def pack_first(
             st["total"].append(len(ids))
             st["n"].append(len(ids))
             st["rows"].append([card(r, 0, False) for r in spread_first(ids, *site_lonlat(site))])
+        st["best"] = int((keep & best).sum())
         return st
 
     for key, keep in states.items():

@@ -154,3 +154,72 @@ def test_a_map_without_the_fit_file_or_with_it_failing_reads_the_look_alikes_as_
         assert page.evaluate("__identify.total()[3]") == total
         assert [u for u in asked if f["looks"] in u]
         page.close()
+
+
+# a level tab's exact count (its title) and what follows it
+TAB = "lv => { const t = document.querySelector(`#tabs [data-lv='${lv}']`);"
+TAB += " return [t.children[1].title, t.lastChild.textContent]; }"
+
+
+def test_the_level_counts_of_the_first_list_are_the_loaded_ones_and_never_move(browser, site):
+    base, _, _ = site
+    f = files(base)
+    page = browser.new_page()
+    eb.stub_inat(page, None)
+    page.route(ib.WTB, lambda r: r.abort())
+    pool, ranges = [], []
+    page.route(eb.POOL_FILE, lambda r: pool.append(r))
+    page.route(f"**/{f['range']}*", lambda r: ranges.append(r))
+    page.goto(f"{base}/identify.html#lvl=1")
+    page.wait_for_selector("#grid .card")
+    early = [page.evaluate(TAB, lv) for lv in (1, 3)]
+    assert early[1][0] and early[1][1] == " · best 5%"  # the cut is named with the first number
+    eb.land(page, pool)  # the records, with the range file still on its way
+    page.wait_for_timeout(500)
+    assert ranges and not page.evaluate("__identify.ranges()")
+    assert [page.evaluate(TAB, lv) for lv in (1, 3)] == early
+    for r in ranges:
+        r.continue_()
+    settled(page)
+    total = page.evaluate("__identify.total()")
+    assert [page.evaluate(TAB, lv) for lv in (1, 3)] == early
+    assert [int(e[0].replace(",", "")) for e in early] == [total[1], total[3]]
+    level, _ = pool_levels.unpack(fetch(base, f["levels"]))
+    assert 0 < total[3] < (level == 3).sum() // 20  # the Best 5% and the range both cut
+
+
+def test_a_first_list_under_another_best_share_shows_no_level_3_count_until_it_is_known(
+    browser, site
+):
+    base, _, _ = site
+    page = browser.new_page()
+    eb.stub_inat(page, None)
+    page.route(ib.WTB, lambda r: r.abort())
+    held = []
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
+    page.goto(f"{base}/identify.html#lvl=1&conf=20")
+    page.wait_for_selector("#grid .card")
+    assert page.evaluate(TAB, 3) == ["", ""] and page.evaluate(TAB, 1)[0]
+    eb.land(page, held)
+    settled(page)
+    assert page.evaluate(TAB, 3) == [f"{page.evaluate('__identify.total()[3]'):,}", " · best 20%"]
+
+
+def test_a_filter_picked_while_the_range_file_is_out_is_counted_at_once(browser, site):
+    base, _, _ = site
+    f = files(base)
+    page = browser.new_page()
+    eb.stub_inat(page, None)
+    page.route(ib.WTB, lambda r: r.abort())
+    pool = []
+    page.route(eb.POOL_FILE, lambda r: pool.append(r))
+    page.route(f"**/{f['range']}*", lambda r: None)  # never answered
+    page.goto(f"{base}/identify.html#lvl=1")
+    page.wait_for_selector("#grid .card")
+    eb.land(page, pool)
+    page.wait_for_timeout(500)
+    before = page.evaluate(TAB, 1)[0]
+    page.evaluate("location.hash = 'lvl=1&groups=Aves'")
+    page.wait_for_function(f"t => ({TAB})(1)[0] !== t", arg=before)
+    assert page.evaluate(TAB, 1)[0] == f"{page.evaluate('__identify.total()[1]'):,}"
+    page.close()

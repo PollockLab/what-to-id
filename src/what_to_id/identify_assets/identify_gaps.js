@@ -385,5 +385,7 @@ F.compare=compare;F.rsort=rsort;F.mix=mix;
 F.preset=PRESETS[0][1];  // the default order's name, before the records (and the instance) land
 // mix over a first list, the head of a level: n, how many cards its leading group has in full
 F.lead=function(rows,id,n){var s=read();return s.mix&&!s.explicit&&!s.legacy&&KEYS.some(function(k){return s.w[k]>0;})?mix(rows,null,id,s.pin||own(),n):0;};
+// a first list's level 3 count (the Best 5%, pool_levels.py) while the address keeps the default Best x% and survey days: null when it does not (no number until the records say), undefined for a first file without one
+F.early=function(n){var s=read();return s.top===5&&!s.gap?n:null;};
 return F;
 })();
