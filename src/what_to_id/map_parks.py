@@ -21,8 +21,10 @@ import json
 import math
 from importlib.resources import files
 
-PARKS_NAME = "bc-parks.bin"
+PARKS_NAME = "bc-parks.bin"  # the national site's holds the whole country's, under the same name
 _INDEX = files("what_to_id") / "map_assets" / "bc_parks.json.gz"
+# BC's rows and, from scripts/ca_parks.py, the rest of Canada's: keys "ca<CPCAD zone id>", no places
+_INDEX_CA = files("what_to_id") / "map_assets" / "ca_parks.json.gz"
 Q = 1e4
 _B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
@@ -45,9 +47,9 @@ def encode_rings(rings: list[list[float]]) -> str:
     return ".".join(out)
 
 
-def parks_blob() -> bytes:
-    """The park list as the page reads it (gzipped JSON)."""
-    return _INDEX.read_bytes()
+def parks_blob(bc: bool = True) -> bytes:
+    """The park list as the page reads it (gzipped JSON): BC's, or the national one."""
+    return (_INDEX if bc else _INDEX_CA).read_bytes()
 
 
 def parks_version(blob: bytes) -> str:

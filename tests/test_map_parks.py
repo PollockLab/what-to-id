@@ -114,3 +114,42 @@ def test_a_place_matches_by_geometry_only_when_it_covers_the_area_both_ways():
     # one part of the area, or a place much larger than it
     assert not m.two_way(0.5, 0.5, 1.0, 0.5)
     assert not m.two_way(0.5, 1.0, 1.0, 2.0)
+
+
+def test_national_list_is_bc_rows_plus_the_rest_of_canada():
+    bc, ca = read_parks(), read_parks(parks_blob(False))
+    assert ca["kinds"][: len(bc["kinds"])] == bc["kinds"]
+    rows = {r[0]: r for r in ca["parks"]}
+    assert len(rows) == len(ca["parks"])
+    # a BC park keeps its key, name and iNaturalist place on the national page
+    assert all(rows[r[0]] == r for r in bc["parks"])
+    rest = [r for r in ca["parks"] if r[0].startswith("ca")]
+    assert len(rest) + len(bc["parks"]) == len(ca["parks"])
+    for key, name, kind, place, bbox, rings, alt in rest:
+        # no "-" (a site of a park) and not a number the page would pad to an ORCS key
+        assert re.fullmatch(r"ca\d+", key) and name and isinstance(alt, str)
+        assert re.search(r", [A-Z]", ca["kinds"][kind]), key
+        w, s, e, n = bbox
+        assert -141.1 < w <= e < -47 and 41 < s <= n < 90, key
+        assert place == 0 and re.fullmatch(r"[A-Za-z0-9_\-]+(\.[A-Za-z0-9_\-]+)*", rings), key
+    kind = {r[1]: ca["kinds"][r[2]] for r in rest}
+    assert kind["Banff National Park"] == "National Park, AB"
+    assert kind["Wood Buffalo National Park"] == "National Park, AB/NT"
+    assert kind["Fundy National Park"] == "National Park, NB"
+    # one name in two provinces apart is two parks
+    assert sum(r[1] == "Long Lake Provincial Park" for r in rest) == 2
+
+
+def test_cpcad_rows_kept_are_public_parks_and_reserves(monkeypatch):
+    monkeypatch.syspath_prepend(str(_SCRIPT.parent))
+    import ca_parks as m
+
+    assert m.kept(1, 2, 9, "Provincial Park", "Algonquin Provincial Park")
+    assert m.kept(1, 1, 1, "National Park", "Banff National Park Of Canada")
+    assert m.kept(1, 2, 11, "Ecological Reserve", "Rivière-Rouge Ecological Reserve")
+    assert not m.kept(1, 2, m.BC, "Provincial Park", "Strathcona Park")  # BC has its own list
+    assert not m.kept(2, 2, 9, "Provincial Park", "An area that is not a protected area")
+    assert not m.kept(1, 8, 9, "Nature Reserve", "A land trust's parcel")
+    assert not m.kept(1, 2, 11, "Biological Refuge", "Refuge biologique 04151R003")
+    assert not m.kept(1, 2, 4, "Protected Natural Area", "12345")
+    assert m.clean(" Banff National Park  Of Canada") == "Banff National Park"
