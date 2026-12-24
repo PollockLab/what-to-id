@@ -1,5 +1,7 @@
 """The national Identify page's Where lists the provinces and territories the pool names."""
 
+from urllib.parse import quote
+
 import numpy as np
 import pytest
 
@@ -7,6 +9,7 @@ from what_to_id import page_identify
 
 from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
+from . import test_identify_first_browser as fb
 from .embeddings_fixture import pool_frame
 
 browser = eb.browser
@@ -234,3 +237,90 @@ def test_a_province_arriving_by_the_address_after_load_and_back(browser, nationa
     page.wait_for_function("__identify.view()[6].length === 60")
     assert page.evaluate("__identify.view()[6]") == default
     assert page.input_value("#prov") == "-1" and len(asked) == 1 and page.errors == []
+
+
+N = 2100
+PLACES = ["Ontario", "Quebec", "Ontario", None, "Prince Edward Island"]
+
+
+@pytest.fixture(scope="module")
+def levelled(tmp_path_factory):
+    """A national site whose records have levels and scores: `ib.site`'s, each with a province."""
+    pytest.importorskip("pyarrow")
+    frame = pool_frame(np.random.default_rng(1).choice(2**32 - 2, N, replace=False) + 1)
+    frame["admin1"] = np.resize(np.array(PLACES, dtype=object), N)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(page_identify, "PLACE_ID", 6712)
+        score = np.random.default_rng(2).normal(size=N).astype("float32")
+        server, _ = ib.serve(tmp_path_factory.mktemp("province-first"), frame, score)
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
+def _first(base, name):
+    """A province's first lists, from the file the map lists for its address."""
+    return fb.first_file(base, "first_prov=" + quote(name))["s"]["prov=" + quote(name)]
+
+
+@pytest.mark.parametrize("name", ["Ontario", "Prince Edward Island"])
+def test_a_province_first_list_is_the_list_the_page_builds(browser, levelled, name):
+    want = _first(levelled, name)
+    # as test_the_first_lists_are_the_lists_the_page_builds: level 3 by rank, every band
+    page = ib.open_identify(browser, levelled, f"#prov={quote(name)}&conf=all&sort=conf&lvl=3")
+    page.wait_for_load_state("networkidle")  # level 3's cap reads the look-alikes
+    view, total = page.evaluate("__identify.view()"), page.evaluate("__identify.total()")
+    kinds = [k for k, _ in page_identify.KINDS]
+    for lv in (1, 3):
+        assert (
+            want["rows"][lv] and want["n"][lv] < want["total"][lv]
+        )  # a cut list, not an empty one
+        assert total[lv] == want["total"][lv]
+        assert [r[0] for r in want["rows"][lv]] == view[lv][:200] and want["n"][lv] == len(view[lv])
+    assert total[5] == sum(want["total"][k] for k in kinds)
+    assert view[5] == [r[0] for k in kinds for r in want["rows"][k]]
+    assert want["total"][6] == PLACES.count(name) * N // len(PLACES) and len(want["rows"]) == 6
+    assert page.errors == []
+
+
+def test_a_province_in_the_address_shows_its_first_cards_before_the_records(browser, levelled):
+    want = [r[0] for r in _first(levelled, "Ontario")["rows"][1][:12]]
+    page = browser.new_page(viewport={"width": 380, "height": 800})
+    page.errors, asked, held = [], [], []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("request", lambda r: asked.append(r.url.rsplit("/", 1)[-1]))
+    eb.stub_inat(page, None)
+    page.route(ib.WTB, lambda r: r.abort())
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
+    page.goto(f"{levelled}/identify.html#prov=Ontario&lvl=1&mix=off")  # no visitor's own order
+    page.wait_for_selector("#grid .card .ph img")
+    assert fb.cards(page) and [c[0] for c in fb.cards(page)] == want
+    assert (
+        page.inner_text("#tabs [data-lv='6'] b") == "840"
+    )  # the province's records, not the pool's
+    assert page.evaluate("window.__identify") is None
+    assert not [u for u in asked if "first-more" in u]  # its own file, in the groups' place
+    for other in ("months=9", "risk=1", "groups=Aves"):  # a second filter: no list is built for it
+        page.evaluate(f"location.hash = 'prov=Ontario&lvl=1&mix=off&{other}'")
+        page.wait_for_function("!document.querySelector('#grid .card')")
+    page.evaluate("location.hash = 'prov=Ontario&lvl=1&mix=off'")
+    page.wait_for_selector("#grid .card .ph img")
+    eb.land(page, held)
+    page.wait_for_selector("#grid .card .ph img")
+    assert [c[0] for c in fb.cards(page)][:12] == want == page.evaluate("__identify.view()[1]")[:12]
+    assert page.errors == []
+
+
+def test_an_address_without_a_province_or_a_site_without_the_file_reads_none(browser, levelled):
+    for hash_, block in (("#lvl=1", None), ("#prov=Ontario&lvl=1", "**/pool-levels-first-prov*")):
+        page = browser.new_page(viewport={"width": 380, "height": 800})
+        asked = []
+        page.on("request", lambda r, a=asked: a.append(r.url.rsplit("/", 1)[-1]))
+        eb.stub_inat(page, None)
+        page.route(ib.WTB, lambda r: r.abort())
+        if block:  # the file fails: the province's cards wait for the records, as without it
+            page.route(block, lambda r: r.abort())
+        page.goto(f"{levelled}/identify.html{hash_}")
+        page.wait_for_function(eb.POOL)
+        page.wait_for_selector("#grid .card")
+        assert bool(block) == any("first-prov" in u for u in asked)
+        page.close()

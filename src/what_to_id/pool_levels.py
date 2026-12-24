@@ -72,6 +72,7 @@ record in turn from each 6 degree cell (`spread_first`), looks index 65535.
 It holds ``""`` only, the cold default, so a first visit downloads little:
 ``pool-levels-first-more.bin`` holds the other states as ``{"taxa": [...], "looks": [...], "s":
 {...}}`` (and ``"fr"``), its taxa and looks appended to the first file's, its indices counting on.
+A pool that names provinces has one more such file per name (`pool_first_prov`).
 
 ``pool-rows.bin``, ``pool-places.bin``: the pool records that have a level and their coordinates, so
 the page can filter without the shards (format in `pool_listed`).
@@ -102,7 +103,7 @@ from urllib.parse import quote
 import numpy as np
 import pandas as pd
 
-from what_to_id import page_identify, site_files, survey_gap
+from what_to_id import page_identify, pool_first_prov, site_files, survey_gap
 from what_to_id.identify import MISLABEL, NARROW, NONE, TAXONOMIST, WEIRD
 from what_to_id.map_points import _decode_shard
 from what_to_id.page_identify import DATES_NAME, FIRST_NAME
@@ -535,9 +536,11 @@ def build(
     # level 3 in strict score order, as identify_app.js orders it with the rank file
     key = np.where(level == NARROW, -ranks(level, score), quantize(level, score))
     days = pool_days(site, get) if get else None
-    first, more = pack_first(site, ids, tax, rows, level, key, looks, far, names, days)
+    prov = pool_first_prov.read(site)
+    first, more, own = pack_first(site, ids, tax, rows, level, key, looks, far, names, days, prov)
     site_files.publish(site, "first", FIRST_NAME, first)
     site_files.publish(site, "first_more", FIRST_MORE_NAME, more)
+    pool_first_prov.publish(site, own)
     listed, places = pack_listed(site, map_meta(site, keys=("shards",)), level, days)
     site_files.publish(site, "rows", ROWS_NAME, listed)
     site_files.publish(site, "places", PLACES_NAME, places)
@@ -591,9 +594,10 @@ def pool_days(site: Path, get: Callable[[str], bytes]) -> tuple[np.ndarray, dict
 
 
 def pack_first(
-    site, ids, tax, taxa, level, q, looks, far, names=None, days=None
-) -> tuple[bytes, bytes]:
-    """The gzipped first lists, no filter's and the rest (see the module doc), as `build()` in
+    site, ids, tax, taxa, level, q, looks, far, names=None, days=None, prov=None
+) -> tuple[bytes, bytes, dict[str, bytes]]:
+    """The gzipped first lists, no filter's, the rest, and one per state of `prov`
+    (`pool_first_prov`; see the module doc), as `build()` in
     identify_app.js orders them by default with mix=off: highest score first (the weights of
     identify_gaps.js over the survey gap, 0 without `days`, and `q`), then highest `q` (the score
     bucket, minus the rank for level 3, which is ordered by it alone), then newest id, PER_SPECIES
@@ -622,8 +626,9 @@ def pack_first(
     plants = [k for k, g in enumerate(meta["groups"]) if g in ("Plantae", *PLANT_GROUPS)]
     if len(plants) > 1:  # the page shows the split plants as one group by default (map_groups.js)
         states["groups=Plantae"] = on & np.isin(grp, plants)
-    for key, keep in states.items():
-        st = out[key] = {"total": [0], "n": [0], "rows": [[]]}
+
+    def lists(key, keep):
+        st = {"total": [0], "n": [0], "rows": [[]]}
         for lv in range(1, 6):
             i = np.flatnonzero(keep & (level == lv))
             by = (-ids[i], -q[i].astype(np.int64), -pri[i])
@@ -648,19 +653,30 @@ def pack_first(
             st["total"].append(len(ids))
             st["n"].append(len(ids))
             st["rows"].append([card(r, 0, False) for r in spread_first(ids, *site_lonlat(site))])
+        return st
+
+    for key, keep in states.items():
+        out[key] = lists(key, keep)
         if not key:  # "" comes first: the taxa and looks so far are its own
             nt, nl = len(tx), len(nm)
     ng = len(meta["groups"])
     head = {"bbox": meta["bbox"], "taxa": list(tx)[:nt], "looks": list(nm)[:nl]}
     head |= {"s": {"": out.pop("")}, "groups": np.bincount(grp[grp < ng], minlength=ng).tolist()}
-    rest = {"taxa": list(tx)[nt:], "looks": list(nm)[nl:], "s": out}
-    blobs = []
-    for f in (head, rest):
+    files = {"": head, "more": {"taxa": list(tx)[nt:], "looks": list(nm)[nl:], "s": out}}
+    for key, keep in pool_first_prov.states(prov):
+        tx, nm = dict(list(tx.items())[:nt]), dict(list(nm.items())[:nl])  # on from the first file
+        st = lists(key, on & keep)
+        st["total"].append(int(keep.sum()))  # its records, for the count; no All needing ID list
+        files[key] = {"taxa": list(tx)[nt:], "looks": list(nm)[nl:], "s": {key: st}}
+    for f in files.values():
         f["taxa"] = [taxa[t][:3] for t in f["taxa"]]
         if names:
             f["fr"] = {k: names[k] for k in names.keys() & {str(t[2]) for t in f["taxa"]}}
-        blobs.append(gzip.compress(json.dumps(f, separators=(",", ":")).encode(), mtime=0))
-    return blobs[0], blobs[1]
+    blobs = {
+        k: gzip.compress(json.dumps(f, separators=(",", ":")).encode(), mtime=0)
+        for k, f in files.items()
+    }
+    return blobs.pop(""), blobs.pop("more"), blobs
 
 
 def scoring_dates(manifest: dict) -> dict:
