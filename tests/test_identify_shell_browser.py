@@ -224,3 +224,18 @@ def test_tab_stays_in_the_about_sheet_with_its_folds_closed(browser, site):
     page.keyboard.press("Tab")
     assert page.evaluate("document.activeElement.closest('#help') !== null")
     assert page.evaluate("document.activeElement.className") == "shx" and page.errors == []
+
+
+def test_a_phones_sheet_has_one_main_button_until_the_map_is_expanded(browser, site):
+    base, _ = site
+    page = ib.open_identify(browser, base, "#lvl=1", size=(390, 844), touch=True)
+    page.route("**/map.html*", lambda r: r.fulfill(body=""))  # the buttons, not the map
+    page.tap(".cat.more")
+    page.tap("#ah2")
+    fill = "e => getComputedStyle(e).backgroundColor"
+    main = page.eval_on_selector(".sdone", fill)
+    page.locator("#wexp").scroll_into_view_if_needed()
+    assert page.locator(".sdone").is_visible()  # both in view: only Show N cards is filled
+    assert page.eval_on_selector("#wexp", fill) != main
+    page.tap("#wexp")  # the whole window: the same button is now Show N cards, the main one
+    assert page.eval_on_selector("#wexp", fill) == main and page.errors == []
