@@ -24,6 +24,10 @@ map's pool-admin1.bin, map_points.py). The fresh pools do not: the first one is 
 ``--fresh-place`` pool, so its records take that name, and each other fresh record takes the name
 of the nearest record that has one.
 
+``--left`` is the ``--fresh-place`` map's log of records that left needs-ID (resolved.parquet,
+map_resolved). Only that map's pool is reconciled, so the other pools still hold records the log
+says left; those are dropped unless the first fresh pool has them.
+
 Then build the map and its tree from the result, for Canada:
 
     python -m what_to_id.page_map --pool pool.parquet --tree taxonomy.json --place-id 6712 \
@@ -43,6 +47,7 @@ import pyarrow.parquet as pq
 from scipy.spatial import cKDTree
 
 from what_to_id.map_points import ADMIN1
+from what_to_id.map_resolved import REASON, UNKNOWN
 
 EXPORT_COLS = {
     "id": "id",
@@ -165,6 +170,22 @@ def seed(
     return out if foreign is None else out[nearer_canada(out, foreign)].reset_index(drop=True)
 
 
+def drop_left(pool: pd.DataFrame, log: Path, keep: pd.Series) -> pd.DataFrame:
+    """``pool`` less the records the leavers log at ``log`` names, bar those in ``keep`` (the pool
+    the log is of: back in it, back in needs-ID). A row whose reason is needs_id still needs ID and
+    one whose reason is UNKNOWN may have moved province, so both stay. Without a readable log the
+    pool comes back whole."""
+    try:
+        left = pd.read_parquet(log, columns=["id", "reason"])
+    except (OSError, ValueError, KeyError) as e:
+        print(f"no records dropped: cannot read the leavers log {log} ({type(e).__name__})")
+        return pool
+    gone = left.loc[~left["reason"].isin([REASON["needs_id"], UNKNOWN]), "id"]
+    out = pool[~pool["id"].isin(gone) | pool["id"].isin(keep)].reset_index(drop=True)
+    print(f"{len(pool) - len(out):,} records dropped: in the leavers log {log}")
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--export", required=True, type=Path)
@@ -172,12 +193,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tree", type=Path, help="taxonomy.json, for the export rows' ranks")
     ap.add_argument("--fresh-place", default="British Columbia")
     ap.add_argument("--fresh-since", default="2025-01-01")
+    ap.add_argument("--left", type=Path, help="resolved.parquet of the --fresh-place map")
     ap.add_argument("--out", required=True, type=Path)
     a = ap.parse_args(argv)
     tree = json.loads(a.tree.read_text())["taxa"] if a.tree else {}
     rows = export_rows(a.export, place=a.fresh_place, since=a.fresh_since)
     fresh = [pd.read_parquet(p) for p in a.fresh]
     pool = seed(rows, fresh, tree, a.fresh_place, foreign_points(a.export))
+    if a.left:
+        pool = drop_left(pool, a.left, fresh[0]["id"])
     pool.to_parquet(a.out, index=False)
     kept = int(pool["id"].isin(rows["id"]).sum()) - sum(
         int(f["id"].isin(rows["id"]).sum()) for f in fresh
