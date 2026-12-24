@@ -535,7 +535,7 @@ jobs:
             --fresh state-ca/bc/pool.parquet --fresh state-ca/ca/pool.parquet --out state-ca/pool.parquet
       # One request per 4 s, as the national project lists. No request starts after 1800 s, so the step ends inside the
       # job's hour however slow the answers are; a run that spends them, or the requests, saves how far it got.
-      # left_sync writes the log only whole and checked; a request that fails leaves both files as they were.
+      # left_sync writes the log only whole and checked; a request that fails before any page is read leaves both files as they were.
       - name: Log the records that left needs-ID
         env:
           WHAT_TO_ID_PLACE_ID: "6712"
