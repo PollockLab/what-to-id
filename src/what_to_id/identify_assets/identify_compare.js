@@ -283,6 +283,11 @@ return function(ctx){
     if(!box.contains(document.activeElement)||document.activeElement===box)box.focus({preventScroll:true});box.scrollTop=0;mini();  // a button in use keeps focus; #cplive names the card
     if(!quiet&&parent!==window)parent.postMessage({type:'wtid-record',id:+li.dataset.id},location.origin);  // j, k, Skip and Enter move the map's card too
   }
+  // the address's card, else id (the one a framed sign in left from), opened over the first cards: the records take a phone half a minute. draw(id) makes a card not drawn yet.
+  function reopen(id,draw){
+    var m=/(?:^#|&)record=(\d+)(?:&|$)/.exec(location.hash);id=m?+m[1]:id;if(!id||shown())return;
+    open(cards().filter(function(c){return +c.dataset.id===id;})[0]||draw(id));
+  }
   // a record picked in another pane: its card here is ringed and scrolled to, and the open panel moves to it; nothing if it is not drawn
   function pick(id){
     var li=id!=null&&document.querySelector('#grid .card[data-id="'+id+'"],#sgrid .card[data-id="'+id+'"]');
@@ -297,6 +302,6 @@ return function(ctx){
   function shown(){return box&&!box.hidden?cur:null;}
   // the cards' request brought the observation: the panel showing it fills in
   function landed(li){if(box&&!box.hidden&&cur===li){if(li.dataset.i)obs(li);else open(li,true);}}  // a batch record the pool lacks: its name landed too
-  return {ref:rival,fill:fill,pair:pair,open:open,again:again,close:close,landed:landed,pick:pick,ring:ring,shown:shown,data:data};
+  return {ref:rival,fill:fill,pair:pair,open:open,reopen:reopen,again:again,close:close,landed:landed,pick:pick,ring:ring,shown:shown,data:data};
 };
 })();

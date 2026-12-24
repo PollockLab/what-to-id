@@ -4,7 +4,7 @@
 // only the JWT and the user's id and login, in localStorage: every tab of the site shares it, until Sign out, a 401 or the JWT's exp. Nothing here logs a token.
 var IdentifyInat=(function(){
 'use strict';
-var WWW='https://www.inaturalist.org',API='https://api.inaturalist.org/v1/',KEY='wtid-inat',FLOW='wtid-inat-flow',NOTE='wtid-inat-note',COUNT='wtid-inat-n',FILED='wtid-inat-filed',SKIP='wtid-inat-nofile',DRAFT='wtid-inat-draft',RECEIPTS='wtid-receipts',SWEPT='wtid-swept',DAY=864e5;
+var WWW='https://www.inaturalist.org',API='https://api.inaturalist.org/v1/',KEY='wtid-inat',FLOW='wtid-inat-flow',NOTE='wtid-inat-note',CARD='wtid-inat-card',COUNT='wtid-inat-n',FILED='wtid-inat-filed',SKIP='wtid-inat-nofile',DRAFT='wtid-inat-draft',RECEIPTS='wtid-receipts',SWEPT='wtid-swept',DAY=864e5;
 function get(k){try{return JSON.parse(sessionStorage.getItem(k));}catch(e){return null;}}
 function put(k,v){try{if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}catch(e){return null;}}
@@ -55,7 +55,8 @@ return function(cfg){
     if(site.origin!==location.origin){put(NOTE,'Sign in works on '+site.host+' only. This is a preview copy.');document.dispatchEvent(new Event('wtid-account'));return;}
     var verifier=random(),state=random(),top,ref=document.referrer;
     try{top=window.top.location.href;}catch(e){top=/^https:\/\/([\w-]+\.)*openbiodiversity\.ca\//.test(ref)?ref+'#identify':location.href;}
-    put(FLOW,{verifier:verifier,state:state,back:top});
+    var c=parent!==window&&document.querySelector('.cpon .card.cur');  // framed, the address does not hold the open card
+    put(FLOW,{verifier:verifier,state:state,back:top,card:c?+c.dataset.id:null});
     return crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)).then(function(h){
       var q=new URLSearchParams({client_id:cfg.client,redirect_uri:cfg.redirect,response_type:'code',
         code_challenge:b64(h),code_challenge_method:'S256',state:state});
@@ -67,7 +68,7 @@ return function(cfg){
     var q=new URLSearchParams(location.search),f=get(FLOW),code=q.get('code'),err=q.get('error');
     if(!on||!(code||err)||!f||q.get('state')!==f.state)return Promise.resolve(false);
     put(FLOW,null);
-    function home(n){if(n)put(NOTE,n);location.replace(f.back);return true;}  // the page that asked shows the note once
+    function home(n){if(n)put(NOTE,n);put(CARD,f.card);location.replace(f.back);return true;}  // the page that asked shows the note once
     if(!code)return Promise.resolve(home(err==='access_denied'?'Sign in cancelled.':'Sign in did not finish. Try again.'));
     return fetch(WWW+'/oauth/token',{method:'POST',body:new URLSearchParams({client_id:cfg.client,code:code,
       redirect_uri:cfg.redirect,grant_type:'authorization_code',code_verifier:f.verifier})}).then(ok)
@@ -77,6 +78,7 @@ return function(cfg){
       .then(function(){return home();},function(){ls(KEY,null);return home('Sign in did not finish. Try again.');});  // a failed sign in leaves the viewer signed out, on the Identify links
   }
   function user(){var s=sign();return s&&s.user||null;}
+  function card(){var c=get(CARD);put(CARD,null);return c;}  // the card the sign in left from, once
   function note(){var n=get(NOTE);put(NOTE,null);return n||'';}
   // signed in or out: the account control and the page follow (wtid-account)
   function out(n){ls(KEY,null);put(COUNT,null);put(FILED,null);ls(SWEPT,0);if(n)put(NOTE,n);document.dispatchEvent(new Event('wtid-account'));}
@@ -300,6 +302,6 @@ return function(cfg){
     var kept=user()&&get(DRAFT);if(kept&&kept.obs===obs){put(DRAFT,null);choose(kept.taxon);rm.value=kept.remark;}
     return f;
   }
-  return {on:on,start:start,finish:finish,account:account,user:user,identify:identify,withdraw:withdraw,picker:picker,out:function(){out();}};
+  return {on:on,start:start,finish:finish,card:card,account:account,user:user,identify:identify,withdraw:withdraw,picker:picker,out:function(){out();}};
 };
 })();

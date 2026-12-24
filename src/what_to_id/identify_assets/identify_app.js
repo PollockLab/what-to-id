@@ -326,13 +326,13 @@ function sel(){return PEND!==null?PEND:MapFilter.tokens(location.hash);}
 function firstOf(F){
   var id=FIRST?FIRST.P.id:[],tax=FIRST?FIRST.P.tax:[],lk=FIRST?LOOKS.lo:[];IdentifyPool.columns(F,id,tax,lk,MORE);
   if(FIRST){FIRST.P.n=id.length;Object.assign(FIRST.s,F.s);TAXA=TAXA.concat(I18N.taxa(F.taxa,F.fr));
-    LOOKS={names:LOOKS.names.concat(F.looks),lo:lk,hi:new Uint8Array(id.length)};if(CMP)CMP.data(TAXA,FIRST.P.tax);return early();}
-  F.P={id:id,tax:tax,n:id.length};TAXA=I18N.taxa(F.taxa,F.fr);LOOKS={names:F.looks,lo:lk,hi:new Uint8Array(id.length)};  // lo holds the whole index
+    LOOKS={names:LOOKS.names.concat(F.looks),lo:lk,hi:new Uint8Array(id.length)};if(CMP)CMP.data(TAXA,FIRST.P.tax);return early();}F.P={id:id,tax:tax,n:id.length};TAXA=I18N.taxa(F.taxa,F.fr);LOOKS={names:F.looks,lo:lk,hi:new Uint8Array(id.length)};  // lo holds the whole index
   // one group is a state the second file holds
   var g=/^groups=[^&]*$/.test(sel())?decodeURIComponent(sel().slice(7)):'';if(META.groups.indexOf(g)<0)g='';
   F.groups=MapGroups.sum(META,F.groups);FIRST=F;if(F.groups)IdentifyBar.row(META,F.groups,nf,g,SPLIT?null:only);
   if(!SPLIT){P=F.P;compare();$('sortb').hidden=false;if(POOL.plain())$('sortb').dataset.name=IdentifyGaps.preset;POOL.land();}
-  early();  // the life-form row with the first cards
+  early();  // the life-form row with the first cards; then the open card's panel, one not drawn joining them as in Batches
+  if(CMP){CMP.reopen(WANT,function(id){var li=card(-1,0,id);$('grid').prepend(li);photos([li]);return li;});WANT=null;}
 }
 // a life form pressed before the records land: its first list, All's when it was the one shown
 function only(g){
@@ -478,7 +478,7 @@ async function load(){
 var KD=/(?:^|&)kind=(\d)/.exec(location.hash.slice(1));KF=KD&&TAB[+KD[1]]?+KD[1]:0;
 function start(){
   tabs();inbox();IdentifyProgress($('prog'),$('today'));IdentifyFlow.keys({level:function(){return BT?0:LV;},more:function(){shown+=LIMIT;more();}});
-  signin();
+  signin();WANT=IN.card();
   var rec=/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1));
   if(CFG.study){
     // Batches only when the link names them (#lvl=b), never as the default; an address that goes in or out of them starts afresh
