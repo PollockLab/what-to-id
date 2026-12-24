@@ -349,7 +349,7 @@ function early(){
       return MapArea.inside(I,b[c[0]],b[c[1]]);}))&&FIRST.s[sel()+(pv&&sel()?'&':'')+pv]||null;
   if(six&&s&&!s.rows[6])s=null;  // All needing ID: the national default's list only, and only a first file that holds it
   if(!s&&POOL.settled()||s&&(!POOL.plain()||sv===3&&META.files.varied))POOL.want();
-  if(s===SHOWN)return;SHOWN=s;P=s&&FIRST.P;$('grid').setAttribute('aria-busy',String(!s));if(!SPLIT)IdentifyBar.press(META,sel());
+  if(s===SHOWN)return;SHOWN=s;P=s&&FIRST.P;$('grid').setAttribute('aria-busy',String(!s));if(!SPLIT)IdentifyBar.press(META,sel(),s&&pv);
   if(!s){view=[];if(sv)mark(sv);$('grid').textContent='';$('none').hidden=$('fin').hidden=$('more').hidden=$('batch').hidden=true;
     [].forEach.call($('tabs').querySelectorAll('[data-lv] b'),function(t){t.textContent='';});say();return;}
   // a tab of several kinds starts as its first kind's list (or the chosen kind's), its count their sum

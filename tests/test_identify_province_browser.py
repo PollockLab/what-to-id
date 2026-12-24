@@ -358,3 +358,42 @@ def test_an_address_without_a_province_or_a_site_without_the_file_reads_none(bro
         page.wait_for_selector("#grid .card")
         assert bool(block) == any("first-prov" in u for u in asked)
         page.close()
+
+
+SHOWN = (
+    "JSON.stringify([[...document.querySelectorAll('#grid .card')].slice(0, 12)"
+    ".map(c => c.dataset.id + ' ' + c.innerText), tabs.innerText,"
+    " document.querySelector('#bwhere b').textContent, document.querySelector('#sortb').innerText])"
+)
+
+
+@pytest.mark.parametrize(
+    "lang, name, where", [("", "Ontario", "Ontario"), ("?lang=fr", "Quebec", "Québec")]
+)
+def test_a_lone_province_reads_no_records_until_a_filter_is_pressed(
+    browser, levelled, lang, name, where
+):
+    hash_ = f"#prov={name}&lvl=1&mix=7"  # one visitor's order on both pages
+    page = browser.new_page(viewport={"width": 1000, "height": 900})
+    page.errors, asked = [], []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("request", lambda r: asked.append(r.url) if eb.POOL_FILE.search(r.url) else None)
+    eb.stub_inat(page, None)
+    page.route(ib.WTB, lambda r: r.abort())
+    page.goto(f"{levelled}/identify.html{lang}{hash_}")
+    page.wait_for_selector("#grid .card .ph img")
+    page.wait_for_timeout(2500)  # past the bulk files' wait for the first paint
+    assert page.evaluate("window.__identify") is None and asked == []
+    assert page.inner_text("#bwhere b") == where
+    assert page.inner_text("#tabs [data-lv='6'] b") == str(PLACES.count(name) * N // len(PLACES))
+    early = page.evaluate(SHOWN)
+    page.click("#bwhat")  # a filter: the records are asked for
+    page.wait_for_function("window.__identify")
+    assert asked
+    page.keyboard.press("Escape")
+    want = ib.open_identify(browser, levelled, lang + hash_)  # asks for the records at once
+    for p in (page, want):
+        p.wait_for_load_state("networkidle")
+        p.wait_for_selector("#grid .card .ph img")
+    assert page.evaluate(SHOWN) == want.evaluate(SHOWN) == early
+    assert page.errors == [] and want.errors == []

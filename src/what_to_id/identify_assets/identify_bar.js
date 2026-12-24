@@ -273,8 +273,9 @@ function update(){
 return {update:update};
 }
 make.row=row;
-// the row and What's words follow the selection's tokens (none or one group) until the bar takes them
-make.press=function(META,sel){
+// the row and What's words follow the selection's tokens (none or one group) until the bar takes them, Where's the province whose first list is shown (pv, 'prov=Ontario')
+make.press=function(META,sel,pv){
+  $('bwhere').querySelector('b').textContent=pv?decodeURIComponent(pv.slice(5)):'Anywhere';
   if(!ROW)return;
   var m=/^groups=([^&]*)$/.exec(sel),g=m&&decodeURIComponent(m[1]);
   ROW.cats.forEach(function(t){var on=t.g?t.g===g:!sel;t.b.setAttribute('aria-pressed',String(on));if(t.s)t.s.classList.toggle('on',on);});
