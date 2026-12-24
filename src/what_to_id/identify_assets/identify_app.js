@@ -341,12 +341,12 @@ function only(g){
 }
 // The first list of the selection while the records load, when it is one built (no filter or one group) with no area, lasso,
 // photo search or range toggle, and a map view that takes in every record: the split view's map posts its view on load,
-// beside a phone it is hidden and posts ''. Any other selection waits for the records.
+// beside a phone it is hidden and posts ''. Any other selection waits for the records, but the address's province alone, which has its own file (IdentifyList.prov).
 // Level 3 with the varied file asks for the records at once: the default order weighs variety there, which the first cards do not.
 function early(){
-  var h=location.hash.slice(1),b=FIRST.bbox,I=VIEW&&SpaceMask.areaIndex(VIEW),sv=IdentifyList.saved(CFG.levels),six=(sv||CFG.levels[0][0])===6,
-    s=(!six||!CFG.bc&&!VIEW&&!PIDS&&IdentifyList.plain(h))&&!AREA&&!MPROV&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|prov|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
-      return MapArea.inside(I,b[c[0]],b[c[1]]);}))&&FIRST.s[sel()]||null;
+  var h=location.hash.slice(1),b=FIRST.bbox,I=VIEW&&SpaceMask.areaIndex(VIEW),sv=IdentifyList.saved(CFG.levels),six=(sv||CFG.levels[0][0])===6,pv=IdentifyList.prov(h),
+    s=(!six||!CFG.bc&&!VIEW&&!PIDS&&IdentifyList.plain(h))&&!AREA&&!MPROV&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
+      return MapArea.inside(I,b[c[0]],b[c[1]]);}))&&FIRST.s[sel()+(pv&&sel()?'&':'')+pv]||null;
   if(six&&s&&!s.rows[6])s=null;  // All needing ID: the national default's list only, and only a first file that holds it
   if(!s&&POOL.settled()||s&&(!POOL.plain()||sv===3&&META.files.varied))POOL.want();
   if(s===SHOWN)return;SHOWN=s;P=s&&FIRST.P;$('grid').setAttribute('aria-busy',String(!s));if(!SPLIT)IdentifyBar.press(META,sel());
@@ -358,7 +358,7 @@ function early(){
     S.total[tb]=ks.reduce(function(x,k){return x+(s.total[k]||0);},0);view[tb]=s.rows[KF&&TAB[KF]===+tb?KF:ks[0]];});
   view=view.map(function(r,lv){var v=r.slice(),ks=TAB[KF]!==lv&&CFG.merge[lv];if(lv<6)IdentifyGaps.lead(v,P.id,r.n);  // in the visitor's own order, as the records will be
     v.n=ks?ks.reduce(function(x,k){return x+(s.rows[k]?s.rows[k].n:0);},0):r.n;return v;});  // the tab's cards: the records bring its other kinds
-  var g=/^groups=(.*)/.exec(sel());S.total[6]=g?(FIRST.groups||[])[META.groups.indexOf(decodeURIComponent(g[1]))]:META.shards.reduce(function(x,h){return x+h.n;},0);  // All needing ID: the pool, or its one group
+  var g=/^groups=(.*)/.exec(sel());S.total[6]=g?(FIRST.groups||[])[META.groups.indexOf(decodeURIComponent(g[1]))]:pv?s.total[6]:META.shards.reduce(function(x,h){return x+h.n;},0);  // All needing ID: the pool, or its one group or province
   counts();
   if(!LV)LV=IdentifyList.saved(CFG.levels)||IdentifyList.first(CFG.levels,S.total);
   say();paint();$('sortb').hidden=LV===6||SPLIT;

@@ -29,7 +29,10 @@ function spread(rows,L){
 }
 // Whether the address and the kept login leave every record in the national default list the first file holds (a plain state: no area, province, project, Who, At risk or Introduced).
 function plain(h){var u=null;try{u=localStorage.getItem('wtid.user');}catch(e){}return !u&&!/(^|&)(area|park|bcpark|projects|prov|out|rg|risk|inv|look)=/.test(h);}
+// The first list an address's province asks for ('prov=Ontario': its state, and after 'first_' its file in META.files), '' with no province, '!' (no list)
+// when a filter the selection does not hold (a park, a project, At risk, Introduced, a look-alike) cuts the province further.
+function prov(h){var p=new URLSearchParams(h).get('prov');return p===null?'':/(^|&)(park|bcpark|projects|risk|inv|look)=/.test(h)?'!':'prov='+encodeURIComponent(p);}
 // Whether two addresses differ at most in the open record: Back from the compare panel leaves the cards as they are.
 function same(a,b){function cut(u){return u.replace(/#record=\d+&?/,'#').replace(/&record=\d+/,'').replace(/#$/,'');}return cut(a)===cut(b);}
-return {same:same,keep:keep,level:level,saved:saved,first:first,spread:spread,plain:plain};
+return {same:same,keep:keep,level:level,saved:saved,first:first,spread:spread,plain:plain,prov:prov};
 })();

@@ -49,14 +49,15 @@ function make(o){
   }
   // Reads the first lists: resolves once their cards are drawn, 2 s at most. The others (first_more) follow the cold default's paint, at once (and the
   // paint waits) for a selection only they hold. With no list to draw once both answered, the records are asked for.
+  // An address with a province reads that province's file (pool_first_prov.py) in their place, when the map lists one.
   function first(file,mp){
     function end(){settled=true;if(!o.shown())want();}
     if(!file){end();return Promise.resolve();}
     return new Promise(function(ok){
-      var fm=null;setTimeout(ok,2000);
+      var fm=null,pv=IdentifyList.prov(location.hash.slice(1));setTimeout(ok,2000);
       function json(b){return JSON.parse(new TextDecoder().decode(b));}
-      function more(){return fm||(fm=mp.then(function(m){var f=m.files.first_more;return f&&o.get(o.url(f));}));}
-      if(o.sel())more().catch(function(){});
+      function more(){return fm||(fm=mp.then(function(m){var f=m.files['first_'+pv]||m.files.first_more;return f&&o.get(o.url(f));}));}
+      if(o.sel()||pv)more().catch(function(){});
       Promise.all([o.get(o.url(file)),mp]).then(function(b){if(!done)o.first(json(b[0]));
         var m=more().then(function(b){if(b&&!done)o.first(json(b));}).catch(function(){}).then(end);if(!o.shown())return m;}).catch(end).then(ok);
     });
