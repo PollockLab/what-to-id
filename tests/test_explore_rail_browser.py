@@ -351,17 +351,37 @@ def test_a_province_with_another_filter_keeps_the_frames_counts(browser, prov_si
 def test_on_a_phone_a_province_with_another_filter_counts_every_record_and_says_so(
     browser, prov_site
 ):
-    for more in ("months=8", "months=8&user=x"):  # no frame to apply them, so none is applied
+    held = {"months=8": "Where, When.", "months=8&user=x": "Where, When, Who."}
+    for more, names in held.items():  # no frame to apply them, so none is applied and each is named
         url = f"{prov_site[0]}/explore.html?view=tree-only#prov=Ontario&{more}"
         page, asked = watched(browser, url, width=390)
         tree = page.query_selector("#tree").content_frame()
         tree.wait_for_function(ROOT % 300)
         page.wait_for_function("document.getElementById('site-held')?.textContent")
-        assert page.inner_text("#site-held").endswith("not applied here: Where.")
+        page.wait_for_function(
+            f"document.getElementById('site-held').textContent.endsWith('{names}')"
+        )
         page.wait_for_timeout(300)  # nothing late swaps the province's counts in
         assert tree.evaluate(ROOT % 300) and not [a for a in asked if "taxa-prov" in a]
         assert page.errors == []
         page.close()
+
+
+def test_on_a_phone_the_tree_alone_names_the_filters_no_pane_applies(browser, prov_site):
+    for at, names in (("months=8", "When."), ("groups=Aves", "What.")):
+        page, _ = watched(browser, f"{prov_site[0]}/explore.html?view=tree-only#{at}", width=390)
+        page.query_selector("#tree").content_frame().wait_for_function(ROOT % 300)
+        page.wait_for_function(
+            f"document.getElementById('site-held')?.textContent.endsWith('{names}')"
+        )
+        assert at in page.evaluate("location.hash") and page.errors == []
+        page.close()
+    # with the map's frame (the rail, at 1280 px) the tree follows it, so nothing is held
+    page, _ = watched(browser, f"{prov_site[0]}/explore.html?view=tree-only#months=8")
+    tree = page.query_selector("#tree").content_frame()
+    tree.wait_for_function("window.__counts?.total > 0 && window.__counts.total < 300")
+    assert page.evaluate("document.getElementById('site-held')?.hidden !== false")
+    page.close()
 
 
 def test_the_standalone_tree_counts_the_addresss_province(browser, prov_site):
