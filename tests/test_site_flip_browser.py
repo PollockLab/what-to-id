@@ -140,8 +140,8 @@ def test_each_region_keeps_its_own_batches_state_across_the_move(browser, base):
     assert page.evaluate(keys) == json.dumps(both, separators=(",", ":"))
 
 
-@pytest.mark.parametrize("start", ["bc/identify.html#lvl=5", "#lvl=b", "identify.html"])
-def test_the_inaturalist_sign_in_returns_through_the_root_to_where_it_began(browser, base, start):
+def fake_sign_in(browser):
+    """A page where iNaturalist signs `me` in at once; every address and token request it makes."""
     page = browser.new_page()
     eb.stub_inat(page, None)
     cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "*"}
@@ -169,6 +169,12 @@ def test_the_inaturalist_sign_in_returns_through_the_root_to_where_it_began(brow
         "https://api.inaturalist.org/v1/users/me*",
         lambda r: r.fulfill(json={"results": [{"id": 7, "login": "me"}]}, headers=cors),
     )
+    return page, seen
+
+
+@pytest.mark.parametrize("start", ["bc/identify.html#lvl=5", "#lvl=b", "identify.html"])
+def test_the_inaturalist_sign_in_returns_through_the_root_to_where_it_began(browser, base, start):
+    page, seen = fake_sign_in(browser)
     page.goto(f"{base}/{start}")
     page.wait_for_function(READY)
     page.click("#acct button")
@@ -182,3 +188,29 @@ def test_the_inaturalist_sign_in_returns_through_the_root_to_where_it_began(brow
     assert any(
         u.startswith(f"{base}/identify.html?code=c1&state=") for u in seen if isinstance(u, str)
     )
+
+
+def test_a_sign_in_from_a_card_in_a_framed_page_opens_that_card_again(browser, base):
+    """The host's address says nothing of the card, so the sign in carries it."""
+    page, _ = fake_sign_in(browser)
+    page.route(
+        f"{base}/host.html",
+        lambda r: r.fulfill(
+            body='<iframe src="bc/identify.html" width="390" height="600"></iframe>',
+            content_type="text/html",
+        ),
+    )
+    page.goto(f"{base}/host.html")
+    frame = page.frame_locator("iframe")
+    card = frame.locator("#grid .card").nth(1)
+    rec = card.get_attribute("data-id")
+    page.frames[1].wait_for_function(eb.POOL)
+    frame.locator(f'#grid .card[data-id="{rec}"] .ph').click()
+    frame.locator("#cpa", has_text="Sign in to agree").click()
+    page.wait_for_function("localStorage.getItem('wtid-inat')&&!/code=/.test(location.search)")
+    frame.locator(f'body.cpon #cpobs[data-id="{rec}"]').wait_for(timeout=10000)
+    assert page.url == f"{base}/host.html"
+    page.reload()  # once only: a later visit starts plain
+    page.frames[1].wait_for_function(eb.POOL)
+    page.wait_for_load_state("networkidle")
+    assert not frame.locator("body.cpon").count()

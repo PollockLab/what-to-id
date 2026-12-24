@@ -316,6 +316,47 @@ def test_a_first_card_opens_its_panel_without_the_records(browser, site):
     assert page.locator(f'#cpanel a[href*="/observations/{rec}"]').count()
 
 
+@pytest.mark.parametrize("drawn", [True, False])
+def test_a_records_address_opens_its_card_before_the_records(browser, site, drawn):
+    """Where a sign in from an open card comes back to: a phone waits half a minute for the records."""
+    base, _ = site
+    rows = first_lists(base)[""]["rows"][1]
+    rec = rows[1 if drawn else -1][0]
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    eb.stub_inat(page, None)
+    held = []
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
+    page.goto(f"{base}/identify.html#lvl=1&record={rec}")
+    if not drawn:
+        assert len(rows) > 12  # past the first cards
+    opened = f'body.cpon #cpobs[data-id="{rec}"]'
+    page.wait_for_selector(opened, timeout=10000)
+    page.wait_for_selector(f'#cpanel a[href*="/observations/{rec}"]')
+    assert held and not page.evaluate("!!window.__identify")
+    eb.land(page, held)
+    page.wait_for_selector(f'#grid .card.cur[data-id="{rec}"][data-i]', state="attached")
+    assert page.locator(opened).count() and page.url.endswith(f"record={rec}")
+    assert page.locator(f'#grid .card[data-id="{rec}"]').count() == 1
+    assert page.errors == []
+
+
+def test_a_card_closed_before_the_records_land_stays_closed(browser, site):
+    base, _ = site
+    rec = first_lists(base)[""]["rows"][1][1][0]
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+    eb.stub_inat(page, None)
+    held = []
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
+    page.goto(f"{base}/identify.html#lvl=1&record={rec}")
+    page.wait_for_selector("body.cpon #cpanel", timeout=10000)
+    page.click("#cpx")
+    eb.land(page, held)
+    page.wait_for_load_state("networkidle")
+    assert not page.locator("body.cpon").count() and "record=" not in page.url
+
+
 def snap_of(tmp_path, base, fetch=None):
     """page_identify.snapshot of the site's first file, every record Needs ID unless `fetch`."""
     with urllib.request.urlopen(f"{base}/{meta_files(base)['first']}") as r:
