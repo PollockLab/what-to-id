@@ -318,7 +318,7 @@ def test_a_first_card_opens_its_panel_without_the_records(browser, site):
 
 @pytest.mark.parametrize("drawn", [True, False])
 def test_a_records_address_opens_its_card_before_the_records(browser, site, drawn):
-    """Where a sign in from an open card comes back to: a phone waits half a minute for the records."""
+    """Where a sign in from an open card comes back to: the records take a phone half a minute."""
     base, _ = site
     rows = first_lists(base)[""]["rows"][1]
     rec = rows[1 if drawn else -1][0]
