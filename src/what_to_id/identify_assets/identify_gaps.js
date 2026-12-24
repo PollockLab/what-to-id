@@ -10,7 +10,7 @@
 // unless the records came with their survey days (P.gap, identify_listed.js). A failed load leaves every gap at 0.
 // IdentifyGaps(ctx), ctx {P, groups (META.groups), keep(i) the records to read, pct(i) the place of a level 3 record in its level 0..1, band(i) 0..3,
 // hasRank(), conf(i,lv) and fine(i,lv) the tiered confidence score 0..3 and its finer order (higher better), cont(i,lv) the confidence 0..1, flag(i,inv) 1 at risk | 2 invasive, risk(i) 0..1 the level 3 record's expected at-risk value (the pri order),
-// hasOut(), out(i) 1 outside its range, redraw(late) with late true when records arrived, mayVary() the site has a varied file, hasVaried(), varied() its uint16 array by record, hasRare(), rare() its uint8 array by record (higher rarer, 255 unknown)}. IdentifyGaps.compare(o) is the pure comparator.
+// hasOut(), out(i) 1 outside its range, redraw(late) with late true when records arrived, mayVary() the site has a varied file, hasVaried(), varied() its uint16 array by record, mayRare() the site has a rare file, needRare() asks for it (a rarity weight with none read yet), hasRare(), rare() its uint8 array by record (higher rarer, 255 unknown)}. IdentifyGaps.compare(o) is the pure comparator.
 var IdentifyGaps=(function(){
 'use strict';
 var BASE='https://pollocklab.github.io/where-to-blitz/',DIR=BASE+'cluster_results/checklist/',RES='25000',ALL='All biodiversity',
@@ -110,7 +110,7 @@ function read(){
     base:bm?bm[1]||'rand':'new',seed:bm&&bm[2]?+bm[2]:1,explicit:!!bm,mix:x!=='off',pin:/^[1-9]\d{0,8}$/.test(x||'')?+x:0};
 }
 var F=function(ctx){
-  var P=ctx.P,st=read(),state='load',settle,ready=new Promise(function(r){settle=r;}),tier=null,days=null,names=null,LIT=LIT0,UI=null,T=0,BUF=null;
+  var P=ctx.P,st=read(),state='load',settle,ready=new Promise(function(r){settle=r;}),tier=null,days=null,names=null,LIT=LIT0,UI=null,T=0,BUF=null,MISS=false;
   function alloff(){return !KEYS.some(function(k){return st.w[k]>0;});}
   function disp(k){return st.legacy?LEG[st.w[k]]:st.w[k];}  // the weight as the sliders show it, 0..100
   function toNew(){if(st.legacy){KEYS.forEach(function(k){st.w[k]=disp(k);});st.legacy=false;st.sort=null;}}  // a touched slider leaves the old tiered order
@@ -167,7 +167,7 @@ var F=function(ctx){
     hash();clearTimeout(T);
     T=setTimeout(function(){ctx.redraw();},wait||0);
   }
-  function applies(k,lv){return k==='risk'||k==='inv'?lv===3:k==='out'?!!ctx.hasOut():k==='vary'?lv===3&&!!ctx.mayVary():k==='rare'?!!ctx.hasRare():true;}
+  function applies(k,lv){return k==='risk'||k==='inv'?lv===3:k==='out'?!!ctx.hasOut():k==='vary'?lv===3&&!!ctx.mayVary():k==='rare'?!!ctx.mayRare():true;}
   function score(i,lv){
     var w=st.w,s=0;
     if(st.legacy){
@@ -328,6 +328,7 @@ var F=function(ctx){
     // orders a level's records (a typed-array slice), the best last, under key (the groups of the level's order) and the prioritizers
     sort:function(ord,lv,key){
       if(!BUF||BUF[0].length!==P.n)BUF=[new Float64Array(P.n),new Float64Array(P.n)];  // reused: rsort reads only the entries of ord written here
+      if(st.w.rare&&!ctx.hasRare())ctx.needRare();
       var sc=BUF[0],fn=null,k,i,fine=st.w.conf>0||!st.explicit&&!alloff();
       for(k=0;k<ord.length;k++)sc[ord[k]]=score(ord[k],lv);
       if(fine){fn=BUF[1];for(k=0;k<ord.length;k++){i=ord[k];fn[i]=ctx.fine(i,lv);}}
@@ -361,6 +362,7 @@ var F=function(ctx){
     // the controls and the summary line, for level lv
     draw:function(lv){
       if(!UI)return;
+      if(st.w.rare&&ctx.rare()===0){st.w.rare=0;MISS=true;change();}  // the rarity file failed: no weight claims an order it cannot give
       var pr=preset(),btn=$('sortb');
       UI.top.row.hidden=!(lv===3&&ctx.hasRank());UI.top.input.value=st.top;UI.top.out.textContent=st.top+'%';
       var sa=$('showall');if(sa){sa.hidden=UI.top.row.hidden;sa.textContent=st.top<100?'Show all':'Best 5% only';sa.onclick=function(){st.top=st.top<100?100:5;change();};}  // one tap past the Best x% cut, and back
@@ -372,9 +374,11 @@ var F=function(ctx){
       PRESETS.forEach(function(x){if(UI.chips[x[0]])UI.chips[x[0]].setAttribute('aria-pressed',String(pr===x[0]));});
       UI.base.value=st.base;UI.shuffle.hidden=st.base!=='rand';UI.reset.hidden=isdef();
       UI.mix.checked=st.mix;UI.mixl.hidden=UI.mixn.hidden=exact();
-      UI.sum.hidden=!!pr;
       UI.sum.textContent=summary(lv)+(state==='load'&&(st.w.gap||st.gap)?' (reading the where-to-blitz checklist…)':
         state==='failed'?'. The where-to-blitz checklist did not load, so gaps are ignored.':'');
+      var rc=MISS?'The rarity file did not load, so rarity is ignored.':st.w.rare&&ctx.rare()===null&&ctx.mayRare()?'(reading the rarity file…)':'';
+      UI.sum.hidden=!!pr&&!rc;
+      if(rc)UI.sum.append(MISS?'. ':' ',el('span',null,rc));  // its own node, so French finds it under any order
       var nm=pr?PRESETS.filter(function(x){return x[0]===pr;})[0][1]:'Custom';
       btn.hidden=false;
       if(btn.dataset.name!==nm){btn.dataset.name=nm;document.dispatchEvent(new Event('change'));}  // the shell writes the button's label
