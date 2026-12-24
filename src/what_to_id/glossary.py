@@ -134,9 +134,9 @@ GLOSSARY: dict[str, tuple[str, str | None]] = {
     ),
     "level-narrow-it-down": (
         "Labelled above species, and the photo points to one species of it, unless it is an odd"
-        " shot. The tab opens on the best 5%, the records whose photo points most clearly to one"
-        " species: Show all, beside the count, lifts that, and the Best slider under Prioritize"
-        " sets another share.",
+        " shot. To keep the list short, the tab opens on the best 5%: the records where the model"
+        " is most sure which species it is. Show all, beside the count, shows the rest, and the"
+        " Best slider under Prioritize sets another share.",
         "Use it when you can take a record to species.",
     ),
     "level-odd-shots": (
