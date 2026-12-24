@@ -5,9 +5,10 @@ from urllib.parse import quote
 import numpy as np
 import pytest
 
-from what_to_id import page_identify
+from what_to_id import page_identify, split_page
 
 from . import test_embeddings_browser as eb
+from . import test_explore_home_browser as eh
 from . import test_identify_browser as ib
 from . import test_identify_first_browser as fb
 from .embeddings_fixture import pool_frame
@@ -24,7 +25,9 @@ def national(tmp_path_factory):
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(page_identify, "PLACE_ID", 6712)
         score = np.zeros(len(frame), dtype="float32")
-        server, _ = ib.serve(tmp_path_factory.mktemp("province-site"), frame, score)
+        root = tmp_path_factory.mktemp("province-site")
+        server, _ = ib.serve(root, frame, score)
+        split_page.build(root, data_url=None)  # Explore, with Identify as a pane
     yield f"http://127.0.0.1:{server.server_port}"
     server.shutdown()
 
@@ -80,6 +83,64 @@ def test_the_maps_province_beside_it_filters_the_cards_and_clears(browser, natio
         page.evaluate(send, name)
         page.wait_for_function(f"__identify.view()[6].length === {n}")
     assert page.errors == []
+
+
+def test_on_a_phone_explores_identify_pane_applies_the_addresss_province(browser, national):
+    # a phone keeps no map frame to send the province, so the pane reads it from its own address
+    page = eh.open_page(browser, f"{national}/explore.html#lvl=all&prov=Quebec", width=390)
+    page.route(ib.WTB, lambda r: r.abort())
+    assert page.evaluate("[...document.querySelectorAll('iframe')].map(f => f.id)") == ["identify"]
+    pane = page.query_selector("#identify").content_frame()
+    pane.wait_for_function("window.__identify?.total()[6] === 10")
+    page.wait_for_function("document.getElementById('site-held')?.hidden")  # Where is applied
+    assert "prov=Quebec" in page.evaluate("location.hash") and page.errors == []
+    page.close()
+    # at 1280 px the map's frame sends it, and clears it, so the pane's own address holds none
+    page = eh.open_page(browser, f"{national}/explore.html#lvl=all&prov=Quebec")
+    assert "prov=" not in page.evaluate("document.getElementById('identify').src")
+    assert "prov=Quebec" in page.evaluate("document.getElementById('map').src")
+    page.close()
+
+
+def test_on_a_phone_a_province_cleared_before_the_records_land_stays_cleared(browser, national):
+    page = eh.open_page(browser, "about:blank", width=390)
+    page.route(ib.WTB, lambda r: r.abort())
+    held = []  # the pane's records wait; the Filters sheet's map reads its own
+    page.route(
+        eb.POOL_FILE,
+        lambda r: held.append(r) if "identify" in r.request.frame.url else r.continue_(),
+    )
+    page.goto(f"{national}/explore.html#lvl=all&prov=Quebec")
+    page.click("#sbf")
+    page.locator("#sbc li", has_text="Quebec").locator("button").click()
+    page.wait_for_function("!location.hash.includes('prov=')")
+    pane = page.query_selector("#identify").content_frame()
+    assert held and pane.evaluate("!window.__identify")
+    page.unroute(eb.POOL_FILE)
+    for r in held:
+        r.continue_()
+    pane.wait_for_function("window.__identify?.total()[6] > 0")
+    pane.wait_for_function("__identify.total()[6] === 60")  # the pane's own address still names it
+    assert page.errors == []
+    page.close()
+
+
+def test_the_quick_picks_count_no_group_while_a_province_is_set(browser, national):
+    # the groups' counts are of every record in Canada, more than the province's whole list
+    page = ib.open_identify(browser, national, "#lvl=all")
+    page.click("#bwhat")
+    rows = page.locator("#sgwhat .sgr[data-k^='g:']")
+    assert all("to identify" in t for t in rows.all_inner_texts()) and rows.count()
+    names = rows.locator(".sgt2").all_inner_texts()
+    assert names
+    page.keyboard.press("Escape")
+    _where(page)
+    page.select_option("#prov", label="Quebec")
+    page.wait_for_function("__identify.view()[6].length === 10")
+    page.click("#bwhat")
+    page.wait_for_function("!document.querySelector('#sgwhat .sgr').textContent.includes('to id')")
+    assert rows.locator(".sgt2").all_inner_texts() == names  # the same groups, in the same order
+    assert not [t for t in rows.all_inner_texts() if "to identify" in t] and page.errors == []
 
 
 def test_clear_filters_drops_the_province(browser, national):

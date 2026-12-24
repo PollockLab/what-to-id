@@ -2,7 +2,7 @@
 // Research Grade and Outside usual range, and the projects. The projects box is the map's (map_projects.js); a split view's map
 // holds them, so embedded there is no box and the map's ids come in as pids. Range waits for the range file (R), then refreshes.
 // IdentifyOnly(o), o {META, mf, P(), taxa(), range() (IdentifyRanges or null), rewrite(drop, add), changed(), get(url), embedded}.
-// Returns rest(st, out, pids) (clears from out what these leave out; pids the map's project ids or null).
+// Returns rest(st, out, pids) (clears from out what these leave out; pids the map's project ids or null) and on() (the box holds a project).
 // Needs map_projects.js, map_filter.js and space_mask.js.
 var IdentifyOnly=(function(){
 'use strict';
@@ -22,6 +22,6 @@ return function(o){
     if(oo||ro||pm||pj||lo)for(i=0;i<n;i++)if(out[i]&&((oo&&oo[i]===nv)||(ro&&ro[i]===rv)||(pm&&!pm[i])||(pj&&PJ.drop(i))||(lo&&look(ids[i],lk[1]))))out[i]=0;
     return out;
   }
-  return {rest:rest};
+  return {rest:rest,on:function(){return !!PJ&&PJ.active();}};
 };
 })();

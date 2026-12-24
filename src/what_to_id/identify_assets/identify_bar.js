@@ -143,7 +143,7 @@ function tc(){
 if(META.files.totals)o.get(META.files.totals).then(function(b){TOT=MapGroups.totals(META,JSON.parse(new TextDecoder().decode(b)));update();}).catch(function(){});
 var TM=MapTime({S:S,mf:MF,render:o.changed,refilter:o.changed,byObs:$('byObs'),byUp:$('byUp'),presets:$('presets'),from:$('from'),to:$('to'),
   months:$('months'),mclear:$('mclear')});
-var SG=IdentifySuggest({S:S,META:META,mf:MF,nf:o.nf,P:o.P,taxa:o.taxa,allc:function(){return ALLC;},short:short,tm:TM,prio:o.prio,changed:o.changed,rewrite:o.rewrite,
+var SG=IdentifySuggest({S:S,META:META,mf:MF,nf:o.nf,P:o.P,taxa:o.taxa,allc:function(){return ALLC;},placed:o.placed,short:short,tm:TM,prio:o.prio,changed:o.changed,rewrite:o.rewrite,
   area:function(rings,h,l){LBL=l;o.where(rings,h);if(W)W.reset();},get:o.get,user:o.user,show:function(){o.leave();if(phone.matches)sheet(3);else open(3);},embedded:o.embedded});
 var MH=MapHist({S:S,META:META,mf:MF,nf:o.nf,over:$('over'),hist:$('hist'),htip:$('htip'),unit:$('unit'),cum:cum,sub:{cum:function(){cum();return SUB;},name:function(){return o.tab().name;}},of:function(){return o.P().all?' in a level':'';},tc:tc,render:o.changed});
 
