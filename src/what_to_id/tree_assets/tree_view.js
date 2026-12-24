@@ -314,8 +314,8 @@ function settle(){var f=M.lead(D,S.focus),c=M.crumbs(D,f);
   if(!D.kids[f].length&&c.length){if(S.sel<0)S.sel=f;S.focus=f=c[c.length-1];M.reveal(D,S,S.sel);}
   if(!S.open.has(f))M.toggle(D,S,f);}
 // With no address the page opens on the root selected, so the card names the biggest taxa below.
-WtidCarry.own([]);  // the tree draws every record: the filters are held for the other views
-function readHash(){S=M.read(D,location.hash,GS);if(!location.hash.slice(1))S.sel=M.lead(D,D.root);settle();}
+WtidCarry.own(function(){return PK>=0?['prov']:[];});  // the tree draws every record, or a province's: the other filters are held for the other views
+function readHash(){if(!SY){var k=provK();if(k>=0||D!==D0){D=table(k);groupRows();}}S=M.read(D,location.hash,GS);if(!location.hash.slice(1))S.sel=M.lead(D,D.root);settle();}
 function reread(){readHash();share();draw(true);}
 function go(animate,push){
   settle();var base=location.pathname+location.search,h=[M.write(D,S)].concat(WtidCarry.held([])).filter(Boolean).join('&'),u=base+(h?'#'+h:'');  // the filters ride along, held
@@ -373,8 +373,25 @@ function groupsOut(){return SEL.split('&').filter(function(t){return /^groups=/.
 // The taxa the map leaves out, as iNaturalist ids: the -ids of the taxa= token.
 function taxaOut(){var m=/(?:^|&)taxa=([^&]*)/.exec(SEL);
   return (m?m[1].split(','):[]).filter(function(x){return /^-\d+$/.test(x);}).map(function(x){return -x;});}
-function take(){var g=groupsOut(),ids=taxaOut().sort(function(a,b){return a-b;}),ex=g+'|'+ids.join(',');
-  if(ex!==EX){EX=ex;D=M.without(CN?M.recount(D0,CN.own,CN.total):D0,g?g.split(','):[],ids);groupRows();if(!D.tot[S.focus])S.focus=D.root;if(S.sel>=0&&!D.tot[S.sel])S.sel=-1;}
+// A province in the address (Explore's, in the split view) with no counts from a frame: the tree counts that province's
+// records from the taxa-by-province file (pool_taxa_prov.py), read once. PK is the province drawn (-1: none, or no file),
+// which the note of the filters not applied follows (carry.js; Explore's is told by wtid-own).
+var PV=null,PF=null,PK=-1;
+// Explore beside another filter the tree cannot apply keeps every record, and the note its Where
+function provK(){var q=new URLSearchParams((SY?parent:window).location.hash.slice(1)),n=(META.admin1||[]).length,
+    k=CN||!META.taxa_prov||SY&&MapFilter.KEYS.concat(MapFilter.WHERE).some(function(x){return x!=='prov'&&q.has(x);})?-1:META.admin1.indexOf(q.get('prov')||'');
+  if(k>=0&&!PF)PF=fetchOnce(new URL(META.taxa_prov,location.href)).then(L.gunzip).then(function(b){
+    var j=JSON.parse(new TextDecoder().decode(b)),ok=function(a){return Array.isArray(a)&&a.length===n;};
+    if(!ok(j.total)||!ok(j.taxa)||!ok(j.n)||j.taxa.some(function(t,i){return !Array.isArray(t)||!Array.isArray(j.n[i])||t.length!==j.n[i].length;}))return;
+    PV=j;if(S){if(SY){take();draw(true);}else reread();}}).catch(function(){});  // a failed or misshapen file leaves every record counted
+  k=PV?k:-1;if(k!==PK){PK=k;if(SY)parent.postMessage({type:'wtid-own',prov:k>=0},location.origin);else WtidCarry.sweep();}
+  return k;}
+// the table with the counts drawn: the frame's, else province k's, else every record's
+function table(k){var c=CN,i=0;
+  if(!c&&k>=0){c={own:new Float64Array(D0.n),total:PV.total[k]};PV.taxa[k].forEach(function(d,j){c.own[i+=d]=PV.n[k][j];});}
+  return c?M.recount(D0,c.own,c.total):D0;}
+function take(){var g=groupsOut(),ids=taxaOut().sort(function(a,b){return a-b;}),k=provK(),ex=g+'|'+ids.join(',')+'|'+k;
+  if(ex!==EX){EX=ex;D=M.without(table(k),g?g.split(','):[],ids);groupRows();if(!D.tot[S.focus])S.focus=D.root;if(S.sel>=0&&!D.tot[S.sel])S.sel=-1;}
   var r=M.find(D,SEL);if(r!==S.sel){S.sel=r;if(r>=0)M.reveal(D,S,r);}PS=S.sel;}
 function groupRows(){GS=Object.keys(G).map(function(i){return D.row.get(+i);}).filter(function(x){return x!=null&&D.tot[x];});}
 if(EMBED&&parent!==window)SY=MapFilter.sync({hash:false,key:function(){return SEL;},apply:function(s){SEL=s;if(D){take();draw(true);}}});
@@ -386,14 +403,14 @@ if(SY)addEventListener('message',function(e){var d=e.data;
     if(D){var s=S.sel;take();if(s>=0&&S.sel<0&&D.tot[s])S.sel=PS=s;draw(true);}});
   CP=d;});
 async function load(){
-  $('crumbs').textContent='Loading the taxa…';status('Loading the taxa…',1);  // drawn in the crumbs' reserved row, as a status line would add a row; read out from the status line
+  provK();$('crumbs').textContent='Loading the taxa…';status('Loading the taxa…',1);  // drawn in the crumbs' reserved row, as a status line would add a row; read out from the status line
   var has=fetch('explore.html',{method:'HEAD'}).then(function(r){return r.ok;},function(){return false;});
   var raw=await fetchOnce(new URL(META.taxa,location.href)).catch(function(e){throw new Error('the taxa file answered '+e.message);});
   var T=JSON.parse(new TextDecoder().decode(await L.gunzip(raw)));
   if(!T.length||T[0].length<6)throw new Error('this site was built without the taxon tree');
   Object.keys(META.group_ids||{}).forEach(function(g){[].concat(META.group_ids[g]).forEach(function(id){G[id]=g;});});  // an id may list taxa
   if(META.groups.indexOf('Animalia')>=0)G[1]=G[1]||'Animalia';  // iNaturalist's iconic Animalia: kingdom 1, less the other groups
-  CC=CladeColour.build(T,META);D=D0=M.build(T,META.ranks,G,{names:META.names,total:META.n});groupRows();
+  await PF;CC=CladeColour.build(T,META);D=D0=M.build(T,META.ranks,G,{names:META.names,total:META.n});groupRows();
   readHash();if(SY){SEL=SEL||MapFilter.tokens(location.hash);take();if(S.sel<0)S.sel=PS=M.lead(D,D.root);}split=await has;status('');draw(false);
 }
 load().catch(function(e){$('crumbs').textContent='';status('The tree could not load: '+e.message);});

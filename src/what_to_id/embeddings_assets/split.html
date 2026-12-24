@@ -306,7 +306,9 @@ addEventListener('message',function(e){
   var t=d.tokens.filter(function(x){return typeof x==='string'&&o.indexOf(x.split('=')[0])>=0;});
   rest=rest.filter(function(x){return o.indexOf(x.split('=')[0])<0;}).concat(t);addr();
 });
-WtidCarry.own(function(){var k=MapFilter.KEYS;
+var TP=false;addEventListener('message',function(e){var d=e.data;  // the tree counts the address's province by itself (tree_view.js)
+  if(e.origin===location.origin&&frames.tree&&e.source===frames.tree.contentWindow&&d&&d.type==='wtid-own'){TP=d.prov===true;WtidCarry.sweep();}});
+WtidCarry.own(function(){var k=MapFilter.KEYS;if(TP&&visible('tree'))k=k.concat('prov');
   Object.keys(OWNF).forEach(function(n){if(n==='map'?frames.map:visible(n))k=k.concat(OWNF[n]);});return k;});  // the map's rail keeps its area
 // Clear filters (carry.js): the address without them, each pane made again on it; the focus stays on the bar
 WtidCarry.clear(document.getElementById('sbx'),function(t){
