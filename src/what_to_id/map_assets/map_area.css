@@ -46,8 +46,9 @@
 .adrawn{border:1px dashed var(--muted);border-radius:6px;padding:0 3px}
 .amore{margin:4px 6px 0;color:var(--muted)}
 .amore[hidden]{display:none}
-.acredit{margin:6px 6px 2px;color:var(--muted);font-size:11px;line-height:1.35}
+.acredit{flex:none;margin:6px 6px 2px;color:var(--muted);font-size:11px;line-height:1.35}
 .acredit a{color:inherit}
+.acredit summary{cursor:pointer}
 .alive{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .atoggle{display:none}
 @media (max-width:760px){

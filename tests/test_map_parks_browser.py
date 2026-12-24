@@ -169,6 +169,13 @@ def test_the_national_list_ends_in_the_map_with_its_credit_and_bcs_shows_none(br
     page.add_style_tag(content=MAPLIBRE)
     page.evaluate(CORNER)
     assert rows(page, "a")
+    # closed, the credit is one line, so the rows keep the room
+    assert page.evaluate("document.querySelector('.acredit').getBoundingClientRect().height") < 30
+    page.keyboard.press(
+        "Tab"
+    )  # the keyboard reaches the credit, opens it, and leaving closes the list
+    page.keyboard.press("Enter")
+    assert page.evaluate("document.querySelector('.acredit').open")
     assert page.evaluate(LIST)["legend"]  # the credit is over the legend, not under it
     credit, panel, area, rows_high = page.evaluate(
         """() => { const r = s => document.querySelector(s).getBoundingClientRect();
@@ -185,6 +192,10 @@ def test_the_national_list_ends_in_the_map_with_its_credit_and_bcs_shows_none(br
     assert bc.locator(".acredit").count() == 0 and "Open Government" not in bc.inner_text("body")
     # the map's own credit, always in view, does not name the parks on either site
     assert "attribution" not in (ASSETS / "map_area.js").read_text()
+    page.keyboard.press("Tab")
+    page.keyboard.press("Tab")
+    page.keyboard.press("Tab")
+    assert page.evaluate("document.querySelector('.apanel').hidden")
     assert page.errors == bc.errors == []
 
 
