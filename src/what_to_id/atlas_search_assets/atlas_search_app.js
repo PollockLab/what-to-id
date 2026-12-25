@@ -3,9 +3,15 @@
 'use strict';
 var CFG=ATLAS_SEARCH_CONFIG,Meta=AtlasSearchMeta,Enc=AtlasEncoder;
 var K=200,REF_K=12,DUP=0.995,WHOLE=4<<20;  // parts up to 4 MB load whole: one request, not 32 ranges
+var DEEP=2000,GAP=1000;  // a search ranks DEEP; Show more lays them out K at a time; ms between a deep link's requests
+// provinces the build wrote an id file for: [name, French name, file]; none on the BC site
+var PROV=CFG.prov||[];
+var FR=PROV.length>0&&!document.querySelector('.only-en');  // the national page kept its French words
+function L(en,fr){return FR?fr:en;}
+function num(n){return n.toLocaleString(FR?'fr-CA':'en-CA');}
 var qs=new URLSearchParams(location.search);
 var DATA=new URL(CFG.dataUrl,location.href).href.replace(/\/*$/,'/');
-var S={index:null,encoder:null,cache:new Map(),hits:[],parts:[],state:null,run:0,include:[],exclude:[],qvec:null,picks:new Set(),picked:0};
+var S={index:null,encoder:null,cache:new Map(),prov:'',keeps:{},hits:[],parts:[],state:null,run:0,include:[],exclude:[],qvec:null,picks:new Set(),picked:0,lim:0,busy:false};
 var EXAMPLES=['a nudibranch','a hummingbird feeding at a flower','colourful mushrooms on moss','a jellyfish'];
 
 function $(id){return document.getElementById(id);}
@@ -24,7 +30,54 @@ function getIndex(){
 function caption(text){text=Meta.plain(text);return /^(an? )?(photo|picture|image)\b/i.test(text)?text:'a photo of '+text;}
 function obsUrl(id){return 'https://www.inaturalist.ca/observations/'+id;}
 function taxonId(t){return t.id;}
-function same(a,b){return a&&b&&a.kind===b.kind&&(a.kind==='id'?a.id===b.id:a.text===b.text);}
+function provOf(name){return PROV.filter(function(p){return p[0]===name;})[0];}
+function same(a,b){return a&&b&&a.kind===b.kind&&provOf(a.prov)===provOf(b.prov)&&(a.kind==='id'?a.id===b.id:a.text===b.text);}
+function hashProv(){return (provOf(new URLSearchParams(location.hash.slice(1)).get('prov'))||[''])[0];}
+// the province is this page's only filter, and only one it can apply: any other is held for the other views
+function own(){return S.prov||hashProv()?['prov']:[];}
+// has(id) for a province: its observation ids, one file read once when the province is first searched
+function keepFor(name){
+  if(!S.keeps[name]){
+    S.keeps[name]=fetch(new URL(provOf(name)[2],location.href)).then(function(r){
+      if(!r.ok)throw new Error('The province list returned '+r.status+'. Reload the page.');
+      return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    }).then(function(buf){return Meta.idSet(new Uint8Array(buf));});
+    S.keeps[name].catch(function(){delete S.keeps[name];});
+  }
+  return S.keeps[name];
+}
+// How many of the ranked hits are laid out: K, or the depth the address asks for.
+function shown(){return Math.min(S.hits.length,S.lim||Math.max(K,(S.state&&S.state.depth)||0));}
+function load(from){
+  return Meta.fetchObservations(S.hits.slice(from||0,shown()).map(function(h){return h.id;}),function(u){return fetch(u);},S.cache);
+}
+// The cards the address asks for, K at a time: one iNaturalist request each, GAP apart, drawn as each lands. One that
+// fails past the first K keeps the cards drawn and leaves Show more to try again. false: a newer search took over.
+async function show(run,first){
+  S.lim=0;
+  var want=shown();
+  for(var a=0;a<want||!a;a+=K){
+    S.lim=a+K;  // shown() while the rest is on its way
+    try{
+      if(a&&S.hits.slice(a,shown()).some(function(h){return !S.cache.has(h.id);}))await new Promise(function(r){setTimeout(r,GAP);});
+      if(run===S.run)await load(a);
+    }catch(e){
+      if(run!==S.run)return false;
+      S.lim=0;
+      if(!a)throw e;
+      S.state.depth=a>K?a:0;
+      history.replaceState(null,'',hashOf(full(S.state)));
+      render('Something went wrong: '+e.message,true);
+      return true;
+    }
+    if(run!==S.run)return false;
+    render(null,a>0);
+    if(a+K<want)$('morebtn').disabled=true;
+    if(!a&&first)first();
+  }
+  S.lim=0;
+  return true;
+}
 
 // The encoder is a test fake, an already loaded model, or the real ONNX model after the user agrees to the download.
 async function encoderFor(state,confirmed){
@@ -67,7 +120,8 @@ async function hitsFrom(state,confirmed){
     if(!nb)return {error:'Observation '+state.id+' is not in the index. It may be new, or no longer need an ID.'};
     return {hits:nb};
   }
-  var opts={k:K,nprobe:+qs.get('nprobe')||undefined};  // nprobe and shortlist default to the manifest's
+  // nprobe and shortlist default to the manifest's; a picked province is kept before the cut, not after
+  var opts={k:K,deep:DEEP,keep:S.prov?await keepFor(S.prov):undefined,nprobe:+qs.get('nprobe')||undefined};
   var q=await idx.taxonVector(state.text);  // a taxon name has a precomputed vector: no model, no download
   if(q){S.qvec=q;return {hits:await idx.search(q,opts)};}
   var enc=await encoderFor(state,confirmed);
@@ -77,7 +131,7 @@ async function hitsFrom(state,confirmed){
   if(parts.length===1){S.qvec=await enc.encode(caption(state.text));return {hits:await idx.search(S.qvec,opts)};}
   // every subject (and the whole sentence) is searched on its own, then min-fused: deeper lists so
   // the fused top K has candidates scored in all of them
-  var texts=[state.text].concat(parts),deep={k:K*3,nprobe:opts.nprobe};
+  var texts=[state.text].concat(parts),deep={k:K*3,keep:opts.keep,nprobe:opts.nprobe};
   var lists=await Promise.all(texts.map(async function(t,i){
     var v=(await idx.taxonVector(t))||(await enc.encode(caption(t)));
     if(i===0)S.qvec=v;
@@ -90,25 +144,26 @@ async function hitsFrom(state,confirmed){
 function setFilters(state){S.include=state.include||[];S.exclude=state.exclude||[];chips();}
 async function start(state,confirmed){
   var run=++S.run;
+  S.busy=!!state;  // until this search's first cards are drawn, or it ends without any
   S.state=state;S.parts=[];S.qvec=null;S.picks.clear();S.picked=0;$('gate').hidden=true;$('confirmed').hidden=true;
+  S.prov=hashProv();
+  if($('prov'))$('prov').value=S.prov;
   if(!state){render();return;}
   setFilters(state);
   $('q').value=state.kind==='id'?String(state.id):state.text;
   status('Searching...');
   try{
     var r=await hitsFor(state,confirmed);
-    if(run!==S.run||r.gated)return;
+    if(run!==S.run)return;
+    if(r.gated||r.error)S.busy=false;
+    if(r.gated)return;
     if(r.error){S.hits=[];render(r.error);return;}
     status('Loading photo details from iNaturalist...');
     S.hits=r.hits;S.parts=r.parts||[];
-    await Meta.fetchObservations(S.hits.map(function(h){return h.id;}),function(u){return fetch(u);},S.cache);
-    if(run!==S.run)return;
-    render();
-    $('rh').focus();
-    if(state.kind==='id')lookalikes(state,run);
+    if(await show(run,function(){S.busy=false;$('rh').focus();})&&state.kind==='id')lookalikes(state,run);
   }catch(e){
     if(run!==S.run)return;
-    S.hits=[];render();
+    S.busy=false;S.hits=[];render();
     status('Something went wrong: '+e.message);
   }
 }
@@ -167,7 +222,7 @@ async function lookalikes(state,run){
 // Rocchio relevance feedback: the query moves toward the mean of the picked photos' vectors
 // (reconstructed from their index codes) and the search runs again. Not in the link.
 async function refine(){
-  var run=++S.run,idx=await getIndex(),ids=Array.from(S.picks);
+  var run=++S.run,idx=(S.busy=true,await getIndex()),ids=Array.from(S.picks);
   status('Searching again with '+ids.length+' picked photo'+(ids.length>1?'s':'')+'...');
   try{
     var tags=S.hits.filter(function(h){return S.picks.has(h.id);}).map(function(h){return h.tag;});
@@ -175,23 +230,46 @@ async function refine(){
     for(var i=0;i<q.length;i++){var s=S.qvec[i];for(var j=0;j<vs.length;j++)s+=vs[j][i]/vs.length;q[i]=s;n+=s*s;}
     n=Math.sqrt(n);
     for(i=0;i<q.length;i++)q[i]/=n;
-    var hits=await idx.search(q,{k:K,nprobe:+qs.get('nprobe')||undefined});
+    var hits=await idx.search(q,{k:K,deep:DEEP,keep:S.prov?await keepFor(S.prov):undefined,nprobe:+qs.get('nprobe')||undefined});
     if(run!==S.run)return;
     S.qvec=q;S.hits=hits;S.parts=[];S.picked=ids.length;S.picks.clear();
     status('Loading photo details from iNaturalist...');
-    await Meta.fetchObservations(hits.map(function(h){return h.id;}),function(u){return fetch(u);},S.cache);
-    if(run!==S.run)return;
-    render();
-    $('rh').focus();
+    await show(run,function(){S.busy=false;$('rh').focus();});
   }catch(e){
     if(run!==S.run)return;
+    S.busy=false;
+    status('Something went wrong: '+e.message);
+  }
+}
+// Show more: the next K of the ranked hits, under the cards already there. Only their details are fetched.
+async function more(){
+  var run=S.run,st=S.state,was=st.depth;
+  // the button is disabled under the keyboard: focus still there (or fallen to the page) when the load ends is moved on
+  var lost=function(){var f=document.activeElement;return !f||f===document.body||f===$('morebtn');};
+  $('morebtn').disabled=true;
+  st.depth=Math.min(shown()+K,S.hits.length);
+  try{
+    await load();
+    if(run!==S.run)return;
+    history.replaceState(null,'',hashOf(full(st)));
+    var grid=$('grid'),from=grid.children.length,move=lost();
+    render(null,true);
+    // to the first new card, or what is left when none was added
+    var to=grid.children[from]||($('morebtn').hidden?grid.lastElementChild:null);
+    if(move)(to?to.querySelector('a'):$('morebtn')).focus();
+  }catch(e){
+    if(run!==S.run)return;
+    var back=lost();
+    st.depth=was;$('morebtn').disabled=false;
+    if(back)$('morebtn').focus();
     status('Something went wrong: '+e.message);
   }
 }
 
-function render(message){
-  var res=Meta.build(S.hits,S.cache,{include:S.include.map(taxonId),exclude:S.exclude.map(taxonId)}),grid=$('grid');
-  grid.textContent='';
+// append: the cards already drawn stay as they are and only the ones after them are added
+function render(message,append){
+  var n=shown(),res=Meta.build(S.hits.slice(0,n),S.cache,{include:S.include.map(taxonId),exclude:S.exclude.map(taxonId)}),grid=$('grid');
+  if(!append)grid.textContent='';
   $('results').hidden=!S.state;
   if(!S.state)return;
   var st=S.state;
@@ -205,9 +283,15 @@ function render(message){
   $('dropped').textContent=bits.length?'Left out: '+bits.join(', ')+'.':'';
   var parts=(st.kind==='text'&&S.parts)||[];
   $('how').textContent=parts.length>1?'Each photo matches all of: '+parts.join(', ')+'. The search sees what is in the photo, not who does what to whom. Similarity is the weaker subject\'s.':'';
-  var none=res.filtered&&!res.cards.length?'None of the best '+S.hits.length+' matches are inside your taxon filter. Name the taxon in your words instead.':'No matching photos.';
+  var none=res.filtered&&!res.cards.length?'None of the best '+n+' matches are inside your taxon filter. Name the taxon in your words instead.':'No matching photos.';
   status(message||(res.cards.length?'':none));
-  res.cards.forEach(function(c,i){grid.appendChild(cardEl(c,i));});
+  var from=grid.children.length,total=S.hits.length,name=provOf(S.prov);
+  res.cards.forEach(function(c,i){if(i>=from)grid.appendChild(cardEl(c,i));});
+  $('more').hidden=total<=K;
+  var line=L('the closest '+num(n)+' photos. The list stops at '+num(total)+'.','les '+num(n)+' photos les plus proches. La liste s\u2019arrête à '+num(total)+'.');
+  $('count').textContent=name?L(name[0]+': ',name[1]+' : ')+line:line.charAt(0).toUpperCase()+line.slice(1);
+  $('morebtn').hidden=n>=total;$('morebtn').disabled=false;
+  $('morebtn').textContent=L('Show '+Math.min(K,total-n)+' more','Afficher '+Math.min(K,total-n)+' de plus');
   var actions=$('actions');actions.textContent='';
   if(!res.cards.length)return;
   if(S.qvec){
@@ -235,7 +319,7 @@ function cardEl(c,i){
     el('span',{},[c.date||'Date unknown']),
     el('span',{'class':'muted'},[c.place||'Place unknown']),
     el('span',{'class':'muted',title:'How close the photo is to the query, 0 to 1. Compare within this list only: a sentence scores lower than a photo-to-photo search.'},
-      ['#'+(i+1)+' · Similarity '+c.score.toFixed(3)]),
+      ['#'+(i+1)+(c.score===undefined?'':' · Similarity '+c.score.toFixed(3))]),  // none past the re-scored shortlist
     el('div',{'class':'links'},[more,pick(c),
       el('a',{'class':'btn',href:CFG.mapUrl+'#record='+c.id,target:'_blank',rel:'noopener'},['Show on map']),
       WtidCarry.share(el('button',{}),function(){return ['id='+c.id];},true)])
@@ -260,9 +344,15 @@ function pick(c){
   return el('label',{'class':'pick'},[box,' Matches']);
 }
 // Setting the hash is the navigation: back/forward and shared links all arrive through start().
+function full(state){return state&&Object.assign({},state,{include:S.include,exclude:S.exclude,prov:S.prov});}
+function hashOf(state){
+  var mine=state?Meta.toHash(state).slice(1):S.prov&&'prov='+encodeURIComponent(S.prov);
+  var h=[mine].concat(WtidCarry.held(own())).filter(Boolean).join('&');  // the filters ride along, held
+  return h&&'#'+h;
+}
 function go(state){
-  if(state)state=Object.assign({},state,{include:S.include,exclude:S.exclude});
-  var h=[Meta.toHash(state).slice(1)].concat(WtidCarry.held([])).filter(Boolean).join('&');h=h&&'#'+h;  // the filters ride along, held
+  state=full(state);
+  var h=hashOf(state);
   if(h===location.hash||(!h&&!location.hash))start(state);else location.hash=h;
 }
 
@@ -318,8 +408,24 @@ EXAMPLES.forEach(function(t){
 });
 window.addEventListener('hashchange',function(){
   var s=Meta.parseHash(location.hash);
-  if(!same(s,S.state))start(s);else{setFilters(s);render();}
+  if(!same(s,S.state))start(s);else{
+    setFilters(s);
+    // only the filters changed: redraw, as ever. A depth typed into the address is laid out when nothing is on its way.
+    if(S.busy||S.lim||(s.depth||0)===(S.state.depth||0)){render();$('morebtn').disabled=!!S.lim;}
+    else{S.state=s;show(++S.run).catch(function(e){status('Something went wrong: '+e.message);});}
+  }
 });
-WtidCarry.own([]);  // a photo search is not filtered: the filters are held for the other views
+$('morebtn').addEventListener('click',more);
+if(PROV.length){
+  var sel=el('select',{id:'prov'},[el('option',{value:''},[L('All of Canada','Tout le Canada')])].concat(
+    PROV.map(function(p){return el('option',{value:p[0]},[L(p[0],p[1])]);})));
+  sel.addEventListener('change',function(){S.prov=sel.value;go(S.state&&Object.assign({},S.state,{depth:0}));});
+  $('filter').before(el('div',{'class':'srow',id:'prow'},[
+    el('label',{'for':'prov'},[L('Province or territory','Province ou territoire')]),sel,
+    el('span',{'class':'hint'},[L('For a search by words or by name, not for "More like this".',
+      'Pour une recherche par mots ou par nom, pas pour « More like this ».')])]));
+}
+// a photo search applies the province only: the other filters are held for the other views
+WtidCarry.own(own);
 start(Meta.parseHash(location.hash));
 })();

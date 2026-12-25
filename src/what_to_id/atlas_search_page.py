@@ -1,16 +1,22 @@
 """Build the serverless photo-search page: one HTML file with every script inlined.
 
 The page reads the static atlas index (see `atlas_index`) over HTTP Range from ``--data-url``
-and asks iNaturalist for photos and names at view time. It writes nothing but ``search.html``.
+and asks iNaturalist for photos and names at view time. It writes ``search.html`` and, beside a
+national map page, one file of observation ids per province (`province_files`).
 """
 
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
+import re
 from pathlib import Path
 
-from what_to_id import page_national, page_nav
+import numpy as np
+import pandas as pd
+
+from what_to_id import map_points, page_national, page_nav, pool_first_prov, site_files
 from what_to_id.inat import PLACE_ID
 
 HERE = Path(__file__).parent
@@ -42,6 +48,49 @@ NATIONAL = (
     ),
     ('<form class="search"', f'<script>{page_national.LANG_JS}</script>\n<form class="search"'),
 )
+PROV_NAME = "search-prov.bin"
+PROV_KEY = "search_"  # then the state, as `pool_first_prov` names its files
+
+
+def province_files(site: Path) -> list[list[str]]:
+    """Write each province's searchable observation ids beside the map page in ``site`` and return
+    ``[name, French name, file]`` per province; nothing for a site without a map page or without
+    provinces (BC). The page keeps only these ids when a province is picked.
+
+    A file holds the ids of the pool's records observed since the index's first year, sorted, each
+    as its step from the one before in four byte planes (`map_points._planes`), gzipped; it is
+    listed as META.files["search_prov=<name>"]. The index has no place of its own, and the pool is
+    what the build already holds.
+    """
+    if not (site / site_files.MAP_NAME).exists():
+        return []
+    prov = pool_first_prov.read(site)
+    if prov is None:
+        return []
+    meta = site_files.read_meta((site / site_files.MAP_NAME).read_text())
+    shards = [
+        map_points._decode_shard(
+            gzip.decompress((site / s["file"].split("?")[0]).read_bytes()),
+            int(s["n"]),
+            meta.get("taxon_bytes", 2),
+        )
+        for s in meta["shards"]
+    ]
+    ids = np.concatenate([s["id"] for s in shards])
+    day = np.concatenate([s["obs"] for s in shards]).astype(np.int64)
+    first = (pd.Timestamp(year=_SINCE, month=1, day=1) - pd.Timestamp(meta["day0"])).days
+    recent = (day != map_points.NO_DAY) & (day >= first)
+    french = (HERE / "identify_assets" / "identify_fr.js").read_text()
+    out = []
+    for (state, mask), name in zip(pool_first_prov.states(prov), prov[1], strict=True):
+        kept = np.sort(ids[mask & recent])
+        if name not in map_points.ADMIN1 or not len(kept):
+            continue
+        blob = map_points._gz(map_points._planes(map_points._step("id", kept)))
+        fr = re.search(rf'"{re.escape(name)}":"([^"]+)"', french)
+        path = site_files.publish(site, PROV_KEY + state, PROV_NAME, blob)
+        out.append([name, fr.group(1) if fr else name, path.name])
+    return out
 
 
 def build(out_dir: str | Path, data_url: str = "atlas/", map_url: str = "map.html") -> Path:
@@ -50,9 +99,13 @@ def build(out_dir: str | Path, data_url: str = "atlas/", map_url: str = "map.htm
         raise ValueError("data_url must not be empty")
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    config = json.dumps({"dataUrl": data_url, "mapUrl": map_url}).replace("<", "\\u003c")
-    html = (HERE / "atlas_search_assets" / "atlas_search.html").read_text()
     bc = PLACE_ID == 7085
+    config = {"dataUrl": data_url, "mapUrl": map_url}
+    prov = [] if bc else province_files(out)
+    if prov:
+        config["prov"] = prov
+    config = json.dumps(config).replace("<", "\\u003c")
+    html = (HERE / "atlas_search_assets" / "atlas_search.html").read_text()
     if not bc:
         html = page_national.apply(html, NATIONAL)
     html = html.replace("__ATLAS_SEARCH_CONFIG__", config)

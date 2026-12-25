@@ -16,7 +16,8 @@ function parseInput(raw){
   return {kind:'text',text:t};
 }
 // Hash <-> state: #q=<text> or #id=<obs>, plus the taxon filter as keep=<id>:<name> and drop=<id>:<name>,
-// one param per taxon, so a shared link carries the filter and its chips.
+// one param per taxon, so a shared link carries the filter and its chips; prov=<name> (the province,
+// spelled as Identify's address spells it) and, for a text query, depth=<ranked photos asked for>.
 function parseTaxa(vals){
   return vals.map(function(v){var m=/^(\d+)(?::(.*))?$/.exec(v);return m&&+m[1]>0?{id:+m[1],name:m[2]||('taxon '+m[1])}:null;})
     .filter(Boolean);
@@ -26,11 +27,15 @@ function parseHash(hash){
   var f={include:parseTaxa(p.getAll('keep')),exclude:parseTaxa(p.getAll('drop'))};
   if(id&&/^\d+$/.test(id)&&+id>0){
     var s={kind:'id',id:+id,include:f.include,exclude:f.exclude};
+    if(p.get('prov'))s.prov=p.get('prov');
     if(p.get('show')==='confirmed')s.show='confirmed';  // land on the look-alike strip
     return s;
   }
-  if(q&&q.trim())return {kind:'text',text:q.trim(),include:f.include,exclude:f.exclude};
-  return null;
+  if(!q||!q.trim())return null;
+  var t={kind:'text',text:q.trim(),include:f.include,exclude:f.exclude},depth=p.get('depth');
+  if(p.get('prov'))t.prov=p.get('prov');
+  if(/^\d{1,6}$/.test(depth||'')&&+depth>0)t.depth=+depth;
+  return t;
 }
 function enc(text){return encodeURIComponent(text).replace(/%20/g,'+');}
 function toHash(state){
@@ -39,7 +44,20 @@ function toHash(state){
   [['keep',state.include],['drop',state.exclude]].forEach(function(p){
     (p[1]||[]).forEach(function(t){h+='&'+p[0]+'='+t.id+':'+enc(t.name);});
   });
+  if(state.prov)h+='&prov='+encodeURIComponent(state.prov);
+  if(state.kind!=='id'&&state.depth)h+='&depth='+state.depth;
   return h;
+}
+// has(id) over a province's observation ids as atlas_search_page packs them: sorted, each the step from
+// the one before, every step's low byte first, then the next bytes (four planes).
+function idSet(b){
+  var n=b.length>>2,ids=new Uint32Array(n),at=0;
+  for(var i=0;i<n;i++){at+=b[i]+b[n+i]*256+b[2*n+i]*65536+b[3*n+i]*16777216;ids[i]=at;}
+  return function(id){
+    var lo=0,hi=n;
+    while(lo<hi){var m=(lo+hi)>>1;if(ids[m]<id)lo=m+1;else hi=m;}
+    return lo<n&&ids[lo]===id;
+  };
 }
 function smallPhoto(url){return url?String(url).replace(/\/square(\.\w+)/,'/small$1'):'';}
 
@@ -172,5 +190,5 @@ function bySpecies(rows){
   return Array.from(groups.values()).sort(function(a,b){return b.n-a.n;});
 }
 return {BATCH:BATCH,bySpecies:bySpecies,parseInput:parseInput,parseHash:parseHash,toHash:toHash,smallPhoto:smallPhoto,
-  fetchObservations:fetchObservations,build:build,autocomplete:autocomplete,subjects:subjects,fuse:fuse,plain:plain,place:place};
+  idSet:idSet,fetchObservations:fetchObservations,build:build,autocomplete:autocomplete,subjects:subjects,fuse:fuse,plain:plain,place:place};
 });
