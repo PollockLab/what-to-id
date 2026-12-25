@@ -219,6 +219,37 @@ def test_points_are_the_join_of_layout_and_pool(open_page):
     assert page.errors == []
 
 
+@pytest.mark.parametrize(
+    "place,says",
+    [(7085, "are not placed yet"), (6712, "are not in the photo index, which starts in 2025")],
+)
+def test_the_count_says_why_records_are_missing_and_a_second_view_reuses_the_pool_files(
+    browser, site, place, says
+):
+    base, *_ = site
+    html = (SITE_ROOT[base] / "map.html").read_text()
+    meta = json.loads(html.split("var META=", 1)[1].split(";var BASEMAPS=", 1)[0])
+    meta.update(place_id=place, n=POOL_N + 100)
+    context = browser.new_context()
+    asked = []  # what reaches the network: routing turns the HTTP cache off
+
+    def count(route):
+        asked.append(route.request.url)
+        route.continue_()
+
+    context.route(POOL_FILE, count)
+    context.route("**/map-meta.json", lambda r: r.fulfill(json=meta))
+    for _ in range(2):
+        page = context.new_page()
+        stub_inat(page, None)
+        page.goto(f"{base}/embeddings.html?standalone=1")
+        ready(page)
+        more = page.locator("#more").text_content()
+        assert more == f"(100 of the map’s {POOL_N + 100:,} records {says})"
+    assert asked and len(asked) == len(set(asked))
+    context.close()
+
+
 def test_a_layout_sized_file_arrives_in_parallel_ranges_or_whole_from_a_server_without_them(
     open_page,
 ):

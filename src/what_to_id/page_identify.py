@@ -119,7 +119,7 @@ LANGS = '<a lang="en" href="#en">English</a></span>'
 def no_intro(html: str) -> str:
     """The page without its How it works row (Canada's: the menu's How it works has the steps),
     and without the phone's move of About under it, so About stays beside the count."""
-    html, n = re.subn(r'<details id="intro".*?</details>\n', "", html, count=1, flags=re.S)
+    html, n = re.subn(r'<details id="intro".*?</details>\n?', "", html, count=1, flags=re.S)
     move = "$('intro').querySelector('p').append(' ',$('helpb'));"
     if not n or move not in html:
         raise ValueError("page_identify: cannot find the intro row; did its template change?")
