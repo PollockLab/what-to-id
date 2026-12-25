@@ -7,7 +7,7 @@ var LB=(function(){
 'use strict';
 var C=LEADERBOARD_CONFIG,API='https://api.inaturalist.org/v1/',KEY='wtid-lb:',TTL=300000,TOP=50,DEEP=500,MARK=10,HELP=10,WAIT=30,
   PER=[['30','Last 30 days','in the last 30 days'],['year','This year','this year'],['all','All time','to date']],
-  S={p:'30',g:'',b:false,f:null,v:''},N=0,LAST=0,TYPE=0,Q=0,NF=new Intl.NumberFormat('en-CA'),
+  S={p:'30',g:'',b:false,f:null,v:''},N=0,LAST=0,TYPE=0,Q=0,NF=I18N.nf,
   IN=typeof IdentifyInat!=='undefined'&&C.oauth?IdentifyInat(C.oauth):null;
 function $(i){return document.getElementById(i);}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
@@ -71,7 +71,7 @@ function cell(list,id){return !list?'…':list.m[id]!=null?NF.format(list.m[id])
 function plist(rows,me){
   var ul=el('ul','pl');
   rows.filter(function(r){return r.id!==me;}).slice(0,8).forEach(function(r){
-    var li=el('li'),a=el('a',null,r.login);a.href=prof(r.login);a.target='_blank';a.rel='noopener';li.append(a,' '+NF.format(r.count));ul.append(li);});
+    var li=el('li'),a=el('a',null,r.login);a.dataset.raw='';a.href=prof(r.login);a.target='_blank';a.rel='noopener';li.append(a,' '+NF.format(r.count));ul.append(li);});
   if(!ul.firstChild)ul.append(el('li',null,'No one in this period.'));
   return ul;
 }
@@ -89,7 +89,7 @@ function tlist(rows){
     var li=el('li'),a=el('a'),t=r.tx,im;a.href='https://www.inaturalist.org/taxa/'+t.id;a.target='_blank';a.rel='noopener';
     if(t.photo){im=el('img');im.src=t.photo;im.alt='';im.loading='lazy';a.append(im);}else a.append(el('i'));
     // a scientific name at genus or below is italic, as iNaturalist sets it
-    a.append(el('span',!t.common&&t.rl<=20?'sci':null,t.common||t.name));a.title=t.name;
+    a.append(el('span',!t.common&&t.rl<=20?'sci':null,t.common||t.name));a.title=t.name;a.dataset.raw='';
     // the same taxon's records still needing ID, on this site's own Identify page
     var n=el('a','nid','Needs ID');n.href='identify.html#taxa='+t.id;n.setAttribute('aria-label',(t.common||t.name)+' records that need ID');
     li.append(a,' '+NF.format(r.count),n);ul.append(li);});
@@ -121,7 +121,7 @@ function row(r,cls,help){
     tr.classList.add('op');tr.onclick=function(e){if(!e.target.closest('a'))more(r,tr,b);};}
   a.href=prof(r.login);a.target='_blank';a.rel='noopener';
   if(r.icon){var im=el('img');im.src=r.icon;im.alt='';im.loading='lazy';a.append(im);}else a.append(el('i'));
-  a.append(el('span',null,r.login));if(cls==='me'){a.append(el('b','you','You'));}
+  a.append(el('span',null,r.login));a.lastChild.dataset.raw='';if(cls==='me'){a.append(el('b','you','You'));}
   u.append(a);r.sc=el('td','n');
   tr.append(k,u,el('td','n top',NF.format(r.count)),r.sc,x);r.tr=tr;
   return tr;
@@ -209,7 +209,7 @@ function find(q){
     S.f=j.rows.filter(function(r){return r.login.toLowerCase()===q.toLowerCase();})[0]||null;
     if(S.f)return;
     o.textContent='No iNaturalist login “'+q+'”.'+(j.rows.length?' Did you mean one of these?':'');
-    j.rows.slice(0,5).forEach(function(r){var b=el('button',null,r.login);b.type='button';b.onclick=function(){$('who').focus();find(r.login);};o.append(b);});
+    j.rows.slice(0,5).forEach(function(r){var b=el('button',null,r.login);b.dataset.raw='';b.type='button';b.onclick=function(){$('who').focus();find(r.login);};o.append(b);});
   },function(e){o.textContent=e.message;}).then(function(){if(id===Q)show();});
 }
 // the visitor's two lists, drawn when the box is open

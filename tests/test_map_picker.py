@@ -143,13 +143,14 @@ def browser():
     pw.stop()
 
 
-def _page(browser, frag=""):
+def _page(browser, frag="", before=""):
     html = HARNESS % (
         (_ASSETS / "map.css").read_text()
         + (_ASSETS / "map_select.css").read_text()
         + (_ASSETS / "map_area.css").read_text(),
         (
-            (_ASSETS / "identify_links.js").read_text()
+            before
+            + (_ASSETS / "identify_links.js").read_text()
             + (_ASSETS / "map_rings.js").read_text()
             + (_ASSETS / "map_area.js").read_text()
         ),

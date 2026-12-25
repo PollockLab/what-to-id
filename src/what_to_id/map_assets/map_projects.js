@@ -96,7 +96,7 @@ function projectFilter(o){
   var chips,input,msg;
   function chip(id,k,label){var b=chips.appendChild(el('button')),s=find(id),tag=k<0?' (Identify only)':'';
     b.type='button';b.title=label+tag+'. Click to pick, again to leave out, again to clear.';
-    CH.show(b,label,s?s.st:'');b.setAttribute('aria-label',b.getAttribute('aria-label')+tag);
+    CH.show(b,label,s?s.st:'');b.setAttribute('data-raw',label);b.setAttribute('aria-label',b.getAttribute('aria-label')+tag);
     if(k<0)b.appendChild(el('span','tag','Identify only'));b.onclick=function(){step(id,k);};}
   function draw(){chips.textContent='';
     list.forEach(function(p,k){chip(String(p.id),k,p.title);});
@@ -144,7 +144,7 @@ function projectFilter(o){
     ids:function(P){return projIds(P.id,mask,inc,exc);},
     params:function(){return lists?projParams(sel).q:{};},
     // the chips for the selection bar (map_chips.js), once the file has loaded
-    items:function(){return lists?sel.map(function(s){return {label:'in '+projLabel(s,list),not:s.st==='not',
+    items:function(){return lists?sel.map(function(s){return {label:'in '+projLabel(s,list),raw:s.k>=0&&list[s.k].title,not:s.st==='not',
       tag:s.k<0?'Identify only':'',remove:function(){sel.splice(sel.indexOf(s),1);change();},
       flip:function(){s.st=s.st==='not'?'inc':'not';change();}};}):[];},
     // a project from the split view's search box (a URL), as a paste would add it

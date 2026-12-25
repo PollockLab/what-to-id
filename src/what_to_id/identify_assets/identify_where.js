@@ -1,4 +1,4 @@
-// Identify's Where panel: the live map, loaded bare (map.html?embed=1&bare=1) the first time Where opens, with the area tools
+// Identify's Where panel: the live map, loaded bare and in the page's language (map.html?embed=1&bare=1&lang=) the first time Where opens, with the area tools
 // the map has (Draw area, Load GeoJSON, Find parks). The map holds the same filters through the address and wtid-selection;
 // the area it draws or picks comes back as wtid-area. Expand map grows it to the whole window with a Show N cards button to
 // return; Esc returns too.
@@ -31,7 +31,7 @@ return function(o){
   return {
     show:function(){
       if(f)return;
-      var u=new URL(o.url);u.search='?embed=1&bare=1';u.hash=location.hash.slice(1);
+      var u=new URL(o.url);u.search='?embed=1&bare=1&lang='+I18N.lang;u.hash=location.hash.slice(1);
       f=document.createElement('iframe');f.title='Map';f.allow='geolocation';f.src=u.href;
       f.addEventListener('load',function(){ok=true;sync();});
       o.box.insertBefore(f,o.box.firstChild);

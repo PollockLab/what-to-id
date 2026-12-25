@@ -84,7 +84,7 @@ body{display:flex;flex-direction:column}
 </head>
 <body>
 __SITE_NAV__
-<p id="frnote" class="frnote" lang="en" hidden>Français is on, but only the Identify pane is translated. The rest of Explore stays in English.</p>
+<p id="frnote" class="frnote" lang="en" hidden>Français is on, but only the Identify and Map panes are translated. The rest of Explore stays in English.</p>
 <main id="main-content" tabindex="-1"><h1 class="site-vh">Explore</h1></main>
 <div class="sbar" id="sbar" role="region" aria-label="Your selection"><span class="sbn" id="sbn" aria-live="polite"></span><ul class="sbc" id="sbc" aria-label="Active filters"></ul><button type="button" id="sbx" aria-label="Clear filters: What, When, Where, Who, At risk, Introduced and Best x%" hidden>Clear filters</button><button type="button" id="sbl" aria-expanded="false" aria-controls="map">Legend</button><button type="button" id="sbf" aria-expanded="false" aria-controls="map">Filters</button></div>
 <script>
@@ -117,7 +117,7 @@ try{var mine=localStorage.getItem('wtid-my-groups');if(mine&&!/(^|&)groups=/.tes
 if(!FILES.tree)delete FILES.tree;  // a site built without the taxon tree
 if(!FILES.identify)delete FILES.identify;  // or without the Identify page
 if(!FILES.space)delete FILES.space;  // or without the photo space (the national site)
-// Identify keeps the language (wtid-lang, else the browser's, as identify_i18n.js reads it) and the other panes do not follow it
+// Identify and the Map keep the language (wtid-lang, else the browser's, as identify_i18n.js reads it) and the other panes do not follow it
 try{var lg=localStorage.getItem('wtid-lang');if(lg!=='en'&&lg!=='fr')lg=/^fr/i.test(navigator.language||'')?'fr':'en';
   if(lg==='fr'&&FILES.identify)document.getElementById('frnote').hidden=false;}catch(e){}
 // The pane order is the viewer's (the pane switch's buttons, kept in 'wtid-order'); ORDER is the first one.

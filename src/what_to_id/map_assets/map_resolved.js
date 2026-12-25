@@ -34,7 +34,7 @@ function leftSay(k,rg,inView,win,R,fmt,nf){
     note:from<R.live?'Before '+fmt(R.live)+' only Research Grade is counted.':''};
 }
 function leftFilter(o){
-  var S=o.S,MF=o.MF,META=o.meta,box=document.getElementById('leftbox'),nf=new Intl.NumberFormat('en-CA'),
+  var S=o.S,MF=o.MF,META=o.meta,box=document.getElementById('leftbox'),nf=new Intl.NumberFormat((typeof I18N!=='undefined'?I18N.loc:'en-CA')),
     shift=(MF.D0-Date.UTC(1900,0,1))/MF.DAY,w=+new URLSearchParams(location.hash.slice(1)).get('resolved'),
     win=w===7||w===30?w:0,R=null,err='',busy=false,C=null,msg,main,note,btns=[],
     MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');

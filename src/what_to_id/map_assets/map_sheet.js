@@ -33,7 +33,7 @@ addEventListener('message',function(e){
 // Esc shuts the sheet, unless it steps the legend's pick up a level (focus in the legend, its trail shown),
 // ends a drawing or shuts an open list.
 addEventListener('keydown',function(e){
-  if(e.key!=='Escape'||!open||leg&&!leg.hidden&&leg.contains(e.target)&&leg.querySelector('[aria-label="Legend trail"]')||area&&!area.querySelector('[data-a=cancel]').hidden||
+  if(e.key!=='Escape'||!open||leg&&!leg.hidden&&leg.contains(e.target)&&leg.querySelector('.lt[role=navigation]')||area&&!area.querySelector('[data-a=cancel]').hidden||
     e.target.closest&&e.target.closest('[aria-expanded=true]'))return;
   set(null,true);},true);
 })();

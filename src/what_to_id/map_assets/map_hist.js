@@ -80,7 +80,7 @@ function bars(cv,e,h,log,u){
   var per=u==='year'?1:u==='month'?12:0,step=1,end=-1e9;
   if(per)step=[1,2,5,10,20,25,50].find(function(s){return s*per*sw>=32;})||100;
   for(k=0;k<n;k++){
-    var t=tickLabel(u,e,k,step),x=k*sw;if(!t)continue;
+    var t=tickLabel(u,e,k,step),x=k*sw;if(!t)continue;t=I18N.tr(''+t);
     var tw=c.measureText(t).width;if(x<end+6||x+tw>w)continue;
     c.fillRect(x,h-ax,1,3);c.fillText(t,x+2,h-2);end=x+tw+2;
   }

@@ -100,3 +100,15 @@ def test_canada_links_root_only_pages_from_every_place_it_writes_them(monkeypatc
     html = render(monkeypatch, 6712)
     assert '"confusion.html' in html and '"../confusion.html' not in html
     assert '"terms.html#' in render(monkeypatch, 7085)  # BC's own root page
+
+
+def test_an_abbreviation_that_ends_a_sentence_keeps_one_period():
+    assert page_identify.fill_region("vu __IN_FR__. Puis", True) == "vu en C.-B. Puis"
+    assert page_identify.fill_region("vu __IN_FR__. Puis", False) == "vu au Canada. Puis"
+    src = Path(page_identify.__file__).parent
+    for name in ("identify_assets/identify_fr.js", "map_assets/map_fr.js"):
+        words = (src / name).read_text()
+        # the sentence's period is written after the token, not left to the abbreviation
+        assert not re.search(r"__(?:FR|IN_FR|OF_FR)__ [A-ZÀ-Ü]", words), name
+        for bc in (True, False):
+            assert ".." not in page_identify.fill_region(words, bc).replace("...", ""), name

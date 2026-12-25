@@ -45,11 +45,11 @@ function make(o){
       lab=el('button','tl'),name=t[1]||t[0];
     li.setAttribute('role','treeitem');li.setAttribute('data-r',x);
     if(ks.length){var w=el('button','tw',isOpen?'▾':'▸');w.type='button';
-      w.setAttribute('aria-label',(isOpen?'Close ':'Open ')+name);w.setAttribute('data-k','w'+x);
+      w.setAttribute('aria-label',(isOpen?'Close ':'Open ')+name);w.setAttribute('data-k','w'+x);w.setAttribute('data-raw',name);
       w.onclick=function(){nopen[x]=!nopen[x];o.onOpen();};li.appendChild(w);
       li.setAttribute('aria-expanded',String(isOpen));}
     else li.appendChild(el('span','tw'));
-    lab.type='button';lab.setAttribute('data-k','l'+x);lab.setAttribute('aria-pressed',String(!!st));
+    lab.type='button';lab.setAttribute('data-k','l'+x);lab.setAttribute('data-raw',name);lab.setAttribute('aria-pressed',String(!!st));
     lab.textContent=(st==='not'?'not ':'')+name;
     lab.title=[t[1],t[0],t[3]!==255?o.ranks[t[3]]:''].filter(Boolean).join(' · ')+
       '. Click to pick, again to leave out, again to clear.';

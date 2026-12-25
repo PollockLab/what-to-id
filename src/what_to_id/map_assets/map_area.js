@@ -76,7 +76,7 @@ function match(p,t){var w=fold(t),c=w.replace(DESIG,' ').replace(/ +/g,' ').trim
 function credit(){
   var a=function(u,t){return '<a href="'+u+'" target="_blank" rel="noopener">'+t+'</a>';},
     B='https://www2.gov.bc.ca/gov/content/data/policy-standards/data-policies/open-data/open-government-licence-bc';
-  return french()?'Parcs : <abbr title="Base de données canadienne sur les aires protégées et de conservation">BDCAPC</abbr>, Environnement et Changement climatique Canada ; '+
+  return french()?'Parcs : <abbr title="Base de données canadienne sur les aires protégées et de conservation">BDCAPC</abbr>, Environnement et Changement climatique Canada; '+
     'Province de la Colombie-Britannique ; Ressources naturelles Canada. Contient de l\u2019information visée par la '+
     a('https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada','Licence du gouvernement ouvert – Canada')+' et la '+
     a(B,'Licence du gouvernement ouvert – Colombie-Britannique')+'.':
@@ -111,27 +111,19 @@ function MapArea(ctx){
     BCP=ctx.place===7085,  // BC's list; else the national one, whose parks outside BC bring their own boundaries
     mode=false,ended=0,pts=[],cursor=null,ready=false,color=getComputedStyle(document.documentElement)
       .getPropertyValue('--share').trim()||'#c2410c',nf=new Intl.NumberFormat((typeof I18N!=='undefined'?I18N.loc:'en-CA'));
-  // The control's own words in French on the national map inside Identify's French Où panel (bare=1): the map's own page is
-  // English. Its notes stay English.
-  var FR={Where:'Où',Draw:'Tracer','Upload area':'Téléverser une zone',Finish:'Terminer',Cancel:'Annuler','Clear area':'Effacer la zone',
-    'Clear invalid area':'Effacer la zone invalide','Clear unresolved areas':'Effacer les zones non résolues','Find parks':'Trouver des parcs',
-    'Parks and protected areas':'Parcs et aires protégées','Show the parks':'Afficher les parcs','Clear all':'Tout effacer',Parks:'Parcs',
-    Selected:'Sélectionnés','In view':'Dans la vue','All parks':'Tous les parcs'};
-  var fr=!BCP&&/[?&]bare=1/.test(location.search)&&french();
-  function T(s){return fr&&FR[s]||s;}
   var box=document.createElement('div');box.className='maplibregl-ctrl area';
-  box.innerHTML='<button type="button" class="atoggle" aria-expanded="false">'+T('Where')+'</button>'+
-    '<div class="abtns"><button type="button" data-a="draw">'+T('Draw')+'</button>'+
-    '<label class="afile">'+T('Upload area')+'<input type="file" accept=".geojson,.json,application/geo+json,'+
-    'application/json"></label><button type="button" data-a="finish" hidden>'+T('Finish')+'</button>'+
-    '<button type="button" data-a="cancel" hidden>'+T('Cancel')+'</button><button type="button" data-a="clear" '+
-    'hidden>'+T('Clear area')+'</button></div><div class="apark"><div class="acombo"><input type="text" '+
+  box.innerHTML='<button type="button" class="atoggle" aria-expanded="false">Where</button>'+
+    '<div class="abtns"><button type="button" data-a="draw">Draw</button>'+
+    '<label class="afile">Upload area<input type="file" accept=".geojson,.json,application/geo+json,'+
+    'application/json"></label><button type="button" data-a="finish" hidden>Finish</button>'+
+    '<button type="button" data-a="cancel" hidden>Cancel</button><button type="button" data-a="clear" '+
+    'hidden>Clear area</button></div><div class="apark"><div class="acombo"><input type="text" '+
     'role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="'+UID+'" placeholder='+
-    '"'+T('Find parks')+'" aria-label="'+(BCP?'BC parks and protected areas':T('Parks and protected areas'))+'" autocomplete="off" spellcheck="false">'+
-    '<button type="button" class="atog" tabindex="-1" aria-label="'+T('Show the parks')+'" aria-controls="'+UID+'">'+
+    '"Find parks" aria-label="'+(BCP?'BC parks and protected areas':'Parks and protected areas')+'" autocomplete="off" spellcheck="false">'+
+    '<button type="button" class="atog" tabindex="-1" aria-label="Show the parks" aria-controls="'+UID+'">'+
     '▾</button></div><div class="apanel" hidden><div class="ahdr"><span></span><button type="button">'+
-    T('Clear all')+'</button></div><div class="alist" id="'+UID+'" role="listbox" aria-multiselectable="true" '+
-    'aria-label="'+(BCP?'BC parks':T('Parks'))+'"></div><p class="amore" hidden></p>'+(BCP?'':'<details class="acredit"><summary>'+(french()?'Données des parcs et licences':'Park data and licences')+'</summary>'+credit()+'</details>')+'</div></div><div class="achips" hidden></div>'+
+    'Clear all</button></div><div class="alist" id="'+UID+'" role="listbox" aria-multiselectable="true" '+
+    'aria-label="'+(BCP?'BC parks':'Parks')+'"></div><p class="amore" hidden></p>'+(BCP?'':'<details class="acredit"><summary>'+(french()?'Données des parcs et licences':'Park data and licences')+'</summary>'+credit()+'</details>')+'</div></div><div class="achips" hidden></div>'+
     '<p class="anote" aria-live="polite" hidden></p><a class="abox" target="_blank" rel="noopener" hidden></a>'+
     '<p class="alive" aria-live="polite"></p>';
   // a phone starts with the panel folded behind its toggle (map_area.css shows the toggle only there)
@@ -151,12 +143,12 @@ function MapArea(ctx){
   abox.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' ')stopUnresolved(e);},true);
   function drawn(){return AREAS.length&&AREAS[0].drawn;}
   function names(a){var l=a.map(function(x){return x.label||'Park '+x.place;});
-    return l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l[l.length-1];}
+    return l.length<2?l.join(''):l.slice(0,-1).join(', ')+(french()?' et ':' and ')+l[l.length-1];}
   function ui(){
     el('draw').hidden=mode;box.querySelector('.afile').hidden=mode;box.querySelector('.apark').hidden=mode;el('finish').hidden=!mode;
     if(mode)close();
     el('cancel').hidden=!mode;el('clear').hidden=mode||(!AREAS.length&&!INVALID);
-    el('clear').textContent=T(INVALID?'Clear invalid area':unresolved()?'Clear unresolved areas':'Clear area');el('finish').disabled=pts.length<3;
+    el('clear').textContent=INVALID?'Clear invalid area':unresolved()?'Clear unresolved areas':'Clear area';el('finish').disabled=pts.length<3;
     var pending=AREAS.filter(function(a){return !a.idx&&!a.error;}),failed=AREAS.filter(function(a){return a.error;}),
       status=(pending.length?'Loading '+names(pending)+'. ':'')+(failed.length?'Could not restore '+names(failed)+'. ':'');
     if(status)status+='Identify is unavailable until every selected area is restored or explicitly removed. ';
@@ -173,7 +165,7 @@ function MapArea(ctx){
     sync();var ps=drawn()?[]:AREAS,sig=ps.map(function(a){return a.key+' '+a.place+' '+!!a.idx+' '+a.label;}).join('|');
     chips.hidden=mode||!ps.length;if(sig===CHIPS)return;CHIPS=sig;chips.innerHTML='';
     ps.forEach(function(a){var c=document.createElement('span'),x=document.createElement('button');
-      c.className='achip'+(a.idx?'':' aload');c.textContent=a.label||'Park '+a.place;
+      c.className='achip'+(a.idx?'':' aload');c.textContent=a.label||'Park '+a.place;if(a.label)c.setAttribute('data-raw',a.label);
       x.type='button';x.textContent='×';x.setAttribute('aria-label','Remove '+names([a]));
       x.onclick=function(){remove(a);};c.appendChild(x);chips.appendChild(c);});
   }
@@ -295,7 +287,7 @@ function MapArea(ctx){
   function say(t){live.textContent='';setTimeout(function(){live.textContent=t;},50);}
   function parksN(n){return n===1?'1 park':nf.format(n)+' parks';}
   function span(cls,text){var e=document.createElement('span');e.className=cls;e.textContent=text;return e;}
-  function option(r){var li=document.createElement('div'),p=r.p,nm=span('anm','');li.id=UID+'-'+ROWS.length;
+  function option(r){var li=document.createElement('div'),p=r.p,nm=span('anm','');nm.setAttribute('data-raw','');li.id=UID+'-'+ROWS.length;
     li.setAttribute('role','option');li.appendChild(span('acheck',''));
     if(r.b){nm.appendChild(document.createTextNode(p.name.slice(0,r.a)));
       nm.appendChild(document.createElement('b')).textContent=p.name.slice(r.a,r.b);
@@ -306,7 +298,7 @@ function MapArea(ctx){
     li.onclick=function(){ACT=ROWS.indexOf(r);active();toggle(p);};ROWS.push(r);r.li=li;return li;}
   function render(){var o=listing(PARKS,q.value,picked,inView);ROWS=[];list.textContent='';
     o.groups.forEach(function(g,i){var to=list;
-      if(g.label){to=list.appendChild(document.createElement('div'));var h=to.appendChild(span('ahead',T(g.label)));
+      if(g.label){to=list.appendChild(document.createElement('div'));var h=to.appendChild(span('ahead',g.label));
         h.id=UID+'g'+i;h.setAttribute('role','presentation');to.setAttribute('role','group');
         to.setAttribute('aria-labelledby',h.id);}
       g.rows.forEach(function(r){to.appendChild(option(r));});});
@@ -314,7 +306,7 @@ function MapArea(ctx){
     more.hidden=o.n&&!o.more;ACT=-1;active();sync();return o;}
   function sync(){if(!OPEN)return;var n=parked().length;
     ROWS.forEach(function(r){r.li.setAttribute('aria-selected',picked(r.p));});
-    hdr.firstChild.textContent=nf.format(n)+(fr?n>1?' sélectionnés':' sélectionné':' selected')+(n?' · ':'');hdr.lastChild.hidden=!n;}
+    hdr.firstChild.textContent=nf.format(n)+(french()?n>1?' sélectionnés':' sélectionné':' selected')+(n?' · ':'');hdr.lastChild.hidden=!n;}
   function active(){ROWS.forEach(function(r,i){r.li.classList.toggle('aact',i===ACT);});
     if(ACT<0){q.removeAttribute('aria-activedescendant');return;}
     q.setAttribute('aria-activedescendant',ROWS[ACT].li.id);ROWS[ACT].li.scrollIntoView({block:'nearest'});}

@@ -9,10 +9,6 @@ function IdentifyAlt(li){
 'use strict';
 function start(){
   var pop=document.getElementById('setpop'),b=document.getElementById('setb');
-  [].forEach.call(document.querySelectorAll('.lng a'),function(a){
-    if(a.lang===I18N.lang){a.removeAttribute('href');a.setAttribute('aria-current','true');}
-    else a.addEventListener('click',function(e){e.preventDefault();I18N.set('lang',a.lang);});
-  });
   [].forEach.call(pop.querySelectorAll('input[type=radio]'),function(i){
     i.checked=i.value===I18N[i.name];
     i.addEventListener('change',function(){I18N.set(i.name,i.value);});

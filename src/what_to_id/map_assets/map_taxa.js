@@ -117,9 +117,9 @@ function picker(o){
     o.list.textContent='';
     rows.forEach(function(r,k){var t=T[r],c=o.counts(),li=el('li');li.id='sg'+k;
       li.setAttribute('role','option');
-      li.appendChild(el('b',null,t[0]));
-      li.appendChild(el('span',null,[t[1],t[3]!==255?o.ranks[t[3]]:'',c[r]?o.nf.format(c[r])+
-        (c[r]===1?' record':' records'):''].filter(Boolean).join(' · ')));
+      li.appendChild(el('b',null,t[0])).setAttribute('data-raw','');
+      var sp=li.appendChild(el('span',null,[t[1],t[3]!==255?o.ranks[t[3]]:'',c[r]?o.nf.format(c[r])+
+        (c[r]===1?' record':' records'):''].filter(Boolean).join(' · ')));if(t[1])sp.setAttribute('data-raw',t[1]);
       li.onpointerdown=function(e){e.preventDefault();pick(k);};o.list.appendChild(li);});
     var q=o.input.value.trim();o.msg.textContent=q.length===1?'Type one more letter':
       q.length>1&&T&&!rows.length?'No taxon matches':'';

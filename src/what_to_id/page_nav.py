@@ -469,6 +469,8 @@ if(r.ok)a.parentNode.hidden=false;else if(a.hasAttribute('data-drop'))a.parentNo
 
 
 ACCOUNT = '<span id="acct" class="acct"></span>'  # filled by IdentifyInat.account, top right
+LNG = '<span class="lng"><a lang="fr" href="#fr">Français</a><span aria-hidden="true"> | </span>'
+LNG += '<a lang="en" href="#en">English</a></span>'  # the language links, wired by identify_i18n.js
 
 
 def _help_menu(base: str = "", skip: frozenset[str] | set[str] = frozenset()) -> str:
@@ -496,8 +498,6 @@ def help_bar(base: str = "", region: str = "BC") -> str:
         f'<header class="appbar"><div class="bl">'
         f'<a class="site-brand" href="{escape(base)}index.html">'
         'What to ID<span class="site-bc">\u00a0· BC</span></a>'
-        '<span class="lng"><a lang="fr" href="#fr">Français</a><span aria-hidden="true"> | </span>'
-        '<a lang="en" href="#en">English</a></span></div>'
-        f"{ACCOUNT}{_help_menu(base)}</header>\n"
+        f"{LNG}</div>{ACCOUNT}{_help_menu(base)}</header>\n"
         f"<script>{CARRY}\n{HELP_JS}</script>\n" + explain(region)
     )

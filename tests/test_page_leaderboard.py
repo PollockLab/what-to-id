@@ -26,6 +26,7 @@ def test_canada_build_is_the_canada_board(monkeypatch):
     html = page_leaderboard.render()
     assert place(html) == 6712 and "return prov(S.v)?S.v:'Canada';" in html
     assert "__REGION_LONG__" not in html
-    # British Columbia only as a pick, with its iNaturalist place
+    # British Columbia only as a pick, with its iNaturalist place, and as a word to put in French
     assert ["British Columbia", 7085] in config(html)["provs"] and 'id="prov"' in html
-    assert "British Columbia" not in html.replace(json.dumps(config(html)), "")
+    words = html.replace(json.dumps(config(html)), "")
+    assert "British Columbia" not in words.replace('"British Columbia":"Colombie-Britannique"', "")
