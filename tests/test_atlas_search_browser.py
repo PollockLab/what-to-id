@@ -160,14 +160,15 @@ def stub_inat(page, ref):
     return {"research": research, "gone": gone, "fungi": fungi, "calls": calls}
 
 
-# the controls under 44 px to a finger: the extent from each one's centre that still hits it (a
-# wider hit area counts), read with a touch page
+# the controls under 44 px to a finger: the extent from each one's centre that still hits it (its
+# own wider hit area or its label counts, a parent that merely holds it does not), read with a
+# touch page
 SMALL = """sel => [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length)
 .map(e => {
   e.scrollIntoView({block: 'center'});
   const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
   const own = (a, b) => { const h = document.elementFromPoint(a, b);
-    return !!h && (e.contains(h) || h.contains(e)); };
+    return !!h && (e.contains(h) || [...(e.labels || [])].some(l => l.contains(h))); };
   let w = own(x, y) ? 1 : 0, h = w;
   for (const d of [-1, 1]) { for (let k = 1; k < 23 && own(x + d * k, y); k++) w++;
     for (let k = 1; k < 23 && own(x, y + d * k); k++) h++; }
@@ -369,8 +370,10 @@ def test_the_controls_are_44px_to_a_finger(open_page):
     page.fill("#tq", "fung")
     page.wait_for_selector("#sugg button")
     page.locator("#sugg button").first.click()
-    # exempt: links inside a sentence, and a card's name, which opens what its photo opens
-    controls = ":is(header, main) :is(button, .pick, input, summary, a:not(p a, .photo, .name))"
+    # exempt: links inside a sentence, a card's name, which opens what its photo opens, and the
+    # box inside Matches, whose label is the control
+    links = "a:not(p a, .photo, .name)"
+    controls = f":is(header, main) :is(button, .pick, input:not(.pick *), summary, {links})"
     small = sorted({tuple(t) for t in page.evaluate(SMALL, controls)})
     assert not small, small
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

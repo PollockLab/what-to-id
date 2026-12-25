@@ -4,6 +4,7 @@ iNaturalist is stubbed."""
 
 import gzip
 import json
+import re
 import urllib.request
 
 import numpy as np
@@ -242,4 +243,86 @@ def test_a_filter_picked_while_the_range_file_is_out_is_counted_at_once(browser,
     page.evaluate("location.hash = 'lvl=1&groups=Aves'")
     page.wait_for_function(f"t => ({TAB})(1)[0] !== t", arg=before)
     assert page.evaluate(TAB, 1)[0] == f"{page.evaluate('__identify.total()[1]'):,}"
+    page.close()
+
+
+# every distinct caption and count line the page shows, from its first paint
+CAPS = """window.__caps={cap:[],count:[]};new MutationObserver(()=>{for(const k in __caps){
+const c=document.getElementById(k),t=c&&c.textContent,a=__caps[k];if(t&&t!==a[a.length-1])a.push(t)}
+}).observe(document,{subtree:true,childList:true,characterData:true})"""
+
+
+def no_dip(page):
+    """Every count shown on the way lies between the first and the settled one."""
+    for seen in page.evaluate("Object.values(__caps)"):
+        n = [int(m[0].replace(",", "")) for m in (re.match(r"[\d,]+", t) for t in seen) if m]
+        assert len(n) > 1 and sorted({min(n), max(n)}) == sorted({n[0], n[-1]}), seen
+
+
+def late_load(browser, base, hash_, late):
+    """The page once its records are in, the `late` files answered only after they would have
+    been drawn alone."""
+    held = []
+    page = ib.open_identify(browser, base, hash_, init=CAPS)
+    page.route(re.compile(rf"/pool-levels-({late})[\w-]*\."), lambda r: held.append(r))
+    page.evaluate("caches.delete('wtid-data')")
+    page.reload()
+    page.wait_for_selector("#grid .card")
+    page.evaluate("document.dispatchEvent(new Event('wtid-pool'))")  # the records are asked for
+    page.wait_for_timeout(1500)  # they land, and a list drawn from them alone would show
+    assert held, "the late files were never asked for"
+    for r in held:
+        r.continue_()
+    page.wait_for_function(eb.POOL)
+    settled(page)
+    page.wait_for_timeout(1500)
+    return page
+
+
+FILTERED = ["#lvl=3&sort=conf", "#lvl=3&groups=Aves"]  # the fixture shows these two dip
+
+
+@pytest.mark.parametrize("hash_", ["#lvl=3", *FILTERED])
+@pytest.mark.parametrize("late", ["fit", "range", "fit|range"])
+def test_the_count_never_dips_while_the_records_load(browser, site, hash_, late):
+    """Level 3's count reads its fits and ranges: the records alone would list other cards, so
+    the first cards and their count stay until both are in, under a filter too."""
+    page = late_load(browser, site[0], hash_, late)
+    no_dip(page)
+    first, *rest = page.evaluate("__caps.cap")
+    if hash_ == "#lvl=3":
+        assert len(rest) == 1  # the first cards' caption, then the settled one
+        assert first.split(";")[0] == "4 cards to ID (4 records"
+        assert rest[0].startswith("4 cards to ID (4 records, ") and rest[0].endswith(
+            first.split(";")[1]
+        )
+    assert page.errors == []
+    page.close()
+
+
+FAIL = {
+    "hang": lambda r: None,
+    "404": lambda r: r.fulfill(status=404),
+    "abort": lambda r: r.abort(),
+}
+
+
+@pytest.mark.parametrize("how", FAIL)
+@pytest.mark.parametrize("late", ["fit", "range"])
+def test_a_late_file_that_fails_or_never_answers_holds_nothing_up(browser, site, late, how):
+    """The wait for level 3's late files is bounded: the records, the filters and the other tabs
+    never depend on them."""
+    page = ib.open_identify(browser, site[0], "#lvl=3")
+    page.route(re.compile(rf"/pool-levels-{late}\."), FAIL[how])
+    page.evaluate("caches.delete('wtid-data')")
+    page.reload()
+    page.wait_for_selector("#grid .card")
+    page.wait_for_function(eb.POOL, timeout=10000)
+    page.wait_for_function("/ in a level/.test(document.getElementById('status').textContent)")
+    assert page.locator("#sortb:disabled, #bwhat:disabled, #bwhen:disabled").count() == 0
+    page.evaluate("location.hash = 'lvl=3&groups=Aves'")
+    page.wait_for_function("__identify.view()[3].length && !!document.querySelector('#grid .card')")
+    page.evaluate("location.hash = 'lvl=1'")
+    page.wait_for_function(f"({TAB})(1)[0] && document.querySelector('#tabs [aria-selected=true]')")
+    assert page.locator("#grid .card").count()
     page.close()

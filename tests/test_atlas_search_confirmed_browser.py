@@ -21,7 +21,7 @@ from .atlas_index_fixture import (
     clustered_unit,
     write_fixture,
 )
-from .test_atlas_search_browser import RangeHandler, stub_inat
+from .test_atlas_search_browser import SMALL, RangeHandler, stub_inat
 from .test_atlas_search_browser import browser as browser_fixture
 
 browser = browser_fixture  # the module-scoped Chromium, shared with the photo-search tests
@@ -99,10 +99,10 @@ def site(tmp_path_factory):
     server.shutdown()
 
 
-def open_search(browser, site, path, width=1280):
+def open_search(browser, site, path, width=1280, **touch):
     base, ref = site
     obs = ref["lookups"][0]["id"]  # the observation whose vector is fixture query 0
-    page = browser.new_page(viewport={"width": width, "height": 900})
+    page = browser.new_page(viewport={"width": width, "height": 900}, **touch)
     page.errors, page.requested = [], []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.on("request", lambda r: page.requested.append(r.url))
@@ -137,6 +137,14 @@ def test_observation_query_shows_confirmed_lookalikes_by_species(browser, site):
     assert "Reuploaded duplicate" not in strip.inner_text()
     assert links.first.get_attribute("aria-label") == "Example 1 identified as Amanita muscaria"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    assert page.errors == []
+    page.close()
+
+
+def test_the_strip_s_example_links_are_44px_to_a_finger(browser, site):
+    page = open_search(browser, site, "search.html", width=390, has_touch=True, is_mobile=True)
+    page.wait_for_selector("#cgroups li a")
+    assert page.evaluate(SMALL, ".groups a") == []
     assert page.errors == []
     page.close()
 

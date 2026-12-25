@@ -111,7 +111,7 @@ def panel(page, card):
 WTB = "https://pollocklab.github.io/where-to-blitz/**"
 
 
-def open_identify(browser, base, hash_="", size=(1000, 900), touch=False):
+def open_identify(browser, base, hash_="", size=(1000, 900), touch=False, init=None):
     view = {"width": size[0], "height": size[1]}
     page = (
         browser.new_context(viewport=view, has_touch=True, is_mobile=True).new_page()
@@ -132,6 +132,8 @@ def open_identify(browser, base, hash_="", size=(1000, 900), touch=False):
         lambda r: r.fulfill(json={"results": []}, headers={"access-control-allow-origin": "*"}),
     )
     page.calls = eb.stub_inat(page, None)
+    if init:
+        page.add_init_script(init)
     page.goto(f"{base}/identify.html{hash_}")
     page.wait_for_function(eb.POOL)
     return page

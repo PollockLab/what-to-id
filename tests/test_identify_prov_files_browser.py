@@ -10,6 +10,7 @@ import pytest
 
 from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
+from . import test_identify_fit_browser as ft
 from . import test_identify_province_browser as pb
 
 browser = eb.browser
@@ -177,3 +178,20 @@ def test_where_before_the_records_shows_the_province_of_an_address_with_another_
     with page.expect_event("load"):
         page.select_option("#prov", label="All of Canada")
     assert "prov=" not in page.url and "look=nobody" in page.url
+
+
+@pytest.fixture(scope="module")
+def ranged(tmp_path_factory):
+    """`levelled` with range maps, which level 3's count reads."""
+    server = pb.national_site(tmp_path_factory.mktemp("province-ranges"), ft.write_ranges)
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
+@pytest.mark.parametrize("hash_", ["#lvl=3", "#prov=Ontario&lvl=3"])
+def test_the_count_never_dips_while_the_records_load(browser, ranged, hash_):
+    """As the BC test of this name: a national page, and one opened at a province."""
+    page = ft.late_load(browser, ranged, hash_, "fit|range")
+    ft.no_dip(page)
+    assert page.errors == []
+    page.close()
