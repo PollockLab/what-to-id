@@ -86,7 +86,8 @@ document.addEventListener('click',function(e){
 // capture on window: Esc closes only the popover, not the panel or sheet it opened over
 window.addEventListener('keydown',function(e){
   if(e.key!=='Escape'||pop.hidden)return;
-  e.stopPropagation();e.preventDefault();var a=document.activeElement;close(a===cur||pop.contains(a));},true);
+  if(pin||hover()){e.stopPropagation();e.preventDefault();}  // a tap's passing tip was not asked for: Esc also reaches the sheet that tap opened
+  var a=document.activeElement;close(a===cur||pop.contains(a));},true);
 document.addEventListener('keydown',function(e){
   var x=(e.key==='Enter'||e.key===' ')&&trig(e);if(!x||ctl(x))return;
   e.preventDefault();

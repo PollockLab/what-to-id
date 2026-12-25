@@ -149,6 +149,10 @@ def test_where_opens_with_the_provinces_before_the_records_are_in(browser, level
 
     page.set_viewport_size({"width": 390, "height": 800})  # a phone: the sheet's Where part
     page.goto(f"{levelled}/identify.html#lvl=1&mix=7")
+    # The press asks for the records, and a pick after they land starts nothing over: they are
+    # dropped from Cache Storage, where the desktop steps left them, and never answered.
+    page.evaluate("caches.delete('wtid-data')")
+    page.route("**/pool-rows.*", lambda r: None)
     page.reload()
     page.wait_for_selector("#grid .card .ph img")
     page.click(".cat.more")
