@@ -116,20 +116,28 @@ INAT_PROJECT: dict = {"id": 319905, "title": "ID the Gap"}
 LANGS = '<a lang="en" href="#en">English</a></span>'
 
 
-def region_a(bc: bool, attrs: str = "") -> str:
-    if not bc:
-        href, label = page_nav.bc_base() + "identify.html", "BC"
-    elif page_nav.root_is_canada():
+def no_intro(html: str) -> str:
+    """The page without its How it works row (Canada's: the menu's How it works has the steps),
+    and without the phone's move of About under it, so About stays beside the count."""
+    html, n = re.subn(r'<details id="intro".*?</details>\n', "", html, count=1, flags=re.S)
+    move = "$('intro').querySelector('p').append(' ',$('helpb'));"
+    if not n or move not in html:
+        raise ValueError("page_identify: cannot find the intro row; did its template change?")
+    return html.replace(move, "", 1)
+
+
+def region_a(attrs: str = "") -> str:
+    if page_nav.root_is_canada():
         href, label = "../identify.html", "Canada"
     else:
         href, label = "canada/identify.html", "Canada (preview)"
     return f'<a {attrs}href="{href}" onclick="this.hash=location.hash">{label}</a>'
 
 
-def region_link(bc: bool) -> str:
-    """The header link to the other region's Identify page; the hash (level, record) goes along."""
+def region_link() -> str:
+    """BC's header link to Canada's Identify page; the hash (level, record) goes along."""
     return (
-        region_a(bc, 'class="rgnl" ')
+        region_a('class="rgnl" ')
         + "<style>.rgnl{font-size:12px;color:var(--muted);display:inline-block;padding:11px 2px}"
         "@media (pointer:coarse){.rgnl{padding:14px 6px;min-width:44px;text-align:center}}"
         # phones: no room in the header, so it moves into the Menu and the BC first screen stays put
@@ -335,9 +343,12 @@ def render(
         html = page_nav.bc_links(html)
         if page_nav.root_is_canada():
             html = html.replace("<title>", old_links(has_map, levelled) + "<title>", 1)
-    html = html.replace(LANGS, LANGS + region_link(bc), 1)
-    menu = '<ul id="hmenu" hidden>'
-    html = html.replace(menu, f'{menu}<li class="rgnm">{region_a(bc)}</li>', 1)
+    if bc:  # Canada reaches BC by the province pick in Where
+        html = html.replace(LANGS, LANGS + region_link(), 1)
+        menu = '<ul id="hmenu" hidden>'
+        html = html.replace(menu, f'{menu}<li class="rgnm">{region_a()}</li>', 1)
+    else:
+        html = no_intro(html)
     return fill_region(html, bc)  # last: scripts and French carry the tokens
 
 

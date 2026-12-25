@@ -63,6 +63,23 @@ def test_a_quick_pick_sets_the_dates_and_hash_by_tap_and_by_key(browser, nationa
     assert page.inner_text("#ah1 b") == "Last 7 days" and page.errors == []
 
 
+@pytest.mark.parametrize("size", [(390, 844), (1280, 800)])
+def test_the_page_starts_at_the_groups_with_how_it_works_in_the_menu(browser, national, size):
+    page = ib.open_identify(browser, national, "", size=size, touch=size[0] < 500)
+    page.wait_for_function("__identify.ids().length > 0")
+    assert not page.locator("#intro, .rgnl, .rgnm").count()
+    assert "BC" not in page.locator("header a:visible").all_inner_texts()
+    if page.is_visible("#hmbtn"):
+        page.click("#hmbtn")
+    assert page.locator('#hmenu a[href="terms.html"]:visible').inner_text() == "How it works"
+    assert "BC" not in page.locator("#hmenu a:visible").all_inner_texts()
+    page.keyboard.press("Escape")
+    page.click("#helpb")  # About: beside the count at every width
+    page.wait_for_selector("#help #about summary")
+    assert page.errors == []
+    page.close()
+
+
 def french(browser, base, hash_=""):
     """The page in French at a phone's size, touch on."""
     page = ib.open_identify(browser, base, hash_, size=(390, 844), touch=True)
@@ -78,7 +95,6 @@ CLIPPED = """(sel) => [...document.querySelectorAll(sel)].filter(e => e.checkVis
 
 def test_the_french_phone_page_clips_none_of_its_buttons_or_values(browser, national):
     page = french(browser, national)
-    assert page.evaluate(CLIPPED, "#intro summary") == []
     page.tap("#sortb")
     page.wait_for_selector("#sortpop:popover-open .pw b")
     assert page.evaluate(CLIPPED, ".sortpop .pw b") == []  # "désactivé" beside its slider

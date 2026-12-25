@@ -105,7 +105,6 @@ def test_the_national_page_has_no_small_control_in_its_taxon_suggestions_or_its_
     page.wait_for_selector("#sugg li")
     assert page.evaluate(SMALL) == []
     page.evaluate("document.getElementById('bsheet').close()")
-    page.tap("#intro summary")
     page.tap("#helpb")  # the glossary popover, with its More link
     page.wait_for_selector("#explain-pop .xmore")
     assert page.evaluate(SMALL) == []

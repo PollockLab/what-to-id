@@ -688,7 +688,7 @@ def test_without_a_map_the_page_opens_on_batches_with_no_level_tabs(browser, nom
     page.wait_for_function("document.querySelectorAll('#sgroup option').length>1")
     assert page.evaluate("document.body.classList.contains('bt')")
     assert page.is_visible("#study") and not page.is_visible("#tabs")
-    assert page.is_visible("#intro") and "Batches only" not in page.inner_text("main")
+    assert not page.locator("#intro").count() and "Batches only" not in page.inner_text("main")
     assert "Could not" not in page.inner_text("#status")
     page.click(".gpick[data-g=Aves]")
     page.wait_for_function("document.querySelectorAll('#sgrid .card').length>0")
