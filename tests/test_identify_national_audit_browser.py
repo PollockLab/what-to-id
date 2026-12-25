@@ -94,7 +94,16 @@ CLIPPED = """(sel) => [...document.querySelectorAll(sel)].filter(e => e.checkVis
 
 
 def test_the_french_phone_page_clips_none_of_its_buttons_or_values(browser, national):
-    page = french(browser, national)
+    page = french(browser, national, "#lvl=3")
+    # the count and the sort are read whole on a phone; a wide count keeps to its one line
+    assert page.evaluate(CLIPPED, "#count, #sortb") == []
+    page.set_viewport_size({"width": 1280, "height": 800})
+    assert page.evaluate(CLIPPED, "#sortb") == []
+    # the share is of the whole country, whatever the filters keep
+    rel, cap = (page.inner_text(s).replace("\xa0", " ") for s in ("#count .rel", "#cap"))
+    assert rel.endswith(", les 5 % les plus sûres au Canada")
+    assert ", les 5 % les plus sûres au Canada;" in cap
+    page.set_viewport_size({"width": 390, "height": 844})
     page.tap("#sortb")
     page.wait_for_selector("#sortpop:popover-open .pw b")
     assert page.evaluate(CLIPPED, ".sortpop .pw b") == []  # "désactivé" beside its slider

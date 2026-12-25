@@ -216,8 +216,7 @@ def test_level_3_has_one_count_line_that_agrees_with_the_tab(browser, site):
     records = page.evaluate("__identify.total()")[3]
     tab, cap, count = (page.inner_text(s) for s in ("#tab3 b", "#cap", "#count"))
     assert tab == f"{records:,}"
-    every = sum(1 for x in pts["level"] if x == 3)  # no filter: every level 3 record before the cut
-    cut = f"the most confident 5% of {every:,}"
+    cut = "the most confident 5% across BC"
     assert cap == (
         f"{cards:,} cards to ID ({records:,} records, {cut}; up to 3 per suggested species)"
     )
@@ -245,7 +244,7 @@ def test_the_tab_names_the_cut_and_show_all_lifts_it_and_back(browser, site):
     assert records < every
     assert " ".join(page.inner_text("#tab3").split()) == f"Narrow it down {records:,} · best 5%"
     assert page.text_content("#count .rel").endswith(
-        f" of {records:,} records, the most confident 5% of {every:,}"
+        f" of {records:,} records, the most confident 5% across BC"
     )
     b = page.locator("#showall")
     assert b.inner_text() == "Show all" and b.is_visible()

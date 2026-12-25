@@ -59,6 +59,8 @@ progress{width:100%;height:10px}
 .groups li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
 .groups .count{flex:1 1 220px;overflow-wrap:anywhere}
 .groups a{font-size:12px;padding:3px 9px}
+@media (pointer:coarse){:is(header,main) :is(button,.btn,input:not([type=checkbox])){min-height:var(--tap);min-width:var(--tap)}
+:is(header,main) a:is(.btn,.groups a,.links a){padding-block:calc((var(--tap) - 1.4em)/2 - 1px)}.filter summary{padding-block:calc((var(--tap) - 1.4em)/2)}.pick{display:inline-flex;align-items:center;gap:4px;min-height:var(--tap)}}
 @media (max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}header,main{padding:8px 12px}.groups .count{flex-basis:100%}}
 </style>
 </head>

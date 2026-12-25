@@ -160,13 +160,28 @@ def stub_inat(page, ref):
     return {"research": research, "gone": gone, "fungi": fungi, "calls": calls}
 
 
+# the controls under 44 px to a finger: the extent from each one's centre that still hits it (a
+# wider hit area counts), read with a touch page
+SMALL = """sel => [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length)
+.map(e => {
+  e.scrollIntoView({block: 'center'});
+  const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const own = (a, b) => { const h = document.elementFromPoint(a, b);
+    return !!h && (e.contains(h) || h.contains(e)); };
+  let w = own(x, y) ? 1 : 0, h = w;
+  for (const d of [-1, 1]) { for (let k = 1; k < 23 && own(x + d * k, y); k++) w++;
+    for (let k = 1; k < 23 && own(x, y + d * k); k++) h++; }
+  return [e.id || e.className || e.textContent.trim().slice(0, 20), w, h];
+}).filter(t => t[1] < 44 || t[2] < 44)"""
+
+
 @pytest.fixture
 def open_page(browser, site):
     base, ref = site
     pages = []
 
-    def opener(hash_="", width=1280, fake_encoder=True):
-        page = browser.new_page(viewport={"width": width, "height": 900})
+    def opener(hash_="", width=1280, fake_encoder=True, **touch):
+        page = browser.new_page(viewport={"width": width, "height": 900}, **touch)
         pages.append(page)
         page.errors = []
         page.on("pageerror", lambda e: page.errors.append(str(e)))
@@ -344,6 +359,21 @@ def test_layout_has_no_horizontal_scroll_at_375px(open_page):
         "getComputedStyle(document.getElementById('grid')).gridTemplateColumns.split(' ').length"
     )
     assert columns == 2
+    assert page.errors == []
+
+
+def test_the_controls_are_44px_to_a_finger(open_page):
+    page = open_page("#q=a+bird", width=390, has_touch=True, is_mobile=True)
+    page.wait_for_selector(".card")
+    page.click("#filter summary")
+    page.fill("#tq", "fung")
+    page.wait_for_selector("#sugg button")
+    page.locator("#sugg button").first.click()
+    # exempt: links inside a sentence, and a card's name, which opens what its photo opens
+    controls = ":is(header, main) :is(button, .pick, input, summary, a:not(p a, .photo, .name))"
+    small = sorted({tuple(t) for t in page.evaluate(SMALL, controls)})
+    assert not small, small
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert page.errors == []
 
 

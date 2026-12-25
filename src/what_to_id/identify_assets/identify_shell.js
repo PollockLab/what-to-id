@@ -16,7 +16,7 @@ function count(){
   var cap=I18N.raw($('cap')),m=/^[\d,.\s ]+/.exec(cap),busy=$('grid').getAttribute('aria-busy')==='true',n=busy?'':$('none').hidden?(m?m[0].trim():''):'0';  // busy: the caption is still the last list's
   var st=I18N.raw($('status'));  // loading and load errors stay in sight while the totals sit in the help sheet
   // the heading relates its cards to the tab's records: "22,902 cards · 3 per species of 324,594 records", and level 3's to its records before the Best x%
-  var tb=document.querySelector('[role=tab][aria-selected=true] b'),pr=/up to (\d+) per/.exec(cap),ct=/, (the most confident \d+% of [\d,.\s ]*\d)/.exec(cap),
+  var tb=document.querySelector('[role=tab][aria-selected=true] b'),pr=/up to (\d+) per/.exec(cap),ct=/, (the most confident \d+% across [^,;]+)/.exec(cap),
     rel=tb&&tb.textContent?(pr?' · '+pr[1]+' per species':'')+' of '+(tb.title||tb.textContent)+' records'+(ct?', '+ct[1]:''):'';
   var ck=document.body.dataset.checking,bad=/^Could not/.test(st);  // ck: lookups pending that hide cards (identify_www.js)
   $('count').textContent=ck?'Checking '+ck+' species…':n?n+' cards':/^(Loading|Reading the p(rovinc|lac)es|Could not)/.test(st)?st:busy?'Loading records…':'';$('count').title=cap;  // raw English, translated when it lands

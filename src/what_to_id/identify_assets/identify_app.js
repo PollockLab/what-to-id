@@ -21,7 +21,7 @@ var RKF=function(){},LKF=RKF,PCF=RKF,RKW=true,HOLD=false;  // fetch rank (level 
 var AG=IdentifyAgree({inat:IN,taxa:function(){return TAXA;},pair:function(i){return CMP&&CMP.pair(i);},track:track,study:CFG.study}),signin=AG.signin,
   PH=IdentifyPhotos({cache:CACHE,card:CARD,inat:IN,acts:AG.acts,signal:function(){return AB&&AB.signal;},cmp:function(){return CMP;},looks:function(){return LOOKS;},bt:function(){return BT;},x:function(){return X;},swap:swap,drop:drop,recount:recount,status:status}),photos=PH.photos,fill=PH.fill,
   NAV=IdentifyBatch({rows:function(){return view[LV]||[];},lv:function(){return LV;},id:function(i){return P.id[i];},per:PER_SPECIES,run:RUN,one:one,turn:turn,
-    line3:function(t){return !GP&&S.b3===null?'':IdentifyNarrow.line(t,S.total[3],[GP&&RK&&GP.cut(S.all3),GP&&GP.gaplabel(),R&&R.label(3)],RUN()?'all':'up to '+PER_SPECIES);}});
+    line3:function(t){return !GP&&S.b3===null?'':IdentifyNarrow.line(t,S.total[3],[GP&&RK&&GP.cut(),GP&&GP.gaplabel(),R&&R.label(3)],RUN()?'all':'up to '+PER_SPECIES);}});
 function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function status(t,err){var s=$('status');s.textContent=t;s.classList.toggle('err',!!err);$('serr').textContent=err?t:'';$('retry').hidden=true;}  // Batches has no count line to show an error in
@@ -66,7 +66,7 @@ function ck(i,lv){var v=lv===3&&LOOKS?LOOKS.lo[i]|LOOKS.hi[i]<<8:NO_LOOK;return 
 function RUN(){return /(^|&)run=1(&|$)/.test(location.hash.slice(1));}
 // Under My taxa first the user's genera lead each level, each kind in turn, then the rest; MINE: how many cards they are, -1 without the mode.
 function build(){
-  var n=P.n,W=2*NK*STEPS,c=new Uint32Array(6*W+1),key=new Uint16Array(n),rk=UF.ranked(),i,k,lv,l,v,u=0,ts=0,run=RUN(),kf0=KF,out=[],total=[],kc=new Uint32Array(16),sel=SEL,lev=LEVEL,kd=KIND,lk=LOOKS,
+  var n=P.n,W=2*NK*STEPS,c=new Uint32Array(6*W+1),key=new Uint16Array(n),rk=UF.ranked(),i,k,lv,l,v,ts=0,run=RUN(),kf0=KF,out=[],total=[],kc=new Uint32Array(16),sel=SEL,lev=LEVEL,kd=KIND,lk=LOOKS,
     wm=WW&&WW.need()?new Int8Array(65536+TAXA.length+1).fill(-1):null;  // wm: At risk / Invasive's verdict per look-alike code (65536 + the taxon without one), asked once a build
   function wok(i){var v=lk?lk.lo[i]|lk.hi[i]<<8:NO_LOOK;if(v===NO_LOOK)v=65536+Math.min(P.tax[i],TAXA.length);if(wm[v]<0)wm[v]=WW.pass(i)?1:0;return wm[v]>0;}
   MINE=[];MORE.clear();if(R)R.prep();
@@ -75,7 +75,7 @@ function build(){
     if(!sel[i])continue;ts++;
     if(!(l=lev[i])||R&&!R.pass(i,l)||X&&!X.pass(i)||GP&&!GP.pass(i))continue;
     if(wm&&!wok(i))continue;
-    if(kd[i]===3&&GP&&GP.past(i)){u++;continue;}
+    if(kd[i]===3&&GP&&GP.past(i))continue;
     key[i]=l*W+(rk&&UF.mine(i)?NK*STEPS:0)+(NK-1-SUB[i])*STEPS;c[key[i]+1]++;kc[kd[i]]++;
   }
   KC=[];kc.forEach(function(x,k){if(x)KC[k]=x;});
@@ -104,7 +104,7 @@ function build(){
   out[6]=[];total[6]=P.all?VIEW||KEEPIDS||SUBIDS?null:IdentifyListed.total(P,CH.groupPass(S.groups,META.groups,!!TF.inc),ADM,PROV):ts;if(LV===6)for(k=n-1;k>=0;k--)if(SEL[i=BYID[k]]&&(CFG.bc||!wm||wok(i)))out[6].push(i);  // At risk / Introduced reach this list on the national page only: BC's keeps its order for a given hash
   if(LV===6&&!CFG.bc){if(wm)total[6]=out[6].length;out[6]=IdentifyList.spread(out[6],P.lonlat);}  // the tab's count follows the toggles, as the level tabs' do
   if(LV===6&&REC>=0&&(k=out[6].indexOf(REC))>0)out[6].unshift(out[6].splice(k,1)[0]);  // the #record= card leads here too
-  view=out;S.total=total;S.all3=total[3]+u;if(LV>0&&LV<6)out[LV];  // the shown level now
+  view=out;S.total=total;if(LV>0&&LV<6)out[LV];  // the shown level now
 }
 // the look-alike's index in LOOKS.names, -1 for none: a cheaper key than its name
 function lookCode(i){var v=LOOKS?LOOKS.lo[i]|LOOKS.hi[i]<<8:NO_LOOK;return v===NO_LOOK?-1:v;}
