@@ -15,7 +15,7 @@ function pool(buf,raw,META,byId,get,places){
   META.shards.forEach(function(s){for(var e=i+s.n;i<e;i++)if(lv[i]&15)at[k++]=i;start.push(k);});
   if(k!==m||i!==n)throw new Error('the rows file holds '+m+' records, the levels '+k);
   var full=new Uint8Array((15+w)*m),src=new Uint8Array(buf,o,(11+w)*m);full.set(src.subarray(0,4*m));full.set(src.subarray(4*m),8*m);  // a shard's columns, the places still 0
-  var d=L.decodeShard(full.buffer,m,w),c=L.pool([d],META.bbox),P={n:n,start:[0]},u=new Uint8Array(buf,end);
+  var d=L.decodeShard(full.buffer,m,w),c=L.pool([d],META.bbox),P={n:n,start:[0],prov:h.prov},u=new Uint8Array(buf,end);
   META.shards.forEach(function(s,j){P.start.push(P.start[j]+s.n);});
   MapGroups.grp(META,c.grp);
   ['id','grp','tax','obs','up','ids','flags'].forEach(function(f){var a=P[f]=new c[f].constructor(n),b=c[f];if(f==='tax')a.fill(w===4?4294967295:65535);for(k=0;k<m;k++)a[at[k]]=b[k];});
@@ -40,10 +40,16 @@ function pool(buf,raw,META,byId,get,places){
 function total(P,ok,adm,pv){
   var h=location.hash.slice(1),one=adm&&pv>=0,n=0;if(one)h=h.replace(/(^|&)prov=[^&]*/,'');
   if(!IdentifyList.plain(h)||!h.split('&').every(function(t){return !t||/^(groups|lvl|kind|mix|lang|conf|gap|pri|base|sort|record|run)=/.test(t);}))return null;
-  if(one){if(ok.indexOf(false)>=0)return null;adm.forEach(function(a){if(a===pv)n++;});return n;}
+  if(one){if(ok.indexOf(false)>=0)return null;if(P.prov)return P.prov.all;adm.forEach(function(a){if(a===pv)n++;});return n;}
   return P.all.groups.reduce(function(x,c,j){return x+(ok[j]?c:0);},0);
 }
 // All needing ID shows every record: the page starts over with the shards, the address keeping the filters but not an open card, which would open its own level.
 function whole(){IdentifyList.level(6);IdentifyList.keep('record');location.reload();}
-return {whole:whole,serves:serves,pool:pool,total:total};
+// A pool read from one province's files (P.prov, pool_prov.py) holds no other record: the page starts over, as whole() does, when the province asked for (name,
+// none without one) is another. The address picks the files, so it names the province first; an open card would ask for the whole pool.
+function left(P,name){
+  if(!P.prov||P.prov.name===name)return false;
+  IdentifyList.keep('record');IdentifyList.keep('prov',name&&encodeURIComponent(name));location.reload();return true;
+}
+return {whole:whole,serves:serves,pool:pool,total:total,left:left};
 })();

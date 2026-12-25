@@ -64,15 +64,34 @@ function make(o){
     });
   }
   // The pool's files by the map's names. file(k) rejects without one; opt(k) is read once and null without one; has(k) whether opt read it.
-  function files(META){
-    var memo={};
-    function file(k){var f=META.files[k];return f?o.get(o.url(f)):Promise.reject(new Error('the map lists no '+k+' file'));}
+  // part (the listed rows serve the address) with a province the map lists files for (pool_prov.py): those stand in for the pool's, and hold that province's
+  // records with a level alone. A file of every pool record (W: its planes) is spread to the pool's length, its rows at their places and the rest empty, after
+  // the JSON all provinces share; the other files line up with the spread levels as they are. admin1, every record's province, is made here: each record held is in this one.
+  function files(META,part){
+    var memo={},pv=part?new URLSearchParams(location.hash.slice(1)).get('prov'):null,end=pv===null?'':'_prov='+encodeURIComponent(pv),own=null,
+      n=META.shards.reduce(function(x,s){return x+s.n;},0),W={levels:1,admin1:1,varied:2,rare:1,why:2,range:2};
+    if(!META.files['levels'+end])end='';
+    function raw(k){var f=META.files[k];return f?o.get(o.url(f)):Promise.reject(new Error('the map lists no '+k+' file'));}
+    // the province's levels file: its rows' places in the pool, as steps, then their levels
+    function lev(){return own||(own=raw('levels'+end).then(function(b){var q=new Uint8Array(b),m=q.length/5,at=new Uint32Array(m),i=0,k;
+      if(q.length%5)throw new Error('the province’s levels file holds '+q.length+' bytes, not five a record');
+      for(k=0;k<m;k++)at[k]=i+=q[k]|q[m+k]<<8|q[2*m+k]<<16|q[3*m+k]<<24;return {at:at,lv:q.subarray(4*m)};}));}
+    function file(k){
+      var mine=k==='levels'||k==='admin1';if(!end||!mine&&!META.files[k+end])return raw(k);
+      return Promise.all([lev(),mine?null:raw(k+end),META.files[k+'_head']?raw(k+'_head'):null]).then(function(d){
+        var at=d[0].at,m=at.length,w=W[k],h=new Uint8Array(d[2]||0),b=k==='levels'?d[0].lv:mine?new Uint8Array(m).fill(META.admin1.indexOf(pv)):new Uint8Array(d[1]),out,p,j;
+        if(!w&&!d[2])return d[1];
+        if(w&&b.length!==w*m)throw new Error('the province’s '+k+' file holds '+b.length+' bytes, expected '+w*m);
+        out=new Uint8Array(h.length+(w?w*n:b.length));out.set(h);
+        if(!w)out.set(b,h.length);else{if(k!=='levels')out.fill(255,h.length);for(p=0;p<w;p++)for(j=0;j<m;j++)out[h.length+p*n+at[j]]=b[p*m+j];}
+        return out.buffer;});
+    }
     function json(b){return JSON.parse(new TextDecoder().decode(b));}
     return {file:file,has:function(k){return !!memo[k];},drop:function(k){delete memo[k];},
       opt:function(k){return memo[k]||(memo[k]=META.files[k]?file(k).catch(function(){return null;}):Promise.resolve(null));},
       taxa:function(){return Promise.all([o.get(o.url(META.taxa)),I18N.lang==='fr'&&META.files.taxa_fr?file('taxa_fr').catch(function(){return null;}):null])
         .then(function(r){return I18N.taxa(json(r[0]),r[1]&&json(r[1]));});},
-      listed:function(){shards=[String(o.url(META.files.rows))];return file('rows');},
+      listed:function(){shards=[String(o.url(META.files['rows'+end]))];return file('rows');},
       shards:function(){shards=META.shards.map(function(s){return String(o.url(s.file));});return Promise.all(META.shards.map(function(s){return o.get(o.url(s.file)).then(function(b){
         var d=EmbeddingsLayout.decodeShard(b,s.n,META.taxon_bytes);MapGroups.grp(META,d.grp);return d;});}));}};
   }

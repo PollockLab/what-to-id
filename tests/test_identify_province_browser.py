@@ -1,5 +1,6 @@
 """The national Identify page's Where lists the provinces and territories the pool names."""
 
+import re
 from urllib.parse import quote
 
 import numpy as np
@@ -358,7 +359,7 @@ def test_a_province_in_the_address_shows_its_first_cards_before_the_records(brow
     page.on("request", lambda r: asked.append(r.url.rsplit("/", 1)[-1]))
     eb.stub_inat(page, None)
     page.route(ib.WTB, lambda r: r.abort())
-    page.route(eb.POOL_FILE, lambda r: held.append(r))
+    page.route(ROWS, lambda r: held.append(r))
     page.goto(f"{levelled}/identify.html#prov=Ontario&lvl=1&mix=off")  # no visitor's own order
     page.wait_for_selector("#grid .card .ph img")
     assert fb.cards(page) and [c[0] for c in fb.cards(page)] == want
@@ -421,6 +422,7 @@ def test_an_address_without_a_province_or_a_site_without_the_file_reads_none(bro
         page.close()
 
 
+ROWS = re.compile(r"/pool-(\d+|rows(-prov)?)\.\w+\.bin")  # the province's rows too
 SHOWN = (
     "JSON.stringify([[...document.querySelectorAll('#grid .card')].slice(0, 12)"
     ".map(c => c.dataset.id + ' ' + c.innerText), tabs.innerText,"
@@ -438,7 +440,7 @@ def test_a_lone_province_reads_no_records_until_a_filter_is_pressed(
     page = browser.new_page(viewport={"width": 1000, "height": 900})
     page.errors, asked = [], []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
-    page.on("request", lambda r: asked.append(r.url) if eb.POOL_FILE.search(r.url) else None)
+    page.on("request", lambda r: asked.append(r.url) if ROWS.search(r.url) else None)
     eb.stub_inat(page, None)
     page.route(ib.WTB, lambda r: r.abort())
     page.goto(f"{levelled}/identify.html{lang}{hash_}")

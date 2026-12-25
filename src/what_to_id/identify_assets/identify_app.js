@@ -303,7 +303,7 @@ function tabs(){
   $('prev').onclick=function(){NAV.step(-1);};$('next').onclick=function(){NAV.step(1);};
 }
 function refresh(){
-  if(PROV>=0&&!ADM&&ADMF||AREA&&P.wait)return need();  // a province or an area is picked and its file not in: never draw the list without it
+  if(IdentifyListed.left(P,META.admin1&&META.admin1[PROV]))return;if(PROV>=0&&!ADM&&ADMF||AREA&&P.wait)return need();  // a province or an area is picked and its file not in: never draw the list without it
   LV=LV||IdentifyList.saved(CFG.levels);if(LV===6&&P.all)return IdentifyListed.whole();
   select();build();var kept=0,lev=0;
   for(var i=0;i<P.n;i++)if(SEL[i]){kept++;if(LEVEL[i])lev++;}
@@ -415,15 +415,15 @@ async function load(){
   WW=IdentifyWWW({value:META.value,place:META.place_id,invasive:META.invasive,taxa:function(){return TAXA;},look:function(i){return looksOf(i)||(P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null);},why:whyOf,redraw:function(){if(MF)redraw();else POOL.want();}});  // the suggestion, else the record's own taxon
   if(SPLIT)POOL.want();await drawn_;var F,d,part;  // the split view counts and filters every record from the start
   while(!d){
-    await POOL.gate();await CARD.row(2e4);F=POOL.files(META);
+    await POOL.gate();await CARD.row(2e4);part=!SPLIT&&IdentifyListed.serves(META,LV||IdentifyList.saved(CFG.levels));F=POOL.files(META,part);
     // the varied file is the farthest-first order (level 3's default order weighs variety), rare the rarity weight's: both optional, and waited for only when this address orders by them; level 3 opens on its rank
-    var h=location.hash,l3=IdentifyList.saved(CFG.levels)===3;part=!SPLIT&&IdentifyListed.serves(META,LV||IdentifyList.saved(CFG.levels));try{d=await Promise.all([part?F.listed():F.shards(),F.taxa(),F.file('levels'),l3?F.opt('rank'):null,l3||/[#&]base=var/.test(h)?F.opt('varied'):null,/[#&]pri=[^&]*rare/.test(h)?F.opt('rare'):null,/[#&]prov=/.test(h)?F.opt('admin1'):null,part&&/[#&]area=/.test(h)?F.file('places'):null]);}
+    var h=location.hash,l3=IdentifyList.saved(CFG.levels)===3;try{d=await Promise.all([part?F.listed():F.shards(),F.taxa(),F.file('levels'),l3?F.opt('rank'):null,l3||/[#&]base=var/.test(h)?F.opt('varied'):null,/[#&]pri=[^&]*rare/.test(h)?F.opt('rare'):null,/[#&]prov=/.test(h)?F.opt('admin1'):null,part&&/[#&]area=/.test(h)?F.file('places'):null]);}
     catch(e){POOL.fail();$('grid').removeAttribute('aria-busy');failed(e,function(){POOL.want();});}  // the first cards stay, and Retry or the next press asks again
   }
   HOLD=!!META.files.range;var VR=null,RR=null,rg=F.opt('range'),ftp=META.files.fit?F.opt('fit'):null;  // no range maps without range; fit: level 3's fits-the-suggestion bits
   function lk(){return F.opt('looks');}function rk(){return F.opt('rank');}  // level 3 by score bucket without the rank
   ADMF=function(){return F.opt('admin1').then(function(b){if(!b)F.drop('admin1');return b;});};  // read when a province is picked (the address's at once): no province filter without it, asked again after a failure
-  function rank(b){var r=D.rank(b,KIND);if(r){RK=r[0];N3=r[1];}return !!r;}
+  function rank(b){var r=D.rank(b,KIND);if(r){RK=r[0];N3=P.prov?P.prov.n3:r[1];}return !!r;}
   P=part?IdentifyListed.pool(d[0],d[2],META,D.byId,function(){return F.file('places');},d[7]):L.pool(d[0],META.bbox);BYID=P.byId||D.byId(P);setadm(d[6]);TAXA=d[1];LOOKS=null;LKS=false;
   var lvs=D.levels(d[2],P.n,TAB,SUBK);LEVEL=lvs.level;KIND=lvs.kind;SUB=lvs.sub;Q=lvs.q;
   rank(d[3]);VR=D.varied(d[4],P.n);RR=D.rare(d[5],P.n)||(F.has('rare')?0:null);var ftd=ftp?ftp.then(function(b){FT=D.fit(b,KIND);}):Promise.resolve();

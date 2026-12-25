@@ -105,7 +105,7 @@ from urllib.parse import quote
 import numpy as np
 import pandas as pd
 
-from what_to_id import page_identify, pool_first_prov, site_files, survey_gap
+from what_to_id import page_identify, pool_first_prov, pool_prov, site_files, survey_gap
 from what_to_id.identify import MISLABEL, NARROW, NONE, TAXONOMIST, WEIRD
 from what_to_id.map_points import _decode_shard
 from what_to_id.page_identify import DATES_NAME, FIRST_NAME
@@ -550,6 +550,7 @@ def build(
     listed, places = pack_listed(site, map_meta(site, keys=("shards",)), level, days)
     site_files.publish(site, "rows", ROWS_NAME, listed)
     site_files.publish(site, "places", PLACES_NAME, places)
+    pool_prov.publish(site)
     # the map's Outside usual range chip shows only with the file
     site_files.flag(site, "range", site_files.path(site, "range") is not None)
     if site_files.path(site, "range") is None:
