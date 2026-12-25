@@ -54,6 +54,7 @@ if(lang==='fr'){
     else if(m.type==='characterData')text(m.target);
     else attr(m.target,m.attributeName);});}).observe(document.documentElement,
     {childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTR});
+  I18N={tr:tr};  // a dictionary's rule may call I18N.tr on this first pass, before the module below is returned
   walk(document.documentElement);
 }
 // an element's text as the modules wrote it, English

@@ -169,6 +169,23 @@ def test_the_leaderboard_is_french_with_a_row_open_and_english_keeps_its_words(p
     assert opened & set(page.evaluate(STRINGS)) - set(page.evaluate(OPTIONS)) <= SHARED | names
 
 
+# a slow device draws a frame while the page is still being read: here a frame asked for before
+# the language module exists runs at once, so the explanations are there at its first French pass
+SLOW = """const raf = requestAnimationFrame;
+  requestAnimationFrame = f => document.readyState === 'loading' && typeof I18N === 'undefined'
+    ? (f(performance.now()), 0) : raf(f);"""
+
+
+@pytest.mark.parametrize("name", ["map.html", page_leaderboard.PAGE_NAME])
+def test_the_french_page_starts_on_a_slow_device(page, site, name):
+    stub(page)
+    lb.route(page, [])
+    page.add_init_script(SLOW)
+    page.goto(f"{site}{name}?standalone=1&lang=fr")
+    page.wait_for_function(MAP_READY if name == "map.html" else BOARD_READY, timeout=10000)
+    assert page.evaluate("I18N.lang") == "fr"
+
+
 # titles and logins that begin with, or are, words the pages translate
 TITLES = ["Open Bay Provincial Park", "Not Just Bugs of BC", "Birds of B.C. Parks", "Hide Beetle"]
 LOGINS = ["today", "unknown", "drawn", "agreeing"]
