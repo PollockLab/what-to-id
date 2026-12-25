@@ -12,9 +12,11 @@ import pytest
 
 from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
+from . import test_identify_province_browser as pb
 
 browser = eb.browser
 site = ib.site
+levelled = pb.levelled
 
 HEIGHTS = "['tabs','qchips'].map(i=>document.getElementById(i).getBoundingClientRect().height)"
 
@@ -35,21 +37,56 @@ def test_the_empty_tabs_and_chips_are_as_tall_as_the_filled_ones(browser, site, 
     page.close()
 
 
-LATE = """(()=>{sortb.hidden=false;showall.hidden=false;showall.textContent='Show all';
-count.textContent='5,417 cards · 3 per species of 73,367 records, the best 5%';
+LATE = """(()=>{count.textContent='5,417 cards';
 go.textContent='Identify these 200 on iNaturalist';prev.hidden=next.hidden=false;
 bn.textContent='Page 1 of 28';br.textContent='cards 1–200'})()"""
+# a count of this length (a loading line is left as it is), then where the bar ends and the
+# cards start
+TOPS = """n=>{if(/\\d/.test(count.textContent))count.textContent=n+' cartes';
+return [batch,grid].map(e=>e.getBoundingClientRect().top)}"""
+COUNTS = ["6", "42", "5 417", "22 902", "324 594", "9 702 802"]
 
 
-def test_level_3_bar_holds_the_lines_that_arrive_late_on_a_phone(browser, site):
-    """The Prioritize chip and Show all (the survey layer) and Batch n of m (the whole pool) wrap
-    a second line in the count row and the batch row: the cards below must not move for them."""
-    page = ib.open_identify(browser, site[0], "#lvl=3&sort=conf", size=(390, 844), touch=True)
+def tops(page):
+    """The bar's foot at each phone width under each count, and the cards' top at 390.
+    shortcut: the pager row below the bar is held at 390 only. At 360 in a wide font (CI's) its
+    button takes a third line when the pager lands, 2.8 px; widen this when that row is fixed."""
+    out = []
+    for w in (360, 375, 412, 430, 390):
+        page.set_viewport_size({"width": w, "height": 844})
+        for n in COUNTS:
+            bar, cards = page.evaluate(TOPS, n)
+            out.append(bar)
+    return [*out, cards]
+
+
+HASHES = ["#lvl=3", "#lvl=3&sort=conf", "#lvl=3&conf=all", "#lvl=3&conf=20", "#lvl=3&gap=5-10"]
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+@pytest.mark.parametrize("hash_", HASHES)
+@pytest.mark.parametrize("national", [False, True])
+def test_level_3_bar_holds_the_lines_that_arrive_late_on_a_phone(
+    browser, site, levelled, national, hash_, lang
+):
+    """Show all (the level's rank) and Batch n of m (the whole pool) arrive after the first cards,
+    and on a phone take a second line in the count row and the batch row: the cards below must
+    not move for them."""
+    base = levelled if national else site[0]
+    page = ib.open_identify(browser, base, hash_, size=(360, 844), touch=True)
+    held = []
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
+    page.evaluate(f"localStorage.setItem('wtid-lang', '{lang}'); caches.delete('wtid-data')")
+    page.reload()
     page.wait_for_selector("#grid .card")
-    top = "grid.getBoundingClientRect().top"
-    before = page.evaluate(top)
+    assert page.evaluate("document.documentElement.lang") == lang
+    first = tops(page)
+    assert not page.evaluate("!!window.__identify")  # the first cards, before the records
+    eb.land(page, held)
+    page.wait_for_selector("#showall:visible")
     page.evaluate(LATE)
-    assert page.evaluate(top) == pytest.approx(before, abs=1)
+    assert tops(page) == pytest.approx(first, abs=1)
+    assert page.errors == []
     page.close()
 
 

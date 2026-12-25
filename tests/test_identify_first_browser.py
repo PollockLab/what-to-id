@@ -457,3 +457,19 @@ def test_the_count_says_loading_and_the_grid_is_busy_until_the_cards_land(browse
     page.wait_for_function("/ cards/.test(document.getElementById('count').textContent)")
     assert page.get_attribute("#grid", "aria-busy") is None
     assert page.errors == []
+
+
+def test_show_all_pressed_on_the_first_cards_is_taken_once_the_records_land(browser, site):
+    page = ib.open_identify(browser, site[0], "#lvl=3", size=(390, 844), touch=True)
+    held = []
+    page.route(eb.POOL_FILE, lambda r: held.append(r))
+    page.evaluate("caches.delete('wtid-data')")
+    page.reload()
+    page.wait_for_selector("#grid .card")
+    assert page.inner_text("#showall") == "Show all"  # with the first cards, not after them
+    page.click("#showall")
+    assert not page.evaluate("!!window.__identify")
+    eb.land(page, held)
+    page.wait_for_function("document.getElementById('showall').textContent === 'Best 5% only'")
+    assert "conf=all" in page.url
+    assert page.errors == []
