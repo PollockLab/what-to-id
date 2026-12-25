@@ -124,6 +124,17 @@ def test_the_what_panel_holds_the_shortcuts_show_only_accuracy_and_projects(brow
     page.wait_for_function("location.hash.includes('taxa=')")
 
 
+def test_the_quick_picks_count_no_group_under_a_project(browser, site):
+    for hash_, counted in (("#lvl=all", True), (f"#lvl=all&projects={PID}", False)):
+        page = ib.open_identify(browser, site[0], hash_)
+        page.wait_for_function(eb.POOL + " && __identify.total()[6] > 0")
+        page.click("#bwhat")
+        rows = page.locator("#sgwhat .sgr[data-k^='g:']").all_inner_texts()
+        assert rows and all(("to identify" in t) == counted for t in rows)  # every record's count
+        assert page.errors == []
+        page.close()
+
+
 def test_a_user_in_the_hash_survives_the_trip_from_the_map(browser, site):
     base, _ = site
     carried = open_map(browser, base, "user=JDoe&umode=taxa").evaluate("location.hash")

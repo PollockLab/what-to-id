@@ -139,6 +139,7 @@ function hashFor(n){
     if(k==='id')return true;
     if(k==='life'||k==='clade')return n==='space';
     if(k==='at')return n===(v0.indexOf('map')<0?'space':'map');
+    if(k==='prov'&&n==='identify')return innerWidth<=760;  // a phone keeps no map frame to send it (wtid-prov)
     return OWNF[n]?OWNF[n].indexOf(k)>=0:n==='map';});
   return (last?[last]:[]).concat(own.map(function(t){
     return n==='map'&&t.indexOf('id=')===0?'record='+t.slice(3):t;})).join('&');}
@@ -309,7 +310,7 @@ addEventListener('message',function(e){
 var TP=false;addEventListener('message',function(e){var d=e.data;  // the tree counts the address's province by itself (tree_view.js)
   if(e.origin===location.origin&&frames.tree&&e.source===frames.tree.contentWindow&&d&&d.type==='wtid-own'){TP=d.prov===true;WtidCarry.sweep();}});
 // a tree alone with no map frame (a phone) has no pane to apply the shared filters: the note names them
-WtidCarry.own(function(){var k=frames.map||visible('identify')||visible('space')?MapFilter.KEYS:[];if(TP&&visible('tree'))k=k.concat('prov');
+WtidCarry.own(function(){var k=frames.map||visible('identify')||visible('space')?MapFilter.KEYS:[];if(TP&&visible('tree')||visible('identify')&&!frames.map)k=k.concat('prov');
   Object.keys(OWNF).forEach(function(n){if(n==='map'?frames.map:visible(n))k=k.concat(OWNF[n]);});return k;});  // the map's rail keeps its area
 // Clear filters (carry.js): the address without them, each pane made again on it; the focus stays on the bar
 WtidCarry.clear(document.getElementById('sbx'),function(t){

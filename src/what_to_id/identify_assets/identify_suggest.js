@@ -1,6 +1,6 @@
 // One-tap suggestions at the top of each What, When, Where and Who panel on Identify, above the full filters. Each applies
 // filters that already exist (the same address keys), so a suggestion can be undone with the filter it set. Hidden in Batches.
-// IdentifySuggest(o), o {S, META, mf, nf, P(), taxa(), allc() (records per group), short(g), tm (MapTime), changed(), rewrite(drop, add),
+// IdentifySuggest(o), o {S, META, mf, nf, P(), taxa(), allc() (records per group), placed() (a Where filter is set), short(g), tm (MapTime), changed(), rewrite(drop, add),
 // prio {w() Prioritize's weights by key, gap() each record's survey gap tier and out() 1 per record far outside its range, each null until loaded},
 // area(rings, hash, label) (the area changed, the map reloads), get(url), user() (the viewer's login: the iNaturalist sign in, else the progress box's, else ''), show() (opens the Who panel), embedded}. Returns update(), after every change.
 // where() starts the park list's fetch, called when Where opens; who() fetches the top identifiers and shows Your IDs (the viewer's IDs that others replied to) when their folds under the login are open. Your IDs is also fetched once in the background when a person is known, kept 10 minutes in sessionStorage, and the replies not yet seen are counted in #rep (and in a wtid-replies event for the sign in line); it listens for wtid-person (a sign out, or a new login in the progress box). Needs group_icons.js, identify_unconfirmed.js (the area's box), map_area.js (the park list's address and MapArea.encode) and the panels' #sgwhat, #sgwhen, #sgwhere, #sgwho.
@@ -92,7 +92,8 @@ function pickGroup(g){var on=groupOn(g);S.groups={};if(!on)S.groups[g]='inc';o.c
 function pickTaxon(id){var on=S.picks.length===1&&S.picks[0].id===id&&!S.picks[0].not;S.picks=on?[]:[{id:id,not:false}];o.changed();}
 // What: one row per group, the three biggest backlogs and the groups used recently, by records to identify, then the taxa used recently.
 // Each group's line is its records to identify and those the heaviest Prioritize weight that a record has or not picks out (Survey gap,
-// At risk, Introduced or Out of range), in that slider's words; Level order and Newest pick out none.
+// At risk, Introduced or Out of range), in that slider's words; Level order and Newest pick out none. Both count every record, so a Where
+// filter (a province, an area, a project) leaves the line empty.
 function lead(){
   var w=o.prio.w();
   return ['gap','risk','inv','out'].filter(function(k){return w[k]>0;}).sort(function(a,b){return w[b]-w[a];})[0]||null;
@@ -119,7 +120,7 @@ function whatRows(){
   top(ac,3).forEach(function(j){if(gs.indexOf(j)<0)gs.push(j);});
   var out=gs.sort(function(a,b){return ac[b]-ac[a]||a-b;}).map(function(j){var g=G[j];
     return {k:'g:'+g,g:g,j:j,t:o.short(g),tag:rc.some(function(x){return x.g===g;})?T.recent:'',
-      s:[fmt(T.toId,{n:o.nf.format(ac[j])})].concat(c?[' · ',fmt(T[k],{n:o.nf.format(c[j])})]:[]),on:groupOn(g),fn:function(){pickGroup(g);}};});
+      s:o.placed()?[]:[fmt(T.toId,{n:o.nf.format(ac[j])})].concat(c?[' · ',fmt(T[k],{n:o.nf.format(c[j])})]:[]),on:groupOn(g),fn:function(){pickGroup(g);}};});
   rc.forEach(function(x){
     // a taxon that is a listed group's own (Plantae with Plants) is that group's row
     if(!x.t||gs.some(function(j){return ids[G[j]]===x.t;}))return;
