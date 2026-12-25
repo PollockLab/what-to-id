@@ -382,13 +382,13 @@ def test_the_scoring_dates_fall_back_to_the_model_source_and_skip_what_is_not_a_
     assert "__" not in html.split("<details", 1)[1].split("</details>", 1)[0]
 
 
-def test_canada_says_its_unscored_records_are_mostly_from_before_2025(monkeypatch):
+def test_canada_says_an_unscored_record_is_not_scored_yet_or_is_new(monkeypatch):
     monkeypatch.setattr(page_identify, "PLACE_ID", 6712)
     html = page_identify.render(dates={"photos": None, "scored": "2026-12-23", "updated": None})
     about = html.replace(
         page_identify.fill_region((page_identify.ASSETS / "identify_fr.js").read_text(), False), ""
     )
-    assert "observed before 2025, or has no score yet" in about
+    assert "its photo has not been scored, or it is new" in about
     assert "photo download (most" not in about
 
 
