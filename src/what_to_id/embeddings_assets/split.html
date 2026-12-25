@@ -185,7 +185,7 @@ function setView(v){
 // Beside Identify the map's dots take the Identify levels' colours, so both panes read as one task.
 function colour(){post('map',{type:'wtid-colour',by:visible('identify')&&visible('map')?'level':'group',names:LEVELS});}
 function num(n,id){
-  try{var m=/^[\d,]+/.exec(frames[n].contentDocument.getElementById(id).textContent);return m?m[0]:'…';}catch(e){return '…';}}
+  try{var m=/^\d[\d,\s]*/.exec(frames[n].contentDocument.getElementById(id).textContent);return m?m[0].trim():'…';}catch(e){return '…';}}
 function count(){
   var vw=late['wtid-view'],cut=vw&&vw.area&&visible('map');  // the view narrows both counts
   var pv=late['wtid-keep'],pcut=pv&&pv.view&&visible('space');  // as does the photo space's

@@ -236,3 +236,25 @@ def test_a_french_viewer_is_told_only_the_identify_pane_follows(browser, site):
     assert page.locator("#frnote").is_visible()
     assert page.evaluate("document.documentElement.lang") == "en"  # the page itself is English
     ctx.close()
+
+
+def test_the_header_count_keeps_a_french_number_whole(browser, site):
+    page = open_page(browser, f"{site[0]}/explore.html")
+    map_frame(page)
+    # French groups thousands with a narrow no-break space; English with a comma
+    for text, want in (
+        ("9\u202f702\u202f802 à identifier", "9\u202f702\u202f802 to identify"),
+        ("9,702,802 to identify", "9,702,802 to identify"),
+        ("300 to identify · 2 in a survey gap", "300 to identify"),
+        ("Loading…", "… to identify"),
+    ):
+        page.evaluate(
+            "t => { document.getElementById('identify').contentDocument"
+            ".getElementById('status').textContent = t; }",
+            text,
+        )
+        page.wait_for_function(  # the header redraws its counts on a timer
+            "w => document.getElementById('counts').textContent.startsWith(w)", arg=want
+        )
+    assert page.errors == []
+    page.close()
