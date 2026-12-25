@@ -34,5 +34,5 @@ function plain(h){var u=null;try{u=localStorage.getItem('wtid.user');}catch(e){}
 function prov(h){var p=new URLSearchParams(h).get('prov');return p===null?'':/(^|&)(park|bcpark|projects|risk|inv|look)=/.test(h)?'!':'prov='+encodeURIComponent(p);}
 // Whether two addresses differ at most in the open record: Back from the compare panel leaves the cards as they are.
 function same(a,b){function cut(u){return u.replace(/#record=\d+&?/,'#').replace(/&record=\d+/,'').replace(/#$/,'');}return cut(a)===cut(b);}
-return {same:same,keep:keep,level:level,saved:saved,first:first,spread:spread,plain:plain,prov:prov};
+return {same:same,keep:keep,level:level,saved:saved,first:first,spread:spread,plain:plain,prov:prov,stored:stored};
 })();

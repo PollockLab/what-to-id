@@ -151,7 +151,7 @@ var MH=MapHist({S:S,META:META,mf:MF,nf:o.nf,over:$('over'),hist:$('hist'),htip:$
 // stand-in for the map (no controls of its own) restores the address's area; the map takes over once it is live.
 var W=null,LBL=null,PV=$('prov'),AD=o.admin1();
 // The province or territory list, when the pool names each record's (META.admin1)
-if(AD){AD.forEach(function(n,k){PV.add(new Option(n,k));});$('prow').hidden=false;PV.onchange=function(){o.prov(+PV.value);};}
+if(AD){if(PV.length<2)AD.forEach(function(n,k){PV.add(new Option(n,k));});$('prow').hidden=false;PV.onchange=function(){o.prov(+PV.value);};}
 if(!o.embedded){
   W=IdentifyWhere({box:$('wbox'),url:o.map,key:o.key,done:function(){if(SH.open)SH.close();else close(false);},
     record:function(id,shut){o.record(id,function(){shut();if(SH.open)SH.close();else close(false);});},leave:function(){if(!SH.open)close(true);},set:function(a,h,l){LBL=l;o.where(a,h);}});

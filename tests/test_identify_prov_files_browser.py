@@ -104,3 +104,72 @@ def test_another_province_or_none_starts_over_with_its_files(browser, levelled):
         page.select_option("#prov", "-1")  # All of Canada
     page.wait_for_function(eb.POOL)
     assert files["rows"] in page.asked and "prov=" not in page.url and page.errors == []
+
+
+def test_where_opens_with_the_provinces_before_the_records_are_in(browser, levelled):
+    page = browser.new_page(viewport={"width": 1000, "height": 900})
+    page.errors, asked = [], []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("request", lambda r: asked.append(r.url) if "/pool-" in r.url else None)
+    eb.stub_inat(page, None)
+    page.route(ib.WTB, lambda r: r.abort())
+    page.goto(f"{levelled}/identify.html#lvl=1&mix=7")
+    page.wait_for_selector("#grid .card .ph img")
+    page.wait_for_timeout(2500)  # past the bulk files' wait for the first paint
+    cold = [a for a in asked if "first" not in a]
+    pb._where(page)
+    assert page.get_attribute("#bwhere", "aria-expanded") == "true"
+    assert page.evaluate("document.activeElement.id") == "prov"
+    names = page.eval_on_selector_all("#prov option", "o => o.map(x => x.textContent)")
+    assert names[0] == "All of Canada" and {"Ontario", "Quebec", "Yukon"} <= set(names)
+    assert page.is_visible("#wask") and not page.is_visible("#wbox")
+    page.keyboard.press("Escape")
+    assert page.is_hidden("#pwhere") and page.evaluate("document.activeElement.id") == "bwhere"
+    assert page.get_attribute("#bwhere", "aria-expanded") == "false"
+    page.click("#bwhere")
+    assert [a for a in asked if "first" not in a] == cold == []
+    assert page.evaluate("window.__identify") is None
+
+    page.click("#wask")  # the map is asked for: the records come, and the bar's Where with them
+    page.wait_for_function("window.__identify")
+    page.wait_for_selector("#wbox iframe", state="attached")
+    assert page.is_visible("#wbox") and not page.is_visible("#wask")
+    assert page.get_attribute("#bwhere", "aria-expanded") == "true"
+    assert len(page.query_selector_all("#prov option")) == len(names)
+
+    page.reload()
+    page.wait_for_selector("#grid .card .ph img")
+    page.click("#bwhere")
+    with page.expect_event("load"):
+        page.select_option("#prov", label="Ontario")
+    page.wait_for_selector("#grid .card .ph img")
+    assert "prov=Ontario" in page.url and page.inner_text("#bwhere b") == "Ontario"
+    want = ib.open_identify(browser, levelled, "#prov=Ontario&lvl=1&mix=7")
+    assert page.inner_text("#tabs") == want.inner_text("#tabs")
+
+    page.set_viewport_size({"width": 390, "height": 800})  # a phone: the sheet's Where part
+    page.goto(f"{levelled}/identify.html#lvl=1&mix=7")
+    page.reload()
+    page.wait_for_selector("#grid .card .ph img")
+    page.click(".cat.more")
+    assert page.evaluate("document.activeElement.id") == "prov"
+    assert page.eval_on_selector("#prov", "e => e.getBoundingClientRect().height") >= 44
+    with page.expect_event("load"):
+        page.select_option("#prov", label="Quebec")
+    assert "prov=Quebec" in page.url and page.errors == []
+
+
+def test_where_before_the_records_shows_the_province_of_an_address_with_another_filter(
+    browser, levelled
+):
+    page = browser.new_page(viewport={"width": 1000, "height": 900})
+    eb.stub_inat(page, None)
+    page.route(ib.WTB, lambda r: r.abort())
+    page.route(pb.ROWS, lambda r: None)  # the records this address asks for never land
+    page.goto(f"{levelled}/identify.html#prov=Ontario&look=nobody&lvl=1")
+    page.wait_for_selector("#bwhere:not([disabled])")
+    page.click("#bwhere")
+    assert page.eval_on_selector("#prov", "e => e.selectedOptions[0].textContent") == "Ontario"
+    with page.expect_event("load"):
+        page.select_option("#prov", label="All of Canada")
+    assert "prov=" not in page.url and "look=nobody" in page.url

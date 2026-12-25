@@ -5,9 +5,23 @@
 // open), say() (write the status)}. Needs fetch_once.js and identify_list.js.
 var IdentifyPool=(function(){
 'use strict';
-var SH=document.getElementById('bsheet'),NEED='#bwhat,#bwhen,#bwhere,#bwho,.cat.more,#sortb';  // the controls that work on the records
+var SH=document.getElementById('bsheet'),BW=document.getElementById('bwhere'),PW=document.getElementById('pwhere'),PV=document.getElementById('prov'),NEED='#bwhat,#bwhen,#bwhere,#bwho,.cat.more,#sortb,#wask';  // the controls that work on the records
 function make(o){
-  var asked=false,done=false,open=false,settled=false,go=null,at=null,shards=[],size={},pct=0,mb=0;
+  var asked=false,done=false,open=false,settled=false,go=null,at=null,shards=[],size={},pct=0,mb=0,AD=null;
+  // Where before the records are in (the national page): its panel opens at once with the provinces alone, which the map names (AD). A pick is that
+  // province's address, read from the start. The map and the places wait for #wask, a control that needs the records like the others.
+  function provs(){
+    if(PV.length<2){AD.forEach(function(n,k){PV.add(new Option(n,k));});document.getElementById('prow').hidden=false;PV.onchange=function(){IdentifyListed.to(AD[PV.value]);};}
+    PV.value=AD.indexOf(new URLSearchParams(location.hash.slice(1)).get('prov'));PW.classList.add('early');PW.hidden=false;
+  }
+  function where(on){
+    if(!AD||done||SH.open||PW.hidden===!on)return;
+    if(on)provs();else PW.hidden=true;
+    var bar=BW.closest('.bar');BW.setAttribute('aria-expanded',String(on));BW.classList.toggle('on',on);bar.classList.toggle('open',on);
+    if(on){PW.style.left=Math.max(0,Math.min(BW.getBoundingClientRect().left-bar.getBoundingClientRect().left,bar.offsetWidth-PW.offsetWidth))+'px';PV.focus();}  // placed as the bar places it
+  }
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&AD&&!done&&!SH.open&&!PW.hidden){where(false);BW.focus();}});
+  document.addEventListener('pointerdown',function(e){if(!e.target.closest('#bar'))where(false);});
   function busy(on){if(!at)return;at.classList.toggle('wait',on);if(on)at.setAttribute('aria-busy','true');else at.removeAttribute('aria-busy');}
   // asks for the records, once; b: the control pressed
   function want(b){
@@ -21,14 +35,19 @@ function make(o){
   function fail(){asked=false;shards=[];size={};pct=0;busy(false);at=null;if(SH.open)SH.close();}  // the next press tries again
   // the records are in: the control pressed last does its work, unless the visitor has moved on
   function landed(){
-    done=true;document.body.dataset.pool=1;fetchOnce.on=null;busy(false);document.removeEventListener('click',press,true);
-    var a=document.activeElement;if(at&&!o.panel()&&(SH.open||a===at||a===document.body))at.click();
+    var a=document.activeElement,w=!PW.hidden&&!SH.open;
+    done=true;document.body.dataset.pool=1;fetchOnce.on=null;busy(false);document.removeEventListener('click',press,true);PW.classList.remove('early');
+    if(w)BW.click();  // the bar takes the open Where over, with its map
+    else if(at&&!o.panel()&&(SH.open||a===at||a===document.body))at.click();
+    if(PW.contains(a)){if(SH.open)document.getElementById('ah2').click();PV.focus();}  // a phone's sheet opens with every part shut: Where stays, the visitor is in it
     at=null;
   }
-  SH.addEventListener('close',function(){if(!done&&at){busy(false);at=null;}});  // a sheet shut while the records load stays shut
+  SH.addEventListener('close',function(){if(!done&&AD){BW.after(PW);PW.hidden=true;}if(!done&&at){busy(false);at=null;}});  // a sheet shut while the records load stays shut
   function press(e){var b=e.target.closest&&e.target.closest(NEED);if(!b||!open)return;
-    e.preventDefault();e.stopPropagation();want(b);
-    if(b.getAttribute('aria-controls')==='bsheet'&&!SH.open)SH.showModal();}  // a phone's filter sheet opens at once and says how far the download is
+    var ad=AD&&IdentifyList.stored()!=='b';  // Batches is left as it is
+    e.preventDefault();e.stopPropagation();if(b===BW&&ad)return where(PW.hidden);
+    if(!PW.contains(b))where(false);want(b);
+    if(b.getAttribute('aria-controls')==='bsheet'&&!SH.open){SH.showModal();if(ad){provs();SH.querySelector('.sbody').appendChild(PW);PV.focus();}}}  // a phone's filter sheet opens at once and says how far the download is
   // the controls take a press before the records are in
   function land(){
     if(open)return;open=true;document.addEventListener('click',press,true);
@@ -57,6 +76,7 @@ function make(o){
     return new Promise(function(ok){
       var fm=null,pv=IdentifyList.prov(location.hash.slice(1));setTimeout(ok,2000);
       function json(b){return JSON.parse(new TextDecoder().decode(b));}
+      mp.then(function(m){if(!IDENTIFY_CONFIG.bc&&m.files.admin1)AD=m.admin1;}).catch(function(){});
       function more(){return fm||(fm=mp.then(function(m){var f=m.files['first_'+pv]||m.files.first_more;return f&&o.get(o.url(f));}));}
       if(o.sel()||pv)more().catch(function(){});
       Promise.all([o.get(o.url(file)),mp]).then(function(b){if(!done)o.first(json(b[0]));
