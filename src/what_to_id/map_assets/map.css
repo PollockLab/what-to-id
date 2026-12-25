@@ -10,6 +10,7 @@ header{grid-area:head;padding:10px 16px;border-bottom:1px solid var(--line);disp
 .embed header{padding:6px 12px}
 .embed .share{display:inline;margin-left:8px}
 @media (max-width:560px){.embed .share{display:none}}  /* a narrow pane: the map keeps the room, Explore's bar has the counts */
+@media (max-width:480px){.lng{white-space:nowrap}.lng [aria-current],.lng span{display:none}}  /* a phone: only the other language's link */
 .embed header{container-type:inline-size}
 /* room for the count and both switches on one line, not for the sentence too: it takes the next line */
 @container (min-width:600px) and (max-width:1180px){.embed .stat{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.embed .share{order:1;flex:1 1 100%;margin-left:0}}
@@ -59,6 +60,7 @@ h1{font-size:18px;margin:0}
 .accticks{display:flex;justify-content:space-between;padding:0 8px;font-size:11px;color:var(--muted)}
 .accticks span{width:0;display:flex;justify-content:center;white-space:nowrap}
 .accticks span:first-child{justify-content:flex-start}.accticks span:last-child{justify-content:flex-end}
+:lang(fr) .accticks span:first-child{width:4.5em;margin-right:-4.5em;white-space:normal;line-height:1.15}  /* « Peu importe » on two lines, clear of the next stop */
 .accticks .on{color:var(--ink);font-weight:600}
 .idnote{flex:1 1 100%;margin:0;font-size:12px;color:var(--warn);background:var(--warnbg);
   border-radius:6px;padding:4px 8px}

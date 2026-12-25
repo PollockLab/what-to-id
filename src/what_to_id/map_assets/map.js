@@ -4,7 +4,7 @@ function $(id){return document.getElementById(id);}
 var dark=matchMedia('(prefers-color-scheme: dark)').matches;
 MapGroups(META);MapGroups.watch();
 var MF=MapFilter(META),DAY=MF.DAY,D0=MF.D0,NO=MF.NO,NOTAX=MF.NOTAX,LAST=MF.LAST;
-var FLAG=MF.FLAG,ONLYFLAG=MF.ONLYFLAG,ONLYKEYS=MF.ONLYKEYS,nf=new Intl.NumberFormat('en-CA'),
+var FLAG=MF.FLAG,ONLYFLAG=MF.ONLYFLAG,ONLYKEYS=MF.ONLYKEYS,nf=I18N.nf,
   iso=MF.iso;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
   return '&#'+c.charCodeAt(0)+';';});}
@@ -286,7 +286,7 @@ $('toggle').onclick=function(){var o=$('side').classList.toggle('open');
 // Hover and click.
 function names(i){var t=TAXA&&P.tax[i]!==NOTAX?TAXA[P.tax[i]]:null,g=META.groups[P.grp[i]];
   return {common:t&&t[1]||'',latin:t&&t[0]||META.names[g]||g,group:META.names[g]||g,
-    rank:t&&t[3]!==255?META.ranks[t[3]]:''};}
+    rank:t&&t[3]!==255?META.ranks[t[3]]:'',raw:t?' data-raw':''};}
 function badges(i,ex){var f=P.fl[i],out=[];
   if(f&FLAG.introduced)out.push(['Introduced','','introduced']);if(f&FLAG.threatened)out.push(['At risk','','threatened']);
   if(f&FLAG.obscured)out.push(['Location hidden','warn','location-hidden']);
@@ -302,7 +302,7 @@ var ptip=document.createElement('div');ptip.className='ptip';ptip.hidden=true;
 function tip(o){
   if(!P.n||o.index<0||!o.layer||o.layer.id!=='pts'||AREA.busy()){ptip.hidden=true;return;}
   var i=o.index,t=names(i);
-  ptip.innerHTML='<b>'+esc(t.common||t.latin)+'</b>'+(t.common?'<br><i>'+esc(t.latin)+'</i>':'')+
+  ptip.innerHTML='<b'+t.raw+'>'+esc(t.common||t.latin)+'</b>'+(t.common?'<br><i>'+esc(t.latin)+'</i>':'')+
     '<br>'+esc(t.group)+' · observed '+when(P.obs[i],P.fl[i]&FLAG.earlyObs)+'<br>'+idText(i)+UF.where(i)+'<div class="badges">'+
     badges(i)+'</div>';
   ptip.hidden=false;
@@ -380,14 +380,14 @@ function openCard(i){
   SEL=i;NBR=[];tell(P.id[i]);var t=names(i),id=P.id[i],lag=P.obs[i]!==NO&&P.up[i]!==NO&&!(P.fl[i]&(FLAG.earlyObs|FLAG.earlyUp))?P.up[i]-P.obs[i]:null;
   card.innerHTML='<button type="button" class="x" aria-label="Close">×</button>'+
     '<div class="ph" id="ph">Loading photo</div><div class="body">'+
-    '<h2>'+esc(t.common||t.latin)+'</h2><p class="latin"><i>'+esc(t.latin)+'</i>'+
+    '<h2'+t.raw+'>'+esc(t.common||t.latin)+'</h2><p class="latin"><i>'+esc(t.latin)+'</i>'+
     (t.rank?' ('+esc(t.rank)+')':'')+'</p><div class="badges">'+badges(i,1)+'</div><dl>'+
     '<dt>Group</dt><dd>'+esc(t.group)+'</dd><dt>Observed</dt><dd>'+when(P.obs[i],P.fl[i]&FLAG.earlyObs)+'</dd>'+
     '<dt>Uploaded</dt><dd>'+when(P.up[i],P.fl[i]&FLAG.earlyUp)+(lag>0?' ('+nf.format(lag)+(lag===1?' day':' days')+
     ' later)':'')+'</dd><dt>IDs</dt><dd>'+idText(i,1)+'</dd><dt>Place</dt><dd id="place">…</dd></dl>'+
     '<div id="rng"></div><div id="now"></div><div id="nbrs" hidden></div><a class="btn" target="_blank" rel="noopener" '+
     'href="https://www.inaturalist.ca/observations/'+id+'">Help identify on iNaturalist</a>'+
-    '<p class="attr" id="attr"></p></div>';
+    '<p class="attr" id="attr" data-raw></p></div>';
   card.querySelector('.body').insertBefore(SavedRecords.controls(id),$('rng'));
   var sh=document.createElement('button');sh.className='x sh';card.append(WtidCarry.share(sh,function(){return ['record='+id];}));
   card.hidden=false;card.querySelector('.x').onclick=closeCard;card.querySelector('.x').focus();
@@ -406,7 +406,7 @@ function openCard(i){
         img.onload=place;img.src=String(ph.url).replace('/square.','/medium.');$('ph').textContent='';
         $('ph').appendChild(img);$('attr').textContent=ph.attribution||'';}
       else $('ph').textContent='No photo on iNaturalist now';
-      $('place').textContent=o.place_guess||'Not given';
+      $('place').textContent=o.place_guess||'Not given';$('place').toggleAttribute('data-raw',!!o.place_guess);
       var now=[],ot=o.taxon||{};
       if(o.quality_grade&&o.quality_grade!=='needs_id')now.push('Now '+
         (o.quality_grade==='research'?'Research Grade':'casual')+', so it no longer needs an ID.');
@@ -424,12 +424,12 @@ addEventListener('keydown',function(e){if(e.key==='Escape'&&!card.hidden&&!($('r
 
 // Map, then data: names and the recent shard first, older shards after.
 var b=META.view||META.bbox,opts={container:'map',style:dark?BASEMAPS.dark:BASEMAPS.light,
-  attributionControl:{compact:true},locale:{'GeolocateControl.LocationNotAvailable':'Location is blocked for this site. Allow it in your browser and system settings, then reload.'}};
+  attributionControl:{compact:true},locale:{'GeolocateControl.LocationNotAvailable':I18N.tr('Location is blocked for this site. Allow it in your browser and system settings, then reload.')}};
 if(S.at){opts.center=[S.at[2],S.at[1]];opts.zoom=S.at[0];}
 else{opts.bounds=[[b[0],b[1]],[b[2],b[3]]];opts.fitBoundsOptions={padding:20};}
 var map=new maplibregl.Map(opts);document.body.appendChild(ptip);
 document.addEventListener('click',function(e){var a=e.target.closest('.maplibregl-ctrl-attrib a');if(a){a.target='_blank';a.rel='noopener';}},true);  // in Explore's frame a credit link would replace the map
-map.addControl(new maplibregl.NavigationControl({showCompass:false}));var GEO=new maplibregl.GeolocateControl({fitBoundsOptions:{maxZoom:11}});map.addControl(GEO);GEO.on('error',function(e){alert(e.code===1?'Location is blocked for this site. Allow it in your browser and system settings, then reload.':'Your device could not find where it is. On a laptop, turn Wi-Fi on so the system can place you, then try again.');});
+map.addControl(new maplibregl.NavigationControl({showCompass:false}));var GEO=new maplibregl.GeolocateControl({fitBoundsOptions:{maxZoom:11}});map.addControl(GEO);GEO.on('error',function(e){alert(e.code===1?I18N.tr('Location is blocked for this site. Allow it in your browser and system settings, then reload.'):I18N.tr('Your device could not find where it is. On a laptop, turn Wi-Fi on so the system can place you, then try again.'));});
 var ZB=document.createElement('button');ZB.type='button';ZB.className='zoomrec';ZB.hidden=true;ZB.textContent='Zoom to these records';
 ZB.onclick=function(){ZB.hidden=true;MOVED=false;fitTo(shows());};map.getContainer().appendChild(ZB);
 if(matchMedia('(max-width:760px)').matches&&!document.documentElement.classList.contains('embed'))map.once('load',function(){

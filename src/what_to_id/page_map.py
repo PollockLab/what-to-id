@@ -53,7 +53,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-from what_to_id import page_nav
+from what_to_id import page_identify, page_nav
 from what_to_id.batches import MAX_URL_LEN
 from what_to_id.inat import BC_PLACE_ID, INAT, SLEEP, TIMEOUT, make_session
 from what_to_id.map_parks import PARKS_NAME, parks_blob, parks_version
@@ -90,7 +90,11 @@ MAP_CSS = ("map.css", "map_panels.css", "map_select.css", "map_area.css", "map_b
 # The record card's closest matches (the atlas index reader and the iNaturalist photo lookup of the
 # search page) and range chip (the Identify page's range module), and the photo space's taxon tree
 # for the groups list's ranks, by path under the package.
+# First the French words and Identify's switch that lays them over the page: the rest reads I18N.
 SHARED_JS = (
+    "identify_assets/identify_fr.js",
+    "map_assets/map_fr.js",
+    "identify_assets/identify_i18n.js",
     "site_assets/fetch_once.js",
     "atlas_search_assets/atlas_search_index.js",
     "atlas_search_assets/atlas_search_meta.js",
@@ -270,7 +274,7 @@ def render_map(
         "CSS": "\n".join(
             (page_nav.CSS, page_nav.HELP_CSS, _assets(MAP_CSS), _assets(SHARED_CSS, _PKG))
         ),
-        "NAV": page_nav.nav("map.html", menu=True, region=region),
+        "NAV": page_nav.nav("map.html", menu=True, region=region, extra=page_nav.LNG),
         "META": dump(page_meta),
         "BASEMAPS": json.dumps(BASEMAPS, sort_keys=True),
         "JS": _assets(SHARED_JS, _PKG) + "\n" + _assets(MAP_JS),
@@ -278,6 +282,7 @@ def render_map(
     html = (_ASSETS / "map.html").read_text()
     for key, value in fill.items():
         html = html.replace("{{" + key + "}}", value)
+    html = page_identify.fill_region(html, bc)  # the French words carry the region as tokens
     return html if bc else page_nav.bc_links(html)
 
 

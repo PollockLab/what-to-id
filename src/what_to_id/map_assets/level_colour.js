@@ -71,7 +71,7 @@ function tab(v){return tb[v]==null?v:tb[v];}
 function picked(){for(var k in sel)return true;return false;}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 // A legend row: swatch and name, cut to one line with the full name in its title; go() makes it a button.
-function line(c,text,go){var s=el('span');s.title=text;s.append(dot(c),el('em',null,text));
+function line(c,text,go,raw){var s=el('span');s.title=text;if(raw)s.setAttribute('data-raw',raw);s.append(dot(c),el('em',null,text));
   if(go){s.setAttribute('role','button');s.tabIndex=0;s.setAttribute('aria-pressed','false');s.onclick=go;
     s.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}};}
   return s;}
@@ -95,14 +95,14 @@ function draw(){
   if(top<0)return (inc.length?inc:G).forEach(function(g){var j=G.indexOf(g),r=CC?CC.gr[g]:null;
     rows.appendChild(line(gc[j],gname(g),r!=null&&deep(r)?function(){pick(r);}:null));});
   var tr=el('span','lt'),ps=[-1].concat(path());
-  ps.forEach(function(r,k){var n=r<0?'All groups':cname(r);if(k)tr.append(' / ');
-    if(k===ps.length-1){var e=el('b',null,n);e.title=n;return tr.append(e);}
-    var b=el('button','lb',n);b.type='button';b.onclick=function(){pick(r);};tr.append(b);});
+  ps.forEach(function(r,k){var n=r<0?'All groups':cname(r),last=k===ps.length-1,e=el(last?'b':'button',last?null:'lb',n);if(k)tr.append(' / ');
+    if(r>=0&&!gof(r))e.setAttribute('data-raw','');
+    if(last)e.title=n;else{e.type='button';e.onclick=function(){pick(r);};}tr.append(e);});
   tr.setAttribute('role','navigation');tr.setAttribute('aria-label','Legend trail');
   rows.appendChild(tr);
-  show.forEach(function(c,k){rows.appendChild(line(sc[k],cname(c),deep(c)?function(){pick(c);}:null));});
-  if(cnt[top]>show.reduce(function(s,c){return s+cnt[c];},0)){var n=cname(top);
-    rows.appendChild(line(sc[OTHER],/^other /i.test(n)?n:'Other '+(T[top][1]?n.toLowerCase():n)));}}
+  show.forEach(function(c,k){rows.appendChild(line(sc[k],cname(c),deep(c)?function(){pick(c);}:null,!gof(c)&&cname(c)));});
+  if(cnt[top]>show.reduce(function(s,c){return s+cnt[c];},0)){var n=cname(top),oth=/^other /i.test(n),low=T[top][1]&&!oth?n.toLowerCase():n;
+    rows.appendChild(line(sc[OTHER],oth?n:'Other '+low,null,!gof(top)&&low));}}
 bs=[['levels','Levels','colour-by-levels'],['groups','Groups','colour-by-groups']].map(function(m){var b=document.createElement('button');
   b.type='button';b.textContent=m[1];b.dataset.explain=m[2];b.onclick=function(){if(mode===m[0])return;mode=m[0];
     try{localStorage.setItem(KEY,mode);}catch(e){}

@@ -39,7 +39,7 @@ def project_note() -> str:
     url = f"https://www.inaturalist.org/projects/{escape(str(project['id']), quote=True)}"
     return (
         '<p class="lead" id="via">The board counts every ID, wherever it was made. Observations '
-        f'identified from this site are collected in <a href="{url}" target="_blank" '
+        f'identified from this site are collected in <a data-raw href="{url}" target="_blank" '
         f'rel="noopener">{escape(project["title"])}</a> on iNaturalist.</p>'
     )
 
@@ -53,13 +53,23 @@ def render(gap: int = 1000) -> str:
         cfg["provs"] = [[n, p] for n, p in PROVINCES.items()]
     html = (ASSETS / "leaderboard.html").read_text()
     for key, value in {
-        "__SITE_CSS__": page_nav.CSS,
-        "__SITE_NAV__": page_nav.nav(PAGE_NAME, account=True, region="BC" if bc else "Canada"),
+        "__SITE_CSS__": page_nav.CSS + page_nav.HELP_CSS,  # HELP_CSS styles the language links
+        "__SITE_NAV__": page_nav.nav(
+            PAGE_NAME, account=True, region="BC" if bc else "Canada", extra=page_nav.LNG
+        ),
         "__PROV__": "" if bc else PROV,
         "__PROJECT__": project_note(),
         "__LB_CSS__": (ASSETS / "leaderboard.css").read_text().rstrip(),
         "__CONFIG__": json.dumps(cfg).replace("<", "\\u003c"),
-        "__INAT_JS__": (page_identify.ASSETS / "identify_inat.js").read_text(),
+        "__INAT_JS__": "\n".join(
+            p.read_text()
+            for p in (
+                page_identify.ASSETS / "identify_fr.js",
+                ASSETS / "leaderboard_fr.js",
+                page_identify.ASSETS / "identify_i18n.js",
+                page_identify.ASSETS / "identify_inat.js",
+            )
+        ),
         "__LB_JS__": (ASSETS / "leaderboard.js").read_text(),
     }.items():
         html = html.replace(key, value)

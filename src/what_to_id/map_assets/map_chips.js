@@ -61,14 +61,14 @@ function chip(box,k,label,get,three,title,changed){var b=document.createElement(
 // range chip) and redraw() after a group, month, status or date chip changes. A shortcut's chip also splits
 // into its taxa, one chip each, by adding its name to S.split.
 function items(o){var out=[],S=o.S,m=o.meta,two=o.two||[];
-  function add(label,not,remove,flip,split){out.push({label:label,not:not,remove:remove,flip:flip,split:split});}
+  function add(label,not,remove,flip,split,raw){out.push({label:label,not:not,remove:remove,flip:flip,split:split,raw:raw});}
   function drop(st,k){return function(){delete st[k];o.redraw();};}
   function turn(st,k){return function(){st[k]=st[k]==='not'?'inc':'not';o.redraw();};}
   o.terms.forEach(function(t){var ids=[].concat(t.id);add(t.label,t.exclude,function(){
     for(var k=S.picks.length-1;k>=0;k--)if(ids.indexOf(S.picks[k].id)>=0)S.picks.splice(k,1);
     o.picker.changed();},function(){S.picks.forEach(function(p){if(ids.indexOf(p.id)>=0)p.not=!t.exclude;});
     o.picker.changed();},t.kind==='preset'?{n:ids.length,go:function(){S.split.push(t.label);
-    o.picker.changed();}}:null);});
+    o.picker.changed();}}:null,t.kind!=='group'&&t.label);});
   out=out.concat(o.pj.items());
   m.groups.forEach(function(g){if(S.groups[g])add(m.names[g]||g,S.groups[g]==='not',drop(S.groups,g),
     turn(S.groups,g));});
@@ -76,7 +76,7 @@ function items(o){var out=[],S=o.S,m=o.meta,two=o.two||[];
   o.only.forEach(function(d){if(S.only[d[0]])add(d[1],S.only[d[0]]==='not',drop(S.only,d[0]),
     two.indexOf(d[0])<0?turn(S.only,d[0]):null);});
   if(o.acc&&o.acc.label)add(o.acc.label,false,function(){o.acc.clear();o.redraw();});
-  var a=o.area.term();if(a)add(a.label,false,o.area.clear&&function(){o.area.clear();});
+  var a=o.area.term();if(a)add(a.label,false,o.area.clear&&function(){o.area.clear();},null,null,a.label!=='Drawn area'&&a.label);
   var L=o.mf&&o.mf.LAST;
   if(o.mf&&(S.lo>0||S.hi<L||S.up))add((S.up?'Uploaded ':'Observed ')+(S.lo>0?o.mf.iso(S.lo):'start')+' to '+
     (S.hi<L?o.mf.iso(S.hi):'now'),false,function(){S.lo=0;S.hi=L;S.up=false;o.redraw();});
@@ -99,7 +99,7 @@ function bar(o){
     var xs=[],fs=[];
     items.forEach(function(t,j){var text=(t.not?'not ':'')+t.label,li=el('li','schip'+(t.not?' not':'')),
         x=el('button','x','×'),sp=li.appendChild(el(t.flip?'button':'span',t.flip?'sl':null,text));
-      if(t.tag)sp.appendChild(el('span','tag',t.tag));
+      if(t.tag)sp.appendChild(el('span','tag',t.tag));if(t.raw)li.setAttribute('data-raw',t.raw);
       if(t.flip){sp.type='button';sp.setAttribute('aria-pressed',String(!!t.not));
         sp.title='Click to '+(t.not?'pick':'leave out')+' instead';
         sp.onclick=function(){want={flip:j};t.flip();};}

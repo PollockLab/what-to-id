@@ -30,10 +30,15 @@ function tr(s){
   v=one(k);if(v===k&&k.indexOf(' · ')>0)v=k.split(' · ').map(one).join(' · ');
   return v===k?s:m[1]+v+m[3];
 }
+// Data stays as written (a name, a login, a title): its element is marked data-raw. Empty, all in it is data; else it names the part that is.
+function keep(e,s){
+  var h=e.closest&&e.closest('[data-raw]'),r=h&&h.getAttribute('data-raw');
+  return !h?tr(s):!r?s:tr(s.split(r).join('\u0001')).split('\u0001').join(r);
+}
 function text(n){
   var p=n.parentNode,o=ORIG.get(n),f;
   if(!p||SKIP.test(p.nodeName)||p.closest&&p.closest('i,.com,.cn')||o&&o.fr===n.data)return;
-  f=p.matches&&p.matches('.card>.kind')&&D.one&&D.one[n.data]||tr(n.data);if(f!==n.data){ORIG.set(n,{en:n.data,fr:f});n.data=f;}
+  f=p.matches&&p.matches('.card>.kind')&&D.one&&D.one[n.data]||keep(p,n.data);if(f!==n.data){ORIG.set(n,{en:n.data,fr:f});n.data=f;}
 }
 function walk(n){
   if(n.nodeType===3)return text(n);
@@ -42,7 +47,7 @@ function walk(n){
   if(SKIP.test(n.nodeName))return;
   for(var c=n.firstChild;c;c=c.nextSibling)walk(c);
 }
-function attr(n,a){var v=n.getAttribute(a),f=tr(v);if(f!==v)n.setAttribute(a,f);}
+function attr(n,a){var v=n.getAttribute(a),f=keep(n,v);if(f!==v)n.setAttribute(a,f);}
 if(lang==='fr'){
   new MutationObserver(function(ms){ms.forEach(function(m){
     if(m.type==='childList')m.addedNodes.forEach(walk);
@@ -76,3 +81,7 @@ function set(k,v){put(k==='lang'?LK:NK,v);try{sessionStorage.setItem('wtid-set',
   if(q&&k==='lang'){var u=new URL(location.href);u.searchParams.set('lang',v);location.replace(u.href);}else location.reload();}
 return {lang:lang,loc:loc,names:names,nf:new Intl.NumberFormat(loc),cf:new Intl.NumberFormat(loc,{notation:'compact',maximumSignificantDigits:3}),tr:tr,raw:raw,api:api,taxa:taxa,nm:nm,set:set};
 })();
+// the header's language links: the page's own is plain text, the other switches to it
+document.addEventListener('DOMContentLoaded',function(){[].forEach.call(document.querySelectorAll('.lng a'),function(a){
+  if(a.lang===I18N.lang){a.removeAttribute('href');a.setAttribute('aria-current','true');}
+  else a.addEventListener('click',function(e){e.preventDefault();I18N.set('lang',a.lang);});});});

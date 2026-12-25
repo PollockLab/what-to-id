@@ -55,8 +55,16 @@ FOLD_CSS += "\nhtml[lang=fr] .appbar .acctw{display:none}"
 FOLD_CSS += "\n@media (min-width:1100px){html[lang=fr] .appbar .hm li a{padding-inline:7px}}"
 
 
+# The French words only BC's pages show, as the word files mark them: left out of Canada's pages.
+BC_WORDS = re.compile(r"(?ms)^// BC only\n.*?^// end BC only\n")
+
+
 def fill_region(text: str, bc: bool) -> str:
+    if not bc:
+        text = BC_WORDS.sub("", text)
     for key, value in zip(TOKENS, REGIONS[bc], strict=True):
+        if value.endswith("."):  # "C.-B." ending a sentence: its own period is the sentence's
+            text = text.replace(key + ".", value)
         text = text.replace(key, value)
     return text
 
