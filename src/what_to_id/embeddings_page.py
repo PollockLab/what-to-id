@@ -67,6 +67,7 @@ def build(
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     config = {"dataUrl": data_url, "mapUrl": map_url, "searchUrl": search_url}
+    config["since"] = page_national.INDEX_SINCE
     html = (ASSETS / "embeddings.html").read_text()
     bc = PLACE_ID == 7085
     # the national page cannot know which optional pages were built, so its switcher probes them

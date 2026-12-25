@@ -32,8 +32,6 @@ function names(i){
   var t=S.TAXA&&P.tax[i]<S.TAXA.length?S.TAXA[P.tax[i]]:null;
   return {common:t&&t[1]||'',latin:t&&t[0]||'',group:gname(P.grp[i])};
 }
-function okFetch(url,init){return fetch(url,init).then(function(r){
-  if(!r.ok)throw new Error('Could not load '+String(url).split('/').pop().split('?')[0]+' ('+r.status+')');return r;});}
 // Once the shards are joined: new rows replace the neutral ones, and the card and rings follow by id.
 function applyJoin(P,taxa){
   var old=S.P,sel=S.sel>=0?old.id[S.sel]:0,nbr=S.nbr.map(function(r){return old.id[r];});
@@ -150,7 +148,7 @@ function update(){
   if(P.grp&&s<=FEW){var ok=passing();S.few=[];for(var i=0;i<P.n;i++)if(ok[P.grp[i]]&&S.keep[i])S.few.push(i);}
   $('count').textContent=P.grp?nf.format(s)+' shown of '+nf.format(P.n):nf.format(P.n)+' points';
   $('more').textContent=P.grp&&P.n<total?'('+nf.format(total-P.n)+' of the map’s '+nf.format(total)+
-    ' records are not placed yet)':'';
+    (S.META.place_id===7085?' records are not placed yet)':' records are not in the photo index, which starts in '+CFG.since+')'):'';
   [].forEach.call($('groups').querySelectorAll('button[data-g]'),paint);
   if(GB)GB.set(S.count);if(BAR)BAR.set(items());if(TR)TR.render();layers();
   X.counts(passing);
@@ -448,7 +446,8 @@ async function load(){
   var f=L.fidelity(lay.fidelity);
   $('fid').textContent=f?'Measured on the layout: on average '+Math.round(f.value*100)+'% of a photo’s '+f.k+
     ' true closest matches are among its '+f.k+' nearest points here.':'';
-  var get=function(u){return okFetch(u).then(function(r){return r.arrayBuffer();}).then(L.gunzip);};
+  var get=function(u){return fetchOnce(u).then(L.gunzip,function(e){
+    throw new Error('Could not load '+String(u).split('/').pop().split('?')[0]+' ('+e.message+')');});};
   var parts=Promise.all(lay.parts.map(function(p){
     return S.idx.parallel(p.name+'.bin').then(L.gunzip).then(function(b){return L.decodePart(b,p.count);});}));
   status('Downloading the layout…');
