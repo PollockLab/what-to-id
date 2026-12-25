@@ -39,6 +39,11 @@ button:disabled{opacity:.5;cursor:default}
   color:var(--onink);font-size:12px;padding-left:9px}
 .chip.not{background:var(--warnbg);color:var(--warn);border:1px dashed var(--warn)}
 .chip button{border:0;background:none;color:inherit;padding:3px 8px;border-radius:0}
+.srow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0}
+.srow select{font:inherit;min-height:30px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.more{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0}
+.more[hidden]{display:none}
+@media (pointer:coarse){.srow select,.more button{min-height:44px}}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:10px 0}
 .bar h2{flex:1 1 220px}
 .bar .actions{display:flex;flex-wrap:wrap;gap:6px}
@@ -90,7 +95,7 @@ __SITE_NAV__<header>
 </div>
 <ul class="sugg" id="sugg" aria-label="Matching taxa"></ul>
 <ul class="chips" id="chips" aria-label="Taxon filters"></ul>
-<p class="hint">Keeps results inside the picked taxa and drops results inside the left-out ones. It filters the 200 best matches, it does not search inside a taxon: for that, name the taxon in your words.</p>
+<p class="hint">Keeps results inside the picked taxa and drops results inside the left-out ones. It filters the matches shown, it does not search inside a taxon: for that, name the taxon in your words.</p>
 </details>
 <section aria-labelledby="rh" id="results" hidden>
 <div class="bar">
@@ -100,6 +105,7 @@ __SITE_NAV__<header>
 <p id="how" class="hint"></p>
 <p id="dropped" class="hint" role="status"></p>
 <ul class="grid" id="grid"></ul>
+<div class="more" id="more" hidden><p id="count" class="hint" role="status"></p><button type="button" id="morebtn"></button></div>
 </section>
 <section aria-labelledby="ch" id="confirmed" class="confirmed" hidden>
 <h2 id="ch">Confirmed look-alikes</h2>

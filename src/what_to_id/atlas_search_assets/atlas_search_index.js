@@ -240,7 +240,9 @@ Index.prototype.loadLists=async function(part,lists){
 };
 // Top-k {id,score} for a unit query. Stage 1: nprobe lists per part, ADC on the rotated query, merged
 // across parts into a shortlist. Stage 2: the shortlist's refine codes are range-read and the rows
-// re-ranked. opts: k, nprobe, shortlist (0 skips stage 2), onStage1(hits) called with the stage-1 top k.
+// re-ranked. opts: k, nprobe, shortlist (0 skips stage 2), onStage1(hits) called with the stage-1 top k,
+// keep(id) (only the rows it accepts are ranked, before any cut), deep (up to this many hits: after the k,
+// the rest of the shortlist as refined, then stage 1 in its own order and without a score, for no more bytes).
 Index.prototype.search=async function(q,opts){
   opts=opts||{};
   var mf=this.manifest,dfl=mf.defaults||{},k=opts.k||10,nprobe=Math.min(opts.nprobe||dfl.nprobe||64,mf.nlist);
@@ -249,7 +251,7 @@ Index.prototype.search=async function(q,opts){
   await this.core();
   var coarse=coarseScores(q,this.centroids,mf.nlist),probe=topIndices(coarse,nprobe);
   var qr=rotate(this.rot,q),lut=buildLut(qr,this.pq,mf.m),self=this;
-  var top=new Topk(shortlist>0?Math.max(shortlist,k):k);
+  var n=shortlist>0?Math.max(shortlist,k):k,top=new Topk(Math.max(n,opts.deep||0)),keep=opts.keep;
   var parts=mf.parts.filter(function(p){return p.count>0;});
   await Promise.all(parts.map(function(p){return self.loadLists(p,probe);}));
   var offs=await Promise.all(parts.map(function(p){return self.partOffsets(p);}));
@@ -259,14 +261,16 @@ Index.prototype.search=async function(q,opts){
       if(!e)return;
       var s=new Float32Array(e.ids.length);
       adc(coarse[l],lut,e.codes,mf.m,s,0);
-      for(var i=0;i<s.length;i++)top.push(s[i],e.ids[i],pi*4294967296+offs[pi][l]+i);
+      for(var i=0;i<s.length;i++)if(!keep||keep(e.ids[i]))top.push(s[i],e.ids[i],pi*4294967296+offs[pi][l]+i);
     });
   });
   if(!(shortlist>0))return top.result();
   if(opts.onStage1)opts.onStage1(top.result().slice(0,k));
-  var refined=await this.refine(top,qr,parts);
+  var refined=await this.refine({tags:top.tags.slice(0,n),scores:top.scores.slice(0,n)},qr,parts);
   // tag locates the row for vector(): part index * 2^32 + row
-  return topIndices(refined,k).map(function(i){return {id:top.ids[i],score:refined[i],tag:top.tags[i]};});
+  var out=topIndices(refined,opts.deep?n:k).map(function(i){return {id:top.ids[i],score:refined[i],tag:top.tags[i]};});
+  if(opts.deep)for(var i=n;i<top.ids.length;i++)out.push({id:top.ids[i],tag:top.tags[i]});  // no score: stage 1's is not the refined one's scale
+  return opts.deep?out.slice(0,Math.max(k,opts.deep)):out;
 };
 // Approximate unit vector of a search hit from its codes: x = c_l + A^T (decode(pq code) + lo + step * level),
 // the inverse of encode in atlas_index_io.py, so the page can fold picked photos into the query.
