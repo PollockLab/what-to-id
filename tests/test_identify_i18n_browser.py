@@ -11,6 +11,7 @@ from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
 from . import test_map_picker as mp
 from .embeddings_fixture import pool_frame
+from .test_map_leaderboard_fr_browser import SLOW
 
 browser = eb.browser
 HELP = "#helpb"  # its aria-label is "About this page"
@@ -229,6 +230,16 @@ def test_a_french_browser_opens_in_french_and_a_missing_name_falls_back(browser,
         "[...document.querySelectorAll('#grid .card .title .com')].map(e=>e.textContent))"
     )
     assert page.evaluate("document.documentElement.lang") == "fr"
+
+
+def test_french_identify_starts_on_a_slow_device(browser, site):
+    page = browser.new_context(locale="fr-CA").new_page()
+    page.route("**/*inaturalist*/**", lambda r: r.abort())
+    page.route("**/*goatcounter*/**", lambda r: r.abort())
+    page.add_init_script(SLOW)
+    page.goto(f"{site}/identify.html")
+    page.wait_for_selector("#grid .card", timeout=10000)
+    assert page.evaluate("I18N.lang") == "fr"
 
 
 def test_latin_hides_common_names_and_common_shows_them_first(browser, site):
