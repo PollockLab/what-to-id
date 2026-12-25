@@ -7,7 +7,8 @@ var IdentifyPool=(function(){
 'use strict';
 var SH=document.getElementById('bsheet'),BW=document.getElementById('bwhere'),PW=document.getElementById('pwhere'),PV=document.getElementById('prov'),NEED='#bwhat,#bwhen,#bwhere,#bwho,.cat.more,#sortb,#wask';  // the controls that work on the records
 function make(o){
-  var asked=false,done=false,open=false,settled=false,go=null,at=null,shards=[],size={},pct=0,mb=0,AD=null;
+  var asked=false,done=false,open=false,settled=false,go=null,at=null,shards=[],size={},pct=0,mb=0,AD=null,BACK=false;
+  try{BACK=!!sessionStorage.getItem('wtid-where');sessionStorage.removeItem('wtid-where');}catch(e){}  // a province pick started the page over: Where takes the focus back
   // Where before the records are in (the national page): its panel opens at once with the provinces alone, which the map names (AD). A pick is that
   // province's address, read from the start. The map and the places wait for #wask, a control that needs the records like the others.
   function provs(){
@@ -52,6 +53,7 @@ function make(o){
   function land(){
     if(open)return;open=true;document.addEventListener('click',press,true);
     [].forEach.call(document.querySelectorAll(NEED),function(b){b.disabled=false;});
+    var f=BACK&&(BW.offsetParent?BW:document.querySelector('.cat.more'));if(f)f.focus();
   }
   fetchOnce.on=function(u,n,all){
     if(!shards.length)return;

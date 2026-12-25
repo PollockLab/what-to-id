@@ -47,7 +47,7 @@ function total(P,ok,adm,pv){
 function whole(){IdentifyList.level(6);IdentifyList.keep('record');location.reload();}
 // A pool read from one province's files (P.prov, pool_prov.py) holds no other record: the page starts over, as whole() does, when the province asked for (name,
 // none without one) is another. The address picks the files, so it names the province first; an open card would ask for the whole pool.
-function to(name){IdentifyList.keep('record');IdentifyList.keep('prov',name&&encodeURIComponent(name));location.reload();}
+function to(name){try{sessionStorage.setItem('wtid-where',1);}catch(e){}IdentifyList.keep('record');IdentifyList.keep('prov',name&&encodeURIComponent(name));location.reload();}
 function left(P,name){if(!P.prov||P.prov.name===name)return false;to(name);return true;}
 return {whole:whole,serves:serves,pool:pool,total:total,left:left,to:to};
 })();
