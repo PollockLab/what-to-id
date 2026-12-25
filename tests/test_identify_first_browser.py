@@ -38,10 +38,8 @@ def first_lists(base):
 def test_the_first_lists_are_the_lists_the_page_builds(browser, site, hash_):
     base, _ = site
     want = first_lists(base)[hash_[1:]]
-    # level 3 as the first list holds it: every band, by rank (level 3 opens on its rank file)
-    page = open_identify(
-        browser, base, hash_ + ("&" if hash_ else "#") + "conf=all&sort=conf&lvl=3"
-    )
+    # level 3 as the first list holds it: the Best 5%, by rank (level 3 opens on its rank file)
+    page = open_identify(browser, base, hash_ + ("&" if hash_ else "#") + "sort=conf&lvl=3")
     page.wait_for_load_state(
         "networkidle"
     )  # the look-alikes land after the records: level 3's cap reads them

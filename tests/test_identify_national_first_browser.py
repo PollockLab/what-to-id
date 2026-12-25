@@ -182,9 +182,8 @@ def test_the_snapshot_paints_the_first_cards_before_inaturalist_answers(
     page.close()
 
 
-@pytest.mark.parametrize(
-    "hash_", ["#look=nobody", "#risk=1", "#prov=Quebec", "#groups=Aves", "#months=9"]
-)
+# (not a province: this site names none, so one in the address is dropped)
+@pytest.mark.parametrize("hash_", ["#look=nobody", "#risk=1", "#groups=Aves", "#months=9"])
 def test_another_state_waits_for_the_records(browser, national, hash_):
     base, _ = national
     page = browser.new_page(viewport={"width": 380, "height": 800})

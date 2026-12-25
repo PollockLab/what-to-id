@@ -188,6 +188,25 @@ def test_the_level_counts_of_the_first_list_are_the_loaded_ones_and_never_move(b
     assert 0 < total[3] < (level == 3).sum() // 20  # the Best 5% and the range both cut
 
 
+CARDS = "[count, cap].flatMap(e => e.textContent.match(/^[\\d,]+|\\([\\d,]+ records/g) || [])"
+
+
+def test_the_first_card_count_of_level_3_is_the_loaded_one(browser, site):
+    base, _, _ = site
+    page = browser.new_page()
+    eb.stub_inat(page, None)
+    page.route(ib.WTB, lambda r: r.abort())
+    pool = []
+    page.route(eb.POOL_FILE, lambda r: pool.append(r))
+    page.goto(f"{base}/identify.html#lvl=3")
+    page.wait_for_selector("#grid .card")
+    early = page.evaluate(CARDS)  # the heading's cards, then the caption's cards and records
+    assert len(early) == 3 and early[0] == early[1]
+    eb.land(page, pool)
+    settled(page)
+    assert page.evaluate(CARDS) == early
+
+
 def test_a_first_list_under_another_best_share_shows_no_level_3_count_until_it_is_known(
     browser, site
 ):
@@ -197,9 +216,10 @@ def test_a_first_list_under_another_best_share_shows_no_level_3_count_until_it_i
     page.route(ib.WTB, lambda r: r.abort())
     held = []
     page.route(eb.POOL_FILE, lambda r: held.append(r))
-    page.goto(f"{base}/identify.html#lvl=1&conf=20")
+    page.goto(f"{base}/identify.html#lvl=3&conf=20")
     page.wait_for_selector("#grid .card")
     assert page.evaluate(TAB, 3) == ["", ""] and page.evaluate(TAB, 1)[0]
+    assert page.evaluate(CARDS) == []  # nor a card count: the first list's is the Best 5%'s
     eb.land(page, held)
     settled(page)
     assert page.evaluate(TAB, 3) == [f"{page.evaluate('__identify.total()[3]'):,}", " · best 20%"]

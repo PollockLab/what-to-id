@@ -334,15 +334,14 @@ def _first(base, name):
 @pytest.mark.parametrize("name", ["Ontario", "Prince Edward Island"])
 def test_a_province_first_list_is_the_list_the_page_builds(browser, levelled, name):
     want = _first(levelled, name)
-    # as test_the_first_lists_are_the_lists_the_page_builds: level 3 by rank, every band
-    page = ib.open_identify(browser, levelled, f"#prov={quote(name)}&conf=all&sort=conf&lvl=3")
+    # as test_the_first_lists_are_the_lists_the_page_builds: level 3's Best 5%, by rank
+    page = ib.open_identify(browser, levelled, f"#prov={quote(name)}&sort=conf&lvl=3")
     page.wait_for_load_state("networkidle")  # level 3's cap reads the look-alikes
     view, total = page.evaluate("__identify.view()"), page.evaluate("__identify.total()")
     kinds = [k for k, _ in page_identify.KINDS]
     for lv in (1, 3):
-        assert (
-            want["rows"][lv] and want["n"][lv] < want["total"][lv]
-        )  # a cut list, not an empty one
+        # a cut list, not an empty one (level 3's Best 5% is too few here for the cut)
+        assert want["rows"][lv] and (lv == 3 or want["n"][lv] < want["total"][lv])
         assert total[lv] == want["total"][lv]
         assert [r[0] for r in want["rows"][lv]] == view[lv][:200] and want["n"][lv] == len(view[lv])
     assert total[5] == sum(want["total"][k] for k in kinds)
@@ -428,6 +427,21 @@ SHOWN = (
     ".map(c => c.dataset.id + ' ' + c.innerText), tabs.innerText,"
     " document.querySelector('#bwhere b').textContent, document.querySelector('#sortb').innerText])"
 )
+
+
+def test_a_province_the_map_does_not_name_leaves_the_address_and_canada_shows(browser, levelled):
+    seen = []
+    for hash_ in ("#lvl=1", "#prov=Nowhere&lvl=1"):
+        page = browser.new_page(viewport={"width": 1000, "height": 900})
+        eb.stub_inat(page, None)
+        page.route(ib.WTB, lambda r: r.abort())
+        page.route(ROWS, lambda r: None)  # held: the first list answers, as for Canada
+        page.goto(f"{levelled}/identify.html{hash_}")
+        page.wait_for_selector("#grid .card")
+        assert page.evaluate("location.hash") == "#lvl=1"
+        seen.append(page.evaluate(f"JSON.parse({SHOWN}).slice(1)"))  # the tabs, Where and the order
+        page.close()
+    assert seen[0] == seen[1] and seen[0][1] == "Anywhere"
 
 
 @pytest.mark.parametrize(

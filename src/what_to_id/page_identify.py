@@ -285,11 +285,16 @@ def render(
         "(most were added after it)"
     )
     html = (ASSETS / PAGE_NAME).read_text()
-    # the page fetches these same origin with default credentials: as=fetch crossorigin matches
-    preload = "".join(
-        f'<link rel="preload" as="fetch" crossorigin href="{htmllib.escape(urljoin(map_url, f))}">'
-        for f in (site_files.META_NAME if has_map else None, first)  # no map, no map-meta.json
-        if f
+    # the page fetches these same origin with default credentials: as=fetch crossorigin matches.
+    # A script writes them, as Batches (#lvl=b) reads neither
+    urls = [urljoin(map_url, f) for f in (site_files.META_NAME if has_map else None, first) if f]
+    preload = (
+        "<script>if(!/[#&]lvl=b(&|$)/.test(location.hash))"
+        + json.dumps(urls).replace("</", "<\\/")
+        + ".forEach(function(u){var l=document.createElement('link');l.rel='preload';l.as='fetch';"
+        "l.crossOrigin='';l.href=u;document.head.appendChild(l);});</script>"
+        if urls  # no map, no map-meta.json
+        else ""
     ) + (
         # cold phones pay a handshake per origin before the first cards' API call and photos
         '<link rel="preconnect" href="https://api.inaturalist.org" crossorigin>'

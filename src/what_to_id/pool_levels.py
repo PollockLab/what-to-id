@@ -65,9 +65,9 @@ out records far outside). Gzipped JSON ``{"bbox": META.bbox, "taxa": [[latin, co
 ...], "looks": [...], "groups": [records per META.groups entry], "s": {state: {"total": [...],
 "n": [...], "rows": [...], "best": n}}}``, per level 0..5: the records in it, the cards after the
 per-species cut, and the first FIRST_ROWS cards as ``[id, taxa index (65535 none), looks index
-(65535 none), how many more of its taxon the cut left out]``; ``best``, the level 3 records its
-tab counts by default (the Best 5%, in the suggestion's range with the fit file). Identify draws
-the life-form row from ``groups``.
+(65535 none), how many more of its taxon the cut left out]``; level 3's are of ``best``, the
+records its tab counts by default (the Best 5%, in the suggestion's range with the fit file).
+Identify draws the life-form row from ``groups``.
 On the national site ``""`` also holds level 6, All needing ID (most of Canada's records have no
 level), as the page lists it with no filter: the pool's total, and the first FIRST_ROWS records, a
 record in turn from each 6 degree cell (`spread_first`), looks index 65535.
@@ -643,7 +643,8 @@ def pack_first(
     def lists(key, keep):
         st = {"total": [0], "n": [0], "rows": [[]]}
         for lv in range(1, 6):
-            i = np.flatnonzero(keep & (level == lv))
+            # level 3 lists what its tab counts, so the first card count is the loaded one
+            i = np.flatnonzero(keep & (best if lv == NARROW else level == lv))
             by = (-ids[i], -q[i].astype(np.int64), -pri[i])
             i = i[np.lexsort(by[:2] if lv == NARROW else by)]
             # level 3 caps by the suggested species: its label is a coarse rank

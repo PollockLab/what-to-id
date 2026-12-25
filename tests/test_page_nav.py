@@ -44,6 +44,13 @@ def test_a_help_menu_header_leaves_out_its_own_page():
     assert 'href="confusion.html"' in html and 'href="explore.html"' in html
 
 
+def test_a_menu_header_keeps_canada_on_a_phone_as_identify_does():
+    # beside the Menu button alone there is room; the switcher's header and BC's stay as they were
+    assert "site-bc site-ca" in nav("explore.html", menu=True, region="Canada")
+    assert "site-ca" not in nav("explore.html", menu=True) + nav("terms.html", region="Canada")
+    assert ".site-bc:not(.site-ca){display:none}" in page_nav.CSS
+
+
 @pytest.mark.parametrize(
     "current", ["explore.html", "map.html", "embeddings.html", "tree.html", "search.html"]
 )
