@@ -57,6 +57,18 @@ def test_the_look_alikes_file_spares_the_calls_for_the_taxa_it_holds(browser, si
     assert sorted(similar) == [100 + i for i in range(10) if 100 + i != COARSE]
 
 
+def test_a_batches_address_downloads_no_file_the_batches_do_not_read(browser, site):
+    page = browser.new_page()
+    eb.stub_inat(page, None)
+    asked = []
+    page.on("request", lambda r: asked.append(r.url.rsplit("/", 1)[-1]))
+    page.goto(f"{site[0]}/identify.html#lvl=b")
+    page.wait_for_function("document.querySelectorAll('#sgroup option').length>1")
+    page.wait_for_load_state("networkidle")
+    assert not [u for u in asked if u.startswith(("map-meta", "pool-"))]
+    page.close()
+
+
 def work_through(browser, base, batch):
     """Opens each card of the batch; the taxa asked of iNaturalist: look-alikes, then details."""
     page = browser.new_page(viewport={"width": 1280, "height": 900})

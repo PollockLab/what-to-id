@@ -79,7 +79,7 @@ function make(o){
       var fm=null,pv=IdentifyList.prov(location.hash.slice(1));setTimeout(ok,2000);
       function json(b){return JSON.parse(new TextDecoder().decode(b));}
       mp.then(function(m){if(!IDENTIFY_CONFIG.bc&&m.files.admin1)AD=m.admin1;}).catch(function(){});
-      function more(){return fm||(fm=mp.then(function(m){var f=m.files['first_'+pv]||m.files.first_more;return f&&o.get(o.url(f));}));}
+      function more(){return fm||(fm=mp.then(function(m){var f=m.files['first_'+(pv=IdentifyList.prov(location.hash.slice(1)))]||m.files.first_more;return f&&o.get(o.url(f));}));}
       if(o.sel()||pv)more().catch(function(){});
       Promise.all([o.get(o.url(file)),mp]).then(function(b){if(!done)o.first(json(b[0]));
         var m=more().then(function(b){if(b&&!done)o.first(json(b));}).catch(function(){}).then(end);if(!o.shown())return m;}).catch(end).then(ok);

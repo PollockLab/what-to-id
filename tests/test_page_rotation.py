@@ -420,7 +420,7 @@ def test_canada_page_has_no_map_and_its_own_storage_keys_and_bc_is_unchanged(mon
     assert 'href="../terms.html' not in page_identify.render()
     assert "· BC<" in page_identify.render()
     assert 'href="explore.html' in page_identify.render()  # BC keeps its root-relative links
-    assert 'href="map-meta.json"' in page_identify.render()
+    assert '["map-meta.json"' in page_identify.render()  # its preload
     monkeypatch.setattr(page_identify, "PLACE_ID", 6712)
     html = page_identify.render(has_map=False)
     cfg = _config(html)

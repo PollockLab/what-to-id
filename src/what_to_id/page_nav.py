@@ -211,7 +211,7 @@ cursor:pointer;padding-block:6px}
 @media (max-width:640px){.site-shell{padding:0 8px;gap:0 8px}.site-nav a{padding:0 9px}
 .site-nav{--fade:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);
 -webkit-mask-image:var(--fade);mask-image:var(--fade)}}
-@media (max-width:480px){.site-bc{display:none}}
+@media (max-width:480px){.site-bc:not(.site-ca){display:none}}
 .site-prov{max-width:1100px;margin:24px auto 0;padding:8px 12px 16px;font-size:12px;
 color:var(--muted)}
 """.strip()
@@ -360,7 +360,8 @@ def nav(
         return (
             f'<a class="site-skip" href="#main-content" {_SKIP}>Skip to content</a>\n'
             f'<div class="site-shell"><a class="site-brand" href="{escape(base)}index.html">'
-            f'What to ID<span class="site-bc">\u00a0· {region}</span></a>{extra}'
+            f'What to ID<span class="site-bc{" site-ca" * (region == "Canada")}">'
+            f"\u00a0· {region}</span></a>{extra}"
             f"{_help_menu(base, skip)}</div>\n"
             f"<script>{CARRY}\n{HELP_JS}</script>\n" + explain(region)
         )

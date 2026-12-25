@@ -21,7 +21,7 @@ var RKF=function(){},LKF=RKF,PCF=RKF,RKW=true,HOLD=false;  // fetch rank (level 
 var AG=IdentifyAgree({inat:IN,taxa:function(){return TAXA;},pair:function(i){return CMP&&CMP.pair(i);},track:track,study:CFG.study}),signin=AG.signin,
   PH=IdentifyPhotos({cache:CACHE,card:CARD,inat:IN,acts:AG.acts,signal:function(){return AB&&AB.signal;},cmp:function(){return CMP;},looks:function(){return LOOKS;},bt:function(){return BT;},x:function(){return X;},swap:swap,drop:drop,recount:recount,status:status}),photos=PH.photos,fill=PH.fill,
   NAV=IdentifyBatch({rows:function(){return view[LV]||[];},lv:function(){return LV;},id:function(i){return P.id[i];},per:PER_SPECIES,run:RUN,one:one,turn:turn,
-    line3:function(t){return IdentifyNarrow.line(t,S.total[3],[GP&&RK&&GP.cut(S.all3),GP&&GP.gaplabel(),R&&R.label(3)],RUN()?'all':'up to '+PER_SPECIES);}});
+    line3:function(t){return !GP&&S.b3===null?'':IdentifyNarrow.line(t,S.total[3],[GP&&RK&&GP.cut(S.all3),GP&&GP.gaplabel(),R&&R.label(3)],RUN()?'all':'up to '+PER_SPECIES);}});
 function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function status(t,err){var s=$('status');s.textContent=t;s.classList.toggle('err',!!err);$('serr').textContent=err?t:'';$('retry').hidden=true;}  // Batches has no count line to show an error in
@@ -410,7 +410,7 @@ function inbox(){
 }
 async function load(){
   status('Reading the map data…');
-  MapGroups.watch();var mp=L.fetchMapMeta(MAP,fetch).then(MapGroups),drawn_=POOL.first(CFG.first,mp);  // the bulk files wait for the first cards' paint, then their first row's photos, then a need for them
+  MapGroups.watch();var mp=L.fetchMapMeta(MAP,fetch).then(MapGroups).then(function(m){var p=new URLSearchParams(location.hash.slice(1)).get('prov');if(p!==null&&(m.admin1||[]).indexOf(p)<0)IdentifyList.keep('prov');return m;}),drawn_=POOL.first(CFG.first,mp);  // the bulk files wait for the first cards' paint, then their first row's photos, then a need for them; a province the map does not name leaves the address, which shows Canada
   META=await mp;
   WW=IdentifyWWW({value:META.value,place:META.place_id,invasive:META.invasive,taxa:function(){return TAXA;},look:function(i){return looksOf(i)||(P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null);},why:whyOf,redraw:function(){if(MF)redraw();else POOL.want();}});  // the suggestion, else the record's own taxon
   if(SPLIT)POOL.want();await drawn_;var F,d,part;  // the split view counts and filters every record from the start

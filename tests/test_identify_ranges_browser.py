@@ -168,7 +168,7 @@ def test_clear_matches_start_with_far_records_hidden_and_the_segments_filter(bro
 
 def test_the_first_lists_leave_out_far_clear_matches_as_the_page_does(browser, site):
     first = first_lists(site)[""]
-    page = opened(browser, site, "#lvl=1&conf=all&sort=conf")  # level 3 as the first list holds it
+    page = opened(browser, site, "#lvl=1&sort=conf")  # level 3 by rank, as the first list holds it
     page.click("#tab3")  # its rank and look-alikes load when it is first shown
     page.wait_for_load_state("networkidle")
     page.click("#tab1")
