@@ -7,14 +7,15 @@ from what_to_id import terms_page
 from what_to_id.glossary import GLOSSARY
 
 from . import test_embeddings_browser as eb
+from .test_atlas_search_browser import SMALL
 
 browser = eb.browser
 OLD_IDS = [*GLOSSARY, "study", "methods", "methods-eval", "identify", "taxonomy-about"]
 
 
-def _page(browser, tmp_path, width=1440):
+def _page(browser, tmp_path, width=1440, **touch):
     path = terms_page.build(tmp_path)
-    page = browser.new_page(viewport={"width": width, "height": 800})
+    page = browser.new_page(viewport={"width": width, "height": 800}, **touch)
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.goto(path.as_uri())
@@ -65,6 +66,14 @@ def test_phone_collapses_the_contents_and_old_anchors_resolve(browser, tmp_path)
     page.goto(page.url + "#needs-id")
     assert page.evaluate("document.querySelector(':target').id") == "needs-id"
     assert page.is_visible("dt#needs-id")
+
+
+def test_the_contents_the_filter_and_the_heading_links_are_44px_to_a_finger(browser, tmp_path):
+    page = _page(browser, tmp_path, width=390, has_touch=True, is_mobile=True)
+    assert page.evaluate(SMALL, "#toc summary") == []
+    page.click("#toc summary")
+    assert page.evaluate(SMALL, "#toc a, #find input, .anc") == []
+    assert page.evaluate("document.documentElement.scrollWidth") == 390 and page.errors == []
 
 
 def test_a_french_reader_gets_the_first_steps_and_the_batches_notice_in_french(browser, tmp_path):

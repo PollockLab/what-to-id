@@ -357,7 +357,7 @@ var F=function(ctx){
     },
     // the filters' names for the count line
     label:function(){return st.top<100?'Best '+st.top+'%':'';},
-    cut:function(n){return st.top<100?'the most confident '+st.top+'% of '+I18N.nf.format(n):'';},
+    cut:function(){return st.top<100?'the most confident '+st.top+'% across __REGION__':'';},  // the share is of every such record in the region, not of the filtered ones
     gaplabel:function(){return st.gap&&state==='ready'?'survey days '+st.gap[0]+'-'+st.gap[1]:'';},
     // the controls and the summary line, for level lv
     draw:function(lv){
