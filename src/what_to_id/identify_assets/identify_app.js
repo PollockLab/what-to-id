@@ -417,16 +417,16 @@ async function load(){
   while(!d){
     await POOL.gate();await CARD.row(2e4);part=!SPLIT&&IdentifyListed.serves(META,LV||IdentifyList.saved(CFG.levels));F=POOL.files(META,part);
     // the varied file is the farthest-first order (level 3's default order weighs variety), rare the rarity weight's: both optional, and waited for only when this address orders by them; level 3 opens on its rank
-    var h=location.hash,l3=IdentifyList.saved(CFG.levels)===3;try{d=await Promise.all([part?F.listed():F.shards(),F.taxa(),F.file('levels'),l3?F.opt('rank'):null,l3||/[#&]base=var/.test(h)?F.opt('varied'):null,/[#&]pri=[^&]*rare/.test(h)?F.opt('rare'):null,/[#&]prov=/.test(h)?F.opt('admin1'):null,part&&/[#&]area=/.test(h)?F.file('places'):null]);}
+    var h=location.hash,l3=IdentifyList.saved(CFG.levels)===3,w=l3&&SHOWN,T=new Promise(function(r){setTimeout(r,3e3);}),lt=function(k){return w&&META.files[k]?Promise.race([F.opt(k),T]):null;};try{d=await Promise.all([part?F.listed():F.shards(),F.taxa(),F.file('levels'),l3?F.opt('rank'):null,l3||/[#&]base=var/.test(h)?F.opt('varied'):null,/[#&]pri=[^&]*rare/.test(h)?F.opt('rare'):null,/[#&]prov=/.test(h)?F.opt('admin1'):null,part&&/[#&]area=/.test(h)?F.file('places'):null,lt('range'),lt('fit')]);}  // lt: level 3's count reads its ranges and fits, and drawn without them it dips: the first cards stay until they are in, 3 s at most, so a file that never answers holds nothing up
     catch(e){POOL.fail();$('grid').removeAttribute('aria-busy');failed(e,function(){POOL.want();});}  // the first cards stay, and Retry or the next press asks again
   }
   HOLD=!!META.files.range;var VR=null,RR=null,rg=F.opt('range'),ftp=META.files.fit?F.opt('fit'):null;  // no range maps without range; fit: level 3's fits-the-suggestion bits
   function lk(){return F.opt('looks');}function rk(){return F.opt('rank');}  // level 3 by score bucket without the rank
   ADMF=function(){return F.opt('admin1').then(function(b){if(!b)F.drop('admin1');return b;});};  // read when a province is picked (the address's at once): no province filter without it, asked again after a failure
-  function rank(b){var r=D.rank(b,KIND);if(r){RK=r[0];N3=P.prov?P.prov.n3:r[1];}return !!r;}
+  function rank(b){var r=D.rank(b,KIND);if(r){RK=r[0];N3=P.prov?P.prov.n3:r[1];}return !!r;}function rng(b){if(b&&!R)R=IdentifyRanges(b,{P:P,sdm:META.sdm,name:function(i){return P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null;},look:looksOf,code:lookCode,fit:function(i){return LOOKS&&!P.wait||!FT?null:FT[i];},ver:function(){return P.wait?FT:LOOKS||FT;},redraw:redraw});}
   P=part?IdentifyListed.pool(d[0],d[2],META,D.byId,function(){return F.file('places');},d[7]):L.pool(d[0],META.bbox);BYID=P.byId||D.byId(P);setadm(d[6]);TAXA=d[1];LOOKS=null;LKS=false;
   var lvs=D.levels(d[2],P.n,TAB,SUBK);LEVEL=lvs.level;KIND=lvs.kind;SUB=lvs.sub;Q=lvs.q;
-  rank(d[3]);VR=D.varied(d[4],P.n);RR=D.rare(d[5],P.n)||(F.has('rare')?0:null);var ftd=ftp?ftp.then(function(b){FT=D.fit(b,KIND);}):Promise.resolve();
+  rank(d[3]);if(d[9])FT=D.fit(d[9],KIND);VR=D.varied(d[4],P.n);RR=D.rare(d[5],P.n)||(F.has('rare')?0:null);var ftd=ftp?ftp.then(function(b){FT=D.fit(b,KIND);}):Promise.resolve();
   GP=IdentifyGaps({P:P,groups:META.groups,keep:function(i){return LEVEL[i]>0;},band:function(i){return IdentifyNarrow.band(RK[i],N3);},
     pct:function(i){return RK?(RK[i]+1)/N3:PC?PC[i]/100:null;},hasRank:function(){return !!RK;},
     conf:function(i,lv){return RK&&lv===3?3-IdentifyNarrow.band(RK[i],N3):Q[i]*3/(STEPS-1);},
@@ -451,7 +451,7 @@ async function load(){
     var cs=[].slice.call($('grid').querySelectorAll('.card'));CMP.fill(cs);cs.forEach(CARD.paint);CMP.again();if(BT)paint();
     if(LV===3){STAY=true;redraw();}else rebuild();});};  // level 3's cap reads the suggestions; LKS: at-risk ranks only once they settle, so the order does not jump when they land, and falls back to each record's own taxon when there are none
   var co=CMP.open;CMP.open=function(){LKF();return co.apply(this,arguments);};if(WW.active()||CMP.shown())LKF();
-  STAY=!!SHOWN;take(location.hash.slice(1),AREA==='');
+  rng(d[8]);if(R)R.level(LV||IdentifyList.saved(CFG.levels),true);STAY=!!SHOWN;take(location.hash.slice(1),AREA==='');
   F.opt('varied').then(function(b){if(!VR&&(VR=D.varied(b,P.n))&&(LV===3||/[#&]base=var/.test(location.hash)))redraw(true);});
   function rrf(){F.opt('rare').then(function(b){if(RR)return;RR=D.rare(b,P.n)||0;if(RR&&GP.weights().rare)redraw(true);else if(LV<6)GP.draw(LV);});}  // the rarity file waits for a rarity weight (RR: null not asked, 0 failed)
   if(PEND!==null){take(PEND,false);PEND=null;}// the places wait for a reader: the look-alikes (level 3's range fit by cell), an area, a range map, a suggested place; a failure is said, and asked again, only when an area needs them
@@ -462,7 +462,7 @@ async function load(){
     Promise.all([lk(),F.opt('why')]).then(function(b){if(b[0]&&b[1]){WHY=D.looks(b[1],1,KIND);if(LV===3){retitle();if(GP.risk()){STAY=true;redraw();}}}});};
   if(LV===3&&!BT)setTimeout(WHYF,0);rg.then(PCF,PCF);  // the percentiles and look-alikes follow the records in the background: level 3's count reads both
   Promise.all([rg,ftd]).then(function(d){var b=d[0];HOLD=false;if(!b)counts();  // Canada has no range file: a record's link opens without it
-    if(b)R=IdentifyRanges(b,{P:P,sdm:META.sdm,name:function(i){return P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null;},look:looksOf,code:lookCode,fit:function(i){return LOOKS&&!P.wait||!FT?null:FT[i];},ver:function(){return P.wait?FT:LOOKS||FT;},redraw:redraw});
+    rng(b);
     // #record=<id> (a shared link, the map's token): its level, its card first, its panel open
     var rec=/(?:^|&)record=(\d+)(?:&|$)/.exec(location.hash.slice(1))||(WANT&&[0,WANT]);WANT=null;  // or a preview card clicked before the records landed: the preview is replaced, so it comes first as a link's would
     for(var i=0;rec&&i<P.n;i++)if(P.id[i]===+rec[1]){REC=i;break;}

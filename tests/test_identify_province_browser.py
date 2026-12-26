@@ -305,8 +305,7 @@ N = 2100
 PLACES = ["Ontario", "Quebec", "Ontario", None, "Prince Edward Island"]
 
 
-@pytest.fixture(scope="module")
-def levelled(tmp_path_factory):
+def national_site(root, ranges=None):
     """A national site whose records have levels and scores: `ib.site`'s, each with a province."""
     pytest.importorskip("pyarrow")
     frame = pool_frame(np.random.default_rng(1).choice(2**32 - 2, N, replace=False) + 1)
@@ -321,7 +320,12 @@ def levelled(tmp_path_factory):
         mp.setattr(page_identify, "PLACE_ID", 6712)
         mp.setattr(ib, "TREE", ib.TREE | tree)
         score = np.random.default_rng(2).normal(size=N).astype("float32")
-        server, _ = ib.serve(tmp_path_factory.mktemp("province-first"), frame, score)
+        return ib.serve(root, frame, score, ranges=ranges)[0]
+
+
+@pytest.fixture(scope="module")
+def levelled(tmp_path_factory):
+    server = national_site(tmp_path_factory.mktemp("province-first"))
     yield f"http://127.0.0.1:{server.server_port}"
     server.shutdown()
 
