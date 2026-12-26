@@ -1,14 +1,14 @@
-"""iNaturalist's look-alikes of each taxon as a file, so the Identify page need not ask for them.
+"""iNaturalist's look-alikes of each taxon, in Canada, as a file the Identify page reads.
 
     python -m what_to_id.look_alikes collect --taxa IDS.json --table look-alikes.jsonl
     python -m what_to_id.look_alikes publish --table look-alikes.jsonl --out SITE_DIR
 
 ``collect`` asks ``similar_species`` once per taxon of the JSON list, one call every `GAP` seconds,
 and appends a line ``[taxon id, [look-alike ids, closest first]]``. It skips the taxa the table
-holds, so a rerun goes on where the last stopped. A taxon iNaturalist refuses (4xx) gets an empty
-list, as the page shows it; one it could not answer is left for the next run. ``publish`` writes the
-table as gzipped JSON ``{taxon id: [ids]}``, META.files.similar. The page asks iNaturalist for a
-taxon the file lacks.
+holds, so a rerun goes on where the last stopped (start a new table when `PLACE` changes). A taxon
+iNaturalist refuses (4xx) gets an empty list, as the page shows it; one it could not answer is left
+for the next run. ``publish`` writes the table as gzipped JSON ``{taxon id: [ids]}``,
+META.files.similar. The page asks iNaturalist for a taxon the file lacks.
 """
 
 import argparse
@@ -26,6 +26,7 @@ URL = "https://api.inaturalist.org/v1/identifications/similar_species"
 NAME = "pool-similar.bin"
 GAP = 4.0  # seconds between calls
 KEEP = 4  # ROWS in identify_compare.js
+PLACE = 6712  # Canada, on the BC page too, as identify_compare.js asks
 GIVE_UP = 10  # failed calls in a row
 
 
@@ -51,7 +52,7 @@ def collect(taxa: list[int], path: Path, session: requests.Session, sleep=time.s
                 continue
             sleep(GAP * (1 + 15 * row))
             try:
-                r = session.get(URL, params={"taxon_id": taxon}, timeout=TIMEOUT)
+                r = session.get(URL, params={"taxon_id": taxon, "place_id": PLACE}, timeout=TIMEOUT)
                 if r.status_code == 429 or r.status_code >= 500:
                     r.raise_for_status()
                 results = r.json().get("results", []) if r.ok else []
