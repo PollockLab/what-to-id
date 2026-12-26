@@ -27,8 +27,8 @@ function loadScript(src,integrity){
 async function loadOrt(){
   if(!root.ort)await loadScript(ORT+'ort.min.js',ORT_SRI);
   // ort imports this script itself, unchecked: hand it over as a blob whose bytes were checked
-  var name=ORT+'ort-wasm-simd-threaded',res=await fetch(name+'.mjs',{integrity:ORT_MJS_SRI});
-  if(!res.ok)throw new Error('Could not load onnxruntime-web from the CDN.');
+  var name=ORT+'ort-wasm-simd-threaded',res=await fetch(name+'.mjs',{integrity:ORT_MJS_SRI})
+    .catch(function(){throw new Error('Could not load onnxruntime-web from the CDN.');});  // an error page fails the hash too
   var mjs=URL.createObjectURL(new Blob([await res.arrayBuffer()],{type:'text/javascript'}));
   root.ort.env.wasm.wasmPaths={mjs:mjs,wasm:name+'.wasm'};
   return root.ort;
