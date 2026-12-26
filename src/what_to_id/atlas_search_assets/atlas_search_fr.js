@@ -7,13 +7,13 @@ function picked(n){return n+' '+pl(n,'photo choisie','photos choisies');}
 var RANK={kingdom:'règne',phylum:'embranchement',subphylum:'sous-embranchement','class':'classe',subclass:'sous-classe',order:'ordre',suborder:'sous-ordre',
   superfamily:'superfamille',family:'famille',subfamily:'sous-famille',tribe:'tribu',genus:'genre',subgenus:'sous-genre',section:'section',complex:'complexe',
   species:'espèce',subspecies:'sous-espèce',variety:'variété',form:'forme',hybrid:'hybride',
-  superclass:'superclasse',infraclass:'infraclasse',subterclass:'sous-infraclasse',superorder:'superordre',infraorder:'infraordre',parvorder:'micro-ordre',
+  superclass:'superclasse',infraclass:'infraclasse',subterclass:'sous-infraclasse',superorder:'superordre',infraorder:'infraordre',parvorder:'parvordre',
   zoosection:'section',zoosubsection:'sous-section',subsection:'sous-section',epifamily:'épifamille',supertribe:'supertribu',subtribe:'sous-tribu',
   genushybrid:'genre hybride',infrahybrid:'infrahybride'};
 Object.assign(W,{
 "Photo search":"Recherche par photo","Search":"Chercher","Example searches":"Exemples de recherche",
-"Describe a photo, or paste an iNaturalist observation link or number":"Écrivez un nom d'espèce, décrivez une photo en anglais, ou collez le lien ou le numéro d'une observation iNaturalist",
-"a hummingbird feeding at a flower, or an observation link":"un nom d'espèce, ou le lien d'une observation",
+"Type a species name, describe a photo, or paste an iNaturalist observation link or number":"Écrivez un nom d'espèce, décrivez une photo en anglais, ou collez le lien ou le numéro d'une observation iNaturalist",
+"a species name, a hummingbird at a flower, or an observation link":"un nom d'espèce, ou le lien d'une observation",
 "Download and search":"Télécharger et chercher","Downloading search model":"Téléchargement du modèle de recherche",
 "Filter by taxon (optional)":"Filtrer par taxon (facultatif)","Find a taxon to keep or leave out":"Chercher un taxon à garder ou à retirer","Taxon, e.g. Fungi":"Taxon, p. ex. Fungi",
 "Matching taxa":"Taxons trouvés","Taxon filters":"Filtres de taxons","No taxa found.":"Aucun taxon trouvé.","Keep":"Garder","Leave out":"Retirer",
@@ -26,7 +26,7 @@ Object.assign(W,{
 });
 F.rules.unshift(
 R('Search the photos of Canadian observations that still need an ID, then open the hits in iNaturalist Identify\\. Only records observed since (\\d+) can be searched\\. .+',"Cherchez parmi les photos des observations du Canada qui attendent encore une identification, puis ouvrez les résultats dans l'outil Identifier d'iNaturalist. Seules les observations faites depuis $1 peuvent être cherchées. La similarité indique à quel point une photo ressemble à vos mots ou à votre photo, pas à quel point son identification est sûre. Les noms sont les identifications actuelles d'iNaturalist. Beaucoup de noms d'espèces fonctionnent en français ; pour décrire une photo, écrivez en anglais."),
-R('Text search needs a search model\\. Downloading search model, about # MB, once, best on Wi-Fi\\. .+',"La recherche par mots a besoin d'un modèle. Il pèse environ $1 Mo et se télécharge une seule fois, de préférence en Wi-Fi. Il reste ensuite dans ce navigateur. La recherche par lien d'observation ne demande aucun téléchargement."),
+R('Text search needs a search model\\. Downloading search model, about # MB, once, best on Wi-Fi\\. .+',"La recherche par mots a besoin d'un modèle. Il pèse environ $1 Mo et se télécharge une seule fois, de préférence en Wi-Fi. Il reste ensuite dans ce navigateur. Un nom d'espèce complet ou le lien d'une observation ne demande aucun téléchargement."),
 R('Downloading search model, about # MB, once\\.\\.\\.','Téléchargement du modèle de recherche, environ $1 Mo, une seule fois...'),
 R('Searching again with # picked photos?\\.\\.\\.',function(m,n){return 'Nouvelle recherche avec '+picked(n)+'...';}),
 R('Search again with # picked photos?',function(m,n){return 'Relancer la recherche avec '+picked(n);}),
