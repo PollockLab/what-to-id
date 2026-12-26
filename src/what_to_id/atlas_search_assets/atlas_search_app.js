@@ -46,6 +46,9 @@ function keepFor(name){
   }
   return S.keeps[name];
 }
+// Lists read per search, the manifest's by default. The Northwest Territories' few records lie spread over more of them:
+// 0.84 of the exact first 200 at 96 lists, 0.91 at 192. Every other province is at 0.92 or more.
+function probes(){return +qs.get('nprobe')||(S.prov==='Northwest Territories'?192:undefined);}
 // How many of the ranked hits are laid out: K, or the depth the address asks for.
 function shown(){return Math.min(S.hits.length,S.lim||Math.max(K,(S.state&&S.state.depth)||0));}
 function load(from){
@@ -121,7 +124,7 @@ async function hitsFrom(state,confirmed){
     return {hits:nb};
   }
   // nprobe and shortlist default to the manifest's; a picked province is kept before the cut, not after
-  var opts={k:K,deep:DEEP,keep:S.prov?await keepFor(S.prov):undefined,nprobe:+qs.get('nprobe')||undefined};
+  var opts={k:K,deep:DEEP,keep:S.prov?await keepFor(S.prov):undefined,nprobe:probes()};
   var q=await idx.taxonVector(state.text);  // a taxon name has a precomputed vector: no model, no download
   if(q){S.qvec=q;return {hits:await idx.search(q,opts)};}
   var enc=await encoderFor(state,confirmed);
@@ -230,7 +233,7 @@ async function refine(){
     for(var i=0;i<q.length;i++){var s=S.qvec[i];for(var j=0;j<vs.length;j++)s+=vs[j][i]/vs.length;q[i]=s;n+=s*s;}
     n=Math.sqrt(n);
     for(i=0;i<q.length;i++)q[i]/=n;
-    var hits=await idx.search(q,{k:K,deep:DEEP,keep:S.prov?await keepFor(S.prov):undefined,nprobe:+qs.get('nprobe')||undefined});
+    var hits=await idx.search(q,{k:K,deep:DEEP,keep:S.prov?await keepFor(S.prov):undefined,nprobe:probes()});
     if(run!==S.run)return;
     S.qvec=q;S.hits=hits;S.parts=[];S.picked=ids.length;S.picks.clear();
     status('Loading photo details from iNaturalist...');

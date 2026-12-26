@@ -17,7 +17,8 @@ from .test_atlas_search_browser import browser as browser_fixture
 from .test_atlas_search_province import write_map
 
 browser = browser_fixture  # the module-scoped Chromium, shared with the photo-search tests
-NAMES = ["Ontario", "Quebec", "Unknown"]
+NWT = "Northwest Territories"
+NAMES = ["Ontario", "Quebec", "Unknown", NWT]
 
 
 @pytest.fixture(scope="module")
@@ -30,7 +31,9 @@ def site(tmp_path_factory):
     ids = np.sort(
         np.concatenate([np.fromfile(f, "<u4") for f in sorted((root / "atlas").glob("*.ids.u32"))])
     )
-    write_map(root, ids, np.arange(len(ids)) % 3, [400] * len(ids), NAMES)
+    code = np.arange(len(ids)) % 3
+    code[2::6] = 3  # half of the last third
+    write_map(root, ids, code, [400] * len(ids), NAMES)
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(atlas_search_page, "PLACE_ID", 6712)
         atlas_search_page.build(root, data_url="atlas/")
@@ -44,7 +47,7 @@ def site(tmp_path_factory):
     yield (
         f"http://127.0.0.1:{server.server_port}",
         ref,
-        {n: set(ids[k::3]) for k, n in enumerate(NAMES)},
+        {n: set(ids[code == k]) for k, n in enumerate(NAMES)},
     )
     server.shutdown()
 
@@ -84,6 +87,7 @@ def open_page(browser, site):
         page.wait_for_selector(".card")
         return page
 
+    opener.base = base
     yield opener
     for ctx in contexts:
         ctx.close()
@@ -100,7 +104,12 @@ def test_a_picked_province_is_searched_before_the_cut(open_page, site):
     everywhere = card_ids(page)
     assert page.locator("#count").inner_text() == "The closest 200 photos. The list stops at 2,000."
     assert page.locator("label[for=prov]").inner_text() == "Province or territory"
-    assert page.locator("#prov option").all_inner_texts() == ["All of Canada", "Ontario", "Quebec"]
+    assert page.locator("#prov option").all_inner_texts() == [
+        "All of Canada",
+        "Ontario",
+        "Quebec",
+        NWT,
+    ]
     assert not [u for u in page.got if "search-prov" in u]  # nothing more for an untouched page
     page.select_option("#prov", "Quebec")
     page.wait_for_function("location.hash === '#q=a+bird&prov=Quebec'")
@@ -118,6 +127,34 @@ def test_a_picked_province_is_searched_before_the_cut(open_page, site):
     page.select_option("#prov", "Quebec")
     page.wait_for_function("document.getElementById('count').textContent.startsWith('Quebec:')")
     assert card_ids(page) == there and len([u for u in page.got if "search-prov" in u]) == 1
+    assert page.errors == []
+
+
+SPY = """Object.defineProperty(window, 'AtlasSearchIndex', {configurable: true, set(v) {
+  const open = v.open; window.probes = [];
+  v.open = async (...a) => { const i = await open(...a), s = i.search;
+    i.search = (q, o) => { window.probes.push(o.nprobe || 0); return s.call(i, q, o); };
+    return i; };
+  Object.defineProperty(window, 'AtlasSearchIndex', {value: v, writable: true}); }});"""
+
+
+@pytest.mark.parametrize(
+    "address, probes",
+    [("&prov=Northwest+Territories", 192), ("&prov=Quebec", 0), ("", 0)],
+)
+def test_the_northwest_territories_read_more_lists(open_page, address, probes):
+    """A sentence of two subjects, one subject, then the picked photos: every way to a search."""
+    page = open_page("search.html#q=a+bird")
+    page.add_init_script(SPY)
+    for q, n in (("a+bird", 1), ("a+bird+eating+a+moth", 3)):
+        page.goto("about:blank")
+        page.goto(open_page.base + "/search.html#q=" + q + address)
+        page.wait_for_selector(".card")
+        assert page.evaluate("probes") == [probes] * n
+    page.locator(".card .pick input").first.click()
+    page.locator("#again").click()
+    page.wait_for_function("probes.length === 4")
+    assert page.evaluate("probes") == [probes] * 4
     assert page.errors == []
 
 
@@ -158,7 +195,12 @@ def test_show_more_adds_cards_under_the_ones_there_and_the_link_reopens_them(ope
 def test_french_names_the_control_and_the_count(open_page, site):
     page = open_page("search.html?lang=fr#q=a+bird&prov=Quebec")
     assert page.locator("label[for=prov]").inner_text() == "Province ou territoire"
-    assert page.locator("#prov option").all_inner_texts() == ["Tout le Canada", "Ontario", "Québec"]
+    assert page.locator("#prov option").all_inner_texts() == [
+        "Tout le Canada",
+        "Ontario",
+        "Québec",
+        "Territoires du Nord-Ouest",
+    ]
     assert page.locator("#prov").input_value() == "Quebec"
     assert page.locator("#count").inner_text() == (
         f"Québec : les 200 photos les plus proches. La liste s’arrête à {len(site[2]['Quebec'])}."
