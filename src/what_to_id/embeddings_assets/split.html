@@ -8,6 +8,7 @@
 __SITE_CSS__
 *{box-sizing:border-box}
 .frnote{margin:0;padding:2px 12px;font-size:12px;color:var(--muted)}
+.frnote button{font:inherit;padding:6px 4px;border:0;background:none;color:var(--ink);text-decoration:underline;cursor:pointer}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 body{display:flex;flex-direction:column}
 /* the bar takes the row's spare width, or its own row when under 700 px is spare: nothing clips or overlaps */
@@ -77,14 +78,14 @@ body{display:flex;flex-direction:column}
   #sf{flex:1 1 100%}#sq{flex:1 1 0;width:auto;min-height:36px}#sf button{min-height:36px}
   .sbar{flex-wrap:wrap;justify-content:center;row-gap:16px}.sbar:has(.sbc li){width:92vw}.sbc{order:-1;flex:1 1 100%}}  /* the chips on their own row, not squeezed to a sliver beside the buttons; the gap keeps their touch areas clear of the buttons' */
 /* touch: the bar's controls are at least --tap (page_nav.py); the state bar's keep their size under a wider hit area, so its band holds */
-@media (pointer:coarse){.xbar .back,#sq,#sf button,.seg button,#sg li{min-height:var(--tap)}.xbar .infob{width:var(--tap);height:var(--tap)}
+@media (pointer:coarse){.xbar .back,#sq,#sf button,.seg button,#sg li,.frnote button{min-height:var(--tap)}.xbar .infob{width:var(--tap);height:var(--tap)}
   .sbc{padding-block:10px;margin-block:-10px}  /* room inside the scroller for the chips' wider hit area */
   .sbar>button,.sbc button{position:relative}:is(.sbar>button,.sbc button)::after{content:"";position:absolute;inset:min(0px,(100% - var(--tap))/2)}}
 </style>
 </head>
 <body>
 __SITE_NAV__
-<p id="frnote" class="frnote" lang="en" hidden>Français is on, but only the Identify and Map panes are translated. The rest of Explore stays in English.</p>
+<p id="frnote" class="frnote" lang="en" hidden>Français is on, but only the Identify and Map panes are translated. The rest of Explore stays in English. <button type="button" id="toen">Switch to English</button></p>
 <main id="main-content" tabindex="-1"><h1 class="site-vh">Explore</h1></main>
 <div class="sbar" id="sbar" role="region" aria-label="Your selection"><span class="sbn" id="sbn" aria-live="polite"></span><ul class="sbc" id="sbc" aria-label="Active filters"></ul><button type="button" id="sbx" aria-label="Clear filters: What, When, Where, Who, At risk, Introduced and Best x%" hidden>Clear filters</button><button type="button" id="sbl" aria-expanded="false" aria-controls="map">Legend</button><button type="button" id="sbf" aria-expanded="false" aria-controls="map">Filters</button></div>
 <script>
@@ -120,6 +121,9 @@ if(!FILES.space)delete FILES.space;  // or without the photo space (the national
 // Identify and the Map keep the language (wtid-lang, else the browser's, as identify_i18n.js reads it) and the other panes do not follow it
 try{var lg=localStorage.getItem('wtid-lang');if(lg!=='en'&&lg!=='fr')lg=/^fr/i.test(navigator.language||'')?'fr':'en';
   if(lg==='fr'&&FILES.identify)document.getElementById('frnote').hidden=false;}catch(e){}
+document.getElementById('toen').addEventListener('click',function(){
+  try{localStorage.setItem('wtid-lang','en');}catch(e){}
+  var u=new URL(location.href);u.searchParams.delete('lang');history.replaceState(null,'',u);location.reload();});
 // The pane order is the viewer's (the pane switch's buttons, kept in 'wtid-order'); ORDER is the first one.
 var ALL=ORDER.filter(function(n){return FILES[n];}),order=ALL.slice();
 try{var so=(localStorage.getItem('wtid-order')||'').split('-');
