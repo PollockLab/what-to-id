@@ -8,7 +8,6 @@
 __SITE_CSS__
 *{box-sizing:border-box}
 .frnote{margin:0;padding:2px 12px;font-size:12px;color:var(--muted)}
-.frnote button{font:inherit;padding:6px 4px;border:0;background:none;color:var(--ink);text-decoration:underline;cursor:pointer}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 body{display:flex;flex-direction:column}
 /* the bar takes the row's spare width, or its own row when under 700 px is spare: nothing clips or overlaps */
@@ -35,6 +34,8 @@ body{display:flex;flex-direction:column}
 #sf button{font:inherit;font-size:12px;min-height:28px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);cursor:pointer}
 .seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:20px;background:var(--panel)}
 .seg button{font:inherit;font-size:var(--fs-label);min-height:28px;padding:0 11px;border:0;border-radius:999px;background:none;color:var(--ink);cursor:pointer}
+/* the bar is full below 1440 px: offer only the other language, so the record counts keep their place */
+@media (max-width:1439px){.lng{white-space:nowrap}.lng [aria-current],.lng span{display:none}#sq{width:min(205px,30vw)}}
 .xbar .back{display:inline-flex;align-items:center;font-size:var(--fs-label);min-height:28px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);text-decoration:none;white-space:nowrap}
 .seg button{touch-action:none}
 .seg button.dr{position:relative;z-index:2;box-shadow:var(--shadow);cursor:grabbing}
@@ -78,17 +79,20 @@ body{display:flex;flex-direction:column}
   #sf{flex:1 1 100%}#sq{flex:1 1 0;width:auto;min-height:36px}#sf button{min-height:36px}
   .sbar{flex-wrap:wrap;justify-content:center;row-gap:16px}.sbar:has(.sbc li){width:92vw}.sbc{order:-1;flex:1 1 100%}}  /* the chips on their own row, not squeezed to a sliver beside the buttons; the gap keeps their touch areas clear of the buttons' */
 /* touch: the bar's controls are at least --tap (page_nav.py); the state bar's keep their size under a wider hit area, so its band holds */
-@media (pointer:coarse){.xbar .back,#sq,#sf button,.seg button,#sg li,.frnote button{min-height:var(--tap)}.xbar .infob{width:var(--tap);height:var(--tap)}
+@media (pointer:coarse){.xbar .back,#sq,#sf button,.seg button,#sg li{min-height:var(--tap)}.xbar .infob{width:var(--tap);height:var(--tap)}
   .sbc{padding-block:10px;margin-block:-10px}  /* room inside the scroller for the chips' wider hit area */
   .sbar>button,.sbc button{position:relative}:is(.sbar>button,.sbc button)::after{content:"";position:absolute;inset:min(0px,(100% - var(--tap))/2)}}
 </style>
 </head>
 <body>
 __SITE_NAV__
-<p id="frnote" class="frnote" lang="en" hidden>Français is on, but only the Identify and Map panes are translated. The rest of Explore stays in English. <button type="button" id="toen">Switch to English</button></p>
+<p id="frnote" class="frnote" data-raw hidden></p>
 <main id="main-content" tabindex="-1"><h1 class="site-vh">Explore</h1></main>
 <div class="sbar" id="sbar" role="region" aria-label="Your selection"><span class="sbn" id="sbn" aria-live="polite"></span><ul class="sbc" id="sbc" aria-label="Active filters"></ul><button type="button" id="sbx" aria-label="Clear filters: What, When, Where, Who, At risk, Introduced and Best x%" hidden>Clear filters</button><button type="button" id="sbl" aria-expanded="false" aria-controls="map">Legend</button><button type="button" id="sbf" aria-expanded="false" aria-controls="map">Filters</button></div>
 <script>
+__I18N__
+__EXPLORE_FR__
+__I18N_JS__
 __MAP_GROUPS__
 __MAP_FILTER__
 __STATE_BAR__
@@ -118,12 +122,9 @@ try{var mine=localStorage.getItem('wtid-my-groups');if(mine&&!/(^|&)groups=/.tes
 if(!FILES.tree)delete FILES.tree;  // a site built without the taxon tree
 if(!FILES.identify)delete FILES.identify;  // or without the Identify page
 if(!FILES.space)delete FILES.space;  // or without the photo space (the national site)
-// Identify and the Map keep the language (wtid-lang, else the browser's, as identify_i18n.js reads it) and the other panes do not follow it
-try{var lg=localStorage.getItem('wtid-lang');if(lg!=='en'&&lg!=='fr')lg=/^fr/i.test(navigator.language||'')?'fr':'en';
-  if(lg==='fr'&&FILES.identify)document.getElementById('frnote').hidden=false;}catch(e){}
-document.getElementById('toen').addEventListener('click',function(){
-  try{localStorage.setItem('wtid-lang','en');}catch(e){}
-  var u=new URL(location.href);u.searchParams.delete('lang');history.replaceState(null,'',u);location.reload();});
+// The photo space and the tree are English only: a French reader who opens one is told which.
+function stillEnglish(){var l=[visible('space')&&'Espace photo',visible('tree')&&'Taxonomie'].filter(Boolean),p=document.getElementById('frnote');
+  p.hidden=I18N.lang!=='fr'||!l.length;p.textContent=p.hidden?'':l.length>1?'Les volets '+l.join(' et ')+' sont encore en anglais.':'Le volet '+l[0]+' est encore en anglais.';}
 // The pane order is the viewer's (the pane switch's buttons, kept in 'wtid-order'); ORDER is the first one.
 var ALL=ORDER.filter(function(n){return FILES[n];}),order=ALL.slice();
 try{var so=(localStorage.getItem('wtid-order')||'').split('-');
@@ -180,7 +181,7 @@ function setView(v){
   // a hidden map masks nothing; a re-shown one fires no moveend, so its last view goes again
   ['space','identify'].forEach(function(n){
     if(!visible('map'))post(n,{type:'wtid-view',area:''});else if(late['wtid-view'])post(n,late['wtid-view']);});
-  rail();layout();
+  rail();layout();stillEnglish();
   post('space',{type:'wtid-layout',peer:visible('map')&&visible('space')});
   tally(!tree0&&visible('tree'));
   colour();
@@ -378,15 +379,15 @@ function setSub(ids,label){
 async function hitsFor(st){
   idx=idx||AtlasSearchIndex.open(DATA,{whole:4<<20});idx.catch(function(){idx=null;});  // a failed open is retried next time
   if(st.kind==='id')return (await (await idx).neighbors(st.id))||[];
-  var q=await (await idx).taxonVector(st.text,!!document.querySelector(':is(p,span)[lang=fr]'));  // a taxon name has a precomputed vector: no model, no download
+  var q=await (await idx).taxonVector(st.text,I18N.lang==='fr');  // a taxon name has a precomputed vector: no model, no download
   if(!q){
     enc=enc||window.AtlasEncoderOverride;
     if(!enc){
       var mf=(await idx).manifest,spec=mf.text_encoder;
       if(!spec)throw new Error('this index has no text search model yet');
-      if(!await AtlasEncoder.isCached(new URL(spec.onnx,DATA).href)&&!confirm('Text search needs a search model. '+
+      if(!await AtlasEncoder.isCached(new URL(spec.onnx,DATA).href)&&!confirm(I18N.tr('Text search needs a search model. '+
         'Downloading search model, about '+AtlasEncoder.megabytes(spec)+' MB, once. It is stored in this browser afterwards. '+
-        'A full species name or an observation link needs no download.'))return null;
+        'A full species name or an observation link needs no download.')))return null;
       sm.textContent='Downloading search model…';
       enc=await AtlasEncoder.load(mf,DATA,{onProgress:function(f){sm.textContent='Downloading search model… '+Math.round(100*f)+'%';}});  // f is 0..1 once a byte count is known
     }
@@ -417,13 +418,15 @@ function markSg(){[].forEach.call(sg.children,function(li,k){li.setAttribute('ar
   if(act>=0)sq.setAttribute('aria-activedescendant','sg'+act);else sq.removeAttribute('aria-activedescendant');}
 function drawSg(rows,q){
   opts=rows.filter(function(r){return r.exact;}).concat(rows.filter(function(r){return !r.exact;}));
-  if(DATA)opts.push({group:'Photos',label:'Photos like \u201c'+q+'\u201d',photo:true});
+  if(DATA)opts.push({group:'Photos',label:q,photo:true});
   if(!opts.length){hideSg();return;}
   act=opts[0].exact?0:opts.length-1;sg.textContent='';
   opts.forEach(function(r,k){var li=document.createElement('li'),g=li.appendChild(document.createElement('i')),
     b=li.appendChild(document.createElement('b')),sp=li.appendChild(document.createElement('span'));
-    g.textContent=r.group;b.textContent=r.label;
-    sp.textContent=[r.sub,r.count?r.count.toLocaleString('en-CA')+(r.count===1?' record':' records'):''].filter(Boolean).join(' · ');
+    // a name, a login or the typed words are data; only the words around them are translated (the map sends r.sub in its language)
+    b.dataset.raw=sp.dataset.raw='';g.textContent=I18N.tr(r.group);
+    b.textContent=r.photo?I18N.tr('Photos like \u201c\u0001\u201d').replace('\u0001',function(){return q;}):r.group==='Project'?I18N.tr(r.label):r.label;
+    sp.textContent=[r.sub,r.count?r.count.toLocaleString(I18N.loc)+' '+I18N.tr(r.count===1?'record':'records'):''].filter(Boolean).join(' · ');
     sp.hidden=!sp.textContent;li.id='sg'+k;li.setAttribute('role','option');
     li.onpointerdown=function(e){e.preventDefault();pickSg(k);};sg.appendChild(li);});
   sg.hidden=false;sq.setAttribute('aria-expanded','true');markSg();}

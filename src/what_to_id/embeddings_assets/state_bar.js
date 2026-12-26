@@ -5,7 +5,7 @@
 // the page's sheet. o: frames, visible(n), make() (makes the map's frame), post(n,m), rail() (shows the frame).
 function StateBar(o){
 'use strict';
-var $=function(id){return document.getElementById(id);},num=$('sbn'),ul=$('sbc'),open=null,sig=null,
+var $=function(id){return document.getElementById(id);},num=$('sbn'),ul=$('sbc'),open=null,sig=null,lab='',
   bs={legend:$('sbl'),filters:$('sbf')};
 function doc(){try{return o.frames.map.contentDocument;}catch(e){return null;}}
 function set(k){open=k;if(k&&!o.frames.map)o.make();
@@ -28,14 +28,15 @@ addEventListener('message',function(e){var d=e.data;
 function tick(){
   var d=doc(),x=d&&d.getElementById('xsheet');
   if(x&&(!ro||ro.x!==x)){ro=new d.defaultView.ResizeObserver(fit);ro.x=x;ro.observe(x);ro.observe(d.getElementById('side'));}
-  var c=d&&d.getElementById('count'),t=c&&/\d/.test(c.textContent)?c.textContent.replace(/ records?$/,''):'';
+  var c=d&&d.getElementById('count'),t=c&&/\d/.test(c.textContent)?c.textContent.replace(/\s(records?|observations?)$/,''):'';
   if(num.textContent!==t)num.textContent=t;
   // one Filters button, with how many filters are on: the chips of the map's selection bar
   var li=d?[].slice.call(d.querySelectorAll('#selbar li')):[],
-    lb='Filters'+(li.length?' \u00b7 '+li.length:'');if(bs.filters.textContent!==lb)bs.filters.textContent=lb;
+    lb='Filters'+(li.length?' \u00b7 '+li.length:'');if(lab!==lb)bs.filters.textContent=lab=lb;  // not against textContent, which may be French
   var s=li.map(function(x){return x.firstChild.textContent+(x.querySelector('.x')?'×':'');}).join('\n');
   if(s===sig)return;sig=s;ul.textContent='';
   li.forEach(function(x,j){var c=ul.appendChild(document.createElement('li')),fx=x.querySelector('.x');
+    c.dataset.raw='';  // the map has put its words in the reader's language
     c.appendChild(document.createElement('span')).textContent=x.firstChild.textContent;if(!fx)return;
     var b=c.appendChild(document.createElement('button'));b.type='button';b.textContent='×';
     b.setAttribute('aria-label',fx.getAttribute('aria-label'));

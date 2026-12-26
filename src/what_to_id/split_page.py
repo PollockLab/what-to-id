@@ -18,7 +18,7 @@ from pathlib import Path
 from what_to_id import page_national, page_nav
 from what_to_id.embeddings_page import ASSETS, HERE
 from what_to_id.inat import PLACE_ID
-from what_to_id.page_identify import LEVELS, MERGE
+from what_to_id.page_identify import LEVELS, MERGE, fill_region
 
 PAGE_NAME = "explore.html"
 # the page was split.html; old links and bookmarks forward here with their query and hash
@@ -41,6 +41,9 @@ LEVELS_FORWARD = (
     f'<a href="{PAGE_NAME}?view=identify-map">Explore</a>'
 )
 SCRIPTS = {
+    "__I18N__": HERE / "identify_assets" / "identify_fr.js",
+    "__EXPLORE_FR__": ASSETS / "explore_fr.js",
+    "__I18N_JS__": HERE / "identify_assets" / "identify_i18n.js",
     "__MAP_GROUPS__": HERE / "map_assets" / "map_groups.js",
     "__MAP_FILTER__": HERE / "map_assets" / "map_filter.js",
     "__STATE_BAR__": ASSETS / "state_bar.js",
@@ -162,7 +165,11 @@ def build(
     for key, value in {
         "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}",
         "__SITE_NAV__": page_nav.nav(
-            PAGE_NAME, pages if bc else None, extra=bar, menu=True, region="BC" if bc else "Canada"
+            PAGE_NAME,
+            pages if bc else None,
+            extra=page_nav.LNG + bar,
+            menu=True,
+            region="BC" if bc else "Canada",
         ),
         "__IDENTIFY_FILE__": json.dumps(identify_url if has_identify else None),
         "__MAP_FILE__": json.dumps(map_url),
@@ -175,6 +182,7 @@ def build(
         html = html.replace(key, value)
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
+    html = fill_region(html, bc)  # the French words carry the region as tokens
     target = out / PAGE_NAME
     target.write_text(html if bc else page_nav.bc_links(html))
     (out / OLD_NAME).write_text(FORWARD)

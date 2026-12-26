@@ -225,25 +225,40 @@ def test_with_storage_blocked_the_map_and_explore_still_work(browser, site):
     page.close()
 
 
-def test_a_french_viewer_is_told_only_the_identify_pane_follows(browser, site):
+def test_the_bar_follows_the_language_and_names_the_panes_still_in_english(browser, site):
     page = open_page(browser, f"{site[0]}/explore.html")
     assert page.evaluate("document.documentElement.lang") == "en"
     assert page.locator("#frnote").is_hidden()
     page.close()
-    ctx = browser.new_context(locale="fr-CA", has_touch=True, is_mobile=True)
-    page = ctx.new_page()
-    page.goto(f"{site[0]}/explore.html?lang=fr#view=map&groups=Aves")
-    assert page.locator("#frnote").is_visible()
-    assert page.evaluate("document.documentElement.lang") == "en"  # the page itself is English
-    lang = "document.getElementById('map')?.contentDocument?.documentElement.lang === '%s'"
-    page.wait_for_function(lang % "fr")
-    assert page.locator("#toen").bounding_box()["height"] >= 44
-    with page.expect_navigation():
-        page.click("#toen")
-    page.wait_for_function(lang % "en")
+    page = open_page(browser, f"{site[0]}/explore.html?lang=fr#groups=Aves")
+    assert page.evaluate("document.documentElement.lang") == "fr"
+    page.wait_for_function(
+        "/^\\d+ à identifier · \\d+ sur la carte$/"
+        ".test(document.getElementById('counts').textContent)"
+    )
+    panes = page.eval_on_selector_all(".seg button", "e => e.map(x => x.firstChild.textContent)")
+    assert panes == ["Carte", "Identifier", "Espace photo"]
+    assert page.get_by_role("button", name="Filtres · 1").is_visible()  # and no second "Filters"
     assert page.locator("#frnote").is_hidden()
-    assert "lang=" not in page.url and "groups=Aves" in page.url
-    ctx.close()
+    page.click(".seg [data-p=space]")
+    assert page.inner_text("#frnote") == "Le volet Espace photo est encore en anglais."
+    with page.expect_navigation():
+        page.click(".lng a[lang=en]")
+    page.wait_for_function("document.documentElement.lang === 'en'")
+    assert page.locator("#frnote").is_hidden()
+    assert "groups=Aves" in page.url and page.errors == []
+    page.close()
+
+
+@pytest.mark.parametrize("width", [320, 375, 700, 960, 1100, 1280])
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_the_header_holds_the_language_links_at_every_width(browser, site, lang, width):
+    page = open_page(browser, f"{site[0]}/explore.html?lang={lang}", width=width)
+    page.wait_for_function("/\\d/.test(document.getElementById('counts').textContent)")
+    assert page.evaluate("document.documentElement.scrollWidth") == width
+    other = {"en": "fr", "fr": "en"}[lang]
+    assert page.locator(f".lng a[lang={other}]").is_visible()
+    page.close()
 
 
 def test_the_header_count_keeps_a_french_number_whole(browser, site):
