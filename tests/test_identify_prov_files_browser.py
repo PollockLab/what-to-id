@@ -195,3 +195,30 @@ def test_the_count_never_dips_while_the_records_load(browser, ranged, hash_):
     ft.no_dip(page)
     assert page.errors == []
     page.close()
+
+
+def test_files_that_land_while_the_maps_province_waits_for_its_own_do_no_harm(browser, ranged):
+    """Explore's map names a province before the records land: until the province file is in there
+    is no selection, and the files that land meanwhile are drawn with it."""
+    page = browser.new_page(viewport={"width": 1000, "height": 900})
+    page.errors, held = [], []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    eb.stub_inat(page, None)
+    page.route(ib.WTB, lambda r: r.abort())
+    page.route("**/pool-admin1*", lambda r: held.append(r))
+    host = """<iframe src="identify.html?embed=1" width="900" height="800"></iframe><script>
+setInterval(() => frames[0].postMessage({type: 'wtid-prov', prov: 'Quebec'}, location.origin), 20);
+</script>"""
+    page.route("**/host.html", lambda r: r.fulfill(body=host, content_type="text/html"))
+    page.goto(f"{ranged}/host.html")
+    pane = page.frame_locator("iframe")
+    pane.locator("#status", has_text="Reading the provinces").wait_for(state="attached")
+    frame = page.frames[1]
+    frame.wait_for_function("__identify.ranges()")
+    page.wait_for_timeout(500)  # the redraws that follow the range file
+    assert page.errors == [] and frame.evaluate("__identify.ids()") == []
+    held[0].continue_()
+    frame.wait_for_function("__identify.ids().length > 0")
+    pane.locator("#grid .card").first.wait_for()
+    assert page.errors == []
+    page.close()

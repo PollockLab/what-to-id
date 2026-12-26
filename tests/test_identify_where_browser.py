@@ -8,6 +8,7 @@ import sys
 
 import pytest
 
+from . import identify_sheets as sheets
 from . import test_identify_browser as ib
 
 pytestmark = pytest.mark.network
@@ -38,7 +39,7 @@ def open_where(browser, base, hash_="#lvl=1", size=(1100, 800), touch=False):
     page = ib.open_identify(browser, base, hash_, size=size, touch=touch)
     real_map(page)
     page.wait_for_function("__identify.ids().length > 0")
-    page.tap("#bwhere") if touch else page.click("#bwhere")  # a phone's opens the sheet on Where
+    sheets.filters(page, 2) if touch else page.click("#bwhere")
     frame = page.frame_locator("#pwhere iframe")
     frame.locator("#map canvas").first.wait_for()
     frame.get_by_role("button", name="Where", exact=True).click()  # folded: the pane is under 760px
@@ -109,7 +110,7 @@ def test_the_map_holds_identifys_filters_live(browser, site):
 
 def test_an_area_set_in_the_map_writes_area_and_narrows_the_cards(browser, site):
     base, pts = site
-    page, frame = open_where(browser, base)
+    page, frame = open_where(browser, base, "#lvl=all")  # the records without a level too
     west = float(pts["lon"].median())
     frame.locator(".area input[type=file]").set_input_files(geojson(west))
     page.wait_for_function("location.hash.includes('area=')")
