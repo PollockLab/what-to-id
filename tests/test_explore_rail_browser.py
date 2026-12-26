@@ -417,8 +417,11 @@ def test_without_the_province_file_the_tree_counts_every_record_and_says_so(
             page.close()
 
 
-def test_the_tree_never_shows_a_part_loaded_count_as_the_whole(browser, tmp_path):
-    old = np.arange(300) % 5 > 0  # 60 recent records come first, 240 older ones in a second file
+@pytest.fixture(scope="module")
+def two_files(tmp_path_factory):
+    """A national site whose map reads 60 recent records first, then 240 older ones."""
+    tmp_path = tmp_path_factory.mktemp("explore-rail-two")
+    old = np.arange(300) % 5 > 0
     pool = pool_frame(range(1, 301)).assign(admin1=PROV)
     pool.loc[old, "observed_on"] = "2020-08-15"
     blobs, meta = encode_points(pool, TREE)
@@ -429,26 +432,66 @@ def test_the_tree_never_shows_a_part_loaded_count_as_the_whole(browser, tmp_path
     split_page.build(tmp_path)
     assert [s["n"] for s in meta["shards"]] == [60, 240]
     server, url = serve(tmp_path)
-    note = "document.getElementById('crumbs').textContent.includes('Loading older records')"
+    yield url, meta
+    server.shutdown()
+
+
+def crumbs(words):
+    return f"document.getElementById('crumbs').textContent.includes({words!r})"
+
+
+def test_the_tree_never_shows_a_part_loaded_count_as_the_whole(browser, two_files):
+    (url, meta), note, held = two_files, crumbs("Loading older records"), []
+    for at, want in (("", 300), ("#prov=Ontario", 150), ("#groups=Aves", 0)):
+        page = open_page(browser, "about:blank", width=1440)
+        page.add_init_script(HEARD)
+        page.route(f"**/{meta['shards'][1]['file']}", lambda r: held.append(r))
+        page.goto(f"{url}/explore.html?view=map-tree{at}")
+        tree = page.query_selector("#tree").content_frame()
+        tree.wait_for_function("window.__counts?.more && window.__counts.total > 0")
+        page.wait_for_timeout(200)
+        some = tree.evaluate("window.__counts.total")
+        assert 0 < some < 60 or not at
+        assert tree.evaluate(ROOT % (want or some))
+        assert tree.evaluate(note) == (not want)
+        held.pop().continue_()
+        tree.wait_for_function("window.__counts.more === false")
+        tree.wait_for_function(f"!{note}")
+        assert tree.evaluate(ROOT % tree.evaluate("window.__counts.total"))
+        assert page.errors == []
+        page.close()
+
+
+@pytest.mark.parametrize("at,want", [("", 300), ("#prov=Ontario", 150), ("#groups=Aves", 0)])
+def test_the_tree_says_when_the_map_could_not_load_every_record(browser, two_files, at, want):
+    url, meta = two_files
+    page = open_page(browser, "about:blank", width=1440)
+    page.add_init_script(HEARD)
+    page.route(f"**/{meta['shards'][1]['file']}", lambda r: r.abort())
+    page.goto(f"{url}/explore.html?view=map-tree{at}")
+    tree = page.query_selector("#tree").content_frame()
+    tree.wait_for_function("window.__counts?.failed === true")
+    page.wait_for_timeout(200)
+    assert tree.evaluate(ROOT % (want or tree.evaluate("window.__counts.total")))
+    assert tree.evaluate(crumbs("Some records did not load")) == (not want)
+    assert not tree.evaluate(crumbs("Loading older records"))
+    assert page.query_selector("#map").content_frame().inner_text("#more") == ""
+    page.close()
+
+
+def test_without_the_province_file_the_tree_shows_the_maps_counts_so_far(browser, two_files):
+    url, meta = two_files
     held = []
-    try:
-        for at, want in (("", 300), ("#prov=Ontario", 150), ("#groups=Aves", 0)):
-            page = open_page(browser, "about:blank", width=1440)
-            page.add_init_script(HEARD)
-            page.route(f"**/{meta['shards'][1]['file']}", lambda r: held.append(r))
-            page.goto(f"{url}/explore.html?view=map-tree{at}")
-            tree = page.query_selector("#tree").content_frame()
-            tree.wait_for_function("window.__counts?.more && window.__counts.total > 0")
-            page.wait_for_timeout(200)
-            some = tree.evaluate("window.__counts.total")
-            assert 0 < some < 60 or not at
-            assert tree.evaluate(ROOT % (want or some))
-            assert tree.evaluate(note) == (not want)
-            held.pop().continue_()
-            tree.wait_for_function("window.__counts.more === false")
-            tree.wait_for_function(f"!{note}")
-            assert tree.evaluate(ROOT % tree.evaluate("window.__counts.total"))
-            assert page.errors == []
-            page.close()
-    finally:
-        server.shutdown()
+    page = open_page(browser, "about:blank", width=1440)
+    page.add_init_script(HEARD)
+    page.route(f"**/{meta['files']['taxa_prov']}", lambda r: r.abort())
+    page.route(f"**/{meta['shards'][1]['file']}", lambda r: held.append(r))
+    page.goto(f"{url}/explore.html?view=map-tree#prov=Ontario")
+    tree = page.query_selector("#tree").content_frame()
+    tree.wait_for_function("window.__counts?.more && window.__counts.total > 0")
+    tree.wait_for_function(crumbs("Loading older records"))
+    assert tree.evaluate(ROOT % tree.evaluate("window.__counts.total"))
+    held.pop().continue_()
+    tree.wait_for_function(ROOT % 150)
+    assert not tree.evaluate(crumbs("Loading older records"))
+    page.close()

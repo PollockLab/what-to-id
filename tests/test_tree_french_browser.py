@@ -60,10 +60,14 @@ def test_switching_language_by_keyboard_keeps_the_focus_on_the_link(browser, lif
 @pytest.mark.parametrize(
     "lang,said",
     [
-        ("en", "The tree could not load: check your connection, then reload the page."),
+        (
+            "en",
+            "The tree could not load: check your connection, or reload the page in a few minutes.",
+        ),
         (
             "fr",
-            "Impossible de charger l'arbre : vérifiez votre connexion, puis rechargez la page.",
+            "Impossible de charger l'arbre : "
+            "vérifiez votre connexion ou rechargez la page dans quelques minutes.",
         ),
     ],
 )

@@ -12,8 +12,9 @@ national = nf.national
 
 SHOWN = "document.getElementById('count').textContent"
 FAILED = {
-    "en": "Could not load the records. Check your connection, then retry.",
-    "fr": "Impossible de charger les observations. Vérifiez votre connexion, puis réessayez.",
+    "en": "Could not load the records. Check your connection, or retry in a few minutes.",
+    "fr": "Impossible de charger les observations. "
+    "Vérifiez votre connexion ou réessayez dans quelques minutes.",
 }
 
 
