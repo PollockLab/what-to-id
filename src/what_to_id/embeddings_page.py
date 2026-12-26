@@ -19,6 +19,7 @@ HERE = Path(__file__).parent
 ASSETS = HERE / "embeddings_assets"
 # Same pin as page_map.DECK_JS; not imported because the deploy script runs on a bare python3
 DECK_JS = "https://unpkg.com/deck.gl@9.1.14/dist.min.js"
+DECK_SRI = "sha384-9Qz9Vg68oxSJ8alpsDVG3eFNLSZ8P16UxKNQyVheKTcnTlbnueGTD7D0MRd6Na0z"
 SCRIPTS = {
     "__ATLAS_SEARCH_INDEX__": HERE / "atlas_search_assets" / "atlas_search_index.js",
     "__ATLAS_SEARCH_META__": HERE / "atlas_search_assets" / "atlas_search_meta.js",
@@ -79,6 +80,7 @@ def build(
     for key, value in {
         "__EMBEDDINGS_CONFIG__": json.dumps(config).replace("<", "\\u003c"),
         "__DECK_JS__": DECK_JS,
+        "__DECK_SRI__": DECK_SRI,
         "__SITE_CSS__": page_nav.CSS,
         "__SELECT_CSS__": (HERE / "map_assets" / "map_select.css").read_text(),
         "__SITE_NAV__": nav if bc else page_nav.bc_links(nav),

@@ -9,6 +9,19 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from what_to_id import embeddings_page, page_map
+
+# The browser tests answer unpkg with stand-ins, which the real hashes would block: an empty hash
+# checks nothing. test_script_hashes.py puts them back.
+SRI = {
+    (m.__name__.split(".")[-1], k): vars(m)[k]
+    for m in (page_map, embeddings_page)
+    for k in vars(m)
+    if k.endswith("_SRI")
+}
+for _module, _name in SRI:
+    setattr({"page_map": page_map, "embeddings_page": embeddings_page}[_module], _name, "")
+
 # [lat, lon, discover, conservation, env, staleness, urgency, travel_min, n_train]
 CELLS = [
     [49.0, -123.0, 0.5, 0.0, 0.1, 0.5, 0.0, 10.0, 3],

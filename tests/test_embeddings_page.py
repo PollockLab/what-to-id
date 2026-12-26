@@ -9,6 +9,8 @@ import pytest
 from what_to_id import embeddings_page, page_map
 from what_to_id.embeddings_page import DECK_JS, build
 
+from .conftest import SRI
+
 
 def test_build_inlines_scripts_and_config(tmp_path):
     html = build(tmp_path, data_url="https://example.org/atlas/").read_text()
@@ -31,6 +33,7 @@ def test_empty_data_url_is_rejected(tmp_path):
 
 def test_deck_pin_matches_the_map():
     assert DECK_JS == page_map.DECK_JS
+    assert SRI["embeddings_page", "DECK_SRI"] == SRI["page_map", "DECK_SRI"]
 
 
 def test_group_palette_has_no_repeats_at_fifteen_groups():

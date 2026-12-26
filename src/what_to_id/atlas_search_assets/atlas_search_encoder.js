@@ -10,6 +10,7 @@
 var ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
 // SRI of ort.min.js 1.20.1, matches the npm tarball; change it with the version.
 var ORT_SRI='sha384-RPL/K8tc0JVaNWsunkEmCzLeieefvFX2UCRLKLmLVChCI6P+CTKhzqF7VIeCc3Zp';
+var ORT_MJS_SRI='sha384-SyfqCcawqO3udRV2twBwYuuR4Wh7Nj/yfAxyfN6UltDOh5VTrJH4aT9HfEvthS02';  // ort-wasm-simd-threaded.mjs
 var CACHE='what-to-id-atlas-model-v1';
 
 function join(base,name){return base.replace(/\/*$/,'/')+name;}
@@ -25,7 +26,11 @@ function loadScript(src,integrity){
 }
 async function loadOrt(){
   if(!root.ort)await loadScript(ORT+'ort.min.js',ORT_SRI);
-  root.ort.env.wasm.wasmPaths=ORT;
+  // ort imports this script itself, unchecked: hand it over as a blob whose bytes were checked
+  var name=ORT+'ort-wasm-simd-threaded',res=await fetch(name+'.mjs',{integrity:ORT_MJS_SRI});
+  if(!res.ok)throw new Error('Could not load onnxruntime-web from the CDN.');
+  var mjs=URL.createObjectURL(new Blob([await res.arrayBuffer()],{type:'text/javascript'}));
+  root.ort.env.wasm.wasmPaths={mjs:mjs,wasm:name+'.wasm'};
   return root.ort;
 }
 async function cacheStore(){

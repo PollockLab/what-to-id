@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{TITLE}}</title>
-<link rel="stylesheet" href="{{MAPLIBRE_CSS}}">
-<script src="{{MAPLIBRE_JS}}"></script>
-<script src="{{DECK_JS}}"></script>
+<link rel="stylesheet" href="{{MAPLIBRE_CSS}}" integrity="{{MAPLIBRE_CSS_SRI}}" crossorigin="anonymous">
+<script src="{{MAPLIBRE_JS}}" integrity="{{MAPLIBRE_SRI}}" crossorigin="anonymous"></script>
+<script src="{{DECK_JS}}" integrity="{{DECK_SRI}}" crossorigin="anonymous"></script>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');
 if(/[?&]bare=1/.test(location.search))document.documentElement.classList.add('embed','bare');
 (function(){var q=location.search;if(/[?&](embed|standalone)=1/.test(q)||!/\/map\.html$/.test(location.pathname))return;
