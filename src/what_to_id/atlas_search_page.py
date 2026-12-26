@@ -30,25 +30,26 @@ SCRIPTS = {
     "__ATLAS_SEARCH_APP__": HERE / "atlas_search_assets" / "atlas_search_app.js",
 }
 
-# The national page (WHAT_TO_ID_PLACE_ID 6712): Canada's records, the index's limit, and the intro
-# in French too.
+# The page's French, as the other national pages have it: the shared words, this page's, the switch.
+FRENCH = "\n".join(
+    p.read_text()
+    for p in (
+        HERE / "identify_assets" / "identify_fr.js",
+        HERE / "atlas_search_assets" / "atlas_search_fr.js",
+        HERE / "identify_assets" / "identify_i18n.js",
+    )
+)
+# The national page (WHAT_TO_ID_PLACE_ID 6712): Canada's records, the index's limit, and French.
 _SINCE = page_national.INDEX_SINCE
 NATIONAL = (
     (
         '<p class="sub">Search the photos of British Columbia observations that still need an ID, '
         "then open the hits in iNaturalist Identify. ",
-        '<p class="sub only-fr" lang="fr">Cherchez parmi les photos des observations du Canada qui '
-        "attendent encore une identification, puis ouvrez les résultats dans l'outil Identifier "
-        f"d'iNaturalist. Seules les observations faites depuis {_SINCE} peuvent être cherchées. La "
-        "similarité indique à quel point une photo ressemble à vos mots ou à votre photo, pas à "
-        "quel point son identification est sûre. Les noms sont les identifications actuelles "
-        "d'iNaturalist. Beaucoup de noms d'espèces fonctionnent en français ; pour décrire une "
-        "photo, écrivez en anglais. Le reste de la page est en anglais.</p>\n"
-        '<p class="sub only-en">Search the photos of Canadian observations that still need an ID, '
+        '<p class="sub">Search the photos of Canadian observations that still need an ID, '
         f"then open the hits in iNaturalist Identify. Only records observed since {_SINCE} can be "
         "searched. ",
     ),
-    ('<form class="search"', f'<script>{page_national.LANG_JS}</script>\n<form class="search"'),
+    ("<script>__ATLAS_SEARCH_APP__", f"<script>{FRENCH}</script>\n<script>__ATLAS_SEARCH_APP__"),
 )
 PROV_NAME = "search-prov.bin"
 PROV_KEY = "search_"  # then the state, as `pool_first_prov` names its files
@@ -112,7 +113,9 @@ def build(out_dir: str | Path, data_url: str = "atlas/", map_url: str = "map.htm
         html = page_national.apply(html, NATIONAL)
     html = html.replace("__ATLAS_SEARCH_CONFIG__", config)
     html = html.replace("__SITE_CSS__", f"{page_nav.CSS}\n{page_nav.HELP_CSS}")
-    menu = page_nav.nav("search.html", menu=True, region="BC" if bc else "Canada")
+    menu = page_nav.nav(
+        "search.html", menu=True, region="BC" if bc else "Canada", extra="" if bc else page_nav.LNG
+    )
     html = html.replace("__SITE_NAV__", menu if bc else page_nav.bc_links(menu))
     for placeholder, path in SCRIPTS.items():
         html = html.replace(placeholder, path.read_text())

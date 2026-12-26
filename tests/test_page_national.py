@@ -42,11 +42,11 @@ def test_canada_pages_name_canada_and_the_limit_in_both_languages(tmp_path):
     assert "photos of Canadian observations" in search and "observations du Canada" in search
     assert "photos of British Columbia observations" not in search
     for page, en, fr in (
-        (search, "Only records observed since 2025 can be searched.", "depuis 2025 peuvent"),
+        (search, "Only records observed since 2025 can be searched.", "depuis $1 peuvent"),
         (space, "Only records observed since 2025 are placed here.", "depuis 2025 sont"),
     ):
         assert en in page and fr in page and "\u00a0· Canada</span>" in page
-        assert page_national.LANG_JS in page
+    assert page_national.LANG_JS in space  # search.html reads its French from atlas_search_fr.js
     assert "only records observed since 2025" in pages["explore.html"]
     assert "et l'espace photo ne contiennent que les observations" in pages["explore.html"]
     assert 'id="spnote"' in pages["explore.html"]
@@ -143,7 +143,8 @@ def test_the_deploy_check_lets_the_two_real_canada_pages_through(site):
     assert "imilarity" in (site / "search.html").read_text()
     assert "similarity" in (site / "embeddings.html").read_text()
     flip("redirects", site)
-    assert "location.replace" not in (site / "search.html").read_text()  # kept, not a redirect
+    # kept, not a redirect (the language switch has a location.replace of its own)
+    assert "+location.search+location.hash)</script>" not in (site / "search.html").read_text()
 
 
 @pytest.mark.parametrize(

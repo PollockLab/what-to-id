@@ -6,13 +6,15 @@ var K=200,REF_K=12,DUP=0.995,WHOLE=4<<20;  // parts up to 4 MB load whole: one r
 var DEEP=2000,GAP=1000;  // a search ranks DEEP; Show more lays them out K at a time; ms between a deep link's requests
 // provinces the build wrote an id file for: [name, French name, file]; none on the BC site
 var PROV=CFG.prov||[];
-var FR=PROV.length>0&&!document.querySelector('.only-en');  // the national page kept its French words
+var FR=typeof I18N!=='undefined'&&I18N.lang==='fr';  // the national page in French (atlas_search_fr.js); its data elements are marked data-raw
 function L(en,fr){return FR?fr:en;}
+function ask(u){return fetch(FR?I18N.api(u):u);}  // iNaturalist, with French common names on a French page
 function num(n){return n.toLocaleString(FR?'fr-CA':'en-CA');}
 var qs=new URLSearchParams(location.search);
 var DATA=new URL(CFG.dataUrl,location.href).href.replace(/\/*$/,'/');
 var S={index:null,encoder:null,cache:new Map(),prov:'',keeps:{},hits:[],parts:[],state:null,run:0,include:[],exclude:[],qvec:null,picks:new Set(),picked:0,lim:0,busy:false};
-var EXAMPLES=['a nudibranch','a hummingbird feeding at a flower','colourful mushrooms on moss','a jellyfish'];
+var EXAMPLES=FR?['nudibranches','colibris','tortue serpentine','colourful mushrooms on moss']:
+  ['a nudibranch','a hummingbird feeding at a flower','colourful mushrooms on moss','a jellyfish'];
 
 function $(id){return document.getElementById(id);}
 function el(tag,attrs,kids){
@@ -27,7 +29,6 @@ function getIndex(){
   return S.index;
 }
 // CLIP text towers match captions best, so a bare query gets the caption template the search test used.
-var FRENCH=!!document.querySelector(':is(p,span)[lang=fr]');  // the national page keeps its French words for a French reader only
 function caption(text){text=Meta.plain(text);return /^(an? )?(photo|picture|image)\b/i.test(text)?text:'a photo of '+text;}
 function obsUrl(id){return 'https://www.inaturalist.ca/observations/'+id;}
 function taxonId(t){return t.id;}
@@ -53,7 +54,7 @@ function probes(){return +qs.get('nprobe')||(S.prov==='Northwest Territories'?19
 // How many of the ranked hits are laid out: K, or the depth the address asks for.
 function shown(){return Math.min(S.hits.length,S.lim||Math.max(K,(S.state&&S.state.depth)||0));}
 function load(from){
-  return Meta.fetchObservations(S.hits.slice(from||0,shown()).map(function(h){return h.id;}),function(u){return fetch(u);},S.cache);
+  return Meta.fetchObservations(S.hits.slice(from||0,shown()).map(function(h){return h.id;}),ask,S.cache);
 }
 // The cards the address asks for, K at a time: one iNaturalist request each, GAP apart, drawn as each lands. One that
 // fails past the first K keeps the cards drawn and leaves Show more to try again. false: a newer search took over.
@@ -126,10 +127,10 @@ async function hitsFrom(state,confirmed){
   }
   // nprobe and shortlist default to the manifest's; a picked province is kept before the cut, not after
   var opts={k:K,deep:DEEP,keep:S.prov?await keepFor(S.prov):undefined,nprobe:probes()};
-  var q=await idx.taxonVector(state.text,FRENCH);  // a taxon name has a precomputed vector: no model, no download
+  var q=await idx.taxonVector(state.text,FR);  // a taxon name has a precomputed vector: no model, no download
   // so has the listed name nearest to a misspelled one, unless the visitor asked for the text as typed
   var near=q||S.typed===state.text?null:AtlasSearchNear.nearName(await idx.names.taxa,AtlasSearchIndex.normName(state.text));
-  if(near)q=await idx.taxonVector(near,FRENCH);
+  if(near)q=await idx.taxonVector(near,FR);
   if(q){S.qvec=q;return {hits:await idx.search(q,opts),near:near&&near.charAt(0).toUpperCase()+near.slice(1)};}
   var enc=await encoderFor(state,confirmed);
   if(!enc)return {gated:true};
@@ -140,7 +141,7 @@ async function hitsFrom(state,confirmed){
   // the fused top K has candidates scored in all of them
   var texts=[state.text].concat(parts),deep={k:K*3,keep:opts.keep,nprobe:opts.nprobe};
   var lists=await Promise.all(texts.map(async function(t,i){
-    var v=(await idx.taxonVector(t,FRENCH))||(await enc.encode(caption(t)));
+    var v=(await idx.taxonVector(t,FR))||(await enc.encode(caption(t)));
     if(i===0)S.qvec=v;
     return idx.search(v,deep);
   }));
@@ -187,7 +188,7 @@ async function lookalikes(state,run){
     var ref=await S.ref.index,tag=await idx.tagOf(state.id);
     if(tag===null){if(run===S.run)$('confirmed').hidden=true;return;}
     var q=await idx.vector(tag);
-    await Meta.fetchObservations([state.id],function(u){return fetch(u);},S.cache);
+    await Meta.fetchObservations([state.id],ask,S.cache);
     var o=S.cache.get(state.id),me=o&&o.user&&o.user.id,rows;
     // the observer's own records can fill any fixed overfetch, so widen until 12 others or the index runs out
     for(var k=REF_K*2;;k*=2){
@@ -298,11 +299,12 @@ function render(message,append){
     $('named').append(hide);
   }
   var parts=(st.kind==='text'&&S.parts)||[];
-  $('how').textContent=parts.length>1?'Each photo matches all of: '+parts.join(', ')+'. The search sees what is in the photo, not who does what to whom. Similarity is the weaker subject\'s.':'';
+  $('how').textContent=parts.length>1?L('Each photo matches all of: '+parts.join(', ')+'. The search sees what is in the photo, not who does what to whom. Similarity is the weaker subject\'s.',
+    'Chaque photo correspond à tous ces éléments : '+parts.join(', ')+'. La recherche voit ce qui est sur la photo, pas qui fait quoi à qui. La similarité est celle de l\u2019élément le moins ressemblant.'):'';
   if(S.near){
-    var typed=el('button',{type:'button','class':'btn',id:'typed'},[L('Search for "'+st.text+'" instead','Chercher plutôt « '+st.text+' »')]);
+    var typed=el('button',{type:'button','class':'btn',id:'typed'},[L('Search for "'+st.text+'" instead','Chercher plutôt « '+st.text+' »')]);
     typed.addEventListener('click',function(){S.typed=st.text;start(st);});
-    $('how').append(L('"'+st.text+'" is not a listed name, so this is the closest one. ','« '+st.text+' » n\u2019est pas un nom de la liste, voici donc le plus proche. '),typed);
+    $('how').append(L('"'+st.text+'" is not a listed name, so this is the closest one. ','« '+st.text+' » n\u2019est pas un nom de la liste, voici donc le plus proche. '),typed);
   }
   var none=res.filtered&&!res.cards.length?'None of the best '+n+' matches are inside your taxon filter. Name the taxon in your words instead.':'No matching photos.';
   status(message||(res.cards.length?'':none));
@@ -330,23 +332,23 @@ function render(message,append){
 
 function cardEl(c,i){
   var title=c.common||c.name||'Unidentified',alt=title+(c.common&&c.name?' ('+c.name+')':'');
-  var img=c.photo?el('img',{src:c.photo,alt:alt,loading:'lazy'}):el('span',{'class':'muted'},['No photo']);
+  var img=c.photo?el('img',{src:c.photo,alt:alt,loading:'lazy','data-raw':alt==='Unidentified'?null:''}):el('span',{'class':'muted'},['No photo']);
   var more=el('button',{type:'button'},['More like this']);
   more.setAttribute('aria-label','More photos like observation '+c.id);
   more.addEventListener('click',function(){go({kind:'id',id:c.id});});
   var body=el('div',{'class':'body'},[
-    el('a',{'class':'name',href:obsUrl(c.id),target:'_blank',rel:'noopener'},[c.name||'Unidentified']),
-    el('span',{'class':'common'},[c.common]),
+    el('a',{'class':'name',href:obsUrl(c.id),target:'_blank',rel:'noopener','data-raw':c.name?'':null},[c.name||'Unidentified']),
+    el('span',{'class':'common','data-raw':''},[c.common]),
     el('span',{},[c.date||'Date unknown']),
-    el('span',{'class':'muted'},[c.place||'Place unknown']),
+    el('span',{'class':'muted','data-raw':c.place?'':null},[c.place||'Place unknown']),
     el('span',{'class':'muted',title:'How close the photo is to the query, 0 to 1. Compare within this list only: a sentence scores lower than a photo-to-photo search.'},
-      ['#'+(i+1)+(c.score===undefined?'':' · Similarity '+c.score.toFixed(3))]),  // none past the re-scored shortlist
+      ['#'+(i+1)+(c.score===undefined?'':L(' · Similarity '+c.score.toFixed(3),' · Similarité '+c.score.toFixed(3).replace('.',',')))]),  // none past the re-scored shortlist
     el('div',{'class':'links'},[more,pick(c),
       el('a',{'class':'btn',href:CFG.mapUrl+'#record='+c.id,target:'_blank',rel:'noopener'},['Show on map']),
       WtidCarry.share(el('button',{}),function(){return ['id='+c.id];},true)])
   ]);
   return el('li',{'class':'card'},[
-    el('a',{'class':'photo',href:obsUrl(c.id),target:'_blank',rel:'noopener',
+    el('a',{'class':'photo',href:obsUrl(c.id),target:'_blank',rel:'noopener','data-raw':alt==='Unidentified'?null:alt,
       'aria-label':'Open observation '+c.id+' on iNaturalist: '+alt},[img]),body]);
 }
 
@@ -383,7 +385,7 @@ function chips(){
     p[1].forEach(function(t,i){
       var rm=el('button',{type:'button','aria-label':'Remove '+t.name+' filter'},['×']);
       rm.addEventListener('click',function(){p[1].splice(i,1);filtersChanged();});
-      ul.appendChild(el('li',{'class':'chip'+(p[0]==='exclude'?' not':'')},[
+      ul.appendChild(el('li',{'class':'chip'+(p[0]==='exclude'?' not':''),'data-raw':t.name},[
         (p[0]==='exclude'?'Not ':'')+t.name,rm]));
     });
   });
@@ -400,7 +402,7 @@ function suggest(){
   if(q.length<2){ul.textContent='';return;}
   timer=setTimeout(async function(){
     try{
-      var found=await Meta.autocomplete(q,function(u){return fetch(u);});
+      var found=await Meta.autocomplete(q,ask);
       if($('tq').value.trim()!==q)return;  // a slower reply for an older prefix must not win
       ul.textContent='';
       found.forEach(function(t){
@@ -409,7 +411,7 @@ function suggest(){
         var drop=el('button',{type:'button','aria-label':'Leave out '+label},['Leave out']);
         keep.addEventListener('click',function(){addTaxon(S.include,t);});
         drop.addEventListener('click',function(){addTaxon(S.exclude,t);});
-        ul.appendChild(el('li',{},[el('span',{'class':'muted'},[label+rank+' ']),keep,drop]));
+        ul.appendChild(el('li',{'data-raw':label},[el('span',{'class':'muted'},[label+rank+' ']),keep,drop]));
       });
       if(!found.length)ul.appendChild(el('li',{'class':'muted'},['No taxa found.']));
     }catch(e){ul.textContent='';status('Taxon search failed: '+e.message);}
@@ -423,7 +425,7 @@ $('form').addEventListener('submit',function(ev){
 $('gobtn').addEventListener('click',function(){if(S.pending)start(S.pending,true);});
 $('tq').addEventListener('input',suggest);
 EXAMPLES.forEach(function(t){
-  var b=el('button',{type:'button'},[t]);
+  var b=el('button',{type:'button','data-raw':''},[t]);
   b.addEventListener('click',function(){$('q').value=t;go({kind:'text',text:t});});
   $('examples').appendChild(b);
 });
@@ -444,7 +446,7 @@ if(PROV.length){
   $('filter').before(el('div',{'class':'srow',id:'prow'},[
     el('label',{'for':'prov'},[L('Province or territory','Province ou territoire')]),sel,
     el('span',{'class':'hint'},[L('For a search by words or by name, not for "More like this".',
-      'Pour une recherche par mots ou par nom, pas pour « More like this ».')])]));
+      'Pour une recherche par mots ou par nom, pas pour « Plus de photos semblables ».')])]));
 }
 // a photo search applies the province only: the other filters are held for the other views
 WtidCarry.own(own);
