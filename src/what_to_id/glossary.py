@@ -197,9 +197,11 @@ GLOSSARY: dict[str, tuple[str, str | None]] = {
     # survey-days restates where-to-blitz (observer-day in its METHODOLOGY.md, the rule of thumb of
     # about 30 for a complete checklist in its popup); best-match is new
     "survey-days": (
-        "Observer-days in the 25 km cell, one person recording on one day, where about"
+        "How well a 25 km cell is recorded for this group, in observer-days: one person"
+        " recording on one day, Research Grade only. By rule of thumb, about"
         f" {SURVEY_DAYS_TARGET} make a complete checklist.",
-        None,
+        "Use it when you want to fill a gap. Where days are few, a photo you name can add one"
+        " once it is Research Grade. So can going there to record.",
     ),
     "level-order": (
         "How strongly the record fits its level's rule"

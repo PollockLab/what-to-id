@@ -123,7 +123,7 @@ SITE_MARK = (
     "WtYROkG4J4QgLZp3APSeg6Kp8l/rpn4ylTla6AAAAABJRU5ErkJggg=="
 )
 # a term another site explains better links there instead of to terms.html
-MORE_LINKS = {"survey-days": BLITZ}
+MORE_LINKS = {"survey-days": BLITZ + "?res=25000&goal=cl"}  # its checklist layer
 
 CSS = """
 :root{--bg:#fdfdfb;color-scheme:light;--panel:#fff;--ink:#1a2e1a;--muted:#4f5f4b;--line:#dce5d8;--dot:42,120,214;
@@ -321,7 +321,9 @@ def worded(key: str, region: str = "BC") -> str:
 def explain(region: str = "BC") -> str:
     """The toggletips' style, the glossary as JSON and the script, for the end of the header."""
     linked = {
-        k: (worded(k, region), u, MORE_LINKS.get(k, f"terms.html#{k}"))
+        k: (worded(k, region), u, MORE_LINKS[k], "Open the where-to-blitz map")
+        if k in MORE_LINKS
+        else (worded(k, region), u, f"terms.html#{k}")
         for k, (_, u) in GLOSSARY.items()
     }
     data = json.dumps(linked, separators=(",", ":")).replace("<", "\\u003c")

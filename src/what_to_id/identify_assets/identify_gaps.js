@@ -126,6 +126,8 @@ var F=function(ctx){
   function isdef(){return st.top===5&&st.gap==null&&!st.explicit&&!st.legacy&&st.mix&&!st.pin&&KEYS.every(function(k){return st.w[k]===DEFAULT[k];});}
   // the preset the weights are, null for Custom
   function preset(){return presetOf(st);}
+  // record i's 25 km cell on where-to-blitz's checklist layer, for its group; the whole layer until its place is read
+  function cell(i){return BASE+'?'+(P.wait?'':'at='+P.lonlat[2*i+1].toFixed(3)+','+P.lonlat[2*i].toFixed(3)+'&')+'res='+RES+'&g='+encodeURIComponent(names[i][0])+'&goal=cl'+(I18N.lang==='fr'?'&lang=fr':'');}
   function tierOf(d,lit){return d>=lit?0:d<lit/2?2:1;}
   // the survey days that came with the records: gaps from the first draw; false without them, or for groups they do not name (split plants)
   function ahead(){
@@ -322,7 +324,7 @@ var F=function(ctx){
     why:function(i,lv){
       var w=st.w,f=lv===3&&(w.risk||w.inv)?ctx.flag(i,!!w.inv):0,by=[],kept=[];
       if(w.conf)by.push(['level-order',NAMES.conf[0],'']);
-      if(w.gap&&days&&days[i]!==NODAYS&&days[i]<LIT)by.push(['survey-days',NAMES.gap[0],days[i]+' of '+names[i][1]+' observer-days in its 25 km cell']);
+      if(w.gap&&days&&days[i]!==NODAYS&&days[i]<LIT)by.push(['survey-days',NAMES.gap[0],days[i]+' of '+names[i][1]+' observer-days in its 25 km cell',cell(i)]);
       if(w.risk&&f&1)by.push(['threatened',NAMES.risk[0],'']);
       if(w.inv&&f&2)by.push(['introduced',NAMES.inv[0],'']);
       if(w.out&&ctx.hasOut()&&ctx.out(i))by.push(['',NAMES.out[0],'']);
@@ -349,7 +351,7 @@ var F=function(ctx){
         full='Survey days: '+days[i]+' of '+names[i][1]+' observer-days in this 25 km cell';
       b.type='button';b.dataset.explain='survey-days';b.title=full+'. Click to keep cells with '+days[i]+' or fewer';b.setAttribute('aria-label',full+'. Keep cells with '+days[i]+' or fewer');
       b.onclick=function(){st.gap=days[i]>=LIT?null:[0,days[i]];change();};
-      function to(){a.href=BASE+'?'+(P.wait?'':'at='+P.lonlat[2*i+1].toFixed(3)+','+P.lonlat[2*i].toFixed(3)+'&')+'res='+RES+'&g='+encodeURIComponent(names[i][0])+'&goal=cl';}
+      function to(){a.href=b.dataset.more=cell(i);}
       to();if(P.wait)P.place().then(to,function(){});
       a.innerHTML='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>';a.target='_blank';a.rel='noopener';a.title=names[i][1]+' make a checklist (where-to-blitz)';a.setAttribute('aria-label','Open this cell in where-to-blitz');
       w.append(b,a);return w;

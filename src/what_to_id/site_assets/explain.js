@@ -44,7 +44,8 @@ function open(x,p,kb){
   pop.setAttribute('aria-label',x.textContent.trim()||x.dataset.explain);
   pop.children[1].textContent=g[0];
   pop.children[2].textContent=g[1]||'';pop.children[2].hidden=!g[1];
-  if(g[2])more.href=g[2];else more.removeAttribute('href');more.hidden=!g[2];
+  var u=x.dataset.more||g[2];  // a trigger about one place links to that place
+  if(u)more.href=u;else more.removeAttribute('href');more.hidden=!u;more.firstChild.data=g[3]||'More';
   ax(x,'true');pop.hidden=false;if(!pop.matches(':popover-open'))pop.showPopover();
   if(innerWidth>=600||hover()){var r=x.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
     pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';

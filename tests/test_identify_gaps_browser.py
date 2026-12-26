@@ -296,11 +296,18 @@ def test_the_badge_names_the_gap_and_links_to_the_cell(browser, site):
                 r"https://pollocklab\.github\.io/where-to-blitz/\?at=4\d\.\d+,-12\d\.\d+&", href
             )
             assert "&res=25000&g=" in href and href.endswith("&goal=cl")
+            assert badge.get_attribute("data-more") == href  # its explanation opens the same cell
     assert seen == {2: "4/30 days", 1: "22/30 days"}  # compact, one line
     big = page.locator("#grid .card .gap", has_text="4/30 days").first
     label = big.get_attribute("aria-label")
     assert "Survey days: 4 of 30 observer-days in this 25 km cell" in label
     assert big.evaluate("e => getComputedStyle(e).whiteSpace") == "nowrap"
+    cell = big.get_attribute("data-more")
+    ib.panel(page, page.locator("#grid .card", has_text="4/30 days").first)
+    page.locator("#cpdet .gap").hover()
+    page.wait_for_selector("#explain-pop .xmore", state="visible")
+    assert page.get_attribute("#explain-pop .xmore", "href") == cell
+    assert page.inner_text("#explain-pop .xmore") == "Open the where-to-blitz map"
     assert page.locator("#grid .card .conf", has_text="Best").count() >= 1
     assert page.errors == []
 
@@ -461,7 +468,7 @@ def test_the_labelled_terms_open_a_toggletip_on_click_and_on_keyboard(browser, s
     page.click("#sortb")
     for term, text in (
         ("Level order", "How strongly the record fits"),
-        ("Survey gap", "Observer-days"),
+        ("Survey gap", "observer-days"),
     ):
         trigger = page.locator("#sorto [data-explain]", has_text=term).first
         trigger.click()
