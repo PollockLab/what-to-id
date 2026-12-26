@@ -5,6 +5,7 @@ import functools
 import http.server
 import threading
 import time
+from urllib.parse import parse_qs, urlparse
 
 import numpy as np
 import pytest
@@ -344,4 +345,51 @@ def test_a_filter_change_while_a_search_is_on_its_way_does_not_stop_it(open_page
     page.wait_for_timeout(2500)
     assert card_ids(page) == want
     assert page.locator("#rh").inner_text() == f'Photos matching "a frog" ({len(want)})'
+    assert page.errors == []
+
+
+@pytest.mark.parametrize("lang", ["", "?lang=fr"])
+def test_photos_already_under_the_searched_name_are_left_out_in_one_press(open_page, lang):
+    """Two in five hits carry one species, half of those as its subspecies: one button leaves them
+    out, lays out the next 200, and is taken back from the filter's chip."""
+    page = open_page(f"search.html{lang}#q=a+bird")
+
+    def observations(route):
+        ids = [int(i) for i in parse_qs(urlparse(route.request.url).query)["id"][0].split(",")]
+        rows = []
+        for i in ids:
+            t = {"id": 9, "name": "Acer", "rank": "genus", "ancestor_ids": [1, 9]}
+            if i % 5 == 0:
+                t = {"id": 77, "name": "Acer rubrum", "rank": "species"}
+                t["ancestor_ids"] = [1, 9, 77]
+            if i % 5 == 1:
+                t = {"id": 78, "name": "Acer rubrum rubrum", "rank": "variety"}
+                t["ancestor_ids"] = [1, 9, 77, 78]
+            rows.append({"id": i, "quality_grade": "needs_id", "photos": [], "taxon": t})
+        route.fulfill(json={"results": rows}, headers={"access-control-allow-origin": "*"})
+
+    page.route("https://api.inaturalist.org/v1/observations*", observations)
+    page.reload()
+    page.wait_for_selector("#unnamed")
+    first = card_ids(page)
+    named = [i for i in first if i % 5 < 2]
+    words = (
+        "Retirer les {} déjà nommées Acer rubrum"
+        if lang
+        else "Leave out the {} already named Acer rubrum"
+    )
+    assert page.locator("#unnamed").inner_text() == words.format(len(named))
+    page.click("#unnamed")
+    page.wait_for_function(f"document.querySelectorAll('.card').length > {len(first)}")
+    left = card_ids(page)
+    assert not [i for i in left if i % 5 < 2]
+    assert left[: len(first) - len(named)] == [i for i in first if i % 5 > 1]
+    assert page.evaluate("location.hash") == "#q=a+bird&drop=77:Acer+rubrum&depth=400"
+    assert page.locator("#unnamed").count() == 0 and page.evaluate(f"{ACTIVE}.id") == "rh"
+    page.locator("#chips button").click()
+    page.wait_for_selector("#unnamed")
+    assert len(card_ids(page)) == 400
+    page.evaluate("location.hash = '#q=a+bird&keep=77:Acer+rubrum'")
+    page.wait_for_function("!document.querySelector('#unnamed')")
+    assert card_ids(page) == named  # a species the reader keeps is not offered to leave out
     assert page.errors == []

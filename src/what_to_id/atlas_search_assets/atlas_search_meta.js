@@ -85,8 +85,19 @@ function card(o,hit){
     photo:ph?smallPhoto(ph.url):'',
     name:t.name||'',common:t.preferred_common_name||'',rank:t.rank||'',
     date:o.observed_on||'',place:o.place_guess||'',
-    ancestors:t.ancestor_ids||[]
+    taxon:t.id,ancestors:t.ancestor_ids||[]
   };
+}
+// The species that at least a quarter of the cards (and 10) already carry, subspecies included: {id,name,n}, else null.
+function mostNamed(cards){
+  var best=null,seen=new Set();
+  cards.forEach(function(c){
+    if(c.rank!=='species'||seen.has(c.taxon))return;
+    seen.add(c.taxon);
+    var n=cards.filter(function(o){return o.taxon===c.taxon||o.ancestors.indexOf(c.taxon)>=0;}).length;
+    if(n>=10&&n*4>=cards.length&&(!best||n>best.n))best={id:c.taxon,name:c.name,n:n};
+  });
+  return best;
 }
 function taxonOk(c,include,exclude){
   var inAny=function(ids){return ids.some(function(id){return c.ancestors.indexOf(id)>=0;});};
@@ -189,6 +200,6 @@ function bySpecies(rows){
   });
   return Array.from(groups.values()).sort(function(a,b){return b.n-a.n;});
 }
-return {BATCH:BATCH,bySpecies:bySpecies,parseInput:parseInput,parseHash:parseHash,toHash:toHash,smallPhoto:smallPhoto,
+return {BATCH:BATCH,bySpecies:bySpecies,mostNamed:mostNamed,parseInput:parseInput,parseHash:parseHash,toHash:toHash,smallPhoto:smallPhoto,
   idSet:idSet,fetchObservations:fetchObservations,build:build,autocomplete:autocomplete,subjects:subjects,fuse:fuse,plain:plain,place:place};
 });
