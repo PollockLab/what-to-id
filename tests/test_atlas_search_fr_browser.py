@@ -46,7 +46,7 @@ SAID = [
     "Search again with 3 picked photos",
     "Downloading search model, about 65 MB, once...",
     "Text search needs a search model. Downloading search model, about 65 MB, once, best on Wi-Fi. "
-    "It then stays in this browser. Searching by observation link needs no download.",
+    "It then stays in this browser. A full species name or an observation link needs no download.",
     "Something went wrong: iNaturalist returned 503 while loading the photos.",
     "Taxon search failed: iNaturalist returned 503 for the taxon search.",
     "Observation 123 is not in the index. It may be new, or no longer need an ID.",

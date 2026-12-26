@@ -386,7 +386,7 @@ async function hitsFor(st){
       if(!spec)throw new Error('this index has no text search model yet');
       if(!await AtlasEncoder.isCached(new URL(spec.onnx,DATA).href)&&!confirm('Text search needs a search model. '+
         'Downloading search model, about '+AtlasEncoder.megabytes(spec)+' MB, once. It is stored in this browser afterwards. '+
-        'Searching by observation link needs no download.'))return null;
+        'A full species name or an observation link needs no download.'))return null;
       sm.textContent='Downloading search model…';
       enc=await AtlasEncoder.load(mf,DATA,{onProgress:function(f){sm.textContent='Downloading search model… '+Math.round(100*f)+'%';}});  // f is 0..1 once a byte count is known
     }
