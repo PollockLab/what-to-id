@@ -155,3 +155,14 @@ def test_the_mirror_is_asked_only_for_the_files_it_holds_and_never_after_a_failu
     assert page.evaluate(GET, f"{MIRRORED}?again") == BIG.decode()
     assert len(asked) == 1 and hits[f"{MIRRORED}?again"] == 1
     ctx.close()
+
+
+def test_a_browser_that_cannot_see_the_bytes_come_in_keeps_to_the_site(browser, mirror):
+    base, hits, _, asked = mirror
+    ctx = browser.new_context()
+    ctx.add_init_script("delete window.TransformStream")
+    page = ctx.new_page()
+    page.goto(base + "on.html")
+    assert page.evaluate(GET, MIRRORED) == BIG.decode()
+    assert not asked and hits[MIRRORED] == 1
+    ctx.close()
