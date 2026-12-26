@@ -24,6 +24,7 @@ SCRIPTS = {
     "__IDENTIFY_LINKS__": HERE / "map_assets" / "identify_links.js",
     "__CLIP_TOKENIZER__": HERE / "atlas_assets" / "clip_tokenizer.js",
     "__ATLAS_SEARCH_INDEX__": HERE / "atlas_search_assets" / "atlas_search_index.js",
+    "__ATLAS_SEARCH_NEAR__": HERE / "atlas_search_assets" / "atlas_search_near.js",
     "__ATLAS_SEARCH_META__": HERE / "atlas_search_assets" / "atlas_search_meta.js",
     "__ATLAS_SEARCH_ENCODER__": HERE / "atlas_search_assets" / "atlas_search_encoder.js",
     "__ATLAS_SEARCH_APP__": HERE / "atlas_search_assets" / "atlas_search_app.js",

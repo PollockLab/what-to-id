@@ -394,6 +394,22 @@ def test_taxon_query_uses_precomputed_vector_not_the_encoder(open_page, site, qu
     assert page.errors == []
 
 
+def test_a_misspelled_name_searches_the_nearest_one_and_offers_the_text_as_typed(open_page, site):
+    _, ref = site
+    page = open_page("#q=lobaria+pulmonaira")
+    page.wait_for_selector(".card")
+    assert card_ids(page)[:5] == ref["searches"][-1]["ids"][2][:5]
+    assert page.evaluate("window.encoded") == []
+    assert '"Lobaria pulmonaria"' in page.inner_text("#rh")
+    assert '"lobaria pulmonaira" is not a listed name' in page.inner_text("#how")
+    page.click("#typed")
+    page.wait_for_function("window.encoded.length === 1")
+    page.wait_for_function("document.getElementById('rh').textContent.includes('pulmonaira')")
+    assert page.evaluate("window.encoded") == ["a photo of lobaria pulmonaira"]
+    assert page.locator("#typed").count() == 0
+    assert page.errors == []
+
+
 def test_unknown_query_still_uses_the_encoder_when_taxa_exist(open_page):
     page = open_page("#q=a+bird")
     page.wait_for_selector(".card")

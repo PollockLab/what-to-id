@@ -426,6 +426,7 @@ function nameRows(tsv){
     if(k&&!sci.has(k))sci.set(k,row);
     p.slice(1).forEach(function(n){var c=normName(n);if(c)com.set(c,com.has(c)&&com.get(c)!==row?-1:row);});
   });
+  sci.own=sci.size;  // how many keys are scientific names: they come first
   com.forEach(function(row,k){if(!sci.has(k)&&row>=0)sci.set(k,row);});
   return sci;
 }
