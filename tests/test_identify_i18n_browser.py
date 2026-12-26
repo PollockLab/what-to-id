@@ -16,8 +16,8 @@ from .test_map_leaderboard_fr_browser import SLOW
 browser = eb.browser
 HELP = "#helpb"  # its aria-label is "About this page"
 PAGE_TIP = (
-    "Observer-days in the 25 km cell, one person recording on one day, where about 30 make a"
-    " complete checklist."
+    "How well a 25 km cell is recorded for this group, in observer-days: one person recording on"
+    " one day, Research Grade only. By rule of thumb, about 30 make a complete checklist."
 )
 FR = {1000 + k: f"Commun {k}" for k in range(7)}
 
@@ -169,7 +169,11 @@ def test_french_counts_translate_the_tab_names_and_leave_bare_numbers_alone(brow
     assert page.evaluate(tr, "of 7 records") == "sur 7 observations"
     assert page.evaluate(tr, "· 3 per species of 1 records") == "· 3 par espèce sur 1 observation"
     assert page.evaluate(tr, "Kind of possible error") == "Genre d'erreur possible"
-    assert page.evaluate(tr, PAGE_TIP).startswith("Jours-observateur dans la cellule")
+    assert page.evaluate(tr, PAGE_TIP).startswith("À quel point une cellule de 25 km")
+    gap = "Survey days: 4 of 30 observer-days in this 25 km cell. Keep cells with 4 or fewer"
+    assert page.evaluate(tr, gap).endswith("Garder les cellules avec 4 ou moins")
+    assert page.evaluate(tr, "4/30 days") == "4/30 jours"
+    assert page.evaluate(tr, "30 make a checklist (where-to-blitz)").startswith("30 donnent")
 
 
 def test_french_has_the_empty_card_panel_and_link_lines(browser, site):
