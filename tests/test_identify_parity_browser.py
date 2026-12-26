@@ -135,6 +135,26 @@ def test_the_quick_picks_count_no_group_under_a_project(browser, site):
         page.close()
 
 
+def test_project_lists_that_land_late_keep_the_readers_place(browser, site):
+    page, held = ib.open_identify(browser, site[0], "#lvl=1", (380, 500)), []
+    page.route("**/pool-projects.bin*", lambda r: held.append(r))
+    page.reload()
+    page.wait_for_function(eb.POOL + " && document.querySelectorAll('#grid .card').length === 12")
+    page.evaluate("scrollTo(0, document.body.scrollHeight)")
+    page.wait_for_function("document.querySelectorAll('#grid .card').length > 12")
+    ids = "[...document.querySelectorAll('#grid .card')].map(c => c.dataset.id)"
+    drawn, y = page.evaluate(ids), page.evaluate("scrollY")
+    assert held and y > 0
+    for r in held:  # the page before the reload may have asked too
+        r.continue_()
+    page.wait_for_selector("#projbox:not([hidden])", state="attached")
+    page.wait_for_timeout(300)
+    assert page.evaluate("scrollY") == y and page.evaluate(ids)[: len(drawn)] == drawn
+    page.evaluate("document.querySelector('#projbox .chips button').click()")  # a choice
+    page.wait_for_function("location.hash.includes('projects=') && scrollY === 0")
+    assert page.errors == []
+
+
 def test_a_user_in_the_hash_survives_the_trip_from_the_map(browser, site):
     base, _ = site
     carried = open_map(browser, base, "user=JDoe&umode=taxa").evaluate("location.hash")

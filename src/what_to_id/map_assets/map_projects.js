@@ -128,7 +128,7 @@ function projectFilter(o){
     load:function(get){if(!list.length||!box)return;
       get(meta.projects.file).then(function(buf){
         lists=projDecode(buf,list);since=lists.since;lists=lists.map(function(L){return L||new Uint32Array(0);});
-        mask=new Uint8Array(0);build();bits();key++;o.changed();})
+        mask=new Uint8Array(0);build();bits();key++;o.changed(true);})  // true: a file that arrived, not a choice
       .catch(function(e){if(window.console)console.warn('Project filters are off: '+e.message);});},
     sync:function(P){if(!lists||mask.length===P.n)return;var m=new Uint8Array(P.n),a=Math.min(mask.length,P.n);
       m.set(mask.subarray(0,a));projMask(P.id,lists,m,a,P.n);mask=m;},
