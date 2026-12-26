@@ -724,3 +724,17 @@ def test_a_place_in_codes_reads_as_a_name_on_the_page_and_in_the_prebuilt_cards(
     }
     assert node(f"out({json.dumps(list(places))}.map(META.place));") == list(places.values())
     assert [page_identify._place(p) for p in places] == list(places.values())
+
+
+def test_a_species_is_offered_to_leave_out_from_ten_cards_and_a_quarter():
+    got = node("""
+      const card = (taxon, rank, ancestors) => ({taxon, rank, name: 't' + taxon, ancestors});
+      const many = (n, ...c) => Array.from({length: n}, () => card(...c));
+      const of = (...groups) => META.mostNamed([].concat(...groups));
+      const sp = [5, 'species', [1, 5]], sub = [6, 'subspecies', [1, 5, 6]];
+      const rest = [1, 'genus', [1]];
+      out([of(many(9, ...sp)), of(many(10, ...sp), many(30, ...rest)),
+        of(many(10, ...sp), many(31, ...rest)), of(many(1, ...sp), many(9, ...sub)),
+        of(many(40, ...rest)), of([]), of(many(10, undefined, '', []))]);""")
+    ten = {"id": 5, "name": "t5", "n": 10}
+    assert got == [None, ten, None, ten, None, None, None]

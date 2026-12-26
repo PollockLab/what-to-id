@@ -288,6 +288,15 @@ function render(message,append){
   if(res.missing)bits.push(res.missing+' no longer returned by iNaturalist');
   if(res.filtered)bits.push(res.filtered+' outside the taxon filter');
   $('dropped').textContent=bits.length?'Left out: '+bits.join(', ')+'.':'';
+  var named=Meta.mostNamed(res.cards);$('named').textContent='';
+  if(named&&!S.include.some(function(x){return x.id===named.id;})){  // photos of it without the name lie behind these: the taxon filter drops them, and the next K are laid out
+    var hide=el('button',{type:'button','class':'btn',id:'unnamed'},[L('Leave out the '+named.n+' already named '+named.name,'Retirer les '+named.n+' déjà nommées '+named.name)]);
+    hide.addEventListener('click',function(){
+      S.exclude.push({id:named.id,name:named.name});chips();$('filter').open=true;$('rh').focus();  // its chip there takes it back
+      go(Object.assign({},S.state,{depth:Math.min(shown()+K,S.hits.length)}));
+    });
+    $('named').append(hide);
+  }
   var parts=(st.kind==='text'&&S.parts)||[];
   $('how').textContent=parts.length>1?'Each photo matches all of: '+parts.join(', ')+'. The search sees what is in the photo, not who does what to whom. Similarity is the weaker subject\'s.':'';
   if(S.near){

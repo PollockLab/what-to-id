@@ -30,6 +30,7 @@ button:disabled{opacity:.5;cursor:default}
 .note[hidden]{display:none}
 .filter{border:1px solid var(--line);border-radius:6px;padding:4px 10px 8px;margin:8px 0;background:var(--panel)}
 .filter p+p{margin-top:6px}
+#named:not(:empty){margin:4px 0 8px}
 .filter summary{cursor:pointer;font-size:12px;font-weight:600;padding:4px 0}
 .filter .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
 .filter input{font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;
@@ -105,6 +106,7 @@ __SITE_NAV__<header>
 </div>
 <p id="how" class="hint"></p>
 <p id="dropped" class="hint" role="status"></p>
+<p id="named" class="hint"></p>
 <ul class="grid" id="grid"></ul>
 <div class="more" id="more" hidden><p id="count" class="hint" role="status"></p><button type="button" id="morebtn"></button></div>
 </section>
