@@ -22,6 +22,17 @@ COG = "https://example.org/sdm/{slug}.tif"
 # Taxon 0 in range, Taxon 1 just outside (80 km at level 5), Taxon 2 1,234 km outside and introduced
 # (record 2); Taxon 4 has no model
 VALUES = {"taxon-0": [43.0], "taxon-1": [255], "taxon-2": [70.0]}
+FRENCH_TOO = [
+    "both",
+    SDM + "checking…",
+    SDM + "no value here",
+    SDM + "43 % suitable here",
+    SDM + "70 % suitable here. Habitat suits it: possibly a range extension, worth an expert look",
+    SDM + "12 % suitable here. Habitat does not suit it either: check the ID or the location",
+    "Outside the label's usual range.",
+    "Range map: this record is inside the range of Taxon 0, outside the range of Taxon 1",
+    "Range map of Taxon 0 and Taxon 1 in British Columbia",
+]
 
 
 @pytest.fixture(scope="module")
@@ -113,6 +124,34 @@ def test_the_map_card_reads_the_introduced_flag(browser, site):
     page.locator("#card .rchip").wait_for()
     assert habitat(page, "1,200 km outside").endswith("the range map may lag its spread")
     assert page.errors == []
+    page.close()
+
+
+def test_the_french_range_popover_is_french_throughout(browser, site):
+    page = open_map(browser, f"{site}/map.html?standalone=1&lang=fr", "#record=3000&at=9/49/-123")
+    tiler(page)
+    chip = page.locator("#card .rchip")
+    chip.wait_for()
+    chip.click()
+    page.wait_for_function(
+        "document.querySelector('#rpop .rsdm').textContent.includes('progression')"
+    )
+    said = page.evaluate("""() => [...document.querySelectorAll('#rpop .rleg, #rpop p')].map(
+      e => e.textContent).concat([...document.querySelectorAll('#rpop, #rpop [aria-label]')].map(
+      e => e.getAttribute('aria-label'))).map(s => s.replace(/[\\u00a0\\u202f]/g, ' '))""")
+    assert said == [
+        "Taxon 2cette observation",
+        "À environ 1 200 km hors de l'aire habituelle de l'étiquette.",
+        "Modèle d'habitat (ECCC 1 km) : 70 % favorable ici. L'habitat lui convient et l'espèce est "
+        "introduite : la carte de répartition peut être en retard sur sa progression",
+        "Carte de répartition",
+        "Fermer la carte de répartition",
+        "Carte de répartition : cette observation est hors de l'aire de Taxon 2. "
+        "À environ 1 200 km hors de l'aire habituelle de l'étiquette.",
+    ]
+    # the lines this record does not show, by the same page's dictionary
+    left = page.evaluate("""s => s.filter(x => I18N.tr(x) === x)""", FRENCH_TOO)
+    assert left == [] and page.errors == []
     page.close()
 
 

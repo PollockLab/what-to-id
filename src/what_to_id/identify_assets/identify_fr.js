@@ -155,6 +155,14 @@ var words={
 "No records match these filters.":"Aucune observation ne correspond à ces filtres.","No records here: zoom out or widen the filters.":"Aucune observation ici : faites un zoom arrière ou élargissez les filtres.",
 "Loading records…":"Chargement des observations…","More like this":"Plus de photos semblables","Confirmed look-alikes":"Espèces semblables confirmées","No range map":"Aucune carte de répartition",
 "Up and down: species. Left and right: its photos, with Shift the record’s. Z: zoom. j and k: other records. s: skip. u: undo. c: copy the name. Esc: close.":"Haut et bas : espèces. Gauche et droite : ses photos, avec Maj celles de l’observation. Z : zoom. j et k : autres observations. s : passer. u : annuler. c : copier le nom. Échap : fermer.",
+"No species named to compare with.":"Aucune espèce nommée à comparer.","Show the current ID (r)":"Afficher l'identification actuelle (r)",
+// a range map: the compare panel's captions, and the popover this page and the map share
+"Record in range":"Observation dans l'aire","Record outside range":"Observation hors de l'aire","this record":"cette observation","both":"les deux","Close range map":"Fermer la carte de répartition",
+"Outside the label's usual range.":"Hors de l'aire habituelle de l'étiquette.","Inside the look-alike's.":"Dans celle de l'espèce semblable.",
+"no value here":"aucune valeur ici","checking…":"vérification…",
+"Habitat suits it and the species is introduced: the range map may lag its spread":"L'habitat lui convient et l'espèce est introduite : la carte de répartition peut être en retard sur sa progression",
+"Habitat suits it: possibly a range extension, worth an expert look":"L'habitat lui convient : peut-être une extension de l'aire, à faire examiner par une personne experte",
+"Habitat does not suit it either: check the ID or the location":"L'habitat ne lui convient pas non plus : vérifiez l'identification ou la localisation",
 "Keyboard shortcuts":"Raccourcis clavier","The dot on each map is this record.":"Le point sur chaque carte est cette observation."
 };
 // BC only
@@ -218,6 +226,14 @@ R('(.+) \\(opens in a new tab\\)',function(m,n){return G(n)+" (s'ouvre dans un n
 R('Taxon page of (.+) on iNaturalist','Page du taxon $1 sur iNaturalist'),R('Identify as (.+) on iNaturalist','Identifier comme $1 sur iNaturalist'),
 R('ID as (.+)','Identifier comme $1'),R('Copied (.+), paste in iNat','$1 copié, collez dans iNat'),
 R('Second best: (.+?)(?:\\. Margin ([\\d.]+) cosine; under 0\\.010 a close call, under 0\\.040 fair, else clear)?',function(m,n,g){return 'Deuxième meilleure : '+n+(g?'. Marge de '+C(g)+' de cosinus; sous 0,010 un cas limite, sous 0,040 correcte, sinon nette':'');}),R(', close call',', cas limite'),R(', fair margin',', marge correcte'),R(', clear margin',', marge nette'),
+// range maps: the caption's second sentence and the habitat line's have their own entries
+R('About # km outside',"À environ $1 km hors de l'aire"),R("About # km outside the label's usual range\\.(?: (.+))?",function(m,n,x){return 'À environ '+n+" km hors de l'aire habituelle de l'étiquette."+(x?' '+T(x):'');}),
+R('Range map: this record is (in|out)side the range of (.+?)(?:, (in|out)side the range of (.+?))?(?:\\. ((?:About|Outside|Inside) .+))?',function(m,p,a,q,b,c){
+  function at(x,n){return (x==='in'?"dans l'aire de ":"hors de l'aire de ")+n;}
+  return 'Carte de répartition : cette observation est '+at(p,a)+(q?', '+at(q,b):'')+(c?'. '+T(c):'');}),
+R('Range map of (.+?)(?: and (.+))? in __REGION_LONG__',function(m,a,b){return 'Carte de répartition de '+a+(b?' et '+b:'')+' __IN_FR__';}),
+R('Range of (.+) in __REGION_LONG__: the record is (in|out)side it',function(m,n,p){return 'Aire de '+n+" __IN_FR__ : l'observation est "+(p==='in'?'dans':'hors de')+' cette aire';}),
+R('Habitat model \\(ECCC 1 km\\): (?:# % suitable here(?:\\. (.+))?|(.+))',function(m,v,x,o){return "Modèle d'habitat (ECCC 1 km) : "+(v?v+' % favorable ici'+(x?'. '+T(x):''):T(o));}),
 R('Best #%','Meilleurs $1 %'),
 R('Ranks in the best #% of this level by how closely the photo points to one species. A rank, not a measured accuracy.','Se classe parmi les meilleurs $1 % de ce niveau selon la netteté avec laquelle la photo mène à une espèce. Un rang, pas une exactitude mesurée.'),
 R('Survey days: # of # observer-days in this 25 km cell\\. (Click to keep|Keep) cells with # or fewer',function(m,a,b,c,d){return "Jours d'inventaire : "+a+' jours-observateur sur '+b+' dans cette cellule de 25 km. '+(c==='Keep'?'Garder':'Cliquez pour garder')+' les cellules avec '+d+' ou moins';}),R('#/# days','$1/$2 jours'),R('# make a checklist \\(where-to-blitz\\)','$1 donnent une liste complète (where-to-blitz)'),
