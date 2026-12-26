@@ -448,7 +448,7 @@ Index.prototype.named=async function(key){
 function fold(text){
   return String(text).toLowerCase().replace(/œ/g,'oe').replace(/æ/g,'ae').normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,' ').trim();
 }
-// The scientific name behind a French one, else null. Asked last, so no listed English or scientific name changes its answer.
+// The scientific name behind a French or a further English one, else null. Asked last, so no listed English or scientific name changes its answer.
 Index.prototype.alias=async function(text){
   var t=this.manifest.aliases,names=this.names,key=fold(text);
   if(!t||!key)return null;

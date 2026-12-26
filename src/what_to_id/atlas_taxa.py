@@ -196,11 +196,13 @@ def fold(name: str) -> str:
 
 
 def aliases(names: str | Path, index: str | Path) -> dict:
-    """Write the table of names in another language from ``taxon<TAB>name`` lines, first name first.
+    """Write the table of further names, French or English, from ``taxon<TAB>name`` lines, first
+    name first.
 
     It holds no vectors: the page asks it last and searches with the taxon's own vector. A name of
     several taxa goes to the only one that lists it first, else to none; so does a listed taxon's
-    own name, which stays with that taxon.
+    own name, which stays with that taxon. A name on several listed rows, a species and its own
+    subspecies say, gets no answer from the page's first table: here it may go to one of them.
     """
     base, manifest = Path(index), read_manifest(index)
     lines = gzip.decompress((base / manifest["taxa"]["names"]).read_bytes()).decode().splitlines()
@@ -231,7 +233,7 @@ def aliases(names: str | Path, index: str | Path) -> dict:
         kept = [
             name
             for name, key in keys
-            if (first.get(key) or every[key]) == {taxon} and taken.get(key, {taxon}) == {taxon}
+            if (first.get(key) or every[key]) == {taxon} and taxon in taken.get(key, {taxon})
         ]
         if kept:
             table.append((taxon, *kept))
@@ -256,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--names", type=Path, required=True, help="current<TAB>older lines")
     r.add_argument("--index", type=Path, required=True, help="index directory with its taxa files")
     r.add_argument("--snapshot", type=Path, default=DEFAULT_SNAPSHOT, help="BioCLIP 2.5 snapshot")
-    o = sub.add_parser("aliases", help="add names in another language, no model needed")
+    o = sub.add_parser("aliases", help="add further names, other languages too, no model needed")
     o.add_argument(
         "--names", type=Path, required=True, help="taxon<TAB>name lines, first name first"
     )

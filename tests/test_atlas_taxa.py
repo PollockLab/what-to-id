@@ -143,6 +143,22 @@ def test_renames_leave_out_a_common_name_another_taxon_has(tmp_path, index, name
     assert text == "Quercus alba\tQuercus candida\t\n"
 
 
+def test_aliases_give_a_name_on_several_rows_to_the_taxon_asked_for(tmp_path, index):
+    pool = tmp_path / "shared.parquet"
+    pd.DataFrame(
+        {
+            "taxon_name": ["Pica hudsonia", "Pica hudsonia minor", "Corvus corax"],
+            "common_name": ["Magpie", "Magpie", "Raven"],
+        }
+    ).to_parquet(pool)
+    atlas_taxa.build(pool, index, fake_embed)
+    names = tmp_path / "names.tsv"
+    names.write_text("Pica hudsonia\tMagpie\nCorvus corax\tBig Crow\nCorvus corax\tMagpies\n")
+    entry = atlas_taxa.aliases(names, index)
+    text = gzip.decompress((index / entry["names"]).read_bytes()).decode()
+    assert text == "Corvus corax\tbig crow\nPica hudsonia\tmagpie\n"
+
+
 def test_aliases_fold_names_and_drop_the_ambiguous(tmp_path, pool, index):
     taxa = atlas_taxa.build(pool, index, fake_embed)
     names = tmp_path / "fr.tsv"
