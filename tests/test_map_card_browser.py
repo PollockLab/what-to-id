@@ -384,11 +384,15 @@ def test_on_a_short_phone_help_identify_stays_in_reach_under_the_photo(browser, 
 @pytest.mark.parametrize(
     "lang,said",
     [
-        ("en", "Could not load the records. Check your connection, then reload the page."),
+        (
+            "en",
+            "Could not load the records. "
+            "Check your connection, or reload the page in a few minutes.",
+        ),
         (
             "fr",
             "Impossible de charger les observations. "
-            "Vérifiez votre connexion, puis rechargez la page.",
+            "Vérifiez votre connexion ou rechargez la page dans quelques minutes.",
         ),
     ],
 )

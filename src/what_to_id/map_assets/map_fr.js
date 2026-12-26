@@ -95,7 +95,7 @@ Object.assign(W,{
 "Zoom to these records":"Zoomer sur ces observations","Location hidden":"Localisation masquée","Location over 1 km uncertain":"Localisation incertaine à plus de 1 km","agreeing":"en accord","No IDs yet":"Aucune identification pour l'instant",
 "unknown":"inconnue","before 1900":"avant 1900","IDs":"Identifications","Place":"Lieu","Help identify on iNaturalist":"Aider à identifier sur iNaturalist","Not given":"Non indiqué","Research Grade":"Qualité recherche",
 "This record is no longer on iNaturalist, so it leaves the map":"Cette observation n'est plus sur iNaturalist; elle quitte donc la carte","Could not load the photo":"Impossible de charger la photo",
-"Could not load the records. Check your connection, then reload the page.":"Impossible de charger les observations. Vérifiez votre connexion, puis rechargez la page.",
+"Could not load the records. Check your connection, or reload the page in a few minutes.":"Impossible de charger les observations. Vérifiez votre connexion ou rechargez la page dans quelques minutes.",
 "Since this map was built: Now":"Depuis la création de cette carte : maintenant","Unidentified":"Non identifiée","Closest matches":"Photos les plus semblables","Show card":"Afficher la fiche","Minimize card":"Réduire la fiche",
 "Save":"Enregistrer","Saved":"Enregistrée","Clear saved":"Effacer les enregistrées","Identify tab":"Onglet Identifier","Best x%":"Meilleurs x %",
 "Location is blocked for this site. Allow it in your browser and system settings, then reload.":"La localisation est bloquée pour ce site. Autorisez-la dans les réglages de votre navigateur et du système, puis rechargez la page.",

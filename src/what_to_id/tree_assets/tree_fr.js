@@ -6,7 +6,7 @@ Object.assign(F.words,F.RANK,{
 "What the records are, counted on iNaturalist's tree at the taxon iNaturalist shows for them: the community ID when there is one, else the observer's ID.":
   "Ce que sont les observations, comptées dans l'arbre d'iNaturalist au taxon qu'iNaturalist leur donne : l'identification de la communauté s'il y en a une, sinon celle de l'observateur.",
 "Find a taxon, e.g. Carex":"Trouver un taxon, p. ex. Carex","Up":"Monter","Collapse all":"Tout replier","Home view":"Vue de départ","Radial view":"Vue circulaire","About this tree":"À propos de cet arbre",
-"Focus":"Taxon au centre","Outline":"Plan","Selected taxon":"Taxon choisi","Loading the taxa…":"Chargement des taxons…","Life":"Vivant",
+"Focus":"Taxon au centre","Outline":"Plan","Selected taxon":"Taxon choisi","Loading the taxa…":"Chargement des taxons…","Some records did not load":"Des observations n'ont pas pu être chargées","Life":"Vivant",
 "Radial tree of the taxa that need an ID; the outline holds the same tree":"Arbre circulaire des taxons à identifier; le plan contient le même arbre",
 // the card
 "Records not identified past Life, or with no taxon.":"Observations sans identification plus précise que Vivant, ou sans taxon.",
@@ -41,5 +41,5 @@ R('The circle shows all # tax(?:on|a) below\\.',function(m,n){return pl(n,'Le ce
 R('Its # tax(?:on|a) below are not on the circle yet: .+',function(m,n){return pl(n,"Son seul taxon en dessous n'est pas encore","Ses "+n+" taxons en dessous ne sont pas encore")+' sur le cercle : Ouvrir montre le rang suivant, Ouvrir plus bas autant que possible.';}),
 R('The circle shows # of the # taxa below\\. .+',"Le cercle montre $1 des $2 taxons en dessous. Ouvrir plus bas descend jusqu'à la famille (l'ordre pour les insectes) autant que l'espace le permet; ouvrez un taxon ou mettez-le au centre pour aller plus loin."),
 R('The tree could not load: (.+)',function(m,e){return "Impossible de charger l'arbre : "+I18N.tr(e);}),
-R('check your connection, then reload the page\\.','vérifiez votre connexion, puis rechargez la page.'));
+R('check your connection, or reload the page in a few minutes\\.','vérifiez votre connexion ou rechargez la page dans quelques minutes.'));
 })(I18N_FR);

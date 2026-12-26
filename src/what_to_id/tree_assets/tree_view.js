@@ -344,7 +344,7 @@ function crumbs(){
   path.forEach(function(r,i){var b=el('button',{type:'button','class':'link','data-raw':''},[cut(name(M.chain(D,r).pop()),24)]);
     if(r===f)b.setAttribute('aria-current','true');else b.addEventListener('click',function(){focusOn(r);});
     if(i)c.appendChild(document.createTextNode(' › '));c.appendChild(b);});
-  if(CN&&CM)c.append(' · ',el('span',{},['Loading older records…']));  // the map's counts so far, not yet all of them
+  if(CN&&CM)c.append(' · ',el('span',{},[CM>1?'Some records did not load':'Loading older records…']));  // the map's counts so far, not all of them
   $('up').disabled=path.length<2;
 }
 var svg=$('svg');
@@ -371,7 +371,7 @@ TX.picker({input:$('q'),list:$('sugg'),msg:$('qn'),picks:picks,ranks:META.ranks,
 // The map's selection selects its taxon or group here; one this side already shows is left as it is.
 // The groups and taxa the map leaves out leave the tree too; a focus or selection inside one goes back to the root.
 // In the split view the map sends how many of the records it shows carry each taxon (CN), and the tree counts those.
-var D0=null,EX='',CN=null,CP=null,CM=false;  // CM: the map still loads records, so CN is not final
+var D0=null,EX='',CN=null,CP=null,CM=0,CL=null;  // CM: CN is not final, as the map still loads records (1) or could not load them all (2); CL: its last message
 // taxa with a row on confusion.html; absent on a site built without it
 fetch('confusion-taxa.json').then(function(r){return r.ok?r.json():[];}).then(function(a){CT=new Set(a);}).catch(function(){});
 function groupsOut(){return SEL.split('&').filter(function(t){return /^groups=/.test(t);}).map(function(t){return t.slice(7);}).join(',')
@@ -388,8 +388,9 @@ function provK(){var q=new URLSearchParams((SY?parent:window).location.hash.slic
     k=CN||!META.taxa_prov||SY&&MapFilter.KEYS.concat(MapFilter.WHERE).some(function(x){return x!=='prov'&&q.has(x);})?-1:META.admin1.indexOf(q.get('prov')||'');
   if(k>=0&&!PF)PF=fetchOnce(new URL(META.taxa_prov,location.href)).then(L.gunzip).then(function(b){
     var j=JSON.parse(new TextDecoder().decode(b)),ok=function(a){return Array.isArray(a)&&a.length===n;};
-    if(!ok(j.total)||!ok(j.taxa)||!ok(j.n)||j.taxa.some(function(t,i){return !Array.isArray(t)||!Array.isArray(j.n[i])||t.length!==j.n[i].length;}))return;
-    PV=j;if(S){if(SY){take();draw(true);}else reread();}}).catch(function(){});  // a failed or misshapen file leaves every record counted
+    if(!ok(j.total)||!ok(j.taxa)||!ok(j.n)||j.taxa.some(function(t,i){return !Array.isArray(t)||!Array.isArray(j.n[i])||t.length!==j.n[i].length;}))throw new Error('misshapen counts');
+    PV=j;if(S){if(SY){take();draw(true);}else reread();}})
+    .catch(function(){META.taxa_prov=null;if(CL)heard(CL);});  // a failed or misshapen file: the map's counts so far, else every record's
   k=PV?k:-1;if(k!==PK){PK=k;if(SY)parent.postMessage({type:'wtid-own',prov:k>=0},location.origin);else WtidCarry.sweep();}
   return k;}
 // the table with the counts drawn: the frame's, else province k's, else every record's
@@ -404,16 +405,18 @@ if(EMBED&&parent!==window)SY=MapFilter.sync({hash:false,key:function(){return SE
 // the tree's own files hold the full counts of every record, and of the province p when the address names it too
 function hasAll(p){return p===(new URLSearchParams(parent.location.hash.slice(1)).get('prov')||'')&&(!p||!!META.taxa_prov);}
 // only the latest counts are applied, once a frame; own null (the map gone) goes back to the whole table, and so do counts of a map that still loads when the tree has the full ones itself
-if(SY)addEventListener('message',function(e){var d=e.data;
-  if(e.origin!==location.origin||e.source!==parent||!d||d.type!=='wtid-counts')return;
-  if(CP===null)requestAnimationFrame(function(){CN=CP.own&&!(CP.more&&hasAll(CP.lone))?CP:null;CM=!!CP.more;CP=null;EX=null;
+function heard(d){
+  if(CP===null)requestAnimationFrame(function(){CN=CP.own&&!(CP.more&&hasAll(CP.lone))?CP:null;CM=CP.more?CP.failed?2:1:0;CP=null;EX=null;
     // a selection that still has records stays: take() drops the root's, as the map's selection names no taxon
     if(D){var s=S.sel;take();if(s>=0&&S.sel<0&&D.tot[s])S.sel=PS=s;draw(true);}});
-  CP=d;});
+  CP=CL=d;}
+if(SY)addEventListener('message',function(e){var d=e.data;
+  if(e.origin!==location.origin||e.source!==parent||!d||d.type!=='wtid-counts')return;
+  heard(d);});
 async function load(){
   provK();$('crumbs').textContent='Loading the taxa…';status('Loading the taxa…',1);  // drawn in the crumbs' reserved row, as a status line would add a row; read out from the status line
   var has=fetch('explore.html',{method:'HEAD'}).then(function(r){return r.ok;},function(){return false;});
-  var raw=await fetchOnce(new URL(META.taxa,location.href)).catch(function(e){console.error(e);throw new Error('check your connection, then reload the page.');});
+  var raw=await fetchOnce(new URL(META.taxa,location.href)).catch(function(e){console.error(e);throw new Error('check your connection, or reload the page in a few minutes.');});
   var taxa=JSON.parse(new TextDecoder().decode(await L.gunzip(raw)));
   if(!taxa.length||taxa[0].length<6)throw new Error('this site was built without the taxon tree');
   Object.keys(META.group_ids||{}).forEach(function(g){[].concat(META.group_ids[g]).forEach(function(id){G[id]=g;});});  // an id may list taxa

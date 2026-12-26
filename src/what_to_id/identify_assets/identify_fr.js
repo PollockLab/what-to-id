@@ -23,7 +23,7 @@ function when(s){
 var CLICK="Cliquez pour choisir, de nouveau pour ",CLEAR="effacer.";
 var words={
 // the page
-"Identify: What to ID next":"Identifier : quoi identifier ensuite","What to ID":"What to ID","Skip to content":"Passer au contenu","Skip to photos":"Passer aux photos","Previous page":"Page précédente","Next page":"Page suivante","Could not load the records. Check your connection, then retry.":"Impossible de charger les observations. Vérifiez votre connexion, puis réessayez.",
+"Identify: What to ID next":"Identifier : quoi identifier ensuite","What to ID":"What to ID","Skip to content":"Passer au contenu","Skip to photos":"Passer aux photos","Previous page":"Page précédente","Next page":"Page suivante","Could not load the records. Check your connection, or retry in a few minutes.":"Impossible de charger les observations. Vérifiez votre connexion ou réessayez dans quelques minutes.",
 "Close":"Fermer",
 // the compare panel's "Why this card?" (identify_why.js); its rule and term sentences are the glossary's
 "Why this card?":"Pourquoi cette carte ?","End of the list":"Fin de la liste","Raised by":"Remontée par","Kept by":"Gardée par","Label’s range":"Aire de l'étiquette",
