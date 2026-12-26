@@ -437,7 +437,7 @@ Index.prototype.taxonVector=async function(text,french){
   var key=normName(text);
   var q=await this.named(key);
   if(q)return q;
-  if(!french&&/^[a-z]*$/i.test(text.trim()))return null;  // on an English page a plain word is English: mole is not Mola mola
+  if(!french&&/^[^\p{L}\p{M}]*[a-z]*[^\p{L}\p{M}]*$/iu.test(text))return null;  // on an English page a plain word is English: mole is not Mola mola
   var sci=await this.alias(text).catch(function(){return null;});
   return sci?this.named(normName(sci)):null;
 };

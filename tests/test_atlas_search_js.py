@@ -566,7 +566,17 @@ def test_a_french_name_uses_the_vector_of_its_species(tmp_path, missing):
     }
     (tmp_path / "manifest.json").write_text(json.dumps(manifest))
     typed = ["Thé du Labrador", "the du labrador", "Le merle d’Amérique", "merle d'amerique"]
-    typed += ["pies-bavardes", "un nid de pie", "pie", "a nest", "", "Mole", "thé"]
+    typed += [
+        "pies-bavardes",
+        "un nid de pie",
+        "pie",
+        "a nest",
+        "",
+        "Mole",
+        "mole.",
+        "mole$ 2",
+        "the\u0301",
+    ]
     got = node(
         """(async () => {
       const idx = await IDX.open('http://data.test/atlas/', {fetch: fakeFetch}), r = [];
@@ -578,7 +588,8 @@ def test_a_french_name_uses_the_vector_of_its_species(tmp_path, missing):
     tea, bird = [1, 0], [0, 1]
     french = [None] * 6 if missing else [tea, tea, bird, bird, bird, None]
     accent = None if missing else tea
-    assert got[0] == [*french, bird, None, None, None, accent]  # an English name keeps its answer
+    # an English name keeps its answer
+    assert got[0] == [*french, bird, None, None, None, None, None, accent]
     assert got[1] == [fold(t) for t in typed]
     assert got[2] == ([] if missing else bird)  # a plain word is French on a French page only
 
