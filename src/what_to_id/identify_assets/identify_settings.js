@@ -17,7 +17,7 @@ function start(){
   var bl=document.getElementById('blind'),on=false;try{on=localStorage.getItem('wtid-blind')==='1';}catch(e){}
   bl.checked=on;document.documentElement.toggleAttribute('data-blind',on);
   bl.addEventListener('change',function(){document.documentElement.toggleAttribute('data-blind',bl.checked);[].forEach.call(document.querySelectorAll('#grid .card'),IdentifyAlt);try{localStorage.setItem('wtid-blind',bl.checked?'1':'0');}catch(e){}});
-  try{var w=sessionStorage.getItem('wtid-set');if(w){sessionStorage.removeItem('wtid-set');(w==='lang'?document.querySelector('.lng a[href]'):b).focus();}}catch(e){}
+  try{var w=sessionStorage.getItem('wtid-set');if(w==='1'){sessionStorage.removeItem('wtid-set');b.focus();}}catch(e){}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();

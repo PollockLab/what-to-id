@@ -14,7 +14,11 @@ var LESS=", moins celles identifiées depuis ou que vous avez déjà examinées"
   LIFE="Grands groupes du vivant, comme les oiseaux, les plantes et les champignons. Chacun a sa couleur sur la carte et dans l'espace des photos. La barre montre la part de chaque groupe parmi les observations dans la vue, ou partout __IN_FR__ lorsque « ",
   LIFE2=" » est activé. Cliquez sur un groupe pour le choisir, de nouveau pour l'effacer; les groupes se combinent entre eux et avec les taxons.";
 var RANK={species:'espèce',genus:'genre',family:'famille',order:'ordre','class':'classe',phylum:'embranchement',kingdom:'règne',subspecies:'sous-espèce',variety:'variété',form:'forme',hybrid:'hybride',
-  complex:'complexe',subgenus:'sous-genre',tribe:'tribu',subfamily:'sous-famille',superfamily:'super-famille',suborder:'sous-ordre',subclass:'sous-classe',subphylum:'sous-embranchement'};
+  complex:'complexe',subgenus:'sous-genre',tribe:'tribu',subfamily:'sous-famille',superfamily:'superfamille',suborder:'sous-ordre',subclass:'sous-classe',subphylum:'sous-embranchement',
+  subkingdom:'sous-règne',superclass:'superclasse',infraclass:'infraclasse',subterclass:'sous-infraclasse',superorder:'superordre',infraorder:'infraordre',parvorder:'parvordre',
+  zoosection:'section',zoosubsection:'sous-section',subsection:'sous-section',epifamily:'épifamille',supertribe:'supertribu',subtribe:'sous-tribu',
+  genushybrid:'genre hybride',infrahybrid:'infrahybride'};
+F.RANK=RANK;  // tree_fr.js shows the ranks as words of their own
 // the kinds of park and protected area in the national list, which adds the province: "Provincial Park, ON"
 var KIND={"Provincial Park":"Parc provincial","Conservation Area":"Aire de conservation","Conservation Reserve":"Réserve de conservation","Protected Natural Area":"Zone naturelle protégée","Municipal Heritage/Natural Area":"Zone patrimoniale ou naturelle municipale",
 "Municipal heritage/Natural area":"Zone patrimoniale ou naturelle municipale","Ecological Reserve":"Réserve écologique","Nature Reserve":"Réserve naturelle","Wilderness Area":"Aire de nature sauvage","Natural Area":"Zone naturelle",
@@ -41,6 +45,7 @@ function why(s){return s.split('; ').map(function(c){var t=T(c);return t!==c?t:T
 function lead(fr){return function(m,x){var t=T(x);return t!==x||x.indexOf('\u0001')>=0?fr+t:m;};}
 function proj(s){return s.replace(/(^|, )(not in|in) /g,function(m,a,b){return a+(b==='in'?'dans ':'hors de ');});}
 Object.assign(W,{
+"Taxonomy":"Taxonomie","Every __REGION__ record that still needs an ID, counted at the taxon iNaturalist shows for it and rolled up iNaturalist's taxonomy.":"Toutes les observations __OF_FR__ encore à identifier, comptées au taxon qu'iNaturalist affiche et regroupées selon la taxonomie d'iNaturalist.",
 // the page and its count
 
 "Where the records are. Draw an area or pick a park to filter every view. Each dot is one record that needed an ID and had a photo on":SUB+", en date du",

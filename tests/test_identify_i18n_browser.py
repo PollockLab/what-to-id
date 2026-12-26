@@ -173,6 +173,8 @@ def test_french_counts_translate_the_tab_names_and_leave_bare_numbers_alone(brow
     gap = "Survey days: 4 of 30 observer-days in this 25 km cell. Keep cells with 4 or fewer"
     assert page.evaluate(tr, gap).endswith("Garder les cellules avec 4 ou moins")
     assert page.evaluate(tr, "4/30 days") == "4/30 jours"
+    shares = "['0.5%', '<0.1%', '40%', '1.0.1', '0,5 %'].map(I18N.tr)"
+    assert page.evaluate(shares) == ["0,5\u00a0%", "<0,1\u00a0%", "40\u00a0%", "1.0.1", "0,5 %"]
     assert page.evaluate(tr, "30 make a checklist (where-to-blitz)").startswith("30 donnent")
 
 
