@@ -89,6 +89,14 @@ function own(){
   if(!(OWN>0)){OWN=1+Math.floor(Math.random()*1e6);try{localStorage.setItem(MK,OWN);}catch(e){}}
   return OWN;
 }
+// the preset a state's weights are, null for Custom; and the name the sort button shows for it
+function presetOf(st){
+  var hit=PRESETS.filter(function(x){return !st.legacy&&KEYS.every(function(k){return st.w[k]===(x[2][k]||0);})&&(!x[3]||st.base===x[3]);})[0];
+  return hit?hit[0]:null;
+}
+function nameOf(pr){return pr?PRESETS.filter(function(x){return x[0]===pr;})[0][1]:'Custom';}
+// Show all, beside the count: one tap past the Best x% cut, and back. on: level 3 with its rank
+function all(on,top){var sa=$('showall');if(sa){sa.hidden=!on;sa.textContent=top<100?'Show all':'Best 5% only';}return sa;}
 // the state in the hash: top (conf=), gap (gap=), w (pri=, else the Blitz the gap weights), base and seed (base=), mix and pin (mix=off, mix=<seed>). legacy: an old sort= link, so w holds the old 0..3 levels.
 function read(){
   var h=location.hash.slice(1),w=Object.assign({},DEFAULT),legacy=false;
@@ -117,10 +125,7 @@ var F=function(ctx){
   function exact(){return st.explicit||st.legacy||alloff();}  // an order mix leaves as it is: a chosen Then order, an old sort= link, every prioritizer off
   function isdef(){return st.top===5&&st.gap==null&&!st.explicit&&!st.legacy&&st.mix&&!st.pin&&KEYS.every(function(k){return st.w[k]===DEFAULT[k];});}
   // the preset the weights are, null for Custom
-  function preset(){
-    var hit=PRESETS.filter(function(x){return !st.legacy&&KEYS.every(function(k){return st.w[k]===(x[2][k]||0);})&&(!x[3]||st.base===x[3]);})[0];
-    return hit?hit[0]:null;
-  }
+  function preset(){return presetOf(st);}
   function tierOf(d,lit){return d>=lit?0:d<lit/2?2:1;}
   // the survey days that came with the records: gaps from the first draw; false without them, or for groups they do not name (split plants)
   function ahead(){
@@ -365,7 +370,7 @@ var F=function(ctx){
       if(st.w.rare&&ctx.rare()===0){st.w.rare=0;MISS=true;change();}  // the rarity file failed: no weight claims an order it cannot give
       var pr=preset(),btn=$('sortb');
       UI.top.row.hidden=!(lv===3&&ctx.hasRank());UI.top.input.value=st.top;UI.top.out.textContent=st.top+'%';
-      var sa=$('showall');if(sa){sa.hidden=UI.top.row.hidden;sa.textContent=st.top<100?'Show all':'Best 5% only';sa.onclick=function(){st.top=st.top<100?100:5;change();};}  // one tap past the Best x% cut, and back
+      var sa=all(!UI.top.row.hidden,st.top);if(sa)sa.onclick=function(){st.top=st.top<100?100:5;change();};
       var g=st.gap||[0,LIT0];
       UI.lo.value=g[0];UI.hi.value=g[1];UI.lo.style.zIndex=g[0]>LIT0/2?2:1;UI.gv.textContent=g[0]+'-'+g[1];
       UI.lo.setAttribute('aria-valuetext',g[0]+' survey days');UI.hi.setAttribute('aria-valuetext',g[1]+' survey days');
@@ -379,14 +384,15 @@ var F=function(ctx){
       var rc=MISS?'The rarity file did not load, so rarity is ignored.':st.w.rare&&ctx.rare()===null&&ctx.mayRare()?'(reading the rarity file…)':'';
       UI.sum.hidden=!!pr&&!rc;
       if(rc)UI.sum.append(MISS?'. ':' ',el('span',null,rc));  // its own node, so French finds it under any order
-      var nm=pr?PRESETS.filter(function(x){return x[0]===pr;})[0][1]:'Custom';
+      var nm=nameOf(pr);
       btn.hidden=false;
       if(btn.dataset.name!==nm){btn.dataset.name=nm;document.dispatchEvent(new Event('change'));}  // the shell writes the button's label
     }
   };
 };
 F.compare=compare;F.rsort=rsort;F.mix=mix;
-F.preset=PRESETS[0][1];  // the default order's name, before the records (and the instance) land
+// The sort button's name and Show all with the first cards, from the address alone: landing with the records, either takes a second row on a phone and moves the cards.
+F.label=function(){return nameOf(presetOf(read()));};F.all=function(on){all(on,read().top);};
 // mix over a first list, the head of a level: n, how many cards its leading group has in full
 F.lead=function(rows,id,n){var s=read();return s.mix&&!s.explicit&&!s.legacy&&KEYS.some(function(k){return s.w[k]>0;})?mix(rows,null,id,s.pin||own(),n):0;};
 // a first list's level 3 count (the Best 5%, pool_levels.py) while the address keeps the default Best x% and survey days: null when it does not (no number until the records say), undefined for a first file without one

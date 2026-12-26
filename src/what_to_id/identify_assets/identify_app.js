@@ -233,7 +233,7 @@ function paint(){
   if(BAR)BAR.update();mark(LV);
   if(BT){$('grid').removeAttribute('aria-busy');LKF();study().then(function(t){if(BT)t.show();});return;}
   var x=CFG.levels.filter(function(l){return l[0]===LV;})[0];
-  if(GP)GP.draw(LV);  // before any wait for photos: its panel may be open
+  if(GP)GP.draw(LV);else IdentifyGaps.all(LV===3&&!!META.files.rank);  // before any wait for photos: its panel may be open
   $('desc').textContent=x[2];kinds();$('panel').setAttribute('aria-labelledby','tab'+LV);
   var y=scrollY,cs=[].slice.call($('grid').children),rows=view[LV]||[],k=0,m=0,t=++PT;shown=STAY?Math.max(LIMIT,drawn-FROM):LIMIT;FROM=0;
   // the cards that lead the new list as they led the drawn one keep their nodes and photos (more() draws them again); the rest go, the last after the redraw (never an empty grid)
@@ -330,7 +330,7 @@ function firstOf(F){
   // one group is a state the second file holds
   var g=/^groups=[^&]*$/.test(sel())?decodeURIComponent(sel().slice(7)):'';if(META.groups.indexOf(g)<0)g='';
   F.groups=MapGroups.sum(META,F.groups);FIRST=F;if(F.groups)IdentifyBar.row(META,F.groups,nf,g,SPLIT?null:only);
-  if(!SPLIT){P=F.P;compare();$('sortb').hidden=false;if(POOL.plain())$('sortb').dataset.name=IdentifyGaps.preset;POOL.land();}
+  if(!SPLIT){P=F.P;compare();$('sortb').hidden=false;$('sortb').dataset.name=IdentifyGaps.label();POOL.land();}
   early();  // the life-form row with the first cards; then the open card's panel, one not drawn joining them as in Batches
   if(CMP){CMP.reopen(WANT,function(id){var li=card(-1,0,id);$('grid').prepend(li);photos([li]);return li;});WANT=null;}
 }

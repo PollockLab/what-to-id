@@ -5,7 +5,7 @@
 // open), say() (write the status)}. Needs fetch_once.js and identify_list.js.
 var IdentifyPool=(function(){
 'use strict';
-var SH=document.getElementById('bsheet'),BW=document.getElementById('bwhere'),PW=document.getElementById('pwhere'),PV=document.getElementById('prov'),NEED='#bwhat,#bwhen,#bwhere,#bwho,.cat.more,#sortb,#wask';  // the controls that work on the records
+var SH=document.getElementById('bsheet'),BW=document.getElementById('bwhere'),PW=document.getElementById('pwhere'),PV=document.getElementById('prov'),NEED='#bwhat,#bwhen,#bwhere,#bwho,.cat.more,#sortb,#showall,#wask';  // the controls that work on the records
 function make(o){
   var asked=false,done=false,open=false,settled=false,go=null,at=null,shards=[],size={},pct=0,mb=0,AD=null,BACK=false;
   try{BACK=!!sessionStorage.getItem('wtid-where');sessionStorage.removeItem('wtid-where');}catch(e){}  // a province pick started the page over: Where takes the focus back
@@ -39,7 +39,7 @@ function make(o){
     var a=document.activeElement,w=!PW.hidden&&!SH.open;
     done=true;document.body.dataset.pool=1;fetchOnce.on=null;busy(false);document.removeEventListener('click',press,true);PW.classList.remove('early');
     if(w)BW.click();  // the bar takes the open Where over, with its map
-    else if(at&&!o.panel()&&(SH.open||a===at||a===document.body))at.click();
+    else if(at&&!at.hidden&&!o.panel()&&(SH.open||a===at||a===document.body))at.click();
     if(PW.contains(a)){if(SH.open)document.getElementById('ah2').click();PV.focus();}  // a phone's sheet opens with every part shut: Where stays, the visitor is in it
     at=null;
   }
