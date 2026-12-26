@@ -21,10 +21,23 @@ function edits(a,b,most){
   }
   return last[b.length];
 }
+// The one listed species a shortened genus can stand for: "u. arctos" -> "ursus arctos", null when two fit.
+function shortName(rows,letter,epithet){
+  var name=null,n=0;
+  for(var k of rows.keys()){
+    if(n++>=rows.own)break;
+    if(k[0]!==letter||k.slice(k.indexOf(' ')+1)!==epithet||k.indexOf(' ')<0)continue;
+    if(name)return null;
+    name=k;
+  }
+  return name;
+}
 // The nearest listed scientific name of two or more words, else null: one edit away from 6 letters, two from 10,
 // the same first letter, and no answer on a tie. Common names and single words stay out: with them
 // "black snake" reads as "black scale". `rows` is nameRows' map, whose first `own` keys are the scientific names.
 function nearName(rows,key){
+  var short=/^([a-z])\. ?([a-z-]{3,})$/.exec(key);
+  if(rows&&short)return shortName(rows,short[1],short[2]);
   var most=key.length<6?0:key.length<10?1:2;
   if(!rows||!most||key.indexOf(' ')<0)return null;
   var best=most+1,name=null,n=0;

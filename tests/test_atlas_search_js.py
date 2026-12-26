@@ -513,6 +513,17 @@ def test_a_misspelled_scientific_name_reads_as_the_nearest_listed_one():
     assert got == [1, 2, None, willow, willow, willow, None, None, None, None, None, None, None]
 
 
+def test_a_shortened_genus_reads_as_the_only_listed_species_it_fits():
+    got = node(r"""(() => {
+      const rows = IDX.nameRows(['Rana aurora\tRana draytonii', 'Poa alba\t', 'Pinus alba\t',
+        'Rosa\t', 'Salix lucida lasiandra\t'].join('\n'));
+      // spaced or not; then two that fit, a common name, no such species, a genus, a subspecies
+      out(['R. aurora', 'R.aurora', 'P. alba', 'R. draytonii', 'T. aurora', 'R. rosa',
+        'S. lasiandra'].map((t) => NEAR.nearName(rows, IDX.normName(t))));
+    })()""")
+    assert got == ["rana aurora", "rana aurora", None, None, None, None, None]
+
+
 @pytest.mark.parametrize("missing", [False, True])
 def test_a_renamed_species_uses_its_own_vector_by_any_of_its_names(tmp_path, missing):
     import gzip
