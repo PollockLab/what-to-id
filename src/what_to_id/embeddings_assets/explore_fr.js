@@ -4,7 +4,7 @@
 var W=F.words,R=F.R;
 function T(s){return I18N.tr(s);}
 Object.assign(W,{
-"Explore: map and photo space":"Explorer : carte et espace photo","Search":"Chercher","Legend":"Légende","Photo space":"Espace photo","Taxonomy":"Taxonomie",
+"Explore: map and photo space":"Explorer : carte et espace photo","Search":"Chercher","Taxonomy":"Taxonomie","View":"Vue","Legend":"Légende","Photo space":"Espace photo",
 "Your selection":"Votre sélection","Active filters":"Filtres actifs","Show cards":"Fiches","About this view":"À propos de cette vue",
 "Click to show or hide beside the others. Drag or Alt+arrows to reorder":"Cliquez pour afficher ou masquer à côté des autres. Faites glisser, ou Alt+flèches, pour réordonner",
 // the counts, each after a number of its own
@@ -30,7 +30,7 @@ Object.assign(W,{
     (space?", or the photo space's points when the map is hidden":"")+", and its Show on map sends its taxon to the map."]=
   "Cliquez sur un volet pour l'afficher ou le masquer à côté des autres; le dernier reste. Sur un téléphone, un clic affiche ce volet seul. Les volets partagent une même sélection : changez un filtre dans l'un et les autres suivent. Les dates, les mois, « Afficher seulement », les groupes, les taxons"+
     (photo?", la recherche par photo":"")+(space?", la zone de la carte et le lasso de l'espace photo":" et la zone de la carte")+" passent de l'un à l'autre; les projets restent avec la carte. La taxonomie compte ce que la carte montre"+
-    (space?", ou les points de l'espace photo quand la carte est masquée":"")+", et son lien Show on map envoie son taxon à la carte.";
+    (space?", ou les points de l'espace photo quand la carte est masquée":"")+", et son bouton Voir sur la carte envoie son taxon à la carte.";
 });});
 F.rules.unshift(
 R('Downloading search model… #%','Téléchargement du modèle de recherche… $1 %'),
@@ -39,6 +39,6 @@ R('Text search needs a search model\\. Downloading search model, about # MB, onc
   "La recherche par texte demande un modèle de recherche. Il sera téléchargé une seule fois, environ $1 Mo, puis gardé dans ce navigateur. Un nom d'espèce complet ou un lien d'observation ne demande aucun téléchargement."),
 R('Resize (.+) and (.+)',function(m,a,b){return 'Redimensionner '+T(a)+' et '+T(b);}),
 R('Panes, left to right: (.+)',function(m,l){return 'Volets, de gauche à droite : '+l.split(', ').map(T).join(', ');}),
-R('Project (\\d+)','Projet $1'),
+R('Project (.+)','Projet $1'),
 R('Kept for the other views, not applied here: (.+)\\.',function(m,l){return 'Conservé pour les autres vues, non appliqué ici : '+l.split(', ').map(T).join(', ')+'.';}));
 })(I18N_FR);

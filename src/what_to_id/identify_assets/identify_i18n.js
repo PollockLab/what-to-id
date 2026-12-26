@@ -26,6 +26,7 @@ function one(k){
 // blanks around a line stay and those inside it count as one; a line of " · " parts that has no entry as a whole is done part by part
 function tr(s){
   var m=/^(\s*)([\s\S]*?)(\s*)$/.exec(s),k=m[2].replace(/\s+/g,' '),v;
+  if(lang==='fr'&&/^<?[\d.]+%$/.test(k))return m[1]+fix(k.replace('.',','))+m[3];  // a percentage alone
   if(lang!=='fr'||!/[A-Za-z]/.test(k))return s;
   v=one(k);if(v===k&&k.indexOf(' · ')>0)v=k.split(' · ').map(one).join(' · ');
   return v===k?s:m[1]+v+m[3];
@@ -85,4 +86,6 @@ return {lang:lang,loc:loc,names:names,nf:new Intl.NumberFormat(loc),cf:new Intl.
 // the header's language links: the page's own is plain text, the other switches to it
 document.addEventListener('DOMContentLoaded',function(){[].forEach.call(document.querySelectorAll('.lng a'),function(a){
   if(a.lang===I18N.lang){a.removeAttribute('href');a.setAttribute('aria-current','true');}
-  else a.addEventListener('click',function(e){e.preventDefault();I18N.set('lang',a.lang);});});});
+  else a.addEventListener('click',function(e){e.preventDefault();I18N.set('lang',a.lang);});});
+  // the switch reloads the page: focus goes back to the link, in the page itself and not in a pane of Explore
+  try{var to=document.querySelector('.lng a[href]');if(to&&self===top&&sessionStorage.getItem('wtid-set')==='lang'){sessionStorage.removeItem('wtid-set');to.focus();}}catch(e){}});

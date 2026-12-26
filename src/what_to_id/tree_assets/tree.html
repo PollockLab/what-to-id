@@ -129,11 +129,15 @@ __SITE_NAV__<header>
 <p id="about" hidden>__POOL_DATE__Every observation in __REGION__ that still needs an ID, counted at the taxon iNaturalist shows for it (the community ID when there is one, else the observer's ID) and rolled up iNaturalist's taxonomy. The rings are taxonomic ranks, not time: this is not a dated phylogeny. A filled dot means every record stops at that taxon; a part-filled one, the share that does. Branches share the circle by the square root of their records, so small clades stay in sight: an angle is not a share. The outline's percentages, and the bars under them, are each taxon's plain share of all records that need an ID. Bars outside the tips show the records below each tip, on a log scale. Click to select a taxon (the tree stays put and its branch stands out), double-click or the card's Open to open or close it, shift+click or Open more below to open further down, Focus here to make it the centre, Esc to clear.</p>
 </header>
 <main id="main-content" tabindex="-1">
-<section id="side" aria-label="Outline"><ul id="outline" role="tree" aria-label="Taxonomy"></ul></section>
-<div id="radial"><svg id="svg" role="img" aria-label="Radial tree of the taxa that need an ID; the outline holds the same tree"></svg></div>
+<section id="side" aria-label="Outline"><ul id="outline" role="tree" aria-label="Taxonomy" data-raw></ul></section>
+<div id="radial"><svg id="svg" data-raw role="img" aria-label="Radial tree of the taxa that need an ID; the outline holds the same tree"></svg></div>
 </main>
 <aside id="card" class="card" hidden aria-label="Selected taxon"></aside>
 <script>var CFG=__TREE_CONFIG__;</script>
+<script>__IDENTIFY_FR__</script>
+<script>__MAP_FR__</script>
+<script>__TREE_FR__</script>
+<script>__IDENTIFY_I18N__</script>
 <script>__MAP_GROUPS__</script>
 <script>__MAP_FILTER__</script>
 <script>__CLADE_COLOUR__</script>

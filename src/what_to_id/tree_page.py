@@ -16,12 +16,17 @@ from html import escape
 from pathlib import Path
 
 from what_to_id import page_nav, pool_taxa_prov
+from what_to_id.page_identify import fill_region
 from what_to_id.site_files import read_meta
 
 HERE = Path(__file__).parent
 ASSETS = HERE / "tree_assets"
 PAGE_NAME = "tree.html"
 SCRIPTS = {
+    "__IDENTIFY_FR__": HERE / "identify_assets" / "identify_fr.js",
+    "__MAP_FR__": HERE / "map_assets" / "map_fr.js",
+    "__TREE_FR__": ASSETS / "tree_fr.js",
+    "__IDENTIFY_I18N__": HERE / "identify_assets" / "identify_i18n.js",
     "__MAP_GROUPS__": HERE / "map_assets" / "map_groups.js",
     "__MAP_FILTER__": HERE / "map_assets" / "map_filter.js",
     "__CLADE_COLOUR__": HERE / "map_assets" / "clade_colour.js",
@@ -80,12 +85,12 @@ def build(out_dir: str | Path, map_url: str = "map.html") -> Path:
         "__TREE_CONFIG__": config,
         "__SITE_CSS__": f"{page_nav.CSS}\n{page_nav.HELP_CSS}",
         "__SELECT_CSS__": (HERE / "map_assets" / "map_select.css").read_text(),
-        "__SITE_NAV__": page_nav.nav(PAGE_NAME, menu=True, region=region),
+        "__SITE_NAV__": page_nav.nav(PAGE_NAME, menu=True, region=region, extra=page_nav.LNG),
     }.items():
         html = html.replace(key, value)
     for key, path in SCRIPTS.items():
         html = html.replace(key, path.read_text())
-    html = html.replace("__REGION__", region)  # after the scripts, which carry it too
+    html = fill_region(html, region == "BC")  # after the scripts, which carry it too
     target = out / PAGE_NAME
     target.write_text(html)
     return target

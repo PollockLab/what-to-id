@@ -238,6 +238,8 @@ def test_the_bar_follows_the_language_and_names_the_panes_still_in_english(brows
     )
     panes = page.eval_on_selector_all(".seg button", "e => e.map(x => x.firstChild.textContent)")
     assert panes == ["Carte", "Identifier", "Espace photo"]
+    assert page.evaluate("I18N.tr('Taxonomy')") == "Taxonomie"  # this site has no tree
+    assert page.locator(".seg").first.get_attribute("aria-label") == "Vue"
     assert page.get_by_role("button", name="Filtres · 1").is_visible()  # and no second "Filters"
     assert page.locator("#frnote").is_hidden()
     page.click(".seg [data-p=space]")
