@@ -255,6 +255,42 @@ def test_a_record_picked_before_the_records_land_is_ringed_once_they_have(browse
     page.close()
 
 
+def test_a_record_picked_while_its_card_is_not_drawn_is_ringed_once_it_is(browser, site):
+    page = explore(browser, site[0])
+    ident, left = frame_of(page, "identify"), frame_of(page, "map")
+    ident.wait_for_function(eb.POOL)
+    ident.wait_for_selector("#grid .card")
+    here = ident.evaluate("document.querySelector('#tabs [aria-selected=true]').dataset.lv")
+    a = ident.evaluate("document.querySelector('#grid .card').dataset.id")
+    ident.click("#tabs [data-lv]:not([aria-selected=true])")
+    ident.wait_for_selector(f'.card[data-id="{a}"]', state="detached")
+    left.evaluate(f"parent.postMessage({{type: 'wtid-record', id: {a}}}, location.origin)")
+    page.wait_for_function(f"location.hash.includes('id={a}')")  # relayed to the pane
+    ident.click(f"#tabs [data-lv='{here}']")
+    ident.wait_for_function(f"document.querySelector('.card.cur')?.dataset.id === '{a}'")
+    page.close()
+
+
+def test_a_pick_further_down_the_level_takes_the_ring_from_the_card_before(browser, site):
+    page = explore(browser, site[0])
+    ident, left = frame_of(page, "identify"), frame_of(page, "map")
+    ident.wait_for_function(eb.POOL)
+    drawn = "[...document.querySelectorAll('#grid .card')].map(c => c.dataset.id)"
+    ringed = "[...document.querySelectorAll('.card.cur')].map(c => c.dataset.id).join()"
+    ident.wait_for_selector("#more:not([hidden])", state="attached")
+    here = ident.evaluate(drawn)
+    lv = ident.evaluate("+document.querySelector('#tabs [aria-selected=true]').dataset.lv")
+    later = next(str(i) for i in ident.evaluate(f"__identify.view()[{lv}]") if str(i) not in here)
+    pick = "parent.postMessage({type: 'wtid-record', id: %s}, location.origin)"
+    left.evaluate(pick % here[0])
+    ident.wait_for_function(f"{ringed} === '{here[0]}'")
+    left.evaluate(pick % later)
+    ident.wait_for_function(f"{ringed} === ''")
+    ident.evaluate("document.querySelector('#more').click()")
+    ident.wait_for_function(f"{ringed} === '{later}'")
+    page.close()
+
+
 SPY = (
     "window.__m = []; "
     "addEventListener('message', e => e.data && __m.push([e.data.type, e.data.id]))"

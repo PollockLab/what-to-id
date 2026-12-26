@@ -289,12 +289,13 @@ return function(ctx){
     var m=/(?:^#|&)record=(\d+)(?:&|$)/.exec(location.hash);id=m?+m[1]:id;if(!id||shown())return;
     open(cards().filter(function(c){return +c.dataset.id===id;})[0]||draw(id));
   }
-  // a record picked in another pane: its card here is ringed and scrolled to, and the open panel moves to it; nothing if it is not drawn
+  // a record picked in another pane: its card here is ringed and scrolled to, and the open panel moves to it; one not drawn yet is ringed when it is
   function pick(id){
     var li=id!=null&&document.querySelector('#grid .card[data-id="'+id+'"],#sgrid .card[data-id="'+id+'"]');
-    if(!li||li===cur&&shown())return;
-    if(shown())open(li,true);
-    else{[].forEach.call(document.querySelectorAll('.card.cur'),function(x){x.classList.remove('cur');});li.classList.add('cur');rid=li.dataset.id;li.scrollIntoView({block:'nearest'});}
+    if(shown()){if(li&&li!==cur)open(li,true);return;}
+    if(id==null||!li&&document.body.classList.contains('bt'))return;  // a batch only rings the cards it shows
+    [].forEach.call(document.querySelectorAll('.card.cur'),function(x){x.classList.remove('cur');});rid=String(id);
+    if(li){li.classList.add('cur');li.scrollIntoView({block:'nearest'});}
   }
   // cards drawn again (a level switch, records that arrived): the ringed record's new card keeps its ring
   function ring(lis){lis.forEach(function(li){if(li.dataset.id===rid)li.classList.add('cur');});}
