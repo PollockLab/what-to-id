@@ -2,6 +2,7 @@
 
     python -m what_to_id.atlas_taxa build --pool pool.parquet --index DIR [--snapshot DIR]
     python -m what_to_id.atlas_taxa renames --names renames.tsv --index DIR [--snapshot DIR]
+    python -m what_to_id.atlas_taxa aliases --names french.tsv --index DIR
 
 Embeds ``a photo of <scientific name>`` for every distinct scientific name in the pool with the
 torch fp32 text tower and writes two versioned files into the index directory:
@@ -16,6 +17,9 @@ trained on labels that often carry the older name, so the current name alone fin
 photos. Each gets one vector, the mean of both names' vectors, in ``renames-<sha12>`` files under a
 manifest entry of its own: the ``taxa`` files also feed the level scores, which must not change.
 Run it again after ``build``, which leaves an existing ``renames`` entry as it is.
+
+``aliases`` adds names in another language (``taxon<TAB>name`` lines), which the text model does not
+know: they point to the taxon, so its own vector answers and nothing is embedded.
 """
 
 from __future__ import annotations
@@ -25,7 +29,9 @@ import gzip
 import hashlib
 import io
 import logging
+import re
 import time
+import unicodedata
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
@@ -182,6 +188,63 @@ def renames(names: str | Path, index: str | Path, embed: Embed) -> dict:
     return entry
 
 
+def fold(name: str) -> str:
+    """``name`` as the page folds a typed one: no case, accents, hyphens or apostrophes."""
+    text = unicodedata.normalize("NFD", name.lower().replace("œ", "oe").replace("æ", "ae"))
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return " ".join(re.findall(r"[a-z0-9]+", text))
+
+
+def aliases(names: str | Path, index: str | Path) -> dict:
+    """Write the table of names in another language from ``taxon<TAB>name`` lines, first name first.
+
+    It holds no vectors: the page asks it last and searches with the taxon's own vector. A name of
+    several taxa goes to the only one that lists it first, else to none; so does a listed taxon's
+    own name, which stays with that taxon.
+    """
+    base, manifest = Path(index), read_manifest(index)
+    lines = gzip.decompress((base / manifest["taxa"]["names"]).read_bytes()).decode().splitlines()
+    listed = {line.split("\t")[0].lower(): line.split("\t")[0] for line in lines}
+    taken: dict[str, set[str]] = {}
+    for line in lines:
+        for name in line.split("\t"):
+            taken.setdefault(fold(name).removesuffix("s"), set()).add(line.split("\t")[0])
+    own: dict[str, list[str]] = {}
+    for n, line in enumerate(Path(names).read_text().splitlines(), 1):
+        pair = line.split("\t")
+        if len(pair) != 2 or not all(pair):
+            raise ValueError(f"{names}:{n} is not a taxon<TAB>name line")
+        taxon, name = listed.get(pair[0].lower()), fold(pair[1])
+        if taxon and name and name not in own.setdefault(taxon, []):
+            own[taxon].append(name)
+    # The page also tries a name's plural and singular, so two that differ by a last s are one name.
+    first: dict[str, set[str]] = {}
+    every: dict[str, set[str]] = {}
+    for taxon, theirs in own.items():
+        for i, name in enumerate(theirs):
+            every.setdefault(name.removesuffix("s"), set()).add(taxon)
+            if i == 0:
+                first.setdefault(name.removesuffix("s"), set()).add(taxon)
+    table = []
+    for taxon, theirs in sorted(own.items()):
+        keys = [(name, name.removesuffix("s")) for name in theirs]
+        kept = [
+            name
+            for name, key in keys
+            if (first.get(key) or every[key]) == {taxon} and taken.get(key, {taxon}) == {taxon}
+        ]
+        if kept:
+            table.append((taxon, *kept))
+    if not table:
+        raise ValueError(f"{names} names no taxon of {index}")
+    blob = _names_blob(table)
+    name = f"aliases-{hashlib.sha256(blob).hexdigest()[:12]}.tsv.gz"
+    (base / name).write_bytes(blob)
+    entry = {"names": name, "count": len(table)}
+    _register(base, manifest, "aliases", entry)
+    return entry
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m what_to_id.atlas_taxa", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -193,9 +256,16 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--names", type=Path, required=True, help="current<TAB>older lines")
     r.add_argument("--index", type=Path, required=True, help="index directory with its taxa files")
     r.add_argument("--snapshot", type=Path, default=DEFAULT_SNAPSHOT, help="BioCLIP 2.5 snapshot")
+    o = sub.add_parser("aliases", help="add names in another language, no model needed")
+    o.add_argument(
+        "--names", type=Path, required=True, help="taxon<TAB>name lines, first name first"
+    )
+    o.add_argument("--index", type=Path, required=True, help="index directory with its taxa names")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    if args.cmd == "renames":
+    if args.cmd == "aliases":
+        entry = aliases(args.names, args.index)
+    elif args.cmd == "renames":
         entry = renames(args.names, args.index, torch_embed(args.snapshot))
     else:
         entry = build(args.pool, args.index, torch_embed(args.snapshot))

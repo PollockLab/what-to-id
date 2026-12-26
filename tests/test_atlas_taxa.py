@@ -141,3 +141,28 @@ def test_renames_leave_out_a_common_name_another_taxon_has(tmp_path, index, name
     entry = atlas_taxa.renames(names, index, fake_embed)
     text = gzip.decompress((index / entry["names"]).read_bytes()).decode()
     assert text == "Quercus alba\tQuercus candida\t\n"
+
+
+def test_aliases_fold_names_and_drop_the_ambiguous(tmp_path, pool, index):
+    taxa = atlas_taxa.build(pool, index, fake_embed)
+    names = tmp_path / "fr.tsv"
+    names.write_text(
+        "acer\tÉrable\nAcer\tPlane\nPoa\tPâturin\nPoa\tErable\nPoa\tFoins\nZea mays\tMaïs d’Inde\n"
+        "Lobaria  pulmonaria\tx\nLobaria pulmonaria\tŒil-de-bœuf\nZea mays\tFoin\nGone\tParti\n"
+        "Acer\tCorns\nZea mays\tCorn\n"  # listed for Zea mays, so never for Acer
+    )
+    entry = atlas_taxa.aliases(names, index)
+    manifest = json.loads((index / "manifest.json").read_text())
+    assert manifest["aliases"] == entry and manifest["taxa"] == taxa and entry["count"] == 4
+    text = gzip.decompress((index / entry["names"]).read_bytes()).decode()
+    # Erable is first for Acer only, so it is Acer's; foin and foins are nobody's first name
+    assert text == (
+        "Acer\terable\tplane\nLobaria pulmonaria\toeil de boeuf\n"
+        "Poa\tpaturin\nZea mays\tmais d inde\n"
+    )
+    names.write_text("Gone\tParti\n")
+    with pytest.raises(ValueError, match="names no taxon"):
+        atlas_taxa.aliases(names, index)
+    names.write_text("Acer\n")
+    with pytest.raises(ValueError, match=r"fr.tsv:1 is not"):
+        atlas_taxa.aliases(names, index)

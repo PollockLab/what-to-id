@@ -530,6 +530,42 @@ def test_a_renamed_species_uses_its_own_vector_by_any_of_its_names(tmp_path, mis
         assert got == [mixed, mixed, mixed, [0, 1], None]
 
 
+@pytest.mark.parametrize("missing", [False, True])
+def test_a_french_name_uses_the_vector_of_its_species(tmp_path, missing):
+    import gzip
+
+    from what_to_id.atlas_taxa import fold
+
+    np.array([[1, 0], [0, 1]], "<f2").tofile(tmp_path / "v.f16")
+    (tmp_path / "n.tsv.gz").write_bytes(gzip.compress(b"Rhododendron\tLabrador Tea\nPica\tPie\n"))
+    if not missing:
+        lines = b"Rhododendron\tthe du labrador\tpie\tthe\n"
+        lines += b"Pica\tmerle d amerique\tpies bavardes\tmole\n"
+        (tmp_path / "a.tsv.gz").write_bytes(gzip.compress(lines))
+    manifest = {
+        "version": 2,
+        "taxa": {"names": "n.tsv.gz", "vectors": "v.f16", "count": 2, "dims": 2},
+        "aliases": {"names": "a.tsv.gz", "count": 2},
+    }
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    typed = ["Thé du Labrador", "the du labrador", "Le merle d’Amérique", "merle d'amerique"]
+    typed += ["pies-bavardes", "un nid de pie", "pie", "a nest", "", "Mole", "thé"]
+    got = node(
+        """(async () => {
+      const idx = await IDX.open('http://data.test/atlas/', {fetch: fakeFetch}), r = [];
+      for (const t of TYPED) { const v = await idx.taxonVector(t); r.push(v && Array.from(v)); }
+      out([r, TYPED.map(IDX.fold), Array.from(await idx.taxonVector('Mole', true) || [])]);
+    })()""".replace("TYPED", json.dumps(typed)),
+        tmp_path,
+    )
+    tea, bird = [1, 0], [0, 1]
+    french = [None] * 6 if missing else [tea, tea, bird, bird, bird, None]
+    accent = None if missing else tea
+    assert got[0] == [*french, bird, None, None, None, accent]  # an English name keeps its answer
+    assert got[1] == [fold(t) for t in typed]
+    assert got[2] == ([] if missing else bird)  # a plain word is French on a French page only
+
+
 def test_taxon_vector_reads_one_row_and_unit_normalises(tmp_path):
     dims = 4
     rows = np.array([[3, 0, 0, 4], [1, 1, 1, 1]], dtype="<f2")
