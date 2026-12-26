@@ -381,19 +381,28 @@ def test_on_a_short_phone_help_identify_stays_in_reach_under_the_photo(browser, 
     page.close()
 
 
-def test_a_blocked_pool_keeps_its_error_in_the_count(browser, range_site):
+@pytest.mark.parametrize(
+    "lang,said",
+    [
+        ("en", "Could not load the records. Check your connection, then reload the page."),
+        (
+            "fr",
+            "Impossible de charger les observations. "
+            "Vérifiez votre connexion, puis rechargez la page.",
+        ),
+    ],
+)
+def test_a_blocked_pool_keeps_its_error_in_the_count(browser, range_site, lang, said):
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     stub(page)
     page.route("**/pool*.bin", lambda r: r.abort())
-    page.goto(f"{range_site}/map.html?standalone=1")
-    page.wait_for_function(
-        "/Could not load the records/.test(document.getElementById('count').textContent)"
-    )
+    page.goto(f"{range_site}/map.html?standalone=1&lang={lang}")
+    page.wait_for_function("t => document.getElementById('count').textContent === t", arg=said)
     page.locator(
         "#months button"
     ).first.click()  # a filter change renders again, which must not say "Loading"
     page.wait_for_timeout(500)
-    assert "Could not load the records" in page.locator("#count").inner_text()
+    assert page.locator("#count").inner_text() == said
     page.close()
 
 
