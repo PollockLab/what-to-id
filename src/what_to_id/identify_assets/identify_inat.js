@@ -25,7 +25,7 @@ function login(v){try{return JSON.parse(v).user.login;}catch(e){return null;}}
 function receipts(){var n=Date.now(),l=ls(RECEIPTS)||[],k=l.filter(function(r){return n-r.t<7*DAY&&r.ids&&r.ids.length;});if(k.length!==l.length)ls(RECEIPTS,k);return k;}
 function b64(bytes){return btoa(String.fromCharCode.apply(null,new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function random(){return b64(crypto.getRandomValues(new Uint8Array(32)));}
-var N=0,POSTED=new Map(),LAST=0,Q=Promise.resolve(),BUSY=0,LATER=[],IDLE=0,SWEEP=0,SWEEPING=false,AGAIN=0,FOLLOW=false;  // POSTED: observation:taxon -> the identification's id, this visit
+var N=0,POSTED=new Map(),LAST=0,Q=Promise.resolve(),BUSY=0,LATER=[],IDLE=0,HOLD=0,SWEEP=0,SWEEPING=false,AGAIN=0,FOLLOW=false;  // POSTED: observation:taxon -> the identification's id, this visit
 function named(u){return typeof I18N==='undefined'?u:I18N.api(u);}  // common names in the page's language; only Identify has one
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
 // the picker's look, once per page; both pages' tokens, with plain fallbacks
@@ -161,8 +161,8 @@ return function(cfg){
     clearTimeout(IDLE);BUSY++;
     var go=Q.then(function(){return new Promise(function(r){setTimeout(r,Math.max(0,LAST+1000-Date.now()));});}).then(function(){
       LAST=Date.now();return authed(API+path,{method:method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    }).then(ok);
-    Q=go.catch(function(){}).then(function(){if(!--BUSY&&LATER.length)IDLE=setTimeout(add,2000);});return go;
+    }).catch(function(e){throw e instanceof TypeError?new Error('iNaturalist did not answer'):e;}).then(ok);  // offline, or its 429, which comes without CORS headers
+    Q=go.catch(function(){}).then(function(){if(!--BUSY)soon();});return go;
   }
   // After an ID posts, its observation joins the project, unless the viewer turned that off (this browser). The ID never
   // waits on it or fails with it. iNaturalist refuses (a 422) when the observer keeps observations out of projects; whatever a
@@ -170,13 +170,18 @@ return function(cfg){
   // Fires wtid-project {obs, on}; a withdrawn ID leaves the observation in the project.
   function filing(){try{return localStorage.getItem(SKIP)!=='1';}catch(e){return true;}}
   // The adds wait until no write has been asked for 2 s, so a run of IDs posts at full speed and its adds follow.
-  function file(obs){
+  // One that iNaturalist was too busy to answer goes to the back and holds them all for at least 10 s, then 20 s, up to 6 tries (5 to 10 minutes); the wait
+  // is up to twice that at random, so people sharing one address do not all ask again together.
+  function soon(){clearTimeout(IDLE);if(LATER.length)IDLE=setTimeout(add,Math.max(2000,HOLD-Date.now()));}
+  function file(obs,u){  // u: the login that made the ID, read when it was sent: the sign-in may have ended since
     if(!P||!filing())return;
-    LATER.push(obs);if(!BUSY){clearTimeout(IDLE);IDLE=setTimeout(add,2000);}
+    LATER.push({obs:obs,n:0,u:u});if(!BUSY)soon();
   }
+  function due(l){var u=user();return !!u&&filing()&&l.u===u.login;}  // still the one who made the ID, and still wants it in the project
   function add(){
-    var obs=LATER.shift();if(obs==null||!sign())return;
+    LATER=LATER.filter(due);var l=LATER.shift(),obs=l&&l.obs;if(!l)return;
     call('projects/'+encodeURIComponent(P.id)+'/add','POST',{observation_id:obs}).then(function(){return true;},function(e){
+      if(!e.status||e.status>=500){if(++l.n<6){LATER.push(l);HOLD=Math.max(HOLD,Date.now()+(5e3<<l.n)*(1+Math.random()));if(!BUSY)soon();}}
       if(e.status!==422)throw 0;  // busy, down or signed out: unknown, so not counted
       return fetch(API+'observations?per_page=0&id='+obs+'&project_id='+encodeURIComponent(P.id)).then(ok).then(function(j){return j.total_results>0;});
     }).then(function(inp){
@@ -199,7 +204,7 @@ return function(cfg){
         var l=ls(RECEIPTS)||[],m=l.filter(function(x){return x.t===r.t;})[0];  // read again: another tab may have written since
         if(m)m.ids=m.ids.filter(function(i){return hit.indexOf(i)<0;});
         ls(RECEIPTS,l.filter(function(x){return x.ids.length;}));
-        ls(SWEPT,(ls(SWEPT)||0)+hit.length);hit.forEach(file);
+        ls(SWEPT,(ls(SWEPT)||0)+hit.length);hit.forEach(function(i){file(i,s.user.login);});
         document.dispatchEvent(new CustomEvent('wtid-project',{detail:{swept:hit.length}}));
       });});},Promise.resolve()).catch(function(){}).then(function(){
       SWEEPING=false;  // a failed query changes nothing; the next trigger asks again
@@ -215,14 +220,14 @@ return function(cfg){
   // A closing tab sends the adds still waiting at once: keepalive lets them outlive the page. Their outcome is not counted.
   addEventListener('pagehide',function(){
     var s=sign();if(!P||!s)return;
-    LATER.splice(0).forEach(function(obs){
-      fetch(API+'projects/'+encodeURIComponent(P.id)+'/add',{method:'POST',keepalive:true,headers:{Authorization:s.jwt,'Content-Type':'application/json'},body:JSON.stringify({observation_id:obs})}).catch(function(){});
+    LATER.splice(0).filter(due).forEach(function(l){
+      fetch(API+'projects/'+encodeURIComponent(P.id)+'/add',{method:'POST',keepalive:true,headers:{Authorization:s.jwt,'Content-Type':'application/json'},body:JSON.stringify({observation_id:l.obs})}).catch(function(){});
     });
   });
   // every post and withdrawal fires wtid-posted {obs, taxon, on}, so each button for that ID on the page follows
   function identify(obs,taxon,remark,disagree){
-    var b={observation_id:obs,taxon_id:taxon};if(remark)b.body=remark;if(disagree!=null)b.disagreement=disagree;
-    return call('identifications','POST',{identification:b}).then(function(j){POSTED.set(obs+':'+taxon,j&&j.id);tell(obs,taxon,true);file(obs);return j;});
+    var b={observation_id:obs,taxon_id:taxon},u=user();if(remark)b.body=remark;if(disagree!=null)b.disagreement=disagree;
+    return call('identifications','POST',{identification:b}).then(function(j){POSTED.set(obs+':'+taxon,j&&j.id);tell(obs,taxon,true);file(obs,u.login);return j;});
   }
   // iNaturalist's Withdraw: the ID stays on the observation, struck through, and can be restored there
   function withdraw(id){return call('identifications/'+id,'PUT',{identification:{current:false}}).then(function(j){

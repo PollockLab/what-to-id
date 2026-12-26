@@ -338,6 +338,70 @@ def test_a_busy_inaturalist_is_not_counted_as_a_refusal(browser, project_site):
     assert page.errors == []
 
 
+def test_an_add_inaturalist_was_too_busy_for_is_tried_again(browser, project_site):
+    adds = []
+    page, _ = project_page(browser, project_site, adds)
+    page.clock.install()
+    page.route(  # its 429 has no CORS headers, so the page sees a failed request
+        "https://api.inaturalist.org/v1/projects/via/add",
+        lambda r: (adds.append(1), r.abort() if len(adds) < 3 else r.fulfill(json={})),
+    )
+    page.evaluate("Math.random=()=>0;IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
+    # tried at about 3 s, then held for 10 s, then for 20 s
+    for seconds, tries in ((4, 1), (7, 1), (5, 2), (14, 2), (7, 3)):
+        for _ in range(seconds):
+            page.clock.run_for(1000)
+            page.wait_for_timeout(30)
+        assert len(adds) == tries
+    page.wait_for_function("(sessionStorage.getItem('wtid-inat-filed')||'').includes('\"in\":1')")
+    page.clock.run_for(600_000)
+    assert len(adds) == 3 and page.errors == []
+
+
+def test_a_waiting_add_is_dropped_for_another_login(browser, project_site):
+    adds = []
+    page, _ = project_page(browser, project_site, adds, status=503)
+    page.clock.install()
+    page.evaluate("IdentifyInat(EATING_CONFIG.oauth).identify(5,3)")
+    for _ in range(4):
+        page.clock.run_for(1000)
+        page.wait_for_timeout(50)
+    assert len(adds) == 1
+    page.evaluate(
+        "localStorage.setItem('wtid-inat', JSON.stringify({jwt: 'x', user: {login: 'again'}}))"
+    )
+    page.clock.run_for(600_000)
+    page.evaluate("dispatchEvent(new Event('pagehide'))")
+    page.wait_for_timeout(300)
+    assert len(adds) == 1 and page.errors == []
+
+
+def test_an_id_counts_as_posted_when_the_sign_in_ends_on_its_way(browser, project_site):
+    adds = []
+    page, posts = project_page(browser, project_site, adds)
+    said = page.evaluate(
+        """() => { const send = window.fetch;
+        window.fetch = (u, o) => { const answer = send(u, o);
+            if (String(u).includes('identifications')) localStorage.removeItem('wtid-inat');
+            return answer; };
+        return IdentifyInat(EATING_CONFIG.oauth).identify(5,3)
+            .then(() => 'posted', e => e.message); }"""
+    )
+    assert page.evaluate("localStorage.getItem('wtid-inat')") is None
+    page.wait_for_timeout(3500)
+    # said as posted, so nobody signs in again to post the same ID twice
+    assert said == "posted" and len(posts) == 1 and adds == [] and page.errors == []
+
+
+def test_a_post_without_an_answer_says_so_in_words(browser, project_site):
+    page, _ = project_page(browser, project_site, [])
+    page.route("https://api.inaturalist.org/v1/identifications", lambda r: r.abort())
+    said = page.evaluate(
+        "IdentifyInat(EATING_CONFIG.oauth).identify(5,3).then(() => '', e => e.message)"
+    )
+    assert said == "iNaturalist did not answer" and page.errors == []
+
+
 def test_a_refusal_for_an_observation_already_in_the_project_counts_as_added(browser, project_site):
     page, _ = project_page(browser, project_site, [], status=422, inside=1)
     page.evaluate("document.addEventListener('wtid-project',e=>window.filed=e.detail)")
