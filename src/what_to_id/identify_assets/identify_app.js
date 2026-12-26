@@ -440,7 +440,7 @@ async function load(){
     bounds:function(){return {w:b[0],s:b[1],e:b[2],n:b[3]};}});
   compare();
   MF=MapFilter(META);Object.assign(S,MF.read(new URLSearchParams()));  // the defaults, until the address is read
-  OX=IdentifyOnly({META:META,mf:MF,P:function(){return P;},taxa:function(){return TAXA;},range:function(){return R;},rewrite:rewrite,changed:refresh,embedded:SPLIT,get:function(f){return get(new URL(f,MAP));}});
+  OX=IdentifyOnly({META:META,mf:MF,P:function(){return P;},taxa:function(){return TAXA;},range:function(){return R;},rewrite:rewrite,changed:function(late){var was=STAY;if(late)STAY=true;refresh();if(late)STAY=was;},embedded:SPLIT,get:function(f){return get(new URL(f,MAP));}});
   BAR=IdentifyBar({record:openRec,rewrite:rewrite,S:S,META:META,mf:MF,nf:nf,taxa:function(){return TAXA;},P:function(){return P;},tf:function(){return TF;},mask:atLevel,all:kept,tab:function(){var l=CFG.levels.filter(function(x){return x[0]===LV;})[0];return {name:l?l[1]:'',has:function(i){return LV===6||(LV?LEVEL[i]===LV:LEVEL[i]>0);}};},changed:put,blocked:function(){return !!(PROV>=0||AREA||VIEW||KEEPIDS||SUBIDS||PIDS||UF.active());},placed:function(){return !!(PROV>=0||AREA||PIDS||OX.on());},
     where:where,prov:prov,admin1:function(){return META.files.admin1?META.admin1:null;},get:function(u){return get(new URL(u,MAP));},map:MAP,key:wkey,user:function(){var u=IN.user();return u?u.login:IdentifyProgress.login();},signin:IN.on?function(){IN.start();}:null,leave:function(){if(BT)choose(LV);},embedded:SPLIT,
     prio:{w:function(){return GP.weights();},gap:function(){return GP.tiers();},out:function(){return R&&R.outside();}}});
