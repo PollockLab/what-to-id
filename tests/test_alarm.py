@@ -1,0 +1,112 @@
+"""The nightly alarm: which runs count as broken, and one issue opened, updated and closed."""
+
+import io
+import json
+import subprocess
+from datetime import UTC, datetime, timedelta
+from email.message import Message
+from email.utils import format_datetime
+from pathlib import Path
+
+import pytest
+
+from what_to_id import alarm
+
+NOW = datetime(2027, 1, 15, 12, tzinfo=UTC)
+
+
+def run(conclusion, hours_ago):
+    at = (NOW - timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return {"conclusion": conclusion, "createdAt": at, "url": f"https://x/{conclusion}{hours_ago}"}
+
+
+@pytest.mark.parametrize(
+    "runs, says",
+    [
+        ([run("success", 5), run("failure", 29)], None),
+        ([run("failure", 5), run("success", 29)], "failed: https://x/failure5"),
+        ([run("timed_out", 5)], "no good run"),
+        ([run("startup_failure", 5), run("success", 29)], "failed"),
+        # map is skipped after a failed daily, and a newer build cancels a waiting one.
+        ([run("skipped", 1), run("cancelled", 2), run("success", 20)], None),
+        ([run("skipped", 1), run("failure", 2), run("success", 20)], "failed"),
+        ([run("success", 47)], None),
+        ([run("success", 49)], "not run for over 48 hours"),
+        ([], "not run for over 48 hours"),
+    ],
+)
+def test_job_problem(runs, says):
+    got = alarm.job_problem("map", runs, NOW.timestamp())
+    assert got is None if says is None else says in got
+
+
+def page(body, hours_ago):
+    r = io.BytesIO(body.encode())
+    r.headers = Message()
+    if hours_ago is not None:
+        r.headers["Last-Modified"] = format_datetime(NOW - timedelta(hours=hours_ago), usegmt=True)
+    return lambda url, timeout: r
+
+
+def test_site_problems():
+    def ask(opener, mirror=""):
+        return alarm.site_problems("https://s/", mirror, NOW.timestamp(), opener)
+
+    on = "https://huggingface.co/datasets/o/d/resolve/main/"
+    assert ask(page("", 47)) == []
+    assert "over 48 hours ago" in ask(page("", 49))[0]
+    assert ask(page(on, 1), "o/d") == []
+    assert "does not use the data mirror" in ask(page("", 1), "o/d")[0]
+    assert "could not be read" in ask(page("", None))[0]
+
+    def down(url, timeout):
+        raise OSError
+
+    assert ask(down) == ["https://s/ could not be read: OSError"]
+
+
+class Hub:
+    """The few `gh issue` commands the alarm uses, on one made-up repository."""
+
+    def __init__(self, assignable=True):
+        self.open, self.log, self.assignable = [], [], assignable
+
+    def __call__(self, _, verb, *args):
+        self.log.append(verb)
+        body = args[args.index("--body") + 1] if "--body" in args else None
+        if verb == "list":
+            assert args[args.index("--app") + 1] == "github-actions"
+            return json.dumps(self.open)
+        if verb == "create":
+            self.open.append({"number": 7, "title": alarm.TITLE, "body": body})
+            return "https://x/issues/7\n"
+        if verb == "close":
+            self.open.clear()
+        if "--add-assignee" in args and not self.assignable:
+            raise subprocess.CalledProcessError(1, "gh")
+        if verb == "edit" and body:
+            self.open[0]["body"] = body
+        return ""
+
+
+@pytest.mark.parametrize("assignable", [True, False])
+def test_one_issue_from_first_failure_to_recovery(assignable):
+    hub = Hub(assignable)
+
+    def report(*problems):
+        hub.log.clear()
+        return alarm.report(list(problems), "o/r", "someone", hub)
+
+    assert report() == "all well"
+    assert report("map failed") == "opened"
+    assert report("map failed") == "unchanged" and hub.log == ["list"]
+    assert report("map failed", "daily failed") == "updated"
+    assert hub.log == ["list", "edit", "comment"] and len(hub.open) == 1
+    assert report() == "closed" and not hub.open
+
+
+def test_the_workflow_watches_every_job_it_judges():
+    yaml = pytest.importorskip("yaml")
+    flow = yaml.safe_load(Path(".github/workflows/alarm.yml").read_text())
+    # YAML 1.1 reads the key `on` as true.
+    assert sorted(flow[True]["workflow_run"]["workflows"]) == sorted(alarm.NIGHTLY)
