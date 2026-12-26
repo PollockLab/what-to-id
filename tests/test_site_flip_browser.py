@@ -159,6 +159,13 @@ def fake_sign_in(browser):
         route.fulfill(json={"access_token": "t"}, headers=cors)
 
     page.route("https://www.inaturalist.org/oauth/token", token)
+    page.revoked = []  # the keys the page cancels
+
+    def revoke(route):
+        page.revoked += parse_qs(route.request.post_data)["token"]
+        route.fulfill(json={}, headers=cors)
+
+    page.route("https://www.inaturalist.org/oauth/revoke", revoke)
     page.route(
         "https://www.inaturalist.org/users/api_token",
         lambda r: r.fulfill(json={"api_token": "jwt1"}, headers=cors),
@@ -175,6 +182,7 @@ def test_the_inaturalist_sign_in_returns_through_the_root_to_where_it_began(brow
     page, seen = fake_sign_in(browser)
     page.goto(f"{base}/{start}")
     page.wait_for_function(READY)
+    page.click("#acct summary")
     page.click("#acct button")
     page.wait_for_function(
         READY + "&&localStorage.getItem('wtid-inat')&&!/code=/.test(location.search)"

@@ -142,12 +142,26 @@ SHOW_TEST_FOLD = False
 # Shown only while Identify offers Sign in (page_identify.INAT_CLIENT_ID).
 SIGN_IN = (
     "If you sign in with iNaturalist, you stay signed in on this browser until you sign out or"
-    " iNaturalist's token expires, and the IDs you post from a card go straight to iNaturalist."
+    " iNaturalist's token expires, after about a day, and the IDs you post from a card go straight"
+    " to iNaturalist. If you tick Keep me signed in on this device, this browser also keeps a key"
+    " to your iNaturalist account, which does not expire by itself. The site sends that key only to"
+    " iNaturalist, to renew your sign-in. Signing out deletes it here and asks"
+    " iNaturalist to cancel it. After 30 days without a visit it is no longer used, and your next"
+    " visit does the same. Some browsers, such as Safari, delete it sooner without cancelling it."
+    " You can cancel it yourself in your iNaturalist account settings. Do not tick the box on"
+    " a shared computer."
 )
 SIGN_IN_FR = (
     "Si vous vous connectez avec iNaturalist, votre session reste ouverte dans ce navigateur"
-    " jusqu'à ce que vous vous déconnectiez ou que le jeton d'iNaturalist expire, et les"
-    " identifications que vous publiez à partir d'une carte vont directement sur iNaturalist."
+    " jusqu'à ce que vous vous déconnectiez ou que le jeton d'iNaturalist expire, après environ un"
+    " jour, et les identifications que vous publiez à partir d'une carte vont directement sur"
+    " iNaturalist. Si vous cochez Rester connecté sur cet appareil, ce navigateur conserve aussi"
+    " une clé de votre compte iNaturalist, qui n'expire pas d'elle-même. Le site n'envoie cette clé"
+    " qu'à iNaturalist, pour renouveler votre connexion. La déconnexion l'efface ici et demande à"
+    " iNaturalist de l'annuler. Après 30 jours sans visite, elle n'est plus utilisée, et votre"
+    " visite suivante fait de même. Certains navigateurs, comme Safari, l'effacent plus tôt sans"
+    " l'annuler. Vous pouvez l'annuler vous-même dans les paramètres de votre compte iNaturalist."
+    " Ne cochez pas la case sur un ordinateur partagé."
 )
 
 
