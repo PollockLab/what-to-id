@@ -255,7 +255,7 @@ return function(ctx){
     // the photo search's nearest photos to this record, each under the name it holds now (as the map's card links)
     var m=el('a','cplike','More like this');m.href='search.html#id='+id;m.target='_blank';m.rel='noopener';
     var c=el('a','cplike','Confirmed look-alikes');c.href='search.html#id='+id+'&show=confirmed';c.target='_blank';c.rel='noopener';
-    put(ps);v.append(w);if(IDENTIFY_CONFIG.bc)v.append(m,c);  // the photo search holds BC's photos alone
+    put(ps);v.append(w,m);if(IDENTIFY_CONFIG.bc)v.append(c);  // Canada's photo search has no confirmed photos
   }
   // "Why this card?": one <details> for every card, so it stays open (or shut) from card to card
   function explain(li){

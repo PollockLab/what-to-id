@@ -286,6 +286,27 @@ def test_the_panel_asks_for_its_observation_when_the_cards_have_not_got_it(brows
     assert page.errors == []
 
 
+def test_canadas_panel_links_the_photo_search_but_no_confirmed_photos(browser, site):
+    base, _ = site
+
+    def canada(route):
+        r = route.fetch()
+        assert '"bc": true' in r.text()
+        route.fulfill(response=r, body=r.text().replace('"bc": true', '"bc": false'))
+
+    page = browser.new_page()
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    eb.stub_inat(page, None)
+    page.route("**/identify.html*", canada)
+    page.goto(f"{base}/identify.html#lvl=1")
+    page.wait_for_selector("#grid .card .ph img")
+    page.locator("#grid .card .title").first.click()
+    page.wait_for_selector("#cpobs .cplike")
+    assert page.locator("#cpobs .cplike").all_inner_texts() == ["More like this"]
+    assert page.errors == []
+
+
 def test_the_why_line_names_the_runner_up_and_the_margin_in_words(browser, site):
     base, _ = site
     page = level_3(browser, base)
