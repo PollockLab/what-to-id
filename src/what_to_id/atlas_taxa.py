@@ -1,6 +1,7 @@
 """Precomputed text vectors for taxon-name queries, so the page answers them without the text model.
 
     python -m what_to_id.atlas_taxa build --pool pool.parquet --index DIR [--snapshot DIR]
+    python -m what_to_id.atlas_taxa renames --names renames.tsv --index DIR [--snapshot DIR]
 
 Embeds ``a photo of <scientific name>`` for every distinct scientific name in the pool with the
 torch fp32 text tower and writes two versioned files into the index directory:
@@ -9,6 +10,12 @@ torch fp32 text tower and writes two versioned files into the index directory:
 gains an optional ``taxa`` entry; the layout version stays 1. Common names share the row of their
 scientific name (a second row would double the file for a text the model knows less well); a
 common name used by several scientific names is ambiguous and is left to the text model.
+
+``renames`` adds the species whose name changed (``current<TAB>older`` lines). The text model was
+trained on labels that often carry the older name, so the current name alone finds few of their
+photos. Each gets one vector, the mean of both names' vectors, in ``renames-<sha12>`` files under a
+manifest entry of its own: the ``taxa`` files also feed the level scores, which must not change.
+Run it again after ``build``, which leaves an existing ``renames`` entry as it is.
 """
 
 from __future__ import annotations
@@ -19,6 +26,7 @@ import hashlib
 import io
 import logging
 import time
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
@@ -53,12 +61,42 @@ def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
 
 
-def _names_blob(table: list[tuple[str, str]]) -> bytes:
-    text = "".join(f"{sci}\t{common}\n" for sci, common in table)
+def _names_blob(table: list[tuple[str, ...]]) -> bytes:
+    text = "".join("\t".join(row) + "\n" for row in table)
     buf = io.BytesIO()
     with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as gz:  # mtime 0: same table, same bytes
         gz.write(text.encode())
     return buf.getvalue()
+
+
+def _embed_units(embed: Embed, prompts: list[str], dims: int) -> np.ndarray:
+    vectors = np.asarray(embed(prompts), dtype=np.float32)
+    if vectors.shape != (len(prompts), dims):
+        raise ValueError(f"embedder gave {vectors.shape}, expected {(len(prompts), dims)}")
+    norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+    if not np.all(norms > 0) or not np.all(np.isfinite(norms)):
+        raise ValueError("embedder returned zero-length or non-finite rows")
+    return vectors / norms
+
+
+def _write_table(base: Path, kind: str, table: list[tuple[str, ...]], vectors: np.ndarray) -> dict:
+    """Write ``<kind>-<sha12>`` names and vectors into ``base``; return their file names."""
+    tmp = base / f"{kind}.f16.tmp"
+    write_array(tmp, vectors, "<f2")
+    vec_name = f"{kind}-{_digest(tmp)}.f16"
+    tmp.replace(base / vec_name)
+    blob = _names_blob(table)
+    names_name = f"{kind}-{hashlib.sha256(blob).hexdigest()[:12]}.tsv.gz"
+    (base / names_name).write_bytes(blob)
+    return {"names": names_name, "vectors": vec_name}
+
+
+def _register(base: Path, manifest: dict, kind: str, entry: dict) -> None:
+    for old in (manifest.get(kind) or {}).values():  # files the new manifest no longer names
+        if isinstance(old, str) and old not in entry.values() and (base / old).is_file():
+            (base / old).unlink()
+    manifest[kind] = entry
+    write_manifest(base, manifest)
 
 
 def torch_embed(snapshot: Path) -> Embed:
@@ -90,36 +128,57 @@ def build(pool: str | Path, index: str | Path, embed: Embed) -> dict:
     if not table:
         raise ValueError(f"{pool} has no taxon_name values")
     prompts = [PROMPT.format(sci) for sci, _ in table]
-    t0 = time.time()
-    vectors = np.asarray(embed(prompts), dtype=np.float32)
     dims = manifest["dims"]
-    if vectors.shape != (len(table), dims):
-        raise ValueError(f"embedder gave {vectors.shape}, expected {(len(table), dims)}")
-    norms = np.linalg.norm(vectors, axis=1, keepdims=True)
-    if not np.all(norms > 0) or not np.all(np.isfinite(norms)):
-        raise ValueError("embedder returned zero-length or non-finite rows")
-    vectors /= norms
+    t0 = time.time()
+    vectors = _embed_units(embed, prompts, dims)
     base = Path(index)
-    tmp = base / "taxa.f16.tmp"
-    write_array(tmp, vectors, "<f2")
-    vec_name = f"taxa-{_digest(tmp)}.f16"
-    tmp.replace(base / vec_name)
-    blob = _names_blob(table)
-    names_name = f"taxa-{hashlib.sha256(blob).hexdigest()[:12]}.tsv.gz"
-    (base / names_name).write_bytes(blob)
     entry = {
-        "names": names_name,
-        "vectors": vec_name,
+        **_write_table(base, "taxa", table, vectors),
         "count": len(table),
         "dims": dims,
         "prompt": PROMPT,
     }
-    for old in (manifest.get("taxa") or {}).values():  # files the new manifest no longer names
-        if isinstance(old, str) and old not in entry.values() and (base / old).is_file():
-            (base / old).unlink()
-    manifest["taxa"] = entry
-    write_manifest(index, manifest)
+    _register(base, manifest, "taxa", entry)
     log.info("embedded %d taxa in %.0fs", len(table), time.time() - t0)
+    return entry
+
+
+def renames(names: str | Path, index: str | Path, embed: Embed) -> dict:
+    """Write the renames files for the ``current<TAB>older`` lines of ``names``; return the entry.
+
+    A current name the index does not list is skipped, and so is an older name that is itself a
+    listed taxon: that one is another species in use, not a rename.
+    """
+    base, manifest = Path(index), read_manifest(index)
+    taxa, dims = manifest["taxa"], manifest["dims"]
+    lines = gzip.decompress((base / taxa["names"]).read_bytes()).decode().splitlines()
+    listed = [tuple(line.split("\t")) for line in lines]
+    row = {sci.lower(): i for i, (sci, _) in enumerate(listed)}
+    uses = Counter(name for pair in listed for name in {n.lower() for n in pair})
+    pairs = [line.split("\t") for line in Path(names).read_text().splitlines()]
+    for n, pair in enumerate(pairs, 1):
+        if len(pair) != 2 or not all(pair) or any(name != name.strip() for name in pair):
+            raise ValueError(f"{names}:{n} is not a current<TAB>older line")
+    pairs = [(row[a.lower()], b) for a, b in pairs if a.lower() in row and b.lower() not in row]
+    if not pairs:
+        raise ValueError(f"{names} renames no taxon of {index}")
+    if len({i for i, _ in pairs}) < len(pairs):
+        raise ValueError(f"{names} lists a current name twice")
+    all_taxa = np.memmap(base / taxa["vectors"], "<f2", "r", shape=(len(listed), dims))
+    current = all_taxa[[i for i, _ in pairs]].astype(np.float32)
+    current /= np.linalg.norm(current, axis=1, keepdims=True)
+    vectors = current + _embed_units(embed, [PROMPT.format(older) for _, older in pairs], dims)
+    vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+    # The page asks this table first, also by plural and singular: leave out a common name when it,
+    # or one of those forms, is another taxon's name.
+    table = []
+    for i, older in pairs:
+        sci, common = listed[i]
+        c = common.lower()
+        taken = uses[c] > 1 or uses[c + "s"] or (c.endswith("s") and uses[c[:-1]])
+        table.append((sci, older, "" if taken else common))
+    entry = {**_write_table(base, "renames", table, vectors), "count": len(table), "dims": dims}
+    _register(base, manifest, "renames", entry)
     return entry
 
 
@@ -130,9 +189,16 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--pool", type=Path, required=True, help="pool parquet with taxon_name")
     b.add_argument("--index", type=Path, required=True, help="index directory with manifest.json")
     b.add_argument("--snapshot", type=Path, default=DEFAULT_SNAPSHOT, help="BioCLIP 2.5 snapshot")
+    r = sub.add_parser("renames", help="add the species whose name changed to the index directory")
+    r.add_argument("--names", type=Path, required=True, help="current<TAB>older lines")
+    r.add_argument("--index", type=Path, required=True, help="index directory with its taxa files")
+    r.add_argument("--snapshot", type=Path, default=DEFAULT_SNAPSHOT, help="BioCLIP 2.5 snapshot")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    entry = build(args.pool, args.index, torch_embed(args.snapshot))
+    if args.cmd == "renames":
+        entry = renames(args.names, args.index, torch_embed(args.snapshot))
+    else:
+        entry = build(args.pool, args.index, torch_embed(args.snapshot))
     print(entry)
     return 0
 

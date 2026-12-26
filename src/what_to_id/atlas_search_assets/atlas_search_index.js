@@ -114,7 +114,7 @@ function join(base,name){return base.replace(/\/*$/,'/')+name;}
 
 function Index(base,opts){
   this.base=base;this.fetch=opts.fetch;this.gap=opts.gap||0;this.refineGap=opts.refineGap===undefined?REFINE_GAP:opts.refineGap;this.whole=opts.whole||0;this.concurrency=opts.concurrency||REFINE_CONCURRENCY;
-  this.offsets={};this.lists={};this.dir={};this.urls={};this.files={};this.resolving={};this.first={};
+  this.offsets={};this.lists={};this.dir={};this.urls={};this.files={};this.resolving={};this.first={};this.names={};
 }
 // The response for bytes [start,end) of a file, or the whole file without a range.
 // A redirect target (Hugging Face sends large files to a signed CDN URL) is reused for later ranges,
@@ -417,26 +417,30 @@ async function gunzipText(buf){
   var s=new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
   return new Response(s).text();
 }
-// name -> row for scientific names, then for common names that are unambiguous (-1 marks a shared one).
+// name -> row for scientific names, then for the line's other names (common, older) that are unambiguous (-1 marks a shared one).
 function nameRows(tsv){
   var sci=new Map(),com=new Map(),lines=tsv.split('\n');
   if(lines[lines.length-1]==='')lines.pop();
   lines.forEach(function(line,row){
     var p=line.split('\t'),k=normName(p[0]);
     if(k&&!sci.has(k))sci.set(k,row);
-    var c=normName(p[1]||'');
-    if(c)com.set(c,com.has(c)&&com.get(c)!==row?-1:row);
+    p.slice(1).forEach(function(n){var c=normName(n);if(c)com.set(c,com.has(c)&&com.get(c)!==row?-1:row);});
   });
   com.forEach(function(row,k){if(!sci.has(k)&&row>=0)sci.set(k,row);});
   return sci;
 }
-// Unit Float32Array for a query that names a taxon in the precomputed table, else null.
+// Unit Float32Array for a query that names a taxon in a precomputed table, else null. A species whose
+// name changed has a vector of its own, the mean of both names' (the model often learned the older
+// one); without that table, or when it does not load, the current name's vector answers.
 Index.prototype.taxonVector=async function(text){
-  var t=this.manifest.taxa;
+  var key=normName(text);
+  return (await this.nameVector('renames',key).catch(function(){return null;}))||this.nameVector('taxa',key);
+};
+Index.prototype.nameVector=async function(kind,key){
+  var t=this.manifest[kind],names=this.names;
   if(!t)return null;
-  if(!this._taxa)this._taxa=this.bytes(t.names).then(gunzipText).then(nameRows);
-  var self=this;this._taxa.catch(function(){self._taxa=null;});
-  var row=nameRow(await this._taxa,normName(text));
+  if(!names[kind]){names[kind]=this.bytes(t.names).then(gunzipText).then(nameRows);names[kind].catch(function(){names[kind]=null;});}
+  var row=nameRow(await names[kind],key);
   if(row===undefined)return null;
   var size=t.dims*2,buf=await this.bytes(t.vectors,row*size,(row+1)*size);
   var q=decodeF16(new Uint16Array(buf)),n=0;
