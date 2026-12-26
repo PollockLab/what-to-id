@@ -164,12 +164,12 @@ return function(ctx){
   var file=null;
   function table(){return file||(file=ctx.similar?fetchOnce(ctx.similar).then(EmbeddingsLayout.gunzip).then(function(b){return JSON.parse(new TextDecoder().decode(b));})
     .catch(function(){file=null;return {};}):Promise.resolve({}));}
-  // each species' closest look-alikes, whole: from the file, else a request a species, then one for the details of them all, kept for a repeat unless
+  // each species' closest look-alikes, whole: from the file, else a request a species (in Canada, look_alikes.py's PLACE), then one for the details of them all, kept for a repeat unless
   // iNaturalist did not answer. Above genus (t[3]) it has no look-alikes to give, so only the details are asked.
   var sims=new Map();
   function similar(ts){
     ts=ts.filter(function(t,k){return t[2]&&!sims.has(t[2])&&ts.findIndex(function(x){return x[2]===t[2];})===k;});if(!ts.length)return;
-    var bad=new Set(),all=Promise.all(ts.map(function(t){return t[3]?[]:table().then(function(m){return m[t[2]]?m[t[2]].slice(0,ROWS).map(function(id){return {id:id};}):now('identifications/similar_species?taxon_id='+t[2]).then(function(j){
+    var bad=new Set(),all=Promise.all(ts.map(function(t){return t[3]?[]:table().then(function(m){return m[t[2]]?m[t[2]].slice(0,ROWS).map(function(id){return {id:id};}):now('identifications/similar_species?place_id=6712&taxon_id='+t[2]).then(function(j){
       return (j.results||[]).slice(0,ROWS).map(function(x){return x.taxon;}).filter(Boolean);},function(e){if(e instanceof TypeError)bad.add(t[2]);return [];});});}))
       .then(function(l){return taxa(ts.map(function(t){return t[2];}).concat(l.flat().map(function(x){return x.id;})),now).then(function(){return l;});});
     ts.forEach(function(t,k){sims.set(t[2],all.then(function(l){if(bad.has(t[2])||!photo.has(t[2])||l[k].some(function(x){return !photo.has(x.id);}))sims.delete(t[2]);

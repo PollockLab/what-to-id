@@ -94,6 +94,7 @@ def work_through(browser, base, batch):
                 for i in query["id"][0].split(",")
             ]
         elif path.endswith("similar_species"):
+            assert query["place_id"] == [str(look_alikes.PLACE)]
             t = int(query["taxon_id"][0])
             similar.append(t)
             body = [{"taxon": {"id": t * 10 + k, "name": f"Like {t * 10 + k}"}} for k in range(2)]

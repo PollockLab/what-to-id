@@ -16,6 +16,7 @@ class Session:
         self.bad, self.asked = dict(bad), []
 
     def get(self, url, params, timeout):
+        assert params["place_id"] == 6712  # Canada
         t = params["taxon_id"]
         self.asked.append(t)
         if isinstance(self.bad.get(t), Exception):
