@@ -344,6 +344,7 @@ function crumbs(){
   path.forEach(function(r,i){var b=el('button',{type:'button','class':'link','data-raw':''},[cut(name(M.chain(D,r).pop()),24)]);
     if(r===f)b.setAttribute('aria-current','true');else b.addEventListener('click',function(){focusOn(r);});
     if(i)c.appendChild(document.createTextNode(' › '));c.appendChild(b);});
+  if(CN&&CM)c.append(' · ',el('span',{},['Loading older records…']));  // the map's counts so far, not yet all of them
   $('up').disabled=path.length<2;
 }
 var svg=$('svg');
@@ -370,7 +371,7 @@ TX.picker({input:$('q'),list:$('sugg'),msg:$('qn'),picks:picks,ranks:META.ranks,
 // The map's selection selects its taxon or group here; one this side already shows is left as it is.
 // The groups and taxa the map leaves out leave the tree too; a focus or selection inside one goes back to the root.
 // In the split view the map sends how many of the records it shows carry each taxon (CN), and the tree counts those.
-var D0=null,EX='',CN=null,CP=null;
+var D0=null,EX='',CN=null,CP=null,CM=false;  // CM: the map still loads records, so CN is not final
 // taxa with a row on confusion.html; absent on a site built without it
 fetch('confusion-taxa.json').then(function(r){return r.ok?r.json():[];}).then(function(a){CT=new Set(a);}).catch(function(){});
 function groupsOut(){return SEL.split('&').filter(function(t){return /^groups=/.test(t);}).map(function(t){return t.slice(7);}).join(',')
@@ -400,10 +401,12 @@ function take(){var g=groupsOut(),ids=taxaOut().sort(function(a,b){return a-b;})
   var r=M.find(D,SEL);if(r!==S.sel){S.sel=r;if(r>=0)M.reveal(D,S,r);}PS=S.sel;}
 function groupRows(){GS=Object.keys(G).map(function(i){return D.row.get(+i);}).filter(function(x){return x!=null&&D.tot[x];});}
 if(EMBED&&parent!==window)SY=MapFilter.sync({hash:false,key:function(){return SEL;},apply:function(s){SEL=s;if(D){take();draw(true);}}});
-// only the latest counts are applied, once a frame; own null (the map gone) goes back to the whole table
+// the tree's own files hold the full counts of every record, and of the province p when the address names it too
+function hasAll(p){return p===(new URLSearchParams(parent.location.hash.slice(1)).get('prov')||'')&&(!p||!!META.taxa_prov);}
+// only the latest counts are applied, once a frame; own null (the map gone) goes back to the whole table, and so do counts of a map that still loads when the tree has the full ones itself
 if(SY)addEventListener('message',function(e){var d=e.data;
   if(e.origin!==location.origin||e.source!==parent||!d||d.type!=='wtid-counts')return;
-  if(CP===null)requestAnimationFrame(function(){CN=CP.own?CP:null;CP=null;EX=null;
+  if(CP===null)requestAnimationFrame(function(){CN=CP.own&&!(CP.more&&hasAll(CP.lone))?CP:null;CM=!!CP.more;CP=null;EX=null;
     // a selection that still has records stays: take() drops the root's, as the map's selection names no taxon
     if(D){var s=S.sel;take();if(s>=0&&S.sel<0&&D.tot[s])S.sel=PS=s;draw(true);}});
   CP=d;});
