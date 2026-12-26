@@ -230,11 +230,19 @@ def test_a_french_viewer_is_told_only_the_identify_pane_follows(browser, site):
     assert page.evaluate("document.documentElement.lang") == "en"
     assert page.locator("#frnote").is_hidden()
     page.close()
-    ctx = browser.new_context(locale="fr-CA")
+    ctx = browser.new_context(locale="fr-CA", has_touch=True, is_mobile=True)
     page = ctx.new_page()
-    page.goto(f"{site[0]}/explore.html")
+    page.goto(f"{site[0]}/explore.html?lang=fr#view=map&groups=Aves")
     assert page.locator("#frnote").is_visible()
     assert page.evaluate("document.documentElement.lang") == "en"  # the page itself is English
+    lang = "document.getElementById('map')?.contentDocument?.documentElement.lang === '%s'"
+    page.wait_for_function(lang % "fr")
+    assert page.locator("#toen").bounding_box()["height"] >= 44
+    with page.expect_navigation():
+        page.click("#toen")
+    page.wait_for_function(lang % "en")
+    assert page.locator("#frnote").is_hidden()
+    assert "lang=" not in page.url and "groups=Aves" in page.url
     ctx.close()
 
 
