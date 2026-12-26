@@ -95,6 +95,7 @@ Object.assign(W,{
 "Zoom to these records":"Zoomer sur ces observations","Location hidden":"Localisation masquée","Location over 1 km uncertain":"Localisation incertaine à plus de 1 km","agreeing":"en accord","No IDs yet":"Aucune identification pour l'instant",
 "unknown":"inconnue","before 1900":"avant 1900","IDs":"Identifications","Place":"Lieu","Help identify on iNaturalist":"Aider à identifier sur iNaturalist","Not given":"Non indiqué","Research Grade":"Qualité recherche",
 "This record is no longer on iNaturalist, so it leaves the map":"Cette observation n'est plus sur iNaturalist; elle quitte donc la carte","Could not load the photo":"Impossible de charger la photo",
+"Could not load the records. Check your connection, then reload the page.":"Impossible de charger les observations. Vérifiez votre connexion, puis rechargez la page.",
 "Since this map was built: Now":"Depuis la création de cette carte : maintenant","Unidentified":"Non identifiée","Closest matches":"Photos les plus semblables","Show card":"Afficher la fiche","Minimize card":"Réduire la fiche",
 "Save":"Enregistrer","Saved":"Enregistrée","Clear saved":"Effacer les enregistrées","Identify tab":"Onglet Identifier","Best x%":"Meilleurs x %",
 "Location is blocked for this site. Allow it in your browser and system settings, then reload.":"La localisation est bloquée pour ce site. Autorisez-la dans les réglages de votre navigateur et du système, puis rechargez la page.",
@@ -141,7 +142,6 @@ R('(\\d{1,2} [A-Z][a-z]+ \\d{4})',function(m,d){return D(d);}),R('# days ago','i
 R('# records available to browse','$1 observations à parcourir'),R('# in view of # records','$1 dans la vue sur $2 observations'),R('# of # records','$1 sur $2 observations'),
 R('# of # __REGION__ records with photos (matching these filters )?still need an ID \\((.+?)\\)\\. All-record counts from (.+)\\.',function(m,a,b,f,p,d){
   return a+' des '+b+' observations avec photos __OF_FR__'+(f?' correspondant à ces filtres':'')+' sont encore à identifier ('+p+'). Décompte de toutes les observations en date du '+D(d)+'.';}),
-R('Could not load the records \\((.+)\\)','Impossible de charger les observations ($1)'),
 R('Show the records that left Needs ID in the last # days','Afficher les observations qui ne sont plus à identifier depuis $1 jours'),
 R('#( in view)? left Needs ID (?:in the last # days|since (.+?))(?:, # as Research Grade)?',function(m,n,v,w,d,g){
   return n+(v?' dans la vue':'')+' '+pl(n,"n'est plus","ne sont plus")+' à identifier depuis '+(w?w+' jours':'le '+D(d))+(g?', dont '+g+' en Qualité recherche':'');}),

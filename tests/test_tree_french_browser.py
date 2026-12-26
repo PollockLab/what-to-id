@@ -55,3 +55,21 @@ def test_switching_language_by_keyboard_keeps_the_focus_on_the_link(browser, lif
     page.wait_for_function("document.activeElement.matches('.lng a[lang=en]')")
     assert page.evaluate("sessionStorage.getItem('wtid-set')") is None
     page.close()
+
+
+@pytest.mark.parametrize(
+    "lang,said",
+    [
+        ("en", "The tree could not load: check your connection, then reload the page."),
+        (
+            "fr",
+            "Impossible de charger l'arbre : vérifiez votre connexion, puis rechargez la page.",
+        ),
+    ],
+)
+def test_a_failed_taxa_file_says_what_to_do(browser, life_site, lang, said):
+    page = browser.new_page()
+    page.route("**/pool-taxa*", lambda r: r.abort())
+    page.goto(f"{life_site}/tree.html?lang={lang}")
+    page.wait_for_function("t => document.getElementById('status').textContent === t", arg=said)
+    page.close()

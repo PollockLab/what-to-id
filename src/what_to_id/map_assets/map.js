@@ -493,7 +493,7 @@ META.shards.forEach(function(s,k){
     if(k===META.shards.length-1&&META.files.range)get(META.files.range).then(function(b){MC.range(b);SDM.sync();if(S.only.range)refilter();}).catch(function(){});
   });
 });
-chain.catch(function(e){LERR='Could not load the records ('+e.message+')';$('count').textContent=LERR;});
+chain.catch(function(e){console.error(e);LERR='Could not load the records. Check your connection, then reload the page.';$('count').textContent=LERR;});
 // the all-record counts are optional and the bulk of the page, so they load beside the shards
 if(META.files.admin1)get(META.files.admin1).then(function(b){ADM=b.byteLength===META.n?new Uint8Array(b):null;if(S.prov)refilter();}).catch(function(){});
 if(META.files.totals)get(META.files.totals).then(function(b){TOT=MapGroups.totals(META,JSON.parse(new TextDecoder().decode(b)));if(P.n)refilter();}).catch(function(){});

@@ -413,7 +413,7 @@ if(SY)addEventListener('message',function(e){var d=e.data;
 async function load(){
   provK();$('crumbs').textContent='Loading the taxa…';status('Loading the taxa…',1);  // drawn in the crumbs' reserved row, as a status line would add a row; read out from the status line
   var has=fetch('explore.html',{method:'HEAD'}).then(function(r){return r.ok;},function(){return false;});
-  var raw=await fetchOnce(new URL(META.taxa,location.href)).catch(function(e){throw new Error('the taxa file answered '+e.message);});
+  var raw=await fetchOnce(new URL(META.taxa,location.href)).catch(function(e){console.error(e);throw new Error('check your connection, then reload the page.');});
   var taxa=JSON.parse(new TextDecoder().decode(await L.gunzip(raw)));
   if(!taxa.length||taxa[0].length<6)throw new Error('this site was built without the taxon tree');
   Object.keys(META.group_ids||{}).forEach(function(g){[].concat(META.group_ids[g]).forEach(function(id){G[id]=g;});});  // an id may list taxa
