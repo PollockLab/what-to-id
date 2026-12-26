@@ -338,8 +338,8 @@ def _first(base, name):
 @pytest.mark.parametrize("name", ["Ontario", "Prince Edward Island"])
 def test_a_province_first_list_is_the_list_the_page_builds(browser, levelled, name):
     want = _first(levelled, name)
-    # as test_the_first_lists_are_the_lists_the_page_builds: level 3's Best 5%, by rank
-    page = ib.open_identify(browser, levelled, f"#prov={quote(name)}&sort=conf&lvl=3")
+    # as test_the_first_lists_are_the_lists_the_page_builds: every level in its default order
+    page = ib.open_identify(browser, levelled, f"#prov={quote(name)}&mix=off&lvl=3")
     page.wait_for_load_state("networkidle")  # level 3's cap reads the look-alikes
     view, total = page.evaluate("__identify.view()"), page.evaluate("__identify.total()")
     kinds = [k for k, _ in page_identify.KINDS]

@@ -38,8 +38,7 @@ def first_lists(base):
 def test_the_first_lists_are_the_lists_the_page_builds(browser, site, hash_):
     base, _ = site
     want = first_lists(base)[hash_[1:]]
-    # level 3 as the first list holds it: the Best 5%, by rank (level 3 opens on its rank file)
-    page = open_identify(browser, base, hash_ + ("&" if hash_ else "#") + "sort=conf&lvl=3")
+    page = open_identify(browser, base, hash_ + ("&" if hash_ else "#") + "mix=off&lvl=3")
     page.wait_for_load_state(
         "networkidle"
     )  # the look-alikes land after the records: level 3's cap reads them
@@ -116,6 +115,29 @@ def test_the_first_cards_show_before_the_records_and_stay_when_they_land(browser
     assert page.locator("#status").inner_text().startswith("2,100 ")
     for r in tiers:  # the tiers land last and may re-rank
         r.continue_()
+    assert page.errors == []
+
+
+def test_narrow_it_down_opens_without_the_records_and_stays_when_they_land(browser, site):
+    base, _ = site
+    page = browser.new_page(viewport={"width": 1000, "height": 800})
+    page.errors, asked = [], []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    eb.stub_inat(page, None)
+    page.on("request", lambda r: asked.append(r.url))
+    page.goto(f"{base}/identify.html#lvl=3&mix=off")
+    page.wait_for_selector("#grid .card .ph img")
+    early, tab = cards(page), page.locator("#tab3").inner_text()
+    assert [c[0] for c in early] == [r[0] for r in first_lists(base)[""]["rows"][3][: len(early)]]
+    titles = [c[1] for c in early]
+    # the words of a loaded card: its place in the level and its runner-up
+    assert all(re.search(r"Best [15]%", t) and "vs " in t for t in titles)
+    page.wait_for_timeout(500)
+    assert not [u for u in asked if eb.POOL_FILE.search(u) or "levels-why" in u]
+    page.evaluate("document.dispatchEvent(new Event('wtid-pool'))")
+    page.wait_for_function(eb.POOL + " && __identify.ids().length > 0")
+    page.wait_for_load_state("networkidle")
+    assert cards(page)[: len(early)] == early and page.locator("#tab3").inner_text() == tab
     assert page.errors == []
 
 

@@ -66,7 +66,9 @@ out records far outside). Gzipped JSON ``{"bbox": META.bbox, "taxa": [[latin, co
 "n": [...], "rows": [...], "best": n}}}``, per level 0..5: the records in it, the cards after the
 per-species cut, and the first FIRST_ROWS cards as ``[id, taxa index (65535 none), looks index
 (65535 none), how many more of its taxon the cut left out]``; level 3's are of ``best``, the
-records its tab counts by default (the Best 5%, in the suggestion's range with the fit file).
+records its tab counts by default (the Best 5%, in the suggestion's range with the fit file), and
+go on with what the card prints (`pool_first_narrow`): 0 in the Best 1% or 1, 1 possibly at risk or
+0, then with a runner-up its looks index and margin in thousandths of cosine (255 none).
 Identify draws the life-form row from ``groups``.
 On the national site ``""`` also holds level 6, All needing ID (most of Canada's records have no
 level), as the page lists it with no filter: the pool's total, and the first FIRST_ROWS records, a
@@ -105,7 +107,14 @@ from urllib.parse import quote
 import numpy as np
 import pandas as pd
 
-from what_to_id import page_identify, pool_first_prov, pool_prov, site_files, survey_gap
+from what_to_id import (
+    page_identify,
+    pool_first_narrow,
+    pool_first_prov,
+    pool_prov,
+    site_files,
+    survey_gap,
+)
 from what_to_id.identify import MISLABEL, NARROW, NONE, TAXONOMIST, WEIRD
 from what_to_id.map_points import _decode_shard
 from what_to_id.page_identify import DATES_NAME, FIRST_NAME
@@ -497,16 +506,14 @@ def build(
     site_files.publish(site, "rank", RANK_NAME, pack_rank(level, score))
     site_files.publish(site, "pct", PCT_NAME, pack_pct(level, score))
     why_blob = None
+    runner, margin = np.full(len(ids), None, dtype=object), np.full(len(ids), np.nan)
     if "runner_up" in scored:
-        runner = np.full(len(ids), None, dtype=object)
         runner[hit] = scored["runner_up"].astype(object).to_numpy()[at[hit]]
-        margin = np.full(len(ids), np.nan)
         margin[hit] = scored["score2"].to_numpy(np.float64)[at[hit]]
         why_blob = pack_why(level, looks, runner, margin)
     site_files.publish(site, "why", WHY_NAME, why_blob)
-    varied = None
+    varied, v = None, np.full(len(ids), -1, np.int64)
     if "varied" in scored:
-        v = np.full(len(ids), -1, np.int64)
         v[hit] = scored["varied"].to_numpy(np.int64)[at[hit]]
         varied = pack_varied(v)
     site_files.publish(site, "varied", VARIED_NAME, varied)
@@ -542,7 +549,7 @@ def build(
     days = pool_days(site, get) if get else None
     prov = pool_first_prov.read(site)
     first, more, own = pack_first(
-        site, ids, tax, rows, level, key, looks, far, names, days, prov, fit
+        site, ids, tax, rows, level, key, looks, far, names, days, prov, fit, (runner, margin, v)
     )
     site_files.publish(site, "first", FIRST_NAME, first)
     site_files.publish(site, "first_more", FIRST_MORE_NAME, more)
@@ -601,17 +608,19 @@ def pool_days(site: Path, get: Callable[[str], bytes]) -> tuple[np.ndarray, dict
 
 
 def pack_first(
-    site, ids, tax, taxa, level, q, looks, far, names=None, days=None, prov=None, fit=None
+    site, ids, tax, taxa, level, q, looks, far, names, days, prov, fit, narrow
 ) -> tuple[bytes, bytes, dict[str, bytes]]:
     """The gzipped first lists, no filter's, the rest, and one per state of `prov`
     (`pool_first_prov`; see the module doc), as `build()` in
     identify_app.js orders them by default with mix=off: highest score first (the weights of
-    identify_gaps.js over the survey gap, 0 without `days`, and `q`), then highest `q` (the score
-    bucket, minus the rank for level 3, which is ordered by it alone), then newest id, PER_SPECIES
-    of a taxon (of the suggested species on level 3) unless the level holds one taxon only. `far`
+    identify_gaps.js over the survey gap, 0 without `days`, and `q`; `pool_first_narrow` for level 3
+    over `narrow`, its runner-up, margin and farthest-first place per record), then highest `q` (the
+    score bucket, minus the rank for level 3), then newest id, PER_SPECIES of a taxon (of the
+    suggested species on level 3) unless the level holds one taxon only. `far`
     per record is far outside its label's range, None without ranges; `fit` the fit file's bits
     (one per level 3 record), None without it."""
     meta = map_meta(site, keys=("shards", "groups", "bbox"))
+    listed = site_files.read_meta((site / "map.html").read_text()).get("value") or []
     grp, _ = site_groups(site)
     on = (level > 0) & (grp < len(meta["groups"]))  # no group fails every group chip
     if far is not None:
@@ -625,13 +634,31 @@ def pack_first(
     # the page's arithmetic, step by step: another order of it breaks ties differently
     pri = (CONF_WEIGHT * (q / (STEPS - 1)) + GAP_WEIGHT * gap) / 100
     shows = np.isin(level, (TAXONOMIST, NARROW, MISLABEL)) & pd.notna(looks)
+    b = np.flatnonzero(best)
+    runner, varied = narrow[0][b], narrow[2][b]
+    code = pool_first_narrow.margin_codes(narrow[1][b], WHY_STEP)
+    own = [taxa[t] if t < len(taxa) else (None, None, None) for t in tax[b]]
+    look = [lk if on3 else t[0] for lk, on3, t in zip(looks[b], shows[b], own, strict=True)]
+    risk = pool_first_narrow.risk(look, runner, code, taxa, listed)
+    pri[b] = pool_first_narrow.scores(
+        -q[b].astype(np.int64), n3.sum(), gap[b], risk, varied, CONF_WEIGHT, GAP_WEIGHT
+    )
+    at_risk = {r[0] for r in listed}
+    maybe = {i: int(v > 0 and t[2] not in at_risk) for i, v, t in zip(b, risk, own, strict=True)}
+    place = {i: k for k, i in enumerate(b)}
     tx, nm, out = {}, {}, {}
     national = page_identify.PLACE_ID != 7085  # the BC pages keep their file as it was
 
     def card(r, m, look=True):
         tid = NOTAX if tax[r] >= len(taxa) else tx.setdefault(int(tax[r]), len(tx))
         lid = nm.setdefault(str(looks[r]), len(nm)) if look and shows[r] else NO_LOOK
-        return [int(ids[r]), tid, lid, int(m)]
+        row = [int(ids[r]), tid, lid, int(m)]
+        if look and level[r] == NARROW and shows[r]:  # what its card prints: band, at risk, why
+            k = place[r]
+            row += [int((1 - q[r]) / n3.sum() > 1 / 100), maybe[r]]
+            if pd.notna(runner[k]):
+                row += [nm.setdefault(str(runner[k]), len(nm)), int(code[k])]
+        return row
 
     states = {"": on} | {
         "groups=" + quote(g, safe="!*'()"): on & (grp == k) for k, g in enumerate(meta["groups"])
@@ -646,7 +673,7 @@ def pack_first(
             # level 3 lists what its tab counts, so the first card count is the loaded one
             i = np.flatnonzero(keep & (best if lv == NARROW else level == lv))
             by = (-ids[i], -q[i].astype(np.int64), -pri[i])
-            i = i[np.lexsort(by[:2] if lv == NARROW else by)]
+            i = i[np.lexsort(by)]
             # level 3 caps by the suggested species: its label is a coarse rank
             what = tax[i]
             if lv == NARROW:
