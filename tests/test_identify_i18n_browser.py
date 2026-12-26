@@ -178,6 +178,17 @@ def test_french_counts_translate_the_tab_names_and_leave_bare_numbers_alone(brow
     assert page.evaluate(tr, "30 make a checklist (where-to-blitz)").startswith("30 donnent")
 
 
+def test_a_failed_post_gives_its_reason_in_french(browser, site):
+    page = ib.open_identify(browser, site)
+    set_to(page, "lang", "fr")
+    lines = ["Not posted: iNaturalist did not answer", "Not withdrawn. iNaturalist did not answer"]
+    said = page.evaluate("l => l.map(s => I18N.tr(s))", lines)
+    assert said == [
+        "Non publié : iNaturalist n'a pas répondu",
+        "Non retiré. iNaturalist n'a pas répondu",
+    ]
+
+
 def test_french_has_the_empty_card_panel_and_link_lines(browser, site):
     page = ib.open_identify(browser, site)
     set_to(page, "lang", "fr")
