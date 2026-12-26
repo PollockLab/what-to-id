@@ -252,7 +252,9 @@ def test_only_level_3_fetches_the_runner_up_file_after_its_cards(browser, site):
     assert not [u for u in got if "why" in u.rsplit("/", 1)[-1]]
     page.click("#tab3")
     page.wait_for_selector("#grid .card .why", state="attached")
-    assert [u for u in got if "why" in u.rsplit("/", 1)[-1]]
+    # its first cards bring their own runner-up; the file comes with the records
+    with page.expect_request(lambda r: "why" in r.url.rsplit("/", 1)[-1]):
+        page.evaluate("document.dispatchEvent(new Event('wtid-pool'))")
 
 
 def test_phones_name_the_dates_in_the_bar(browser, site):

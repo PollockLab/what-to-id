@@ -22,6 +22,12 @@ function conf(r,n){
   if(!n||r==null)return '';
   return ['Best 1%','Best 5%','Best 25%',''][band(r,n)];
 }
+// What a first list says of level 3's card i before the records are in (pool_first_narrow.py), null for any other card or once they are:
+// L the page's look-alikes, whose lo holds the words; {conf, risky, why: [runner-up, margin] or null}
+function first(L,i){
+  var w=L&&L.lo.words&&L.lo.words[i];
+  return w?{conf:['Best 1%','Best 5%'][w[0]],risky:!!w[1],why:w.length>2?[L.names[w[2]],w[3]]:null}:null;
+}
 // An observation (iNaturalist API v1) already at species or below, or with a current ID at species or below.
 function taken(o){
   function sp(t){return !!(t&&t.rank_level&&t.rank_level<=10);}
@@ -74,5 +80,5 @@ function mine(n,top){
   var c=new Intl.NumberFormat(I18N.loc).format(n)+(n===1?' card':' cards');
   return el('li',top?'sep top':'sep',top?'Your genera first · '+c:n?'End of your genera · '+c:'None of your genera here. The rest follow.');
 }
-return {copy:copy,band:band,conf:conf,taken:taken,line:line,why:why,runs:runs,head:head,title:title,risky:risky,more:more,mine:mine};
+return {copy:copy,band:band,conf:conf,first:first,taken:taken,line:line,why:why,runs:runs,head:head,title:title,risky:risky,more:more,mine:mine};
 })();

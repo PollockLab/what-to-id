@@ -120,10 +120,10 @@ function make(o){
   return {want:want,gate:gate,fail:fail,landed:landed,land:land,plain:plain,first:first,files:files,
     asked:function(){return asked;},settled:function(){return settled;},pct:function(){return pct?' '+pct+'% of '+mb+' MB':'';}};
 }
-// a first list's rows [id, taxon, look-alike, more of its species] onto pool-like columns; each level's rows become their places in them, n its cards in full
+// a first list's rows [id, taxon, look-alike, more of its species, level 3's card words (first() in identify_narrow.js)] onto pool-like columns; each level's rows become their places in them, n its cards in full
 make.columns=function(F,id,tax,lk,more){
   Object.keys(F.s).forEach(function(k){var s=F.s[k];s.rows=s.rows.map(function(r,lv){
-    var out=r.map(function(x){var i=id.length;id.push(x[0]);tax.push(x[1]);lk.push(x[2]);if(x[3])more.set(i,x[3]);return i;});
+    var out=r.map(function(x){var i=id.length;id.push(x[0]);tax.push(x[1]);lk.push(x[2]);if(x[3])more.set(i,x[3]);if(x.length>4)(lk.words=lk.words||{})[i]=x.slice(4);return i;});
     out.n=s.n[lv];return out;});});
 };
 return make;

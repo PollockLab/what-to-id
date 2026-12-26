@@ -111,13 +111,13 @@ function lookCode(i){var v=LOOKS?LOOKS.lo[i]|LOOKS.hi[i]<<8:NO_LOOK;return v===N
 function looksOf(i){var v=LOOKS?LOOKS.lo[i]|LOOKS.hi[i]<<8:NO_LOOK;return v===NO_LOOK?null:LOOKS.names[v];}
 // level 3's runner-up: [name, margin in thousandths, 255 none], or null; its place is in its suggestion's list
 function whyOf(i){
-  var v=WHY&&LOOKS?LOOKS.lo[i]|LOOKS.hi[i]<<8:NO_LOOK,c=WHY?WHY.lo[i]:255,r=v===NO_LOOK||c===255?null:WHY.runners[v];
+  var f=IdentifyNarrow.first(LOOKS,i);if(f)return f.why;var v=WHY&&LOOKS?LOOKS.lo[i]|LOOKS.hi[i]<<8:NO_LOOK,c=WHY?WHY.lo[i]:255,r=v===NO_LOOK||c===255?null:WHY.runners[v];
   return r&&r[c]!=null?[WHY.names[r[c]],WHY.hi[i]===255?255:WHY.hi[i]*5]:null;
 }
 // Under a card's photo: its names, and on level 3 its place among the suggestions with what weighs on it.
 function title(i,lv){
-  var t=P.tax[i]<TAXA.length&&TAXA[P.tax[i]],lk=looksOf(i),cf=RK&&IdentifyNarrow.conf(RK[i],N3),on=lv===3&&lk&&!BT;
-  return IdentifyNarrow.title(t,lk,lv,on&&[cf&&(GP?GP.confBadge(i,cf):el('span','conf',cf)),GP&&GP.badge(i),LKS&&WW.maybe(i,t&&t[2])&&IdentifyNarrow.risky()],on&&whyOf(i));
+  var t=P.tax[i]<TAXA.length&&TAXA[P.tax[i]],lk=looksOf(i),f=IdentifyNarrow.first(LOOKS,i),cf=f?f.conf:RK&&IdentifyNarrow.conf(RK[i],N3),on=lv===3&&lk&&!BT;
+  return IdentifyNarrow.title(t,lk,lv,on&&[cf&&(GP?GP.confBadge(i,cf):el('span','conf',cf)),GP&&GP.badge(i),(f?f.risky:LKS&&WW.maybe(i,t&&t[2]))&&IdentifyNarrow.risky()],on&&whyOf(i));
 }
 // A card tells the map which record it is on (hover and focus) and which was picked (click); links are left alone.
 function tell(type,id){if(SPLIT)parent.postMessage({type:type,id:id},location.origin);}
@@ -342,13 +342,12 @@ function only(g){
 // The first list of the selection while the records load, when it is one built (no filter or one group) with no area, lasso,
 // photo search or range toggle, and a map view that takes in every record: the split view's map posts its view on load,
 // beside a phone it is hidden and posts ''. Any other selection waits for the records, but the address's province alone, which has its own file (IdentifyList.prov).
-// Level 3 with the varied file asks for the records at once: the default order weighs variety there, which the first cards do not.
 function early(){
   var h=location.hash.slice(1),b=FIRST.bbox,I=VIEW&&SpaceMask.areaIndex(VIEW),sv=IdentifyList.saved(CFG.levels),six=(sv||CFG.levels[0][0])===6,pv=MPROV===null?IdentifyList.prov(h):'',
     s=(!six||!CFG.bc&&!VIEW&&!PIDS&&IdentifyList.plain(h))&&!AREA&&!MPROV&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
       return MapArea.inside(I,b[c[0]],b[c[1]]);}))&&FIRST.s[sel()+(pv&&sel()?'&':'')+pv]||null;
   if(six&&s&&!s.rows[6])s=null;  // All needing ID: the national default's list only, and only a first file that holds it
-  if(!s&&POOL.settled()||s&&(!POOL.plain()||sv===3&&META.files.varied))POOL.want();
+  if(!s&&POOL.settled()||s&&!POOL.plain())POOL.want();
   if(s===SHOWN)return;SHOWN=s;P=s&&FIRST.P;$('grid').setAttribute('aria-busy',String(!s));if(!SPLIT)IdentifyBar.press(META,sel(),s&&pv);
   if(!s){view=[];if(sv)mark(sv);$('grid').textContent='';$('none').hidden=$('fin').hidden=$('more').hidden=$('batch').hidden=true;
     [].forEach.call($('tabs').querySelectorAll('[data-lv] b'),function(t){t.textContent='';});say();return;}
@@ -417,7 +416,7 @@ async function load(){
   while(!d){
     await POOL.gate();await CARD.row(2e4);part=!SPLIT&&IdentifyListed.serves(META,LV||IdentifyList.saved(CFG.levels));F=POOL.files(META,part);
     // the varied file is the farthest-first order (level 3's default order weighs variety), rare the rarity weight's: both optional, and waited for only when this address orders by them; level 3 opens on its rank
-    var h=location.hash,l3=IdentifyList.saved(CFG.levels)===3,w=l3&&SHOWN,T=new Promise(function(r){setTimeout(r,3e3);}),lt=function(k){return w&&META.files[k]?Promise.race([F.opt(k),T]):null;};try{d=await Promise.all([part?F.listed():F.shards(),F.taxa(),F.file('levels'),l3?F.opt('rank'):null,l3||/[#&]base=var/.test(h)?F.opt('varied'):null,/[#&]pri=[^&]*rare/.test(h)?F.opt('rare'):null,/[#&]prov=/.test(h)?F.opt('admin1'):null,part&&/[#&]area=/.test(h)?F.file('places'):null,lt('range'),lt('fit'),lt('looks')]);}  // lt: level 3's count reads its ranges, fits and suggestions (the cards per species), and drawn without them it moves: the first cards stay until they are in, 3 s at most, so a file that never answers holds nothing up
+    var h=location.hash,l3=IdentifyList.saved(CFG.levels)===3,w=l3&&SHOWN,rec=part?F.listed():F.shards(),no=function(){},T=Promise.all([rec,new Promise(function(r){setTimeout(r,3e3);})]).then(no,no),lt=function(k){return w&&META.files[k]?Promise.race([F.opt(k),T]):null;};try{d=await Promise.all([rec,F.taxa(),F.file('levels'),l3?F.opt('rank'):null,l3||/[#&]base=var/.test(h)?F.opt('varied'):null,/[#&]pri=[^&]*rare/.test(h)?F.opt('rare'):null,/[#&]prov=/.test(h)?F.opt('admin1'):null,part&&/[#&]area=/.test(h)?F.file('places'):null,lt('range'),lt('fit'),lt('looks'),lt('why')]);}  // lt: level 3's count reads its ranges, fits and suggestions (the cards per species), its cards say their runner-up, and drawn without them it moves: the first cards stay until they are in, 3 s at most, so a file that never answers holds nothing up
     catch(e){POOL.fail();$('grid').removeAttribute('aria-busy');failed(e,function(){POOL.want();});}  // the first cards stay, and Retry or the next press asks again
   }
   HOLD=!!META.files.range;var VR=null,RR=null,rg=F.opt('range'),ftp=META.files.fit?F.opt('fit'):null;  // no range maps without range; fit: level 3's fits-the-suggestion bits
@@ -426,7 +425,7 @@ async function load(){
   function ok(f){try{f();}catch(e){console.error(e);}}function rank(b){var r=D.rank(b,KIND);if(r){RK=r[0];N3=P.prov?P.prov.n3:r[1];}return !!r;}function rng(b){if(b&&!R)R=IdentifyRanges(b,{P:P,sdm:META.sdm,name:function(i){return P.tax[i]<TAXA.length&&TAXA[P.tax[i]]?TAXA[P.tax[i]][0]:null;},look:looksOf,code:lookCode,fit:function(i){return LOOKS&&!P.wait||!FT?null:FT[i];},ver:function(){return P.wait?FT:LOOKS||FT;},redraw:redraw});}
   P=part?IdentifyListed.pool(d[0],d[2],META,D.byId,function(){return F.file('places');},d[7]):L.pool(d[0],META.bbox);BYID=P.byId||D.byId(P);setadm(d[6]);TAXA=d[1];LOOKS=null;LKS=false;
   var lvs=D.levels(d[2],P.n,TAB,SUBK);LEVEL=lvs.level;KIND=lvs.kind;SUB=lvs.sub;Q=lvs.q;
-  rank(d[3]);if(d[9])FT=D.fit(d[9],KIND);ok(function(){if(d[10]){LOOKS=D.looks(d[10],0,KIND);LKS=true;}});VR=D.varied(d[4],P.n);RR=D.rare(d[5],P.n)||(F.has('rare')?0:null);var ftd=ftp?ftp.then(function(b){FT=D.fit(b,KIND);}):Promise.resolve();
+  rank(d[3]);if(d[9])FT=D.fit(d[9],KIND);ok(function(){if(d[10]){LOOKS=D.looks(d[10],0,KIND);LKS=true;if(d[11])WHY=D.looks(d[11],1,KIND);}});VR=D.varied(d[4],P.n);RR=D.rare(d[5],P.n)||(F.has('rare')?0:null);var ftd=ftp?ftp.then(function(b){FT=D.fit(b,KIND);}):Promise.resolve();
   GP=IdentifyGaps({P:P,groups:META.groups,keep:function(i){return LEVEL[i]>0;},band:function(i){return IdentifyNarrow.band(RK[i],N3);},
     pct:function(i){return RK?(RK[i]+1)/N3:PC?PC[i]/100:null;},hasRank:function(){return !!RK;},
     conf:function(i,lv){return RK&&lv===3?3-IdentifyNarrow.band(RK[i],N3):Q[i]*3/(STEPS-1);},
@@ -458,7 +457,7 @@ async function load(){
   var wl=WANT&&document.querySelector('.card[data-id="'+WANT+'"]');if(wl){CMP.open(wl);WANT=null;}
   if(RING!==null){CMP.pick(RING);RING=null;}  // a first card opened before the records landed, if the records kept it; else the range path below puts it first
   function retitle(){[].forEach.call($('grid').children,function(li){var t=li.querySelector('.title');if(t&&li.dataset.i){t.replaceWith(title(+li.dataset.i,+li.dataset.lv));CARD.face(li);}});}
-  WHYF=function(){WHYF=null;  // the runner-up file is large and only level 3 shows it: fetched once its first cards are drawn
+  WHYF=function(){WHYF=null;if(WHY)return;  // the runner-up file is large and only level 3 shows it: fetched once its first cards are drawn
     Promise.all([lk(),F.opt('why')]).then(function(b){if(b[0]&&b[1]){WHY=D.looks(b[1],1,KIND);if(LV===3){retitle();if(GP.risk()){STAY=true;redraw();}}}});};
   if(LV===3&&!BT)setTimeout(WHYF,0);rg.then(PCF,PCF);  // the percentiles and look-alikes follow the records in the background: level 3's count reads both
   Promise.all([rg,ftd]).then(function(d){var b=d[0];HOLD=false;if(!b)counts();  // Canada has no range file: a record's link opens without it
