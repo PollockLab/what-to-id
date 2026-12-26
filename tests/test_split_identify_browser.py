@@ -59,7 +59,8 @@ def test_the_split_page_offers_identify_only_once_it_is_built(tmp_path):
 def test_the_split_page_offers_the_photo_space_only_once_it_is_built(tmp_path):
     shown = (split_page.SPACE_BUTTON, *split_page.SPACE_NOTES)
     html = split_page.build(tmp_path).read_text()
-    assert "space:null" in html and not [x for x in shown if x in html]
+    page = re.sub(r"(?s)<script>.*?</script>", "", html)  # the French word list keeps every variant
+    assert "space:null" in html and not [x for x in shown if x in page]
     (tmp_path / "embeddings.html").write_text("")
     html = split_page.build(tmp_path).read_text()
     assert 'space:"embeddings.html"' in html and all(x in html for x in shown)

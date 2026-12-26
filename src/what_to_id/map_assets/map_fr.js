@@ -15,6 +15,18 @@ var LESS=", moins celles identifiées depuis ou que vous avez déjà examinées"
   LIFE2=" » est activé. Cliquez sur un groupe pour le choisir, de nouveau pour l'effacer; les groupes se combinent entre eux et avec les taxons.";
 var RANK={species:'espèce',genus:'genre',family:'famille',order:'ordre','class':'classe',phylum:'embranchement',kingdom:'règne',subspecies:'sous-espèce',variety:'variété',form:'forme',hybrid:'hybride',
   complex:'complexe',subgenus:'sous-genre',tribe:'tribu',subfamily:'sous-famille',superfamily:'super-famille',suborder:'sous-ordre',subclass:'sous-classe',subphylum:'sous-embranchement'};
+// the kinds of park and protected area in the national list, which adds the province: "Provincial Park, ON"
+var KIND={"Provincial Park":"Parc provincial","Conservation Area":"Aire de conservation","Conservation Reserve":"Réserve de conservation","Protected Natural Area":"Zone naturelle protégée","Municipal Heritage/Natural Area":"Zone patrimoniale ou naturelle municipale",
+"Municipal heritage/Natural area":"Zone patrimoniale ou naturelle municipale","Ecological Reserve":"Réserve écologique","Nature Reserve":"Réserve naturelle","Wilderness Area":"Aire de nature sauvage","Natural Area":"Zone naturelle",
+"Provincially Owned Natural Area":"Zone naturelle provinciale","Migratory Bird Sanctuary":"Refuge d'oiseaux migrateurs","National Wildlife Area":"Réserve nationale de faune","Wildlife Management Area":"Aire de gestion de la faune","National Park":"Parc national",
+"Representative Area Ecological Reserve":"Réserve écologique représentative","Wildland Provincial Park":"Parc provincial sauvage","City Park; Ecologically Signficant Natural Land":"Parc municipal; terrain naturel d'importance écologique","Quebec's national park":"Parc national du Québec","Protected Area":"Aire protégée",
+"Provincial Wildlife Management Area":"Aire provinciale de gestion de la faune","Provincial wildlife management area":"Aire provinciale de gestion de la faune","Biodiversity reserve":"Réserve de biodiversité","Marine Protected Area":"Aire marine protégée","Natural Environment Park":"Parc naturel",
+"Recreation Park":"Parc de loisirs","Provincial Recreation Area":"Aire de loisirs provinciale","Historic Park":"Parc historique","Territorial Park":"Parc territorial","Urban Park Authority":"Parc urbain",
+"Quebec's national park reserve":"Réserve de parc national du Québec","Wilderness Park":"Parc de nature sauvage","Protected Area - Far North":"Aire protégée, Grand Nord","Wildlife Sanctuary":"Refuge faunique","Crown Plan Protected Area":"Aire protégée par un plan de la Couronne",
+"Wilderness Reserve":"Réserve de nature sauvage","Provincial Plan Protected Area":"Aire protégée par un plan provincial","Municipal Park":"Parc municipal","Nature Reserve, Wilderness Area":"Réserve naturelle, aire de nature sauvage","Indigenous and Territorial Protected Area":"Aire protégée autochtone et territoriale",
+"Park Reserve":"Réserve de parc","Traditional Conservation Area":"Aire de conservation traditionnelle","Wildlife Reserve":"Réserve faunique","Indigenous owned protected area":"Aire protégée de propriété autochtone","Marine reserve":"Réserve marine",
+"National Marine Park":"Parc marin national","Conservation Park":"Parc de conservation","Special Protection Natural Environment Park":"Parc naturel à protection spéciale","National Marine Conservation Area":"Aire marine nationale de conservation","Ecological Reserve / Traditional Use Planning Area":"Réserve écologique / aire d'usage traditionnel",
+"Ecological Reserve / Provincial Park":"Réserve écologique / parc provincial","National Urban Park":"Parc urbain national","Marine Park":"Parc marin","Wildlife Park":"Parc faunique","Marine Protected Area By Ministerial Order":"Aire marine protégée par arrêté ministériel"};
 function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
 function parks(s){return s==='1 park'?'1 parc':s.replace(' parks',' parcs');}
 function when(d){return d==='unknown'?'date inconnue':d==='before 1900'?'avant 1900':d;}
@@ -85,6 +97,7 @@ Object.assign(W,{
 // the area and the parks
 "Draw":"Tracer","Upload area":"Téléverser une zone","Finish":"Terminer","Clear area":"Effacer la zone","Clear invalid area":"Effacer la zone invalide","Clear unresolved areas":"Effacer les zones non résolues","Find parks":"Trouver des parcs",
 "Parks and protected areas":"Parcs et aires protégées","BC parks and protected areas":"Parcs et aires protégées de la C.-B.","Show the parks":"Afficher les parcs","Parks":"Parcs","BC parks":"Parcs de la C.-B.","Selected":"Sélectionnés","All parks":"Tous les parcs",
+"iNaturalist user":"compte iNaturalist","iNaturalist project":"projet iNaturalist",
 "Park":"Parc","Ecological reserve":"Réserve écologique","Protected area":"Aire protégée","Recreation area":"Aire de loisirs","Conservancy":"Aire de conservation","National park":"Parc national","drawn":"tracé","Drawn area":"Zone tracée",
 "Click or tap to add corners, or drag to draw the area freehand.":"Cliquez ou touchez pour ajouter des sommets, ou faites glisser pour tracer la zone à main levée.",
 "Double-click, tap the first corner or press Finish to close the area.":"Double-cliquez, touchez le premier sommet ou appuyez sur Terminer pour fermer la zone.","Esc cancels.":"Échap annule.",
@@ -202,6 +215,8 @@ R('Open (.+)',lead('Ouvrir ')),R('Close (.+)',lead('Fermer ')),
 // Identify says "en vue"; this page says "dans la vue" throughout
 F.rules.forEach(function(r){var f=r[1];if(/in view/.test(r[0].source))r[1]=function(){return f.apply(this,arguments).replace(' en vue',' dans la vue');};});
 F.rules.unshift.apply(F.rules,PRE);
+Object.assign(W,KIND);
+F.rules.unshift(R('(Park|Ecological reserve|Protected area|Recreation area|Conservancy|National park|'+Object.keys(KIND).join('|')+'), ([A-Z]{2}(?:/[A-Z]{2})*)',function(m,k,p){return W[k]+', '+p;}));
 // BC only
 Object.assign(W,{"Identify opens records in this order: species listed under SARA or assessed at risk by COSEWIC; then species NatureServe ranks S1 or S2 in BC (critically imperiled or imperiled); then S3 (vulnerable); then the rest in map order. At most 5 records of a species a round, and within a round the species with the fewest BC Research Grade records first.":RISK+"S1 ou S2 en C.-B. (gravement en péril ou en péril); puis S3 (vulnérables)"+ROUND+"en C.-B.",
 "sorted by At risk first: listed by SARA or COSEWIC, then BC S1-S2, then BC S3, at most 5 records of a species a round":"triées avec les espèces à risque d'abord : inscrites à la LEP ou évaluées par le COSEPAC, puis S1-S2 en C.-B., puis S3 en C.-B., au plus 5 observations d'une espèce par tour",
