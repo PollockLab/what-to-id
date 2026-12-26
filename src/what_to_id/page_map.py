@@ -271,6 +271,9 @@ def render_map(
         "MAPLIBRE_CSS": MAPLIBRE_CSS,
         "MAPLIBRE_JS": MAPLIBRE_JS,
         "DECK_JS": DECK_JS,
+        "MAPLIBRE_CSS_SRI": MAPLIBRE_CSS_SRI,
+        "MAPLIBRE_SRI": MAPLIBRE_SRI,
+        "DECK_SRI": DECK_SRI,
         "CSS": "\n".join(
             (page_nav.CSS, page_nav.HELP_CSS, _assets(MAP_CSS), _assets(SHARED_CSS, _PKG))
         ),
@@ -342,9 +345,14 @@ def write_map(
     return [out / MAP_NAME, out / META_NAME, *(out / name for name in blobs)]
 
 
+# Each file has its SRI: these pages share an origin with the stored iNaturalist sign in, which any
+# script here can read. Change a hash with its version.
 MAPLIBRE_JS = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"
+MAPLIBRE_SRI = "sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj"
 MAPLIBRE_CSS = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"
+MAPLIBRE_CSS_SRI = "sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V"
 DECK_JS = "https://unpkg.com/deck.gl@9.1.14/dist.min.js"
+DECK_SRI = "sha384-9Qz9Vg68oxSJ8alpsDVG3eFNLSZ8P16UxKNQyVheKTcnTlbnueGTD7D0MRd6Na0z"
 BASEMAPS = {
     "light": "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
     "dark": "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
