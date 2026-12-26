@@ -314,6 +314,26 @@ def test_a_first_card_opens_its_panel_without_the_records(browser, site):
     assert page.locator(f'#cpanel a[href*="/observations/{rec}"]').count()
 
 
+def test_a_card_opened_before_the_second_first_file_asks_for_no_records(browser, site):
+    """The open card is in the address: a file landing later must not take it for a shared one."""
+    base, _ = site
+    with urllib.request.urlopen(f"{base}/{site_files.MAP_NAME}") as r:
+        second = site_files.read_meta(r.read().decode())["files"]["first_more"]
+    page = browser.new_page(viewport={"width": 1300, "height": 800})
+    eb.stub_inat(page, None)
+    pool, more = [], []
+    page.route(eb.POOL_FILE, lambda r: pool.append(r))
+    page.route(f"**/{second}", lambda r: more.append(r))
+    page.goto(f"{base}/identify.html#lvl=1")
+    page.locator("#grid .card .ph").first.click()
+    page.wait_for_selector("body.cpon #cpanel")
+    assert "record=" in page.url and more
+    with page.expect_response(f"**/{second}"):
+        more.pop().continue_()
+    page.wait_for_timeout(500)
+    assert not pool
+
+
 @pytest.mark.parametrize("drawn", [True, False])
 def test_a_records_address_opens_its_card_before_the_records(browser, site, drawn):
     """Where a sign in from an open card comes back to: the records take a phone half a minute."""

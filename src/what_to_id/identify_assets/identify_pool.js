@@ -66,7 +66,7 @@ function make(o){
   document.addEventListener('wtid-pool',function(){want();});
   // A first list alone answers this address: no filter, one group or one province (its own file), the default order, no record, no login kept for the Who filter.
   function plain(){
-    var t=location.hash.slice(1).split('&').filter(function(x){return x&&!/^prov=/.test(x);});
+    var t=location.hash.slice(1).split('&').filter(function(x){return x&&!/^prov=/.test(x)&&!(o.panel()&&/^record=/.test(x));});  // an open card is on the page already
     return IdentifyList.plain(t.join('&'))&&t.every(function(x){return /^(groups|lvl|kind|mix|lang)=/.test(x);});
   }
   // Reads the first lists: resolves once their cards are drawn, 2 s at most. The others (first_more) follow the cold default's paint, at once (and the

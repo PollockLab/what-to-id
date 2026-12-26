@@ -591,6 +591,7 @@ def test_touch_targets_on_a_phone_are_at_least_44px(browser, site):
     base, _ = site
     page = open_identify(browser, base, "#lvl=1", size=(390, 844), touch=True)
     page.wait_for_selector("#grid .card .sp", state="attached")
+    page.wait_for_load_state("networkidle")  # the files that land late redraw the cards
     assert page.locator(
         "#grid .card .wshare"
     ).first.is_hidden()  # the panel has its own share button
