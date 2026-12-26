@@ -127,7 +127,10 @@ async function hitsFrom(state,confirmed){
   // nprobe and shortlist default to the manifest's; a picked province is kept before the cut, not after
   var opts={k:K,deep:DEEP,keep:S.prov?await keepFor(S.prov):undefined,nprobe:probes()};
   var q=await idx.taxonVector(state.text,FRENCH);  // a taxon name has a precomputed vector: no model, no download
-  if(q){S.qvec=q;return {hits:await idx.search(q,opts)};}
+  // so has the listed name nearest to a misspelled one, unless the visitor asked for the text as typed
+  var near=q||S.typed===state.text?null:AtlasSearchNear.nearName(await idx.names.taxa,AtlasSearchIndex.normName(state.text));
+  if(near)q=await idx.taxonVector(near,FRENCH);
+  if(q){S.qvec=q;return {hits:await idx.search(q,opts),near:near&&near.charAt(0).toUpperCase()+near.slice(1)};}
   var enc=await encoderFor(state,confirmed);
   if(!enc)return {gated:true};
   status('Searching...');
@@ -149,7 +152,7 @@ function setFilters(state){S.include=state.include||[];S.exclude=state.exclude||
 async function start(state,confirmed){
   var run=++S.run;
   S.busy=!!state;  // until this search's first cards are drawn, or it ends without any
-  S.state=state;S.parts=[];S.qvec=null;S.picks.clear();S.picked=0;$('gate').hidden=true;$('confirmed').hidden=true;
+  S.state=state;S.parts=[];S.near=null;S.qvec=null;S.picks.clear();S.picked=0;$('gate').hidden=true;$('confirmed').hidden=true;
   S.prov=hashProv();
   if($('prov'))$('prov').value=S.prov;
   if(!state){render();return;}
@@ -163,7 +166,7 @@ async function start(state,confirmed){
     if(r.gated)return;
     if(r.error){S.hits=[];render(r.error);return;}
     status('Loading photo details from iNaturalist...');
-    S.hits=r.hits;S.parts=r.parts||[];
+    S.hits=r.hits;S.parts=r.parts||[];S.near=r.near;
     if(await show(run,function(){S.busy=false;$('rh').focus();})&&state.kind==='id')lookalikes(state,run);
   }catch(e){
     if(run!==S.run)return;
@@ -277,7 +280,7 @@ function render(message,append){
   $('results').hidden=!S.state;
   if(!S.state)return;
   var st=S.state;
-  var head=st.kind==='id'?'Photos like observation '+st.id:'Photos matching "'+st.text+'"';
+  var head=st.kind==='id'?'Photos like observation '+st.id:'Photos matching "'+(S.near||st.text)+'"';
   if(S.picked)head+=' and '+S.picked+' picked photo'+(S.picked>1?'s':'');
   $('rh').textContent=head+' ('+res.cards.length+')';
   var bits=[];
@@ -287,6 +290,11 @@ function render(message,append){
   $('dropped').textContent=bits.length?'Left out: '+bits.join(', ')+'.':'';
   var parts=(st.kind==='text'&&S.parts)||[];
   $('how').textContent=parts.length>1?'Each photo matches all of: '+parts.join(', ')+'. The search sees what is in the photo, not who does what to whom. Similarity is the weaker subject\'s.':'';
+  if(S.near){
+    var typed=el('button',{type:'button','class':'btn',id:'typed'},[L('Search for "'+st.text+'" instead','Chercher plutôt « '+st.text+' »')]);
+    typed.addEventListener('click',function(){S.typed=st.text;start(st);});
+    $('how').append(L('"'+st.text+'" is not a listed name, so this is the closest one. ','« '+st.text+' » n\u2019est pas un nom de la liste, voici donc le plus proche. '),typed);
+  }
   var none=res.filtered&&!res.cards.length?'None of the best '+n+' matches are inside your taxon filter. Name the taxon in your words instead.':'No matching photos.';
   status(message||(res.cards.length?'':none));
   var from=grid.children.length,total=S.hits.length,name=provOf(S.prov);

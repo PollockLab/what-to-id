@@ -28,7 +28,8 @@ pytest.importorskip("faiss")
 # A file-backed fetch that honours Range like the real host and records every request.
 HARNESS = """
 const fs = require('fs'), path = require('path');
-const IDX = require(%(index)r), META = require(%(meta)r), ENC = require(%(enc)r);
+const IDX = require(%(index)r), NEAR = require(%(near)r);
+const META = require(%(meta)r), ENC = require(%(enc)r);
 const DIR = %(dir)r, requests = [];
 function fakeFetch(url, opts) {
   const name = url.replace('http://data.test/atlas/', ''), file = path.join(DIR, name);
@@ -46,6 +47,7 @@ const out = (v) => console.log(JSON.stringify(v));
 def node(script, directory=None, timeout=120):
     pre = HARNESS % {
         "index": str(ASSETS / "atlas_search_index.js"),
+        "near": str(ASSETS / "atlas_search_near.js"),
         "meta": str(ASSETS / "atlas_search_meta.js"),
         "enc": str(ASSETS / "atlas_search_encoder.js"),
         "dir": str(directory or "."),
@@ -494,6 +496,21 @@ def test_taxon_names_match_exactly_and_ambiguous_common_names_are_skipped():
         'a bird', ''].map(look));
     })()""")
     assert got == [0, 0, 1, 0, None, 2, 4, None, None]
+
+
+def test_a_misspelled_scientific_name_reads_as_the_nearest_listed_one():
+    got = node(r"""(() => {
+      const rows = IDX.nameRows(['Salix prolixa\tMackenzie willow', 'Rana aurora\tBlack scale',
+        'Poa alba\t', 'Poa alta\t', 'Bombus\tBumble bees'].join('\n'));
+      out([NEAR.edits('strapa', 'satrapa', 2), NEAR.edits('abc', 'xyz', 1),
+        NEAR.nearName(undefined, 'rana x'),
+        // one edit, a swap, two edits, three edits, another first letter,
+        // too short, a tie, one word, a common name, nothing
+        ...['salix prolixaa', 'salix prolxia', 'salix proxila', 'salix praxila', 'talix prolixa',
+          'poa a', 'poa alka', 'bombis', 'black snake', ''].map((t) => NEAR.nearName(rows, t))]);
+    })()""")
+    willow = "salix prolixa"
+    assert got == [1, 2, None, willow, willow, willow, None, None, None, None, None, None, None]
 
 
 @pytest.mark.parametrize("missing", [False, True])
