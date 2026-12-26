@@ -264,13 +264,15 @@ def late_load(browser, base, hash_, late):
     been drawn alone."""
     held = []
     page = ib.open_identify(browser, base, hash_, init=CAPS)
-    page.route(re.compile(rf"/pool-levels-({late})[\w-]*\."), lambda r: held.append(r))
+    files = re.compile(rf"/pool-levels-({late})[\w-]*\.")
+    page.route(files, lambda r: held.append(r))
     page.evaluate("caches.delete('wtid-data')")
     page.reload()
     page.wait_for_selector("#grid .card")
     page.evaluate("document.dispatchEvent(new Event('wtid-pool'))")  # the records are asked for
     page.wait_for_timeout(1500)  # they land, and a list drawn from them alone would show
     assert held, "the late files were never asked for"
+    page.unroute(files)  # one asked for from here on is answered at once
     for r in held:
         r.continue_()
     page.wait_for_function(eb.POOL)
@@ -300,15 +302,37 @@ def test_the_count_never_dips_while_the_records_load(browser, site, hash_, late)
     page.close()
 
 
+@pytest.fixture(scope="module")
+def narrow(tmp_path_factory):
+    """A site whose records are all at level 3: its best 5% holds more than 3 of a species."""
+    ids = np.random.default_rng(1).choice(2**32 - 2, N, replace=False) + 1
+    score = np.random.default_rng(2).normal(size=N).astype("float32")
+    root = tmp_path_factory.mktemp("identify-narrow-site")
+    server, _ = ib.serve(root, pool_frame(ids), score, ranges=write_ranges, levels=np.full(N, 3))
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
+def test_the_count_waits_for_the_suggestions_its_cards_per_species_read(browser, narrow):
+    """3 cards per suggested species: records without their suggestions are cut by their own
+    label instead, 21 cards here, so the first cards stay until the suggestions are in."""
+    page = late_load(browser, narrow, "#lvl=3", "looks")
+    n = [int(t.split()[0]) for t in page.evaluate("__caps.cap")]
+    assert set(n) == {9}, n  # 3 suggested species
+    assert page.errors == []
+    page.close()
+
+
 FAIL = {
     "hang": lambda r: None,
     "404": lambda r: r.fulfill(status=404),
     "abort": lambda r: r.abort(),
+    "short": lambda r: r.fulfill(body=b"xx"),
 }
 
 
 @pytest.mark.parametrize("how", FAIL)
-@pytest.mark.parametrize("late", ["fit", "range"])
+@pytest.mark.parametrize("late", ["fit", "range", "looks"])
 def test_a_late_file_that_fails_or_never_answers_holds_nothing_up(browser, site, late, how):
     """The wait for level 3's late files is bounded: the records, the filters and the other tabs
     never depend on them."""
