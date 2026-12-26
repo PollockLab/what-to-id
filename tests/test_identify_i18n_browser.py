@@ -203,6 +203,23 @@ def test_french_has_the_empty_card_panel_and_link_lines(browser, site):
     )
 
 
+def test_french_has_every_line_of_the_compare_panel(browser, site):
+    """Each line of identify_compare_text.js, its functions called with the names they take."""
+    page = ib.open_identify(browser, site)
+    set_to(page, "lang", "fr")
+    left = page.evaluate("""() => {
+      const t = IdentifyText, two = ['obsPhoto', 'thumb', 'zoomIn', 'zoomOut'];
+      const lines = Object.entries(t).flatMap(([k, v]) =>
+        k === 'photos' ? [] : k === 'role' ? Object.values(v)  // "2 photos" is French too
+        : k === 'refPhoto' ? Object.values(t.role).map(r => v(r, 'Rana luteiventris'))
+        : k === 'rangeLabel' ? [v('Rana luteiventris', true), v('Rana luteiventris', false)]
+        : typeof v !== 'function' ? [v]
+        : two.includes(k) ? [v(1, 4), v(2, 4)] : [v('Rana luteiventris')]);
+      return lines.concat('Show the current ID (r)').filter(s => I18N.tr(s) === s);
+    }""")
+    assert left == []
+
+
 def test_french_has_the_level_counts_of_the_chart_tip_and_the_empty_user_list(browser, site):
     page = ib.open_identify(browser, site)
     set_to(page, "lang", "fr")
