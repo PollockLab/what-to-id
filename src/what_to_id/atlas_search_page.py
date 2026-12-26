@@ -41,7 +41,8 @@ NATIONAL = (
         f"d'iNaturalist. Seules les observations faites depuis {_SINCE} peuvent être cherchées. La "
         "similarité indique à quel point une photo ressemble à vos mots ou à votre photo, pas à "
         "quel point son identification est sûre. Les noms sont les identifications actuelles "
-        "d'iNaturalist. Le reste de la page est en anglais.</p>\n"
+        "d'iNaturalist. Beaucoup de noms d'espèces fonctionnent en français ; pour décrire une "
+        "photo, écrivez en anglais. Le reste de la page est en anglais.</p>\n"
         '<p class="sub only-en">Search the photos of Canadian observations that still need an ID, '
         f"then open the hits in iNaturalist Identify. Only records observed since {_SINCE} can be "
         "searched. ",

@@ -374,7 +374,7 @@ function setSub(ids,label){
 async function hitsFor(st){
   idx=idx||AtlasSearchIndex.open(DATA,{whole:4<<20});idx.catch(function(){idx=null;});  // a failed open is retried next time
   if(st.kind==='id')return (await (await idx).neighbors(st.id))||[];
-  var q=await (await idx).taxonVector(st.text);  // a taxon name has a precomputed vector: no model, no download
+  var q=await (await idx).taxonVector(st.text,!!document.querySelector(':is(p,span)[lang=fr]'));  // a taxon name has a precomputed vector: no model, no download
   if(!q){
     enc=enc||window.AtlasEncoderOverride;
     if(!enc){

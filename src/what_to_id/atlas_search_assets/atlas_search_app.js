@@ -27,6 +27,7 @@ function getIndex(){
   return S.index;
 }
 // CLIP text towers match captions best, so a bare query gets the caption template the search test used.
+var FRENCH=!!document.querySelector(':is(p,span)[lang=fr]');  // the national page keeps its French words for a French reader only
 function caption(text){text=Meta.plain(text);return /^(an? )?(photo|picture|image)\b/i.test(text)?text:'a photo of '+text;}
 function obsUrl(id){return 'https://www.inaturalist.ca/observations/'+id;}
 function taxonId(t){return t.id;}
@@ -125,7 +126,7 @@ async function hitsFrom(state,confirmed){
   }
   // nprobe and shortlist default to the manifest's; a picked province is kept before the cut, not after
   var opts={k:K,deep:DEEP,keep:S.prov?await keepFor(S.prov):undefined,nprobe:probes()};
-  var q=await idx.taxonVector(state.text);  // a taxon name has a precomputed vector: no model, no download
+  var q=await idx.taxonVector(state.text,FRENCH);  // a taxon name has a precomputed vector: no model, no download
   if(q){S.qvec=q;return {hits:await idx.search(q,opts)};}
   var enc=await encoderFor(state,confirmed);
   if(!enc)return {gated:true};
@@ -136,7 +137,7 @@ async function hitsFrom(state,confirmed){
   // the fused top K has candidates scored in all of them
   var texts=[state.text].concat(parts),deep={k:K*3,keep:opts.keep,nprobe:opts.nprobe};
   var lists=await Promise.all(texts.map(async function(t,i){
-    var v=(await idx.taxonVector(t))||(await enc.encode(caption(t)));
+    var v=(await idx.taxonVector(t,FRENCH))||(await enc.encode(caption(t)));
     if(i===0)S.qvec=v;
     return idx.search(v,deep);
   }));

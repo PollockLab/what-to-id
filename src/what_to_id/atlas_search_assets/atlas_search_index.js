@@ -432,9 +432,35 @@ function nameRows(tsv){
 // Unit Float32Array for a query that names a taxon in a precomputed table, else null. A species whose
 // name changed has a vector of its own, the mean of both names' (the model often learned the older
 // one); without that table, or when it does not load, the current name's vector answers.
-Index.prototype.taxonVector=async function(text){
+Index.prototype.taxonVector=async function(text,french){
   var key=normName(text);
+  var q=await this.named(key);
+  if(q)return q;
+  if(!french&&/^[a-z]*$/i.test(text.trim()))return null;  // on an English page a plain word is English: mole is not Mola mola
+  var sci=await this.alias(text).catch(function(){return null;});
+  return sci?this.named(normName(sci)):null;
+};
+Index.prototype.named=async function(key){
   return (await this.nameVector('renames',key).catch(function(){return null;}))||this.nameVector('taxa',key);
+};
+// A typed name without case, accents, hyphens or apostrophes; atlas_taxa.fold does the same to the listed ones.
+function fold(text){
+  return String(text).toLowerCase().replace(/œ/g,'oe').replace(/æ/g,'ae').normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,' ').trim();
+}
+// The scientific name behind a French one, else null. Asked last, so no listed English or scientific name changes its answer.
+Index.prototype.alias=async function(text){
+  var t=this.manifest.aliases,names=this.names,key=fold(text);
+  if(!t||!key)return null;
+  if(!names.aliases){
+    names.aliases=this.bytes(t.names).then(gunzipText).then(function(tsv){
+      var rows=new Map();  // name -> scientific name
+      tsv.split('\n').forEach(function(line){var p=line.split('\t');p.slice(1).forEach(function(n){rows.set(n,p[0]);});});
+      return rows;
+    });
+    names.aliases.catch(function(){names.aliases=null;});
+  }
+  var rows=await names.aliases;
+  return nameRow(rows,key)||nameRow(rows,key.replace(/^(?:les?|la|l|une?|des) /,''))||null;
 };
 Index.prototype.nameVector=async function(kind,key){
   var t=this.manifest[kind],names=this.names;
@@ -459,5 +485,5 @@ function open(base,opts){
   return new Index(base,{fetch:f,gap:opts.gap,refineGap:opts.refineGap,whole:opts.whole,concurrency:opts.concurrency}).init();
 }
 return {open:open,f16ToF32:f16ToF32,decodeF16:decodeF16,buildLut:buildLut,coarseScores:coarseScores,rotate:rotate,refineScore:refineScore,
-  normName:normName,nameRow:nameRow,nameRows:nameRows,topIndices:topIndices,adc:adc,topk:topk,Topk:Topk,coalesce:coalesce};
+  normName:normName,fold:fold,nameRow:nameRow,nameRows:nameRows,topIndices:topIndices,adc:adc,topk:topk,Topk:Topk,coalesce:coalesce};
 });
