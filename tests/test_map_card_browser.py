@@ -286,7 +286,7 @@ def test_minimize_keeps_the_selection_docks_top_right_and_survives_picks(browser
     page.locator("#card h2").click()  # anywhere on the strip restores
     assert page.locator("#card.min").count() == 0
     page.locator("#card .mn").click()
-    page.locator("#card .x").click()
+    page.locator("#card .x:not(.sh)").click()
     assert page.locator("#card").is_hidden() and layer(page, "sel") is None
     assert layer(page, "nbr") is None
     assert page.locator("#card.min").count() == 0  # the next pick opens the full card

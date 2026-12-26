@@ -66,7 +66,7 @@ def no_results(route):
 
 
 @pytest.fixture(scope="module")
-def browser():
+def browser(request):
     required = os.environ.get("WHAT_TO_ID_REQUIRE_BROWSER") == "1"
     api = __import__("playwright.sync_api").sync_api if required else None
     if not required:
@@ -75,6 +75,8 @@ def browser():
         try:
             # no test reaches a real server: iNaturalist answers with nothing unless a test stubs it
             hosts = ("127.0.0.1", "localhost", "gc.zgo.at")  # the last serves the counting script
+            if request.node.get_closest_marker("network"):
+                hosts += ("unpkg.com",)  # the map's real libraries
             rules = ", ".join(["MAP * ~NOTFOUND", *(f"EXCLUDE {h}" for h in hosts)])
             instance = pw.chromium.launch(args=[f"--host-rules={rules}"])
         except Exception as error:

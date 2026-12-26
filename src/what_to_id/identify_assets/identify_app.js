@@ -175,7 +175,7 @@ function swap(li){
   return null;
 }
 // build() for a list that stays on screen (the files that land late): the cards drawn stay first, even one the new list dropped, so drawn stays the head of the list and Show more draws no card twice.
-function rebuild(){
+function rebuild(){if(!SEL)return;
   var o=view[LV],g=!FROM?[].map.call($('grid').querySelectorAll('.card'),function(c){return +c.dataset.i;}):[];build();var r=view[LV];
   if(!Array.isArray(o)||g.some(function(i){return o.indexOf(i)<0||o.indexOf(i)>=g.length;}))g=[];  // only cards that head the list as drawn (refills may reorder them): a grid left over from another list is not kept
   if(g.length&&Array.isArray(r)&&!r.size&&!(MINE[LV]>=0)){
@@ -260,7 +260,7 @@ function openRec(id,shut){if(!CMP||!LEVEL)return;var i=find(id),was=REC;if(i<0||
   REC=i;if(LV!==LEVEL[i])choose(LEVEL[i]);else redraw();
   var li=document.querySelector('.card[data-id="'+id+'"]');if(!li){REC=was;return;}
   shut();CMP.open(li);}
-function redraw(late){if(late===true)STAY=true;build();counts();paint();}  // late: records that arrived, not a choice, keep the scroll
+function redraw(late){if(!SEL)return;if(late===true)STAY=true;build();counts();paint();}  // late: records that arrived, not a choice, keep the scroll. SEL is null while need() waits for a file: its refresh draws what landed meanwhile
 function kindName(k){return (CFG.kinds.filter(function(x){return x[0]===k;})[0]||[0,''])[1];}
 // the kind control over a tab that shows several kinds; hash kind=
 function kinds(){
@@ -268,7 +268,7 @@ function kinds(){
     KF=k;IdentifyList.keep('kind',KF||'');track('kind-'+KF);if(MF)redraw();else{SHOWN=null;early();}});
 }
 function counts(){  // a count the range file or the percentiles will change waits for them (HOLD, set in load): the first list's level 3 number, the loaded default's (S.b3), stays while the address is the one it was drawn for
-  [].forEach.call($('tabs').querySelectorAll('[data-lv]'),function(t){var lv=+t.dataset.lv,e=lv===3&&!GP?S.b3:undefined,no=e===null||S.total[lv]===null,n=e!=null?e:S.total[lv]||0,L=lv===3&&(GP?GP.label():e!=null&&'Best 5%'),w=L&&GP&&RKW&&!RK&&!PC;if(w)PCF();if((HOLD||w&&S.b3!=null)&&S.at===location.hash&&(lv===1||lv===3))return;t.children[1].textContent=no?'':w?'…':I18N.cf.format(n);t.children[1].title=w||no?'':nf.format(n);t.lastChild.textContent=L&&(RK||PC||!GP)?' · '+L.toLowerCase():'';t.classList.toggle('zero',!n&&!w&&!no);});
+  if(MF&&!SEL)return;[].forEach.call($('tabs').querySelectorAll('[data-lv]'),function(t){var lv=+t.dataset.lv,e=lv===3&&!GP?S.b3:undefined,no=e===null||S.total[lv]===null,n=e!=null?e:S.total[lv]||0,L=lv===3&&(GP?GP.label():e!=null&&'Best 5%'),w=L&&GP&&RKW&&!RK&&!PC;if(w)PCF();if((HOLD||w&&S.b3!=null)&&S.at===location.hash&&(lv===1||lv===3))return;t.children[1].textContent=no?'':w?'…':I18N.cf.format(n);t.children[1].title=w||no?'':nf.format(n);t.lastChild.textContent=L&&(RK||PC||!GP)?' · '+L.toLowerCase():'';t.classList.toggle('zero',!n&&!w&&!no);});
 }
 // An empty level here points at the levels that do have records, rather than a dead end. Before the records land an
 // empty list means not loaded yet, which the status line says, so the box stays shut.
@@ -393,7 +393,7 @@ function need(){$('grid').setAttribute('aria-busy','true');
 function setadm(b){return ADM=b&&b.byteLength===P.n?new Uint8Array(b):null;}  // a file of another size names other records
 function key(){return MF?MF.write(S).join('&'):PEND||'';}
 function wkey(){return META.files.admin1?[key(),'prov='+(PROV>=0?encodeURIComponent(META.admin1[PROV]):'')].filter(Boolean).join('&'):key();}  // the Where map's: the province too, empty for none
-function idsOf(){var out=[];for(var i=0;i<P.n;i++)if(SEL[i])out.push(P.id[i]);return out;}
+function idsOf(){var out=[];for(var i=0;SEL&&i<P.n;i++)if(SEL[i])out.push(P.id[i]);return out;}
 function inbox(){
   addEventListener('message',function(e){
     var d=e.data;if(e.origin!==location.origin||e.source!==parent||!d)return;
