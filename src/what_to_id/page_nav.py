@@ -192,19 +192,22 @@ border:1px solid var(--line);border-radius:999px;cursor:pointer;white-space:nowr
 .acctk{position:relative;z-index:1;min-width:20px;padding:0 6px;border-radius:999px;
 background:var(--on);color:var(--onink);font-size:12px;text-align:center}
 .acctn{position:absolute;right:0;top:100%;z-index:60;margin-top:4px;padding:6px 10px;
-border-radius:6px;background:var(--warnbg);color:var(--warn);font-size:13px;white-space:nowrap}
+border-radius:6px;background:var(--warnbg);color:var(--warn);font-size:13px;
+width:max-content;box-sizing:border-box;max-width:min(26em,calc(100vw - 24px))}
 .acctp{position:absolute;right:0;top:100%;z-index:60;margin-top:4px;padding:4px;min-width:14em;
-width:max-content;max-width:min(22em,calc(100vw - 16px));
+width:max-content;box-sizing:border-box;max-width:min(23em,calc(100vw - 24px));
 display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);
 border-radius:12px;box-shadow:var(--shadow)}
 .acctp>*{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:6px;
 font:inherit;color:var(--ink);text-decoration:none;background:none;border:0;text-align:left;
 cursor:pointer;padding-block:6px}
-.acctp>span{color:var(--muted);font-size:13px;cursor:default}
+.acctp>span{color:var(--muted);font-size:13px;cursor:default}.acctp>#acctkeep{min-height:0;
+padding:0 12px 10px 40px;margin-top:-6px}  /* under the words of the box it explains */
 .acctp>a:hover,.acctp>button:hover,.acctp>label:hover{background:var(--chip)}
-.acctp input{margin:0 8px 0 0;accent-color:var(--on)}
-@media (max-width:640px){.acctw{display:none}.acctb{padding:0 10px}}
-@media (max-width:1400px){html[lang=fr] .acctw{display:none}}
+.acctp label input{flex:none;width:20px;height:20px;margin:0 8px 0 0;accent-color:var(--on)}
+.acctp>.acctgo,.acctp>.acctgo:hover{justify-content:center;margin:0 8px 8px;font-weight:600;
+color:var(--onink);background:var(--on)}.acctm[open]~.acctn{display:none}
+@media (max-width:640px){.acctb{padding:0 10px}}
 [data-acct=out] .idpick,[data-acct=out] .acts,[data-acct=out] .post{display:none}
 .embed .site-shell,.embed .site-skip,.embed .site-held{display:none}
 .site-held{max-width:1100px;margin:4px auto;padding:0 12px;font-size:13px;color:var(--muted)}

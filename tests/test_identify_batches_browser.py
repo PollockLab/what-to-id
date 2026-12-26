@@ -405,8 +405,8 @@ def test_the_main_view_offers_sign_in_and_the_panel_asks_to_sign_in(browser, key
 
 def test_a_framed_page_keeps_only_the_account_of_its_header(browser, keyed_site):
     page = open_batches(browser, keyed_site, hash_="?embed=1", size=(1300, 900))
-    page.wait_for_selector("#acct button")
-    assert page.is_visible("#acct button") and not page.is_visible(".appbar .site-brand")
+    page.wait_for_selector("#acct summary")
+    assert page.is_visible("#acct summary") and not page.is_visible(".appbar .site-brand")
     assert not page.is_visible(".appbar .hm") and page.errors == []
 
 
@@ -556,7 +556,7 @@ def test_a_cancelled_sign_in_returns_and_says_so_once(browser, keyed_site):
     page.wait_for_selector("#acct .acctn")
     assert page.url == back and page.inner_text("#acct .acctn") == "Sign in cancelled."
     page.reload()
-    page.wait_for_selector("#acct button")
+    page.wait_for_selector("#acct summary")
     assert page.locator("#acct .acctn").count() == 0 and page.errors == []
 
 
@@ -651,6 +651,7 @@ def test_names_stay_hidden_until_asked_for_and_agree_waits_too(browser, keyed_si
 def test_a_copy_on_another_site_does_not_send_the_viewer_away_to_sign_in(browser, keyed_site):
     page = open_batches(browser, keyed_site, hash_="")
     here = page.url
+    page.click("#acct summary")
     page.click("#acct button")
     page.wait_for_selector("#acct .acctn")
     said = "Sign in works on id.openbiodiversity.ca only. This is a preview copy."
