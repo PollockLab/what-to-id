@@ -13,11 +13,12 @@ var fetchOnce=(function(){
     if(!(tick||fetchOnce.on&&all)||!r.body||!window.TransformStream)return r.arrayBuffer();
     return new Response(r.body.pipeThrough(new TransformStream({transform:function(c,t){n+=c.byteLength;if(tick)tick();if(fetchOnce.on&&all)fetchOnce.on(u,n,all);t.enqueue(c);}}))).arrayBuffer();
   }
-  // The mirror's bytes, checked, or null: not on it, an error, other bytes, or SLOW ms without a byte.
+  // The mirror's bytes, checked, or null: not on it, an error, other bytes, or SLOW ms without a byte
+  // (a browser without TransformStream cannot tell slow from stalled, so it keeps to the site).
   // One failure and this page asks it no more.
   function mirrored(u){
     var x=new URL(u),m=x.origin===location.origin&&x.pathname.match(HASH),c=new AbortController(),t;
-    var sha=MIRROR&&m&&window.crypto&&crypto.subtle&&MIRROR.sha.find(function(s){return s.indexOf(m[2])===0;});
+    var sha=MIRROR&&m&&window.TransformStream&&window.crypto&&crypto.subtle&&MIRROR.sha.find(function(s){return s.indexOf(m[2])===0;});
     if(!sha)return Promise.resolve(null);
     function tick(){clearTimeout(t);t=setTimeout(function(){c.abort();},SLOW);}
     tick();

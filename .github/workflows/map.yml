@@ -908,6 +908,11 @@ jobs:
           fi
       # The national map's large files also go to a Hugging Face dataset the pages read first (site_mirror), as GitHub Pages
       # has a soft limit of 100 GB a month. Unset DATA_MIRROR and rebuild to go back; a failure here ships pages that use the site alone.
+      - name: Install the mirror's uploader # apart, so that no package's install sees the token
+        if: env.ROOT_IS_CANADA == 'true' && vars.DATA_MIRROR != ''
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pip install huggingface_hub==1.10.1 click==8.5.0 # as in atlas.yml
       - name: Mirror the large data files
         if: env.ROOT_IS_CANADA == 'true' && vars.DATA_MIRROR != ''
         continue-on-error: true
@@ -916,8 +921,6 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           DATA_MIRROR: ${{ vars.DATA_MIRROR }}
         run: |
-          set -euo pipefail
-          pip install huggingface_hub==1.10.1 click==8.5.0 # as in atlas.yml
           python -m what_to_id.site_mirror --site _site --repo "$DATA_MIRROR" ||
             { echo "::warning::the data mirror was not updated; this build's pages read their data from the site alone"; exit 1; }
       # GitHub Pages serves a site of at most 1 GB. After a sync the site holds two copies of the data files.
