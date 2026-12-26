@@ -496,6 +496,40 @@ def test_taxon_names_match_exactly_and_ambiguous_common_names_are_skipped():
     assert got == [0, 0, 1, 0, None, 2, 4, None, None]
 
 
+@pytest.mark.parametrize("missing", [False, True])
+def test_a_renamed_species_uses_its_own_vector_by_any_of_its_names(tmp_path, missing):
+    import gzip
+
+    np.array([[1, 0], [0, 1]], "<f2").tofile(tmp_path / "v.f16")
+    (tmp_path / "n.tsv.gz").write_bytes(gzip.compress(b"Neogale vison\tAmerican Mink\nPoa\t\n"))
+    np.array([[3, 4]], "<f2").tofile(tmp_path / "rv.f16")
+    if not missing:
+        (tmp_path / "r.tsv.gz").write_bytes(
+            gzip.compress(b"Neogale vison\tNeovison vison\tAmerican Mink\n")
+        )
+    manifest = {
+        "version": 2,
+        "taxa": {"names": "n.tsv.gz", "vectors": "v.f16", "count": 2, "dims": 2},
+        "renames": {"names": "r.tsv.gz", "vectors": "rv.f16", "count": 1, "dims": 2},
+    }
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    got = node(
+        """(async () => {
+      const idx = await IDX.open('http://data.test/atlas/', {fetch: fakeFetch}), r = [];
+      for (const t of ['neogale vison', 'Neovison vison', 'american minks', 'poa', 'zzz']) {
+        const v = await idx.taxonVector(t); r.push(v && Array.from(v));
+      }
+      out(r);
+    })()""",
+        tmp_path,
+    )
+    if missing:  # the table did not load: the current name still answers
+        assert got == [[1, 0], None, [1, 0], [0, 1], None]
+    else:
+        mixed = pytest.approx([0.6, 0.8])
+        assert got == [mixed, mixed, mixed, [0, 1], None]
+
+
 def test_taxon_vector_reads_one_row_and_unit_normalises(tmp_path):
     dims = 4
     rows = np.array([[3, 0, 0, 4], [1, 1, 1, 1]], dtype="<f2")

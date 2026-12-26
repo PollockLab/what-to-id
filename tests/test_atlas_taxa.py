@@ -93,3 +93,51 @@ def test_build_rejects_bad_input(tmp_path, pool, index):
     assert "taxa" not in json.loads((index / "manifest.json").read_text())
     with pytest.raises(FileNotFoundError):
         atlas_taxa.build(pool, tmp_path / "missing", fake_embed)
+
+
+def test_renames_mix_both_names_in_files_of_their_own(tmp_path, pool, index):
+    taxa = atlas_taxa.build(pool, index, fake_embed)
+    before = (index / taxa["vectors"]).read_bytes()
+    names = tmp_path / "renames.tsv"
+    # an unlisted current name and an older name that is itself a listed taxon are left out
+    names.write_text("lobaria pulmonaria\tSticta pulmonaria\nNot here\tGone\nAcer\tPoa\n")
+    entry = atlas_taxa.renames(names, index, fake_embed)
+    manifest = json.loads((index / "manifest.json").read_text())
+    assert manifest["renames"] == entry and manifest["taxa"] == taxa and entry["count"] == 1
+    assert (index / taxa["vectors"]).read_bytes() == before
+    text = gzip.decompress((index / entry["names"]).read_bytes()).decode()
+    assert text == "Lobaria pulmonaria\tSticta pulmonaria\tLungwort\n"
+    new, old = fake_embed(["a photo of Lobaria pulmonaria", "a photo of Sticta pulmonaria"])
+    want = new / np.linalg.norm(new) + old / np.linalg.norm(old)
+    got = np.fromfile(index / entry["vectors"], "<f2").astype("f4")
+    np.testing.assert_allclose(got, want / np.linalg.norm(want), atol=1e-3)
+
+
+def test_renames_reject_a_repeated_or_empty_list(tmp_path, pool, index):
+    atlas_taxa.build(pool, index, fake_embed)
+    names = tmp_path / "renames.tsv"
+    names.write_text("Acer\tAcera\nacer\tAcerum\n")
+    with pytest.raises(ValueError, match="twice"):
+        atlas_taxa.renames(names, index, fake_embed)
+    names.write_text("Gone\tOlder\n")
+    with pytest.raises(ValueError, match="renames no taxon"):
+        atlas_taxa.renames(names, index, fake_embed)
+    for bad in ("Acer\tAcera\n\n", "Acer\t\n", "Acer\tAcera\tx\n", "Acer \tAcera\n"):
+        names.write_text(bad)
+        with pytest.raises(ValueError, match=r"renames.tsv:\d is not"):
+            atlas_taxa.renames(names, index, fake_embed)
+
+
+@pytest.mark.parametrize("names2", [("Quercus rubra", "oak"), ("Aus", "Oaks"), ("Oak", "")])
+@pytest.mark.parametrize("common", ["Oak", "Oaks"])
+def test_renames_leave_out_a_common_name_another_taxon_has(tmp_path, index, names2, common):
+    pool = tmp_path / "shared.parquet"
+    pd.DataFrame(
+        {"taxon_name": ["Quercus alba", names2[0]], "common_name": [common, names2[1]]}
+    ).to_parquet(pool)
+    atlas_taxa.build(pool, index, fake_embed)
+    names = tmp_path / "renames.tsv"
+    names.write_text("Quercus alba\tQuercus candida\n")
+    entry = atlas_taxa.renames(names, index, fake_embed)
+    text = gzip.decompress((index / entry["names"]).read_bytes()).decode()
+    assert text == "Quercus alba\tQuercus candida\t\n"
