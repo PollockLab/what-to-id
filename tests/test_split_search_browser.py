@@ -156,3 +156,31 @@ def test_declining_the_model_download_says_so(explore):
     assert asked and "4 MB" in asked[0]
     assert page.inner_text("#sm") == "Search model not downloaded"
     assert page.errors == []
+
+
+def test_in_french_only_the_words_around_the_names_are_translated(explore):
+    page = explore()
+    page.goto(page.url.replace("?", "?lang=fr&"))
+    page.wait_for_function(
+        "document.getElementById('map')?.contentDocument"
+        ".getElementById('status')?.textContent === ''"
+    )
+    # the map sends a row's second line in its own language; a name that is also a page word stays
+    page.query_selector("#map").content_frame().evaluate(
+        STAND_IN, [{**PLANTS, "count": 1200}, {**LAKE, "label": "Map", "sub": "Parc"}]
+    )
+    page.fill("#sq", "plants")
+    page.wait_for_function("document.querySelectorAll('#sg li').length === 3")
+    cells = page.eval_on_selector_all(
+        "#sg li", "e => e.map(x => [...x.children].map(c => c.textContent))"
+    )
+    assert cells[0] == ["Taxon", "Plants", "Plants · 1\u00a0200 observations"]
+    assert cells[1] == ["Lieu", "Map", "Parc"]
+    assert cells[2][:2] == ["Photos", "Photos comme « plants »"]
+    text = (  # the download question, as the page puts it together
+        "Text search needs a search model. Downloading search model, about 4 MB, once. It is "
+        "stored in this browser afterwards. A full species name or an observation link needs no "
+        "download."
+    )
+    assert "environ 4 Mo" in page.evaluate("t => I18N.tr(t)", text)
+    assert page.errors == []
