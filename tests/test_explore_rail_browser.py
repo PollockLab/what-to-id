@@ -415,3 +415,40 @@ def test_without_the_province_file_the_tree_counts_every_record_and_says_so(
             assert block or not [a for a in asked if "prov" in a]
             assert page.errors == []
             page.close()
+
+
+def test_the_tree_never_shows_a_part_loaded_count_as_the_whole(browser, tmp_path):
+    old = np.arange(300) % 5 > 0  # 60 recent records come first, 240 older ones in a second file
+    pool = pool_frame(range(1, 301)).assign(admin1=PROV)
+    pool.loc[old, "observed_on"] = "2020-08-15"
+    blobs, meta = encode_points(pool, TREE)
+    for name, blob in blobs.items():
+        (tmp_path / name).write_bytes(blob)
+    (tmp_path / "map.html").write_text(render_map(meta, freeze=None))
+    tree_page.build(tmp_path)
+    split_page.build(tmp_path)
+    assert [s["n"] for s in meta["shards"]] == [60, 240]
+    server, url = serve(tmp_path)
+    note = "document.getElementById('crumbs').textContent.includes('Loading older records')"
+    held = []
+    try:
+        for at, want in (("", 300), ("#prov=Ontario", 150), ("#groups=Aves", 0)):
+            page = open_page(browser, "about:blank", width=1440)
+            page.add_init_script(HEARD)
+            page.route(f"**/{meta['shards'][1]['file']}", lambda r: held.append(r))
+            page.goto(f"{url}/explore.html?view=map-tree{at}")
+            tree = page.query_selector("#tree").content_frame()
+            tree.wait_for_function("window.__counts?.more && window.__counts.total > 0")
+            page.wait_for_timeout(200)
+            some = tree.evaluate("window.__counts.total")
+            assert 0 < some < 60 or not at
+            assert tree.evaluate(ROOT % (want or some))
+            assert tree.evaluate(note) == (not want)
+            held.pop().continue_()
+            tree.wait_for_function("window.__counts.more === false")
+            tree.wait_for_function(f"!{note}")
+            assert tree.evaluate(ROOT % tree.evaluate("window.__counts.total"))
+            assert page.errors == []
+            page.close()
+    finally:
+        server.shutdown()

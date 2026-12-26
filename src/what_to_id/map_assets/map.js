@@ -181,13 +181,13 @@ function render(){
   PJ.note(P.n?shown:null,ALT);FB.update();FB.groups.set(VC&&VC.g);PV.sync();layers();link();writeHash();counts();RS.render();
 }
 // The tree beside the map counts what the map shows: how many shown records carry each taxon, sent once the filters
-// have settled for 150 ms and only when they changed (KV counts the recounts of KEEP, which holds the months too).
+// have settled for 150 ms and only when they changed (KV counts the recounts of KEEP, which holds the months too). more: records are still loading; lone: the province when it is the only filter, '' with no filter, else null.
 function counts(){
   if(parent===window||!TAXA)return;clearTimeout(CNT);CNT=setTimeout(function(){
     var k=[KV,S.lo,S.hi,S.up].join();if(k===CNP)return;CNP=k;
-    var own=new Float64Array(TAXA.length),f=shows(),t=0;
+    var own=new Float64Array(TAXA.length),f=shows(),t=0,lone=!SUB&&!FK&&sel().every(function(x){return /^prov=/.test(x);})?S.prov||'':null;
     for(var i=0;i<P.n;i++)if(f(i)){t++;if(P.tax[i]<own.length)own[P.tax[i]]++;}
-    parent.postMessage({type:'wtid-counts',own:own,total:t},location.origin);},150);}
+    parent.postMessage({type:'wtid-counts',own:own,total:t,more:P.n<META.n,lone:lone},location.origin);},150);}
 // Whether record i matches the filters with the area left out, as recount() reads them
 function match(i){if(!RC||i>=OUT.length)return 0;var c=PD.attributes.getFilterCategory.value,s=c[4*i+3]&~ST_KEEP|(OUT[i]?0:ST_KEEP);
   return (RC.gm>>c[4*i]&1)&(RC.mm>>c[4*i+RC.ch]&1)&(RC.sm>>s&1);}
