@@ -59,15 +59,18 @@ def report(problems: list[str], repo: str, assign: str, run=gh) -> str:
     """Open, update or close the one issue; returns what it did."""
     at = ("-R", repo)
     # Only this workflow's own issue: anybody can open one with the same title here.
-    found = json.loads(
-        run("issue", "list", *at, "--app", "github-actions", "--json", "number,title,body")
-    )
-    issue = next((i for i in found if i["title"] == TITLE), None)
+    # Not `gh issue list --app`: it finds none of these, so every run would open another.
+    query = "state=open&creator=github-actions%5Bbot%5D&per_page=100"
+    found = [
+        i for i in json.loads(run("api", f"repos/{repo}/issues?{query}")) if i["title"] == TITLE
+    ]
+    issue = found[0] if found else None
     body = "\n".join(f"- {p}" for p in problems)
     if not problems:
         if not issue:
             return "all well"
-        run("issue", "close", str(issue["number"]), *at, "--comment", "All jobs are well again.")
+        for i in found:
+            run("issue", "close", str(i["number"]), *at, "--comment", "All jobs are well again.")
         return "closed"
     if not issue:
         url = run("issue", "create", *at, "--title", TITLE, "--body", body).strip()
@@ -77,7 +80,7 @@ def report(problems: list[str], repo: str, assign: str, run=gh) -> str:
             except subprocess.CalledProcessError:
                 print(f"::warning::could not assign {assign}")
         return "opened"
-    if issue["body"].replace("\r\n", "\n").strip() == body:
+    if (issue["body"] or "").replace("\r\n", "\n").strip() == body:
         return "unchanged"
     run("issue", "edit", str(issue["number"]), *at, "--body", body)
     run("issue", "comment", str(issue["number"]), *at, "--body", body)

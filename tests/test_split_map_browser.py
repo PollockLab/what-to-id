@@ -207,7 +207,8 @@ def test_the_search_box_picks_a_taxon_in_the_map_as_its_own_box_does(browser, si
 def test_without_an_index_the_box_keeps_the_map_picks_and_drops_the_photo_search(browser, national):
     page, left = explore(browser, national, "?q=hummingbird")  # an old link with a photo search
     assert page.locator("#sf button[type=submit]").count() == 0
-    assert "describe a photo" not in page.content() and page.locator("#sm").inner_text() == ""
+    assert "photo" not in page.locator("#sq").get_attribute("placeholder")
+    assert page.locator("#sm").inner_text() == ""
     page.fill("#sq", "taxon 6")
     page.locator("#sg li").first.wait_for()
     assert "Taxon 6" in page.locator("#sg li").first.inner_text()
@@ -253,9 +254,10 @@ def test_a_taxon_from_the_search_box_fits_the_map_until_the_viewer_moves_it(brow
     assert in_view(left, SPREAD) and left.evaluate("__map.getZoom()") > 7
     assert zoom.is_hidden()
     box = left.locator("#map").bounding_box()  # the viewer drags the map off the records
-    page.mouse.move(box["x"] + box["width"] * 0.8, box["y"] + box["height"] * 0.8)
+    # Far enough without the fling that only a quick release adds.
+    page.mouse.move(box["x"] + box["width"] * 0.9, box["y"] + box["height"] * 0.9)
     page.mouse.down()
-    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2, steps=8)
+    page.mouse.move(box["x"] + box["width"] * 0.3, box["y"] + box["height"] * 0.3, steps=8)
     page.mouse.up()  # released over the canvas, not the Where control at the top left
     assert not in_view(left, [ONE])
     page.fill("#sq", "taxon 4")
