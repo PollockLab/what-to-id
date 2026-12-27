@@ -244,3 +244,17 @@ def test_the_step_is_off_by_default_cannot_stop_a_deploy_and_runs_on_the_finishe
     keep = max(i for i, s in enumerate(steps) if s.get("name") == "Keep the live site's data files")
     pack = next(i for i, s in enumerate(steps) if "upload-pages-artifact" in s.get("uses", ""))
     assert keep < at[0] < pack
+
+
+def test_search_page_uses_fetch_once_and_gets_stamped_for_province_files(tmp_path, monkeypatch):
+    from what_to_id import atlas_search_page
+
+    monkeypatch.setattr(atlas_search_page, "PLACE_ID", 6712)
+    target = atlas_search_page.build(tmp_path)
+    html = target.read_text()
+    assert site_mirror.OFF in html
+    assert "fetchOnce(new URL(provOf(name)[2],location.href))" in html
+    prov = tmp_path / site_files.hashed("search-prov.bin", BIG)
+    prov.write_bytes(BIG)
+    assert site_mirror.stamp(tmp_path, "me/data", [prov], {"next": {}, "raw": {}}) == 1
+    assert hashlib.sha256(BIG).hexdigest() in target.read_text()

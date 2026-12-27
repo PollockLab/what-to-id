@@ -21,6 +21,7 @@ from what_to_id.inat import PLACE_ID
 
 HERE = Path(__file__).parent
 SCRIPTS = {
+    "__FETCH_ONCE__": HERE / "site_assets" / "fetch_once.js",
     "__IDENTIFY_LINKS__": HERE / "map_assets" / "identify_links.js",
     "__CLIP_TOKENIZER__": HERE / "atlas_assets" / "clip_tokenizer.js",
     "__ATLAS_SEARCH_INDEX__": HERE / "atlas_search_assets" / "atlas_search_index.js",
