@@ -33,7 +33,7 @@ function say(){if(!MF)status(POOL.asked()?'Loading all the records…'+POOL.pct(
 function failed(e,again){console.error(e);status('Could not load the records. Check your connection, or retry in a few minutes.',1);$('retry').hidden=false;$('retry').onclick=again;}
 // the compare panel over the first lists' columns, then over the pool's; embedded, once the records are in (the map beside it takes the pick until then)
 function compare(){
-  if(!CMP)CMP=IdentifyCompare({inat:IN,similar:CFG.similar,season:function(){return META&&META.files&&META.files.season||null;},place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain,end:ended});
+  if(!CMP)CMP=IdentifyCompare({inat:IN,similar:CFG.similar,season:function(){return META&&META.files&&META.files.season||null;},obsMonth:function(i){return MF&&P&&P.obs&&P.obs[i]!=null&&P.obs[i]!==MF.NO?+MF.iso(P.obs[i]).slice(5,7)-1:-1;},place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain,end:ended});
   else CMP.data(TAXA,P.tax);
 }
 function get(url){return fetchOnce(url).then(L.gunzip,function(e){

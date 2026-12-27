@@ -240,6 +240,61 @@ def test_compare_renders_seasonality_sparkline_in_en_and_fr(browser, tmp_path, l
     ctx.close()
 
 
+def test_compare_uses_pool_month_without_inat_and_never_bleeds_across_cards(browser, tmp_path):
+    """Local P.obs drives seasonality without observed_on, and stepping cards resets curMo."""
+    files, obs_list = _make_site(tmp_path)
+    # Strip observed_on from API responses so Compare must rely on local P.obs dates.
+    obs_no_date = {o["id"]: {**o, "observed_on": None} for o in obs_list}
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    try:
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/*", lambda r: r.abort())
+
+        def serve(route):
+            fname = route.request.url.split(ORIGIN, 1)[1].split("?")[0].split("#")[0]
+            if fname in files:
+                ct = "text/html" if fname.endswith(".html") else "application/octet-stream"
+                route.fulfill(body=files[fname], content_type=ct)
+            else:
+                route.fulfill(status=404, body="")
+
+        def inat_obs(route):
+            url = route.request.url
+            if "id=" in url:
+                ids = [
+                    int(x) for x in url.split("id=", 1)[1].split("&")[0].split(",") if x.isdigit()
+                ]
+                res = [obs_no_date[i] for i in ids if i in obs_no_date]
+            else:
+                res = list(obs_no_date.values())[:12]
+            route.fulfill(json={"results": res}, headers={"access-control-allow-origin": "*"})
+
+        page.route(ORIGIN + "**", serve)
+        page.route(
+            "https://api.inaturalist.org/v1/**",
+            lambda r: r.fulfill(json={"results": []}, headers={"access-control-allow-origin": "*"}),
+        )
+        page.route("https://api.inaturalist.org/v1/observations*", inat_obs)
+        page.goto(f"{ORIGIN}identify.html?lang=en#record=300099", wait_until="domcontentloaded")
+        page.wait_for_selector(
+            "#cpanel:not([hidden]) .cpsea:not([hidden]) .cpsea-dot", timeout=8000
+        )
+        page.locator("#cpexp summary").click()
+        assert "Observed in Jan" in page.locator("#cpexp").inner_text()
+        # Step to next card: Jan off-season must NOT bleed over to the new card.
+        page.locator("#cpj").click()
+        page.wait_for_selector("#cpanel #cprefs .cpref", timeout=8000)
+        page.wait_for_function(
+            "() => !document.querySelector('#cpexp').innerText.includes('Observed in Jan')"
+        )
+        assert "Unusual month" not in page.locator("#cpanel").inner_text()
+        assert errors == []
+    finally:
+        ctx.close()
+
+
 def test_circular_window_avoids_month_boundary_and_year_wrap_false_alarms(browser):
     refs_js = (
         Path(__file__).parents[1] / "src" / "what_to_id" / "identify_assets" / "identify_refs.js"

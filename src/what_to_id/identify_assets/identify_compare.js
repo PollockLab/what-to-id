@@ -164,6 +164,7 @@ return function(ctx){
     }).catch(function(){sfile=null;return {};}));
   }
   function monthOf(o){var d=o&&o.observed_on,m=d&&/^\d{4}-(\d\d)/.exec(d);return m?+m[1]-1:-1;}
+  function cardMo(li){var id=+li.dataset.id,m=monthOf(ctx.obs(id)||own.get(id));return m>=0?m:li.dataset.i&&ctx.obsMonth?ctx.obsMonth(+li.dataset.i):-1;}
   function pick_(k,still){  // still: chosen by the page, so the panel stays at the photo
     if(k<0||k>=rows.length)return;
     act=k;rows.forEach(function(c,j){c.classList.toggle('on',j===k);if(j===k)c.setAttribute('aria-current','true');else c.removeAttribute('aria-current');});
@@ -215,7 +216,7 @@ return function(ctx){
   }
   function refs(li){
     var t=species(li),r=box.querySelector('#cprefs'),id=li.dataset.id,y=why(li),i=+li.dataset.i;r.replaceChildren();rows=[];
-    curMo=monthOf(ctx.obs(+id)||own.get(+id));if(li.dataset.i)loadSeason();
+    curMo=cardMo(li);if(li.dataset.i)loadSeason();
     if(!t){var o=ctx.obs(+id)||own.get(+id);if(o!==false)r.append(el('p',o===undefined?'muted cpwait':'muted',o===undefined?TXT.loading:TXT.noSpecies));return;}  // refused: #cpobs says so
     r.append(el('p','muted cpwait',TXT.loading));
     similar([t]);
@@ -262,7 +263,7 @@ return function(ctx){
     if(!o&&own.get(id)===false){v.append(refused());return;}
     if(!ps.length){v.append(el('p','muted',o||own.get(id)===null?TXT.noObs:TXT.loadingObs));return;}
     w.href=li.querySelector('.when').href;w.textContent=(o.observed_on||TXT.dateUnknown)+' · '+(o.place_guess||TXT.placeUnknown);IdentifyFlow.link(w);
-    var mo=monthOf(o);if(mo!==curMo){curMo=mo;if(smap){RF.repaint();if(cur===li)explain(li);}}
+    var mo=cardMo(li);if(mo!==curMo){curMo=mo;if(smap){RF.repaint();if(cur===li)explain(li);}}
     // the photo search's nearest photos to this record, each under the name it holds now (as the map's card links)
     var m=el('a','cplike','More like this');m.href='search.html#id='+id;m.target='_blank';m.rel='noopener';
     var c=el('a','cplike','Confirmed look-alikes');c.href='search.html#id='+id+'&show=confirmed';c.target='_blank';c.rel='noopener';
@@ -291,7 +292,7 @@ return function(ctx){
     box.querySelector('#cplive').textContent=(all.indexOf(li)+1)+' of '+all.length+', '+(nm?nm.textContent:'Record')+(sug?' to '+t[0]:'');
     c.replaceChildren();if(t)c.append(IdentifyNarrow.copy(t[0]));
     var y=why(li),wy=box.querySelector('#cpwhy');wy.replaceChildren();if(y)wy.append(IdentifyNarrow.why(y[0],y[1]));
-    explain(li);
+    curMo=cardMo(li);explain(li);
     box.classList.toggle('rev',li.classList.contains('rev'));if(document.documentElement.hasAttribute('data-blind')&&!li.classList.contains('rev'))box.querySelector('#cplive').textContent=(all.indexOf(li)+1)+' of '+all.length;
     agree(li);obs(li);refs(li);if(ctx.lend)ctx.lend(li,box.querySelector('#cpdet'));
     var shut=box.hidden;if(shut)was=matchMedia('(min-width:900px)').matches&&[li,scrollY];box.hidden=false;box.setAttribute('aria-modal',matchMedia('(max-width:899px)').matches);mark(li.dataset.id,shut);document.body.classList.add('cpon');li.scrollIntoView({block:'nearest'});  // the step is taken first: Back then finds the list where it was
