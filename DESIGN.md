@@ -7,6 +7,7 @@ colors:
   ink: "#1a2e1a"
   muted: "#4f5f4b"
   line: "#dce5d8"
+  border: "#7d8c79"
   bar: "#2d5a27"
   "on": "#2d5a27"
   onink: "#fff"
@@ -24,6 +25,7 @@ colors:
   ink-dark: "#f1f7f1"
   muted-dark: "#b9c7b5"
   line-dark: "#33402f"
+  border-dark: "#70826c"
   bar-dark: "#8fc48a"
   on-dark: "#b8d8b8"
   onink-dark: "#0a1409"
@@ -189,11 +191,11 @@ Taxon group colours are data colours, not tokens. They live in `map_assets/map_f
 | `--panel` | `#fff` | `#1a2419` | Raised surfaces: header, search bar, panels, popovers, sheets, the compare panel. |
 | `--ink` | `#1a2e1a` | `#f1f7f1` | Text. Hover border of a chip. |
 | `--muted` | `#4f5f4b` | `#b9c7b5` | Secondary text, placeholders, resting nav links, resting icons. |
-| `--line` | `#dce5d8` | `#33402f` | Borders, dividers, the switch track when off, the loading pulse. |
+| `--line` | `#dce5d8` | `#33402f` | Passive hairlines, dividers, floating panel edges, the loading pulse. |
+| `--border` | `#7d8c79` | `#70826c` | Interactive control boundaries (inputs, selects, pills, chips, switch tracks off); holds 3:1 against `--bg`, `--panel` and `--chip`. |
 | `--chip` | `#f1f7f1` | `#222e20` | Resting fill of small controls and hover fill of rows and links. Background of a photo box before the photo loads. |
 | `--total` | `#d1e7d1` | `#2a3d27` | Text selection, the pressed pair on Confused pairs, the highlighted row on the leaderboard. |
 | `--shadow` | `0 4px 16px rgba(20,40,17,.16)` | `0 4px 16px rgba(0,0,0,.5)` | The one shadow. See Elevation & Depth. |
-| `--dot` | `42,120,214` | `57,135,229` | Defined as an RGB triple. Not read anywhere in `src/`. |
 
 Fixed colours that do not follow the theme, all on top of photos: tag and caption pills and the carousel arrows on a card use `rgba(255,255,255,.94)` with `#1b1b1b` text (`identify_ui.css:13,19`). Carousel dots are white at 55 % and 100 %. The compare panel's arrows use `rgba(0,0,0,.6)` with `#fff` (`identify_compare.css:43`). The sheet backdrop is `rgba(0,0,0,.45)`.
 
@@ -460,15 +462,11 @@ These are places where the shipped code uses two values or two patterns for the 
 7. **Close buttons come in three forms.** A 36 px bordered circle with an SVG (sheets), a 32 px borderless "×" at 20 px (toggletip, range popover), and a 30 px circle (map card).
 8. **Carousel arrows come in two forms.** White discs with dark icons on cards (`.flip`), dark discs with white icons in the compare panel (`.cpflip`). Neither uses tokens.
 9. **Two card definitions stack.** `identify.html` defines a bordered `--panel` card on a 150 px grid. `identify_ui.css` then removes the border and background and sets a 190 px grid. The map page uses the same `.card` class for an unrelated fixed panel.
-10. **Shadows outside the token.** `identify_inat.js:32` uses `0 8px 24px rgba(0,0,0,.2)`. `eating.css:120` uses `0 6px 18px rgba(0,0,0,.14)`. The card arrows use `0 1px 4px rgba(0,0,0,.3)`.
-11. **Radii outside the tested scale.** `identify_inat.js` injects styles with `border-radius:8px` and `4px`. The radius test reads `.css`, `.html` and `.py` only, so it does not see `.js`. The same injected styles use `var(--line,#bbb)` fallbacks and a focus ring of `outline:2px solid var(--accent,Highlight)`, and `--accent` is not defined anywhere.
-12. **Inter is named but not loaded.** No `@font-face` and no font link exist in `src/`. `page_blind.py` leaves Inter out of its stack altogether.
-13. **Two body sizes.** `14px/1.4` everywhere except How it works, which uses `16px/1.55` with 28, 22 and 18 px headings as literals.
-14. **`--dot` is dead.** It is defined in all three theme blocks and never read.
-15. **Theme pinning is partial.** Only `identify.html` reads `?theme=`. `map_filter.js` and `identify_compare.js` honour `data-theme`. `map.js`, `map_sdm.js` and `embeddings_app.js` read the OS setting only, so their canvas colours can disagree with a pinned theme.
-16. **A second green and a second palette.** `eating.css` defines `--first:#2e8b3a` for the food web. `page_method.py` gives its figures their own dark palette (`#0f1620`, `#e8eef5`, `#9fb2c6`, `#172230`, `#f0a000`) that does not follow the theme.
-17. **Spacing tokens exist on one page only.** `--s1` to `--s5` in `eating.css`. Every other file uses literals.
-18. **One checkbox uses another accent.** `.sortpop .pmix input` sets `accent-color:var(--ink)`. Every other checkbox, radio and range uses `--on`.
-19. **Focus ring offsets vary.** 2 px by default, then 1, 3, -2 and -3 px by component. `terms_page.py:93` marks a targeted term with `outline:2px solid var(--bar)`.
-20. **Reduced motion is handled twice.** A global rule in `page_nav.py` already zeroes every duration. `identify.html`, `identify_compare.css`, `leaderboard.css`, `eating.css` and `tree.html` repeat it per component.
-21. **The app bar brand is set by string replacement.** `help_bar` takes a `region` argument and passes it to the glossary, but writes "· BC" in the brand as a literal (`page_nav.py:480`). `page_identify.py` then replaces that literal with the region name. `nav` uses `region` for the brand directly.
+10. **Shadows outside the token.** `eating.css:120` uses `0 6px 18px rgba(0,0,0,.14)`. The card arrows use `0 1px 4px rgba(0,0,0,.3)`.
+11. **Inter is named but not loaded.** No `@font-face` and no font link exist in `src/`. `page_blind.py` leaves Inter out of its stack altogether.
+12. **Two body sizes.** `14px/1.4` everywhere except How it works, which uses `16px/1.55` with 28, 22 and 18 px headings as literals.
+13. **A second green and a second palette.** `eating.css` defines `--first:#2e8b3a` for the food web. `page_method.py` gives its figures their own dark palette (`#0f1620`, `#e8eef5`, `#9fb2c6`, `#172230`, `#f0a000`) that does not follow the theme.
+14. **Spacing tokens exist on one page only.** `--s1` to `--s5` in `eating.css`. Every other file uses literals.
+15. **Focus ring offsets vary.** 2 px by default, then 1, 3, -2 and -3 px by component.
+16. **Reduced motion is handled twice.** A global rule in `page_nav.py` already zeroes every duration. `identify.html`, `identify_compare.css`, `leaderboard.css`, `eating.css` and `tree.html` repeat it per component.
+17. **The app bar brand is set by string replacement.** `help_bar` takes a `region` argument and passes it to the glossary, but writes "· BC" in the brand as a literal (`page_nav.py:480`). `page_identify.py` then replaces that literal with the region name. `nav` uses `region` for the brand directly.
