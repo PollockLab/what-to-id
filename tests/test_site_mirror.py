@@ -1,20 +1,24 @@
 """Only the national map's large data files go to the mirror; the pages name it after the upload."""
 
+import gzip
 import hashlib
 import json
+import random
 import sys
 import types
+import zlib
 from collections import namedtuple
 from pathlib import Path
 
 import pytest
 
-from what_to_id import site_files, site_mirror
+from what_to_id import site_files, site_mirror, site_patch
 
 ROOT = Path(__file__).parents[1]
-BIG = b"x" * site_mirror.MIN_BYTES
+BIG = gzip.compress(random.Random(0).randbytes(site_mirror.MIN_BYTES), mtime=0)
 Add = namedtuple("Add", "name source")
 Delete = namedtuple("Delete", "name")
+File = namedtuple("File", "path size")
 PAGE = f"<script>var M={site_mirror.OFF};</script>"
 
 
@@ -25,8 +29,13 @@ class Api:
     def create_repo(self, repo, **kw):
         self.calls.append(("create", repo))
 
-    def list_repo_files(self, repo, **kw):
-        return self.there
+    def list_repo_tree(self, repo, **kw):
+        return [n if isinstance(n, File) else File(n, 1) for n in self.there]
+
+    def hf_hub_download(self, repo, name, **kw):
+        path = self.dir / name
+        path.write_bytes(self.blobs[name])
+        return str(path)
 
     def create_commit(self, repo, ops, **kw):
         if self.fail:
@@ -84,11 +93,14 @@ def test_only_the_named_large_files_are_uploaded_and_the_unused_ones_dropped(sit
     api = hub(Api([kept, gone, "README.md", ".gitattributes"]))
     assert run(root) == 0
     (_, ops) = api.calls[1]
-    assert {o.name for o in ops if isinstance(o, Add)} == want - {kept}
+    added = {o.name for o in ops if isinstance(o, Add)} - {site_mirror.VERSIONS}
+    (link,) = added - want
+    assert added == want - {kept} | {link}
+    assert link.startswith(f"pool-1.0123456789ab.{names['shard'].split('.')[1]}.")
     assert [o.name for o in ops if isinstance(o, Delete)] == [gone]
     assert [c[0] for c in api.calls] == ["create", "commit", "squash"]
     # a second run of the same build has nothing to send
-    api = hub(Api([*want, "README.md"]))
+    api = hub(Api([*want, link, "README.md"]))
     assert run(root) == 0 and [c[0] for c in api.calls] == ["create"]
 
 
@@ -102,6 +114,114 @@ def test_the_root_pages_name_the_mirror_and_this_builds_hashes(site, hub):
     assert (root / "map.html").read_text() == (root / "index.html").read_text()
     assert (root / "bc/index.html").read_text() == PAGE
     assert (root / "terms.html").read_text() == "no data"
+
+
+def build(root, api, hub, live, now):
+    """One deploy of a site with one large file, over the ``live`` one; what its pages say."""
+    root.mkdir()
+    packed = [gzip.compress(b, mtime=0) for b in (live, now)]
+    names = [site_files.hashed("pool-1.bin", p) for p in packed]
+    for name, blob in zip(names, packed, strict=True):
+        (root / name).write_bytes(blob)
+    (root / "index.html").write_text(PAGE)
+    site_files.write_meta(root, {"shards": [{"file": names[1]}], "taxa": names[1]})
+    hub(api)
+    assert run(root) == 0
+    commit = api.calls[-2][1] if api.calls[-1][0] == "squash" else []
+    for op in commit:  # the mirror after the commit
+        api.there = [f for f in api.there if f.path != op.name]
+        if isinstance(op, Add):
+            blob = op.source if isinstance(op.source, bytes) else Path(op.source).read_bytes()
+            api.there.append(File(op.name, len(blob)))
+            api.blobs[op.name] = blob
+    value = json.loads((root / "index.html").read_text().split("M=")[1].split(";<")[0])
+    for was, link in value["next"].items():  # what a page asks for is there and is what it says
+        to, sha = link.split(".")
+        assert hashlib.sha256(api.blobs[f"pool-1.{was}.{link}.bin"]).hexdigest() == sha
+        value["next"][was] = to
+    # nothing else is left there but whole files, no patch the pages do not name
+    left = [m for f in api.there if (m := site_mirror.PATCH.fullmatch(f.path))]
+    assert {m[2]: m[4] for m in left} == value["next"]
+    return value, *[n.split(".")[1] for n in names]
+
+
+@pytest.fixture
+def mirror(tmp_path):
+    api = Api()
+    api.blobs, api.dir = {}, tmp_path
+    return api
+
+
+def test_each_recent_version_has_one_patch_to_this_builds(tmp_path, hub, mirror):
+    rnd = random.Random(1)
+    v = [rnd.randbytes(1_200_000)]
+    for _ in range(
+        5
+    ):  # the same third of the file each time: one after the other they would add up
+        v.append(v[-1][:500] + rnd.randbytes(400_000) + v[-1][400_500:])
+    said, a, b = build(tmp_path / "1", mirror, hub, v[0], v[1])
+    assert said["next"] == {a: b} and said["raw"] == {b: hashlib.sha256(v[1]).hexdigest()}
+    said, _, c = build(tmp_path / "2", mirror, hub, v[1], v[2])
+    assert said["next"] == {a: c, b: c} and said["raw"] == {c: hashlib.sha256(v[2]).hexdigest()}
+    (patch,) = (x for n, x in mirror.blobs.items() if n.startswith(f"pool-1.{a}.{c}."))
+    assert site_patch.apply(v[0], patch) == v[2]
+    said, _, d = build(tmp_path / "3", mirror, hub, v[2], v[3])
+    assert said["next"] == {a: d, b: d, c: d}
+    # the first is now too old: its patch goes and so does its file
+    said, _, e = build(tmp_path / "4", mirror, hub, v[3], v[4])
+    assert said["next"] == {b: e, c: e, d: e}
+    whole = {f.path.split(".")[1] for f in mirror.there if site_mirror.ALLOWED.fullmatch(f.path)}
+    assert whole == {b, c, d, e}
+    # the same build again makes nothing, and back to an earlier version there is no loop
+    n = len(mirror.calls)
+    said, *_ = build(tmp_path / "5", mirror, hub, v[4], v[4])
+    assert said["next"] == {b: e, c: e, d: e}
+    assert [c[0] for c in mirror.calls[n:]] == ["create"]
+    said, _, back = build(tmp_path / "6", mirror, hub, v[4], v[2])
+    assert back == c and said["next"] == {e: c, d: c, b: c}
+
+
+def test_out_of_time_the_oldest_versions_have_no_patch(tmp_path, hub, mirror, monkeypatch):
+    v = random.Random(4).randbytes(1_200_000)
+    _, a, b = build(tmp_path / "1", mirror, hub, v, v[1:])
+    clock = iter([0, 0, site_mirror.BUDGET + 1])
+    monkeypatch.setattr(site_mirror.time, "monotonic", lambda: next(clock))
+    said, _, c = build(tmp_path / "2", mirror, hub, v[1:], v[2:])
+    assert said["next"] == {b: c}
+
+
+def test_an_unreadable_list_of_versions_costs_the_patches_only(tmp_path, hub, mirror):
+    v = random.Random(5).randbytes(1_200_000)
+    build(tmp_path / "1", mirror, hub, v, v[1:])
+    mirror.blobs[site_mirror.VERSIONS] = b"{"
+    said, *_ = build(tmp_path / "2", mirror, hub, v[1:], v[2:])
+    assert said["next"] == {} and len(said["sha"]) == 1
+    said, b, c = build(tmp_path / "3", mirror, hub, v[2:], v[3:])  # and the next build has them
+    assert said["next"] == {b: c}
+
+
+def test_a_file_that_changed_too_much_has_no_patch(tmp_path, hub, mirror):
+    rnd, api = random.Random(2), mirror
+    said, *_ = build(tmp_path / "1", api, hub, rnd.randbytes(1_200_000), rnd.randbytes(1_200_000))
+    assert said["next"] == {} == said["raw"]
+    assert not [n for n in api.blobs if site_mirror.PATCH.fullmatch(n)]
+
+
+def test_a_very_large_file_has_no_patch(tmp_path, hub, mirror, monkeypatch):
+    monkeypatch.setattr(site_mirror, "MOST", 1_100_000)
+    v = random.Random(3).randbytes(1_200_000)
+    said, *_ = build(tmp_path / "1", mirror, hub, v, v[1:])
+    assert said["next"] == {}
+
+
+@pytest.mark.parametrize("error", [ValueError, EOFError, zlib.error])  # the last two: a cut gzip
+def test_a_failed_patch_still_sends_the_files(site, hub, monkeypatch, error):
+    root, names, _ = site
+    api = hub(Api())
+    monkeypatch.setattr(site_patch, "make", lambda *a: (_ for _ in ()).throw(error("no")))
+    assert run(root) == 0
+    assert names["shard"] in {o.name for o in api.calls[1][1]}
+    assert '"next":{}' in (root / "index.html").read_text()
 
 
 def test_a_failed_upload_leaves_the_pages_on_the_site_alone(site, hub):
