@@ -90,6 +90,10 @@ def test_theme_query_pins_map_embeddings_and_where_iframe(browser):
     assert "MapFilter.dark()" in (ROOT / "map_assets" / "map_sdm.js").read_text()
     assert "MapFilter.dark()" in (ROOT / "embeddings_assets" / "embeddings_app.js").read_text()
     assert "dataset.theme=t[1]" in MAP_HTML and "dataset.theme=t[1]" in EMB_HTML
+    split_html = (ROOT / "embeddings_assets" / "split.html").read_text()
+    tree_html = (ROOT / "tree_assets" / "tree.html").read_text()
+    assert "dataset.theme=t[1]" in split_html and "dataset.theme=t[1]" in tree_html
+    assert "'&theme='+th" in split_html
 
     # Verify in a dark-scheme Chromium context that ?theme=light makes MapFilter.dark() false
     # and IdentifyWhere propagates &theme=light into the map iframe src.

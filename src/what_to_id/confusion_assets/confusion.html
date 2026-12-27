@@ -6,8 +6,8 @@ __SITE_CSS__
 body{margin:0;background:var(--bg);color:var(--ink);
   font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:1100px;margin:0 auto;padding:16px}
-h1{font-size:22px;margin:8px 0}
-h2{font-size:16px;margin:0 0 8px}
+h1{font-size:var(--fs-display);margin:8px 0}
+h2{font-size:var(--fs-title);margin:0 0 8px}
 a{color:var(--bar)}
 .muted{color:var(--muted)}
 .note{background:var(--warnbg);color:var(--warn);padding:8px 10px;border-radius:6px;margin:8px 0}
@@ -15,17 +15,17 @@ a{color:var(--bar)}
 .about summary{cursor:pointer;color:var(--muted);min-height:24px}
 .about dt{font-weight:600;margin-top:6px}
 .about dd{margin:0 0 0 1em}
-.tabs{display:flex;flex-wrap:wrap;gap:2px;width:fit-content;max-width:100%;padding:3px;margin:12px 0 8px;border:1px solid var(--line);
+.tabs{display:flex;flex-wrap:wrap;gap:2px;width:fit-content;max-width:100%;padding:3px;margin:12px 0 8px;border:1px solid var(--border);
   border-radius:20px;background:var(--panel)}
 .tabs button,.more,.pair{font:inherit;color:inherit;cursor:pointer}
 .tabs button{padding:6px 12px;font-size:13px;line-height:1.2;border:0;border-radius:999px;background:none}
 .tabs button[aria-pressed="true"]{background:var(--on);color:var(--onink)}
 .find{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 12px}
-.find input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);
+.find input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--border);
   border-radius:6px;padding:8px 10px;min-height:20px;width:min(360px,100%);box-sizing:border-box}
 .find label{display:flex;align-items:center;gap:6px}
 .find select,.find button,.find input[type=number]{font:inherit;color:inherit;background:var(--panel);
-  border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:20px;cursor:pointer}
+  border:1px solid var(--border);border-radius:6px;padding:8px 10px;min-height:20px;cursor:pointer}
 .find input[type=number]{width:5em;cursor:text}
 .find label{flex-wrap:wrap;min-width:0;max-width:100%}
 .find select{min-width:0;max-width:100%}
@@ -40,7 +40,7 @@ a{color:var(--bar)}
 .pair:hover{background:var(--chip)}
 .pair[aria-pressed="true"]{background:var(--total)}
 .pair .sub{display:block;color:var(--muted);font-size:13px}
-.more{margin:10px;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:6px;
+.more{margin:10px;min-height:36px;padding:0 14px;border:1px solid var(--border);border-radius:6px;
   background:var(--chip)}
 .act{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 12px}
 #cards{list-style:none;margin:0;padding:0;display:grid;gap:12px;
