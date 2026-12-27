@@ -153,8 +153,17 @@ return function(ctx){
   function close(){if(!box||box.hidden)return;box.hidden=true;mark(0);if(ctx.lend)ctx.lend(null);document.body.classList.remove('cpon');
     if(cur&&cur.isConnected){cur.focus({preventScroll:true});if(was&&was[0]===cur)scrollTo(0,was[1]);cur.scrollIntoView({block:'nearest'});}cur=null;}  // nearest: a card opened out of view (Forward) is still brought in
   // the candidate on show: its row is ringed and its photos answer the arrow keys
-  var rows=[],act=0,ZM=IdentifyZoom(TXT,size),
-    RF=IdentifyRefs({T:TXT,size:size,link:IdentifyFlow.link,range:function(){return ctx.range?ctx.range():null;}});
+  var rows=[],act=0,ZM=IdentifyZoom(TXT,size),sfile=null,smap=null,curMo=-1,
+    RF=IdentifyRefs({T:TXT,size:size,link:IdentifyFlow.link,range:function(){return ctx.range?ctx.range():null;},
+      season:function(tid){return smap&&smap[tid]||null;},obsMonth:function(){return curMo;}});
+  function loadSeason(){
+    var u=typeof ctx.season==='function'?ctx.season():ctx.season;
+    if(smap||!u)return Promise.resolve(smap||{});
+    return sfile||(sfile=fetchOnce(u).then(EmbeddingsLayout.gunzip).then(function(b){
+      smap=JSON.parse(new TextDecoder().decode(b));if(box&&!box.hidden)RF.repaint();return smap;
+    }).catch(function(){sfile=null;return {};}));
+  }
+  function monthOf(o){var d=o&&o.observed_on,m=d&&/^\d{4}-(\d\d)/.exec(d);return m?+m[1]-1:-1;}
   function pick_(k,still){  // still: chosen by the page, so the panel stays at the photo
     if(k<0||k>=rows.length)return;
     act=k;rows.forEach(function(c,j){c.classList.toggle('on',j===k);if(j===k)c.setAttribute('aria-current','true');else c.removeAttribute('aria-current');});
@@ -206,6 +215,7 @@ return function(ctx){
   }
   function refs(li){
     var t=species(li),r=box.querySelector('#cprefs'),id=li.dataset.id,y=why(li),i=+li.dataset.i;r.replaceChildren();rows=[];
+    curMo=monthOf(ctx.obs(+id)||own.get(+id));if(li.dataset.i)loadSeason();
     if(!t){var o=ctx.obs(+id)||own.get(+id);if(o!==false)r.append(el('p',o===undefined?'muted cpwait':'muted',o===undefined?TXT.loading:TXT.noSpecies));return;}  // refused: #cpobs says so
     r.append(el('p','muted cpwait',TXT.loading));
     similar([t]);
@@ -252,6 +262,7 @@ return function(ctx){
     if(!o&&own.get(id)===false){v.append(refused());return;}
     if(!ps.length){v.append(el('p','muted',o||own.get(id)===null?TXT.noObs:TXT.loadingObs));return;}
     w.href=li.querySelector('.when').href;w.textContent=(o.observed_on||TXT.dateUnknown)+' · '+(o.place_guess||TXT.placeUnknown);IdentifyFlow.link(w);
+    var mo=monthOf(o);if(mo!==curMo){curMo=mo;if(smap)RF.repaint();}
     // the photo search's nearest photos to this record, each under the name it holds now (as the map's card links)
     var m=el('a','cplike','More like this');m.href='search.html#id='+id;m.target='_blank';m.rel='noopener';
     var c=el('a','cplike','Confirmed look-alikes');c.href='search.html#id='+id+'&show=confirmed';c.target='_blank';c.rel='noopener';

@@ -1,0 +1,298 @@
+"""Per-species seasonality sparklines (pool_season + Compare) and craft transfers (CDN retry,
+Show-more focus continuity, print and forced-colors rules)."""
+
+from __future__ import annotations
+
+import gzip
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from what_to_id import (
+    identify as idm,
+)
+from what_to_id import (
+    page_identify,
+    page_map,
+    page_nav,
+    pool_levels,
+    pool_season,
+    site_files,
+    terms_page,
+)
+
+ORIGIN = "https://example.test/"
+SVG_PHOTO = (
+    "data:image/svg+xml,"
+    "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E"
+    "%3Crect width='40' height='40' fill='%232d5a27'/%3E%3C/svg%3E"
+)
+
+
+@pytest.fixture(scope="module")
+def browser():
+    pw = pytest.importorskip("playwright.sync_api")
+    with pw.sync_playwright() as p:
+        b = p.chromium.launch()
+        yield b
+        b.close()
+
+
+def _make_site(root: Path) -> tuple[dict[str, bytes], list[dict]]:
+    rows = []
+    # Taxon 3001 (Danaus plexippus): 25 summer records (Jun/Jul) + 1 Jan outlier -> unusual month!
+    # Taxon 3002 (Rare sp.): only 3 records -> below MIN_RECORDS (10), excluded from season file.
+    for k in range(25):
+        month = "07" if k < 15 else "06"
+        rows.append(
+            {
+                "id": 300001 + k,
+                "created_at": f"2026-{month}-10T12:00:00Z",
+                "observed_on": f"2026-{month}-10",
+                "lat": 45.4,
+                "lon": -75.7,
+                "iconic_taxon": "Insecta",
+                "taxon_id": 3001,
+                "taxon_name": "Danaus plexippus",
+                "common_name": "Monarch",
+                "rank": "species",
+                "user_id": 100 + (k % 5),
+                "ident_count": 1,
+                "agree": 0,
+                "photo_url": SVG_PHOTO,
+                "introduced": False,
+                "threatened": False,
+                "obscured": False,
+                "pos_acc": 50,
+            }
+        )
+    # One January observation of Danaus plexippus (0% of 25 prior -> 1/26 = 4%, < 5%, n >= 20).
+    rows.append(
+        {
+            "id": 300099,
+            "created_at": "2026-01-12T12:00:00Z",
+            "observed_on": "2026-01-12",
+            "lat": 45.4,
+            "lon": -75.7,
+            "iconic_taxon": "Insecta",
+            "taxon_id": 3001,
+            "taxon_name": "Danaus plexippus",
+            "common_name": "Monarch",
+            "rank": "species",
+            "user_id": 101,
+            "ident_count": 1,
+            "agree": 0,
+            "photo_url": SVG_PHOTO,
+            "introduced": False,
+            "threatened": False,
+            "obscured": False,
+            "pos_acc": 50,
+        }
+    )
+    for k in range(3):
+        rows.append(
+            {
+                "id": 300200 + k,
+                "created_at": "2026-05-05T12:00:00Z",
+                "observed_on": "2026-05-05",
+                "lat": 45.4,
+                "lon": -75.7,
+                "iconic_taxon": "Aves",
+                "taxon_id": 3002,
+                "taxon_name": "Poecile atricapillus",
+                "common_name": "Black-capped Chickadee",
+                "rank": "species",
+                "user_id": 102,
+                "ident_count": 1,
+                "agree": 0,
+                "photo_url": SVG_PHOTO,
+                "introduced": False,
+                "threatened": False,
+                "obscured": False,
+                "pos_acc": 50,
+            }
+        )
+    frame = pd.DataFrame(rows)
+    page_map.write_map(root, frame, place_id=6712)
+    lv = pd.DataFrame(
+        {
+            "id": frame["id"].to_numpy(np.int64),
+            "taxon_id": frame["taxon_id"].to_numpy(np.int64),
+            "level": np.full(len(frame), idm.EASY, np.int8),
+            "score": np.full(len(frame), 0.3, np.float32),
+            "looks_like": [None] * len(frame),
+        }
+    )
+    pq = root / "identify.parquet"
+    lv.to_parquet(pq, index=False)
+    pool_levels.build(root, parquet=pq)
+    obs_list = [
+        {
+            "id": r["id"],
+            "quality_grade": "needs_id",
+            "observed_on": r["observed_on"],
+            "place_guess": "Ottawa, ON",
+            "photos": [{"url": r["photo_url"]}],
+            "taxon": {
+                "id": r["taxon_id"],
+                "name": r["taxon_name"],
+                "preferred_common_name": r["common_name"],
+                "rank_level": 10,
+            },
+            "identifications": [],
+        }
+        for r in rows
+    ]
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(page_identify, "PLACE_ID", 6712)
+        page_identify.build(root, fetch=lambda want: [o for o in obs_list if o["id"] in set(want)])
+    files = {p.name: p.read_bytes() for p in root.iterdir() if p.is_file()}
+    return files, obs_list
+
+
+def test_pool_season_packs_monthly_counts_and_skips_sparse_taxa(tmp_path):
+    _make_site(tmp_path)
+    meta = site_files.read_meta((tmp_path / site_files.MAP_NAME).read_text())
+    fname = meta["files"]["season"]
+    assert fname.startswith("pool-season.")
+    data = json.loads(gzip.decompress((tmp_path / fname).read_bytes()))
+    assert data == {"3001": [1, 0, 0, 0, 0, 10, 15, 0, 0, 0, 0, 0]}
+    assert "3002" not in data
+    # Below threshold drops the file entry cleanly.
+    assert pool_season.build(tmp_path, min_records=100) is None
+    assert (
+        "season" not in site_files.read_meta((tmp_path / site_files.MAP_NAME).read_text())["files"]
+    )
+
+
+@pytest.mark.parametrize(
+    "lang, want_cap",
+    [
+        ("en", "Unusual month · 4% (needs-ID)"),
+        ("fr", "Mois inhabituel · 4"),
+    ],
+)
+def test_compare_renders_seasonality_sparkline_in_en_and_fr(browser, tmp_path, lang, want_cap):
+    files, obs_list = _make_site(tmp_path)
+    obs_by_id = {o["id"]: o for o in obs_list}
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*", lambda r: r.abort())
+
+    def serve(route):
+        fname = route.request.url.split(ORIGIN, 1)[1].split("?")[0].split("#")[0]
+        if fname in files:
+            ct = "text/html" if fname.endswith(".html") else "application/octet-stream"
+            route.fulfill(body=files[fname], content_type=ct)
+        else:
+            route.fulfill(status=404, body="")
+
+    def inat_obs(route):
+        url = route.request.url
+        if "id=" in url:
+            ids = [int(x) for x in url.split("id=", 1)[1].split("&")[0].split(",") if x.isdigit()]
+            res = [obs_by_id[i] for i in ids if i in obs_by_id]
+        else:
+            res = obs_list[:12]
+        route.fulfill(json={"results": res}, headers={"access-control-allow-origin": "*"})
+
+    def inat_taxa(route):
+        route.fulfill(
+            json={
+                "results": [
+                    {
+                        "id": 3001,
+                        "name": "Danaus plexippus",
+                        "preferred_common_name": "Monarch",
+                        "default_photo": {"square_url": SVG_PHOTO},
+                        "taxon_photos": [{"photo": {"url": SVG_PHOTO}}],
+                    }
+                ]
+            },
+            headers={"access-control-allow-origin": "*"},
+        )
+
+    page.route(ORIGIN + "**", serve)
+    page.route(
+        "https://api.inaturalist.org/v1/**",
+        lambda r: r.fulfill(json={"results": []}, headers={"access-control-allow-origin": "*"}),
+    )
+    page.route("https://api.inaturalist.org/v1/taxa/*", inat_taxa)
+    page.route("https://api.inaturalist.org/v1/observations*", inat_obs)
+
+    page.goto(f"{ORIGIN}identify.html?lang={lang}#record=300099", wait_until="domcontentloaded")
+    page.wait_for_selector("#cpanel:not([hidden]) .cpsea:not([hidden]) svg", timeout=8000)
+    cap = page.locator("#cpanel .cpsea-cap").first.inner_text()
+    assert want_cap in cap
+    assert page.locator("#cpanel .cpsea-bar.now").count() == 1
+    assert page.locator("#cpanel .cpsea-dot").count() == 1
+    assert errors == []
+    ctx.close()
+
+
+def test_broken_cdn_photo_shows_retry_button_and_recovers(browser, tmp_path):
+    files, obs_list = _make_site(tmp_path)
+    img_url = "https://cdn.example.test/broken-once.jpg"
+    obs_by_id = {o["id"]: {**o, "photos": [{"url": img_url}]} for o in obs_list}
+    attempts = {"n": 0}
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*", lambda r: r.abort())
+
+    def serve(route):
+        fname = route.request.url.split(ORIGIN, 1)[1].split("?")[0].split("#")[0]
+        if fname in files:
+            ct = "text/html" if fname.endswith(".html") else "application/octet-stream"
+            route.fulfill(body=files[fname], content_type=ct)
+        else:
+            route.fulfill(status=404, body="")
+
+    def img_route(route):
+        attempts["n"] += 1
+        if attempts["n"] <= 3:
+            route.fulfill(status=503, body=b"")
+        else:
+            svg = (
+                b'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">'
+                b'<rect width="40" height="40" fill="#2d5a27"/></svg>'
+            )
+            route.fulfill(body=svg, content_type="image/svg+xml")
+
+    def inat_obs(route):
+        url = route.request.url
+        ids = [int(x) for x in url.split("id=", 1)[1].split("&")[0].split(",") if x.isdigit()]
+        res = [obs_by_id[i] for i in ids if i in obs_by_id]
+        route.fulfill(json={"results": res}, headers={"access-control-allow-origin": "*"})
+
+    page.route(ORIGIN + "**", serve)
+    page.route(img_url, img_route)
+    page.route(
+        "https://api.inaturalist.org/v1/**",
+        lambda r: r.fulfill(json={"results": []}, headers={"access-control-allow-origin": "*"}),
+    )
+    page.route("https://api.inaturalist.org/v1/observations*", inat_obs)
+
+    page.goto(f"{ORIGIN}identify.html?lang=en", wait_until="domcontentloaded")
+    page.wait_for_selector("#grid .card .ph.bad button", timeout=8000)
+    assert "Photo unavailable" in page.locator("#grid .card .ph.bad").first.inner_text()
+    # Click Retry on the first broken card and verify image loads cleanly on retry.
+    attempts["n"] = 10
+    page.locator("#grid .card .ph.bad button").first.click()
+    page.wait_for_selector("#grid .card .ph.in img", timeout=5000)
+    assert errors == []
+    ctx.close()
+
+
+def test_print_and_forced_colors_rules_present():
+    assert "@media print{" in page_nav.CSS
+    assert "@media (forced-colors:active){" in page_nav.CSS
+    assert "-webkit-text-size-adjust:100%" in page_nav.CSS
+    assert "text-wrap:balance" in page_nav.CSS
+    assert "@media print{" in terms_page.CSS
