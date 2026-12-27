@@ -35,7 +35,7 @@ ol{gap:16px 12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
 #cpdet .copy{display:none}
 #cpdet .sugg,#cpdet .det,#cpdet .links{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 #cpdet .sp,#cpdet .act{font:inherit;color:var(--bar);background:none;border:0;padding:0;min-height:24px;text-decoration:underline;cursor:pointer}
-#cpdet .act{color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:0 8px;text-decoration:none;background:var(--chip)}
+#cpdet .act{color:var(--ink);border:1px solid var(--border);border-radius:12px;padding:0 8px;text-decoration:none;background:var(--chip)}
 #cpdet .gap{color:var(--bar)}
 /* phones: the compare panel is a bottom sheet */
 @media (max-width:600px){#cpanel{top:auto;left:0;width:100%;height:88vh;border-left:0;border-top:1px solid var(--line);

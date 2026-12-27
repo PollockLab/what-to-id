@@ -89,15 +89,15 @@ main{max-width:55ch;margin:0 auto;padding:16px}  /* about 75 characters a line *
 main p,main dd,main li{text-wrap:pretty}
 h1{font-size:28px;line-height:1.2;margin:8px 0}h2{font-size:22px;line-height:1.25;margin:32px 0 8px}
 h3{font-size:18px;margin:24px 0 6px}
-a{color:var(--bar)}dt{font-weight:650;margin-top:10px}dd{margin:2px 0 0}
+a{color:var(--bar)}dt{font-weight:650;margin-top:10px;scroll-margin-top:16px}dd{margin:2px 0 0}
 code{font-size:14px;word-break:break-all}ol.refs{padding-left:20px}ol.refs li{margin:4px 0}
 .use{border:1px solid var(--line);border-left:4px solid var(--bar);padding:2px 12px;margin:12px 0}
-table.eval{border-collapse:collapse;font-size:15px}
+table.eval{border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
 figure,.evalwrap{margin:12px 0;overflow-x:auto}
 figure svg{width:100%;min-width:560px;height:auto;font-size:14px;fill:var(--ink)}
 figcaption{font-size:15px;color:var(--muted,inherit)}
 table.eval th,table.eval td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left}
-dt:target{background:var(--chip);outline:2px solid var(--bar)}
+dt:target{background:var(--chip);outline:3px solid var(--bar);outline-offset:2px;border-radius:3px}
 .how{--mut:var(--muted);--acc:var(--bar)}
 #fr>summary{cursor:pointer;font-weight:650;padding:10px 0}
 """.strip()

@@ -16,7 +16,9 @@ from email.utils import parsedate_to_datetime
 
 TITLE = "Nightly jobs need attention"
 NIGHTLY = ("daily", "daily-ca", "atlas-ca", "map", "blitz", "network")
+WEEKLY = ("reference",)
 STALE_H = 48
+WEEKLY_STALE_H = 192
 # A run that never started its work says nothing about the job: map is skipped after a failed daily.
 NO_VERDICT = ("skipped", "cancelled", "neutral", "action_required", "stale")
 
@@ -25,15 +27,15 @@ def hours(now: float, stamp: str) -> float:
     return (now - datetime.fromisoformat(stamp).timestamp()) / 3600
 
 
-def job_problem(name: str, runs: list[dict], now: float) -> str | None:
+def job_problem(name: str, runs: list[dict], now: float, stale_h: int = STALE_H) -> str | None:
     """What is wrong with one workflow, from its completed runs on main, newest first."""
     runs = [r for r in runs if r["conclusion"] not in NO_VERDICT]
     good = next((r for r in runs if r["conclusion"] == "success"), None)
     last = f"last good run {good['createdAt'][:16]}Z" if good else "no good run in the list"
     if runs and runs[0]["conclusion"] != "success":
         return f"`{name}` failed: {runs[0]['url']} ({last})"
-    if not good or hours(now, good["createdAt"]) > STALE_H:
-        return f"`{name}` has not run for over {STALE_H} hours ({last})"
+    if not good or hours(now, good["createdAt"]) > stale_h:
+        return f"`{name}` has not run for over {stale_h} hours ({last})"
     return None
 
 
@@ -96,14 +98,15 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--dry-run", action="store_true", help="only print the problems")
     a = ap.parse_args(argv)
     now, problems = time.time(), []
-    for name in NIGHTLY:
+    jobs = [(n, STALE_H) for n in NIGHTLY] + [(n, WEEKLY_STALE_H) for n in WEEKLY]
+    for name, stale_h in jobs:
         flags = ("-R", a.repo, "-w", f"{name}.yml", "-b", "main", "-s", "completed", "-L", "20")
         try:
             runs = json.loads(gh("run", "list", *flags, "--json", "conclusion,createdAt,url"))
         except (subprocess.CalledProcessError, ValueError) as e:
             problems.append(f"`{name}` could not be checked: {type(e).__name__}")
             continue
-        problems += filter(None, [job_problem(name, runs, now)])
+        problems += filter(None, [job_problem(name, runs, now, stale_h)])
     problems += site_problems(a.site, a.mirror, now)
     print("\n".join(problems) or "no problems")
     if not a.dry_run:

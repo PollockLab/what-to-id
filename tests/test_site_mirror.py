@@ -263,7 +263,38 @@ def test_search_page_uses_fetch_once_and_gets_stamped_for_province_files(tmp_pat
     html = target.read_text()
     assert site_mirror.OFF in html
     assert "fetchOnce(new URL(provOf(name)[2],location.href))" in html
-    prov = tmp_path / site_files.hashed("search-prov.bin", BIG)
+    prov = tmp_path / site_files.hashed("search-prov-ontario.bin", BIG)
     prov.write_bytes(BIG)
     assert site_mirror.stamp(tmp_path, "me/data", [prov], {"next": {}, "raw": {}}) == 1
     assert hashlib.sha256(BIG).hexdigest() in target.read_text()
+
+
+def test_province_stems_each_get_independent_delta_patches(tmp_path, hub, mirror):
+    rnd = random.Random(9)
+    stems = ("pool-rows-prov-ontario", "pool-rows-prov-quebec", "search-prov-ontario")
+    v0 = {s: rnd.randbytes(1_200_000) for s in stems}
+    v1 = {s: b[:500] + rnd.randbytes(10_000) + b[10_500:] for s, b in v0.items()}
+    root = tmp_path / "site"
+    root.mkdir()
+    live = {s: site_files.hashed(f"{s}.bin", gzip.compress(b, mtime=0)) for s, b in v0.items()}
+    now = {s: site_files.hashed(f"{s}.bin", gzip.compress(b, mtime=0)) for s, b in v1.items()}
+    for s in stems:
+        (root / live[s]).write_bytes(gzip.compress(v0[s], mtime=0))
+        (root / now[s]).write_bytes(gzip.compress(v1[s], mtime=0))
+    (root / "index.html").write_text(PAGE)
+    site_files.write_meta(
+        root,
+        {
+            "shards": [],
+            "taxa": now[stems[0]],
+            "files": {s: now[s] for s in stems},
+        },
+    )
+    hub(mirror)
+    assert run(root) == 0
+    value = json.loads((root / "index.html").read_text().split("M=")[1].split(";<")[0])
+    for s in stems:
+        was = live[s].split(".")[1]
+        to = now[s].split(".")[1]
+        assert value["next"][was].startswith(f"{to}.")
+        assert value["raw"][to] == hashlib.sha256(v1[s]).hexdigest()

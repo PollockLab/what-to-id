@@ -31,7 +31,8 @@ return function(o){
   return {
     show:function(){
       if(f)return;
-      var u=new URL(o.url);u.search='?embed=1&bare=1&lang='+I18N.lang;u.hash=location.hash.slice(1);
+      var th=document.documentElement.dataset.theme;
+      var u=new URL(o.url);u.search='?embed=1&bare=1&lang='+I18N.lang+(th?'&theme='+th:'');u.hash=location.hash.slice(1);
       f=document.createElement('iframe');f.title='Map';f.allow='geolocation';f.src=u.href;
       f.addEventListener('load',function(){ok=true;sync();});
       o.box.insertBefore(f,o.box.firstChild);

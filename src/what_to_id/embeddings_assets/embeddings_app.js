@@ -24,7 +24,7 @@ function el(tag,attrs,kids){
 function status(t){$('status').textContent=t;}
 function color(g){return MapFilter.color(S.META.groups[g],g);}
 // Colour of every point until the shards give groups: grey that reads on the current theme.
-function neutral(){return matchMedia('(prefers-color-scheme: dark)').matches?[190,190,184]:[95,95,90];}
+function neutral(){return MapFilter.dark()?[190,190,184]:[95,95,90];}
 function gname(g){var m=S.META;return m.names&&m.names[m.groups[g]]||m.groups[g];}
 function names(i){
   var P=S.P;

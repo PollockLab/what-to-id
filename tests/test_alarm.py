@@ -114,7 +114,18 @@ def test_the_workflow_watches_every_job_it_judges():
     yaml = pytest.importorskip("yaml")
     flow = yaml.safe_load(Path(".github/workflows/alarm.yml").read_text())
     # YAML 1.1 reads the key `on` as true.
-    assert sorted(flow[True]["workflow_run"]["workflows"]) == sorted(alarm.NIGHTLY)
+    assert sorted(flow[True]["workflow_run"]["workflows"]) == sorted(alarm.NIGHTLY + alarm.WEEKLY)
+
+
+def test_weekly_job_uses_weekly_staleness_window():
+    assert (
+        alarm.job_problem("reference", [run("success", 190)], NOW.timestamp(), alarm.WEEKLY_STALE_H)
+        is None
+    )
+    got = alarm.job_problem(
+        "reference", [run("success", 193)], NOW.timestamp(), alarm.WEEKLY_STALE_H
+    )
+    assert got is not None and "over 192 hours" in got
 
 
 def test_one_gh_error_does_not_stop_checking_other_jobs_or_site(monkeypatch, capsys):

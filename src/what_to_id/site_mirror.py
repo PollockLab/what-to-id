@@ -29,9 +29,11 @@ from pathlib import Path
 from what_to_id import site_files, site_patch
 
 # by name, never by size alone: the study's file is large and stays on the site
-ALLOWED = re.compile(r"(pool-[a-z0-9-]+|search-prov)\.[0-9a-f]{12}\.bin")
+ALLOWED = re.compile(r"(pool-[a-z0-9-]+|search-prov(?:-[a-z0-9-]+)?)\.[0-9a-f]{12}\.bin")
 # stem, from, "to" and the SHA-256 of the patch, which the page checks before it unzips one
-PATCH = re.compile(r"(pool-[a-z0-9-]+)\.([0-9a-f]{12})\.(([0-9a-f]{12})\.[0-9a-f]{64})\.bin")
+PATCH = re.compile(
+    r"(pool-[a-z0-9-]+|search-prov(?:-[a-z0-9-]+)?)\.([0-9a-f]{12})\.(([0-9a-f]{12})\.[0-9a-f]{64})\.bin"
+)
 MIN_BYTES = 1_000_000
 VERSIONS = "versions.json"  # {file name without the hash: hashes, newest first}
 BACK = 3  # older versions with a patch
@@ -78,7 +80,7 @@ def history(files: list[Path], mine: list[Path], there: dict[str, int], past: di
     old, out = versions([p for p in files if p not in mine]), {}
     names = {p.name for p in files} | there.keys()
     for stem, now in versions(mine).items():
-        if len(now) != 1 or not stem.startswith("pool-"):
+        if len(now) != 1 or not stem.startswith(("pool-", "search-prov")):
             continue
         to = now[0].name.split(".")[1]
         was = dict.fromkeys([p.name.split(".")[1] for p in old.get(stem, [])] + past.get(stem, []))

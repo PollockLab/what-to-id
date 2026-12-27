@@ -7,6 +7,7 @@
 <script src="__DECK_JS__" integrity="__DECK_SRI__" crossorigin="anonymous"></script>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');
 if(/[?&]peer=1/.test(location.search))document.documentElement.classList.add('peer');
+(function(){var t=/[?&]theme=(light|dark)\b/.exec(location.search);if(t)document.documentElement.dataset.theme=t[1];})();
 (function(){var q=location.search;if(/[?&](embed|standalone)=1/.test(q)||!/\/embeddings\.html$/.test(location.pathname))return;
 fetch('explore.html',{method:'HEAD'}).then(function(r){if(r.ok)location.replace('explore.html?view=space'+(/[?&]plants=(inat|split)/.exec(location.search)||[''])[0].replace('?','&')+location.hash);}).catch(function(){});})();</script>
 <style>

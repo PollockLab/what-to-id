@@ -42,15 +42,38 @@ function sheets(){
 }
 // the Sort and Names popovers open under their buttons, the Names one right-aligned; on a phone the CSS makes them bottom sheets
 function popovers(){
-  $('pshow').onclick=function(){$('sortpop').hidePopover();};
-  [['sortpop','sortb',420],['setpop','setb',280]].forEach(function(x){
+  var native=typeof HTMLElement!=='undefined'&&typeof HTMLElement.prototype.showPopover==='function';
+  var pairs=[['sortpop','sortb',420],['setpop','setb',280]];
+  function place(p,b,w){
+    [].forEach.call(p.querySelectorAll('details details'),function(d){d.open=true;});  // the genera threshold shows at once
+    var r=b.getBoundingClientRect();
+    p.style.setProperty('--pt',r.bottom+6+'px');p.style.setProperty('--pl',Math.max(8,Math.min(r.right-w,innerWidth-w-8))+'px');
+  }
+  function close(p){if(native){if(p.matches(':popover-open'))p.hidePopover();}else{p.hidden=true;p.classList.remove('open');}}
+  $('pshow').onclick=function(){close($('sortpop'));};
+  pairs.forEach(function(x){
     var p=$(x[0]),b=$(x[1]);
-    p.addEventListener('beforetoggle',function(e){
-      if(e.newState!=='open')return;
-      [].forEach.call(p.querySelectorAll('details details'),function(d){d.open=true;});  // the genera threshold shows at once
-      var r=b.getBoundingClientRect();
-      p.style.setProperty('--pt',r.bottom+6+'px');p.style.setProperty('--pl',Math.max(8,Math.min(r.right-x[2],innerWidth-x[2]-8))+'px');});
+    if(native){
+      p.addEventListener('beforetoggle',function(e){if(e.newState==='open')place(p,b,x[2]);});
+    }else{
+      p.removeAttribute('popover');
+      p.hidden=true;
+      b.addEventListener('click',function(){
+        var open=p.hidden;
+        pairs.forEach(function(y){close($(y[0]));});
+        if(open){place(p,b,x[2]);p.hidden=false;p.classList.add('open');}
+      });
+    }
   });
+  if(!native){
+    document.addEventListener('keydown',function(e){
+      if(e.key!=='Escape')return;
+      pairs.forEach(function(x){var p=$(x[0]);if(!p.hidden){close(p);$(x[1]).focus();}});
+    });
+    document.addEventListener('click',function(e){
+      pairs.forEach(function(x){var p=$(x[0]),b=$(x[1]);if(!p.hidden&&!p.contains(e.target)&&!b.contains(e.target))close(p);});
+    });
+  }
 }
 // A phone keeps the rows above the photos few: the kinds of a level, At risk, Introduced and Clear filters sit in the filter sheet, About under How it works.
 // A wider screen has them beside the tabs, the bar and the count.
