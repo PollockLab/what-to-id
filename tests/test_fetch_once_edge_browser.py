@@ -167,3 +167,22 @@ def test_cached_file_reports_progress_to_fetch_once_on(browser):
     )
     assert seen == [[ORIGIN + name, 11, 11]]
     ctx.close()
+
+
+def test_different_provinces_stay_co_cached_without_evicting_each_other(browser):
+    ont = "pool-rows-prov-ontario.111111111111.bin"
+    que = "pool-rows-prov-quebec.222222222222.bin"
+    ctx, page, asked = _open(
+        browser,
+        {ORIGIN + "p.html": f"<script>{JS}</script>"},
+        {ORIGIN + ont: b"ontario", ORIGIN + que: b"quebec"},
+    )
+    page.goto(ORIGIN + "p.html", wait_until="domcontentloaded")
+    page.evaluate(f"fetchOnce('{ont}')")
+    page.evaluate(f"fetchOnce('{que}')")
+    assert set(_keys(page)) == {ORIGIN + ont, ORIGIN + que}
+    asked.clear()
+    page.goto(ORIGIN + "p.html", wait_until="domcontentloaded")
+    got = page.evaluate(f"fetchOnce('{ont}').then(b => new TextDecoder().decode(b))")
+    assert got == "ontario" and asked == []
+    ctx.close()

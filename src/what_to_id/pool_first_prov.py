@@ -11,9 +11,11 @@ needing ID list. The page reads the address's file in place of the groups' one
 from __future__ import annotations
 
 import gzip
+import re
+import unicodedata
 from collections.abc import Iterator
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 import numpy as np
 
@@ -21,6 +23,12 @@ from what_to_id import site_files
 
 NAME = "pool-levels-first-prov.bin"
 KEY = "first_"  # then the state
+
+
+def slug(name: str) -> str:
+    """Filename-safe slug for a province name so provinces never share a cache stem."""
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-") or "prov"
 
 
 def read(site: Path) -> tuple[np.ndarray, list[str]] | None:
@@ -46,4 +54,5 @@ def publish(site: Path, blobs: dict[str, bytes]) -> None:
     for key in [k for k in files if k.startswith(KEY + "prov=")]:
         site_files.publish(site, key, NAME, None)
     for state, blob in blobs.items():
-        site_files.publish(site, KEY + state, NAME, blob)
+        part = slug(unquote(state.removeprefix("prov=")))
+        site_files.publish(site, KEY + state, f"pool-levels-first-prov-{part}.bin", blob)

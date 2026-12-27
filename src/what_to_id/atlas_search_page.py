@@ -92,7 +92,9 @@ def province_files(site: Path) -> list[list[str]]:
             continue
         blob = map_points._gz(map_points._planes(map_points._step("id", kept)))
         fr = re.search(rf'"{re.escape(name)}":"([^"]+)"', french)
-        path = site_files.publish(site, PROV_KEY + state, PROV_NAME, blob)
+        path = site_files.publish(
+            site, PROV_KEY + state, f"search-prov-{pool_first_prov.slug(name)}.bin", blob
+        )
         out.append([name, fr.group(1) if fr else name, path.name])
     return out
 

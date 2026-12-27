@@ -425,7 +425,7 @@ def test_an_address_without_a_province_or_a_site_without_the_file_reads_none(bro
         page.close()
 
 
-ROWS = re.compile(r"/pool-(\d+|rows(-prov)?)\.\w+\.bin")  # the province's rows too
+ROWS = re.compile(r"/pool-(\d+|rows(-prov(?:-[a-z0-9-]+)?)?)\.\w+\.bin")  # the province's rows too
 SHOWN = (
     "JSON.stringify([[...document.querySelectorAll('#grid .card')].slice(0, 12)"
     ".map(c => c.dataset.id + ' ' + c.innerText), tabs.innerText,"

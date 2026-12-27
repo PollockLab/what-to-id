@@ -93,9 +93,10 @@ def publish(site: Path) -> None:
         if not own.any():
             continue
         end = "_" + state
+        part = f"-prov-{pool_first_prov.slug(province)}"
 
-        def put(key: str, blob: bytes, end: str = end) -> None:
-            site_files.publish(site, key + end, name(key, "-prov"), _gz(blob))
+        def put(key: str, blob: bytes, end: str = end, part: str = part) -> None:
+            site_files.publish(site, key + end, name(key, part), _gz(blob))
 
         step = np.diff(np.flatnonzero(own), prepend=0).astype("<u4")
         put("levels", _planes(step) + levels[own].tobytes())

@@ -67,7 +67,7 @@ def test_no_province_files_without_provinces_or_a_map_page(tmp_path, monkeypatch
     assert '"prov"' not in html and not list((tmp_path / "site").glob("search-prov*"))
     monkeypatch.setattr(atlas_search_page, "PLACE_ID", 6712)
     html = atlas_search_page.build(tmp_path / "site").read_text()
-    assert '"prov": [["Ontario", "Ontario", "search-prov.' in html
+    assert '"prov": [["Ontario", "Ontario", "search-prov-ontario.' in html
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")

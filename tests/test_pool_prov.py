@@ -109,4 +109,9 @@ def test_a_pool_without_provinces_gets_no_such_file(tmp_path):
 def test_a_level_no_record_has_leaves_its_files_to_the_pool(tmp_path):
     files = build(tmp_path, PLACES, np.ones(N, "int8"))["files"]
     assert "rows_prov=Ontario" in files and "places_prov=Ontario" in files
+    assert files["rows_prov=Ontario"].startswith("pool-rows-prov-ontario.")
+    assert files["rows_prov=Quebec"].startswith("pool-rows-prov-quebec.")
+    assert files["rows_prov=Prince%20Edward%20Island"].startswith(
+        "pool-rows-prov-prince-edward-island."
+    )
     assert "rank" in files and not [k for k in files if k.startswith(("rank_", "pct_", "looks_"))]
