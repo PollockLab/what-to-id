@@ -287,7 +287,7 @@ return function(cfg){
         if(q0!==q)return;list(j.results||[]);if(!hits.length)m.textContent='No taxon named '+q;},function(){m.textContent='iNaturalist did not answer';});},200);
     };
     i.onkeydown=function(e){
-      e.stopPropagation();var d={ArrowDown:1,ArrowUp:-1}[e.key],n=picks().length;
+      if(e.key!=='Tab')e.stopPropagation();var d={ArrowDown:1,ArrowUp:-1}[e.key],n=picks().length;
       if(d&&n){e.preventDefault();sel=(sel+d+n)%n;show();}
       else if(e.key==='Escape'){if(!ul.hidden){e.preventDefault();list([]);}else i.blur();}
     };
@@ -299,7 +299,7 @@ return function(cfg){
     rm.rows=2;rm.placeholder='Tell us why (optional)';rm.setAttribute('aria-label','Remark');go.type='submit';no.type='button';
     cp.hidden=rm.hidden=bar.hidden=true;bar.append(go,no);
     // keys stay in the box; Esc puts the search back, and Cmd or Ctrl+Enter in the remark posts
-    f.onkeydown=function(e){e.stopPropagation();if(!pick)return;if(e.key==='Escape'){e.preventDefault();reset();}else if(e.key==='Enter'&&e.target===rm&&(e.metaKey||e.ctrlKey)){e.preventDefault();post();}};
+    f.onkeydown=function(e){if(e.key!=='Tab')e.stopPropagation();if(!pick)return;if(e.key==='Escape'){e.preventDefault();reset();}else if(e.key==='Enter'&&e.target===rm&&(e.metaKey||e.ctrlKey)){e.preventDefault();post();}};
     no.onclick=function(){reset();};
     function choose(x){
       back=[hits,sel];pick=x;list([]);var c=row(x,-1);c.removeAttribute('role');c.removeAttribute('id');c.onmousedown=c.onclick=null;
