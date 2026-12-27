@@ -64,13 +64,30 @@ return function(ctx){
     b.onclick=function(e){e.stopPropagation();tell('');missing();};
     ph.classList.add('bad');ph.replaceChildren(el('span',null,'Photo unavailable'),b);CARD.face(li);
   }
+  // a card whose image URL failed to load: "Photo unavailable" and Retry without another API call
+  function imgLost(li,ph,u){
+    var b=el('button','lnk','Retry');b.type='button';
+    b.onclick=function(e){
+      e.stopPropagation();
+      if(document.activeElement===b)li.focus({preventScroll:true});
+      loadImg(li,ph,u);
+    };
+    ph.classList.add('bad','in');ph.replaceChildren(el('span',null,'Photo unavailable'),b);CARD.face(li);
+  }
+  function loadImg(li,ph,u){
+    ph.classList.remove('bad','in');ph.textContent='';
+    var img=el('img');CARD.hi(img,li.e);
+    img.onload=function(){ph.classList.add('in');};
+    img.onerror=function(){if(ctx.bt()){img.removeAttribute('src');ph.classList.add('in');}else imgLost(li,ph,u);};
+    img.src=u;ph.appendChild(img);IdentifyAlt(li);
+  }
   // A card's photo, date and place (and a batch record's name) from its observation; a photo already shown stays.
   function fill(li,o){
     var ph=li.querySelector('.ph'),w=li.querySelector('.when'),t=o.taxon,u=CARD.med(o),img=ph.querySelector('img'),cmp=ctx.cmp();
     if(!li.dataset.i){var nm=el('div','name');nm.appendChild(el('i',null,t?t.name:'Unidentified'));
       li.querySelector('.title').replaceChildren(nm);if(t&&t.preferred_common_name&&I18N.names!=='latin')nm.after(el('div','com',t.preferred_common_name));}
-    if(!img||img.getAttribute('src')!==u){ph.classList.remove('bad','in');ph.textContent='';img=u&&el('img');
-      if(img){CARD.hi(img,li.e);img.onerror=img.onload=function(e){if(e.type==='error')img.removeAttribute('src');ph.classList.add('in');};img.src=u;ph.appendChild(img);}else{ph.textContent='No photo on iNaturalist now';ph.classList.add('in');}}if(img)IdentifyAlt(li);
+    if(!img||img.getAttribute('src')!==u){
+      if(u)loadImg(li,ph,u);else{ph.classList.remove('bad');ph.textContent='No photo on iNaturalist now';ph.classList.add('in');}}
     w.textContent=(o.observed_on||'Date unknown')+' · '+(o.place_guess||'Place unknown');w.title=w.textContent;CARD.face(li,o.place_guess||'');
     if(ctx.inat.user()&&t&&t.id&&!o.s&&!li.querySelector('.acts'))ctx.acts(li,t,o);
     if(cmp)cmp.landed(li);
