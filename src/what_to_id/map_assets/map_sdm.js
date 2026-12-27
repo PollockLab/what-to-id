@@ -6,7 +6,7 @@
 // sync() after the picks change and after the range file arrives.
 var MapSdm=(function(){
 'use strict';
-var dark=matchMedia('(prefers-color-scheme: dark)').matches,
+var dark=MapFilter.dark(),
   TILES='https://tiler2.biodiversite-quebec.ca/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=',
   STYLE='&colormap_name=viridis&rescale=0,99&nodata=255',
   LAND=dark?'#0e0e0e':'#fafaf8',SEA=dark?'#2c353c':'#d4dadc',  // the Carto basemap's background and water

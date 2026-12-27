@@ -22,8 +22,8 @@
 .rline .bad,.rline .ld{margin-left:8px;font-size:var(--fs-label);font-weight:400;color:var(--muted)}.rline b{font-size:var(--fs-title)}@media (min-width:900px){.rline b{font-size:var(--fs-head)}}  /* under 900px the larger count is cut short beside its chips */.today,.rline .sin{font-size:var(--fs-label);color:var(--muted)}.today.ok{color:var(--good);font-weight:650}
 .qicon{padding:0;width:34px;justify-content:center}.qicon svg{width:20px;height:20px}.qabout{gap:4px}.qabout svg{width:18px;height:18px}
 #help .sbody>p:first-child{margin-top:0}.rline .qchip{box-sizing:border-box;min-height:30px;padding:0 10px;border:1px solid var(--border)}
-.pop{margin:0;inset:auto;position:fixed;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);
-  box-shadow:var(--shadow);max-width:min(420px,calc(100vw - 32px))}
+.pop{margin:0;inset:auto;position:fixed;z-index:60;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);
+  box-shadow:var(--shadow);max-width:min(420px,calc(100vw - 32px))}.pop[hidden]{display:none}
 .qchip[hidden]{display:none}
 .setpop{width:280px;top:var(--pt,auto);left:var(--pl,auto)}.setpop h2{margin:0 0 8px;font-size:var(--fs-head)}
 .setpop fieldset{margin:8px 0 0;padding:0;border:0;display:flex;flex-wrap:wrap;gap:6px}.setpop legend{padding:0;margin:0 0 4px;font-weight:650;font-size:13px;color:var(--muted)}
