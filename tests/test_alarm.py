@@ -66,22 +66,23 @@ def test_site_problems():
 
 
 class Hub:
-    """The few `gh issue` commands the alarm uses, on one made-up repository."""
+    """The few `gh` commands the alarm uses, on one made-up repository."""
 
     def __init__(self, assignable=True):
         self.open, self.log, self.assignable = [], [], assignable
 
-    def __call__(self, _, verb, *args):
+    def __call__(self, what, verb, *args):
+        if what == "api":
+            assert verb.startswith("repos/o/r/issues?state=open&creator=github-actions%5Bbot%5D")
+            self.log.append("list")
+            return json.dumps(self.open)
         self.log.append(verb)
         body = args[args.index("--body") + 1] if "--body" in args else None
-        if verb == "list":
-            assert args[args.index("--app") + 1] == "github-actions"
-            return json.dumps(self.open)
         if verb == "create":
             self.open.append({"number": 7, "title": alarm.TITLE, "body": body})
             return "https://x/issues/7\n"
         if verb == "close":
-            self.open.clear()
+            self.open = [i for i in self.open if str(i["number"]) != args[0]]
         if "--add-assignee" in args and not self.assignable:
             raise subprocess.CalledProcessError(1, "gh")
         if verb == "edit" and body:
@@ -102,7 +103,11 @@ def test_one_issue_from_first_failure_to_recovery(assignable):
     assert report("map failed") == "unchanged" and hub.log == ["list"]
     assert report("map failed", "daily failed") == "updated"
     assert hub.log == ["list", "edit", "comment"] and len(hub.open) == 1
-    assert report() == "closed" and not hub.open
+    hub.open[0]["body"] = None  # what the API gives for an emptied issue
+    assert report("map failed") == "updated"
+    hub.open.append({**hub.open[0], "number": 8})  # a second one is closed too
+    hub.open.append({"number": 9, "title": "Another issue", "body": ""})
+    assert report() == "closed" and [i["number"] for i in hub.open] == [9]
 
 
 def test_the_workflow_watches_every_job_it_judges():
