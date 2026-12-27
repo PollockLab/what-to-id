@@ -231,7 +231,41 @@ def test_compare_renders_seasonality_sparkline_in_en_and_fr(browser, tmp_path, l
     assert want_cap in cap
     assert page.locator("#cpanel .cpsea-bar.now").count() == 1
     assert page.locator("#cpanel .cpsea-dot").count() == 1
+    # "Why this card?" also includes the seasonality explanation and link to terms.html#seasonality.
+    page.locator("#cpexp summary").click()
+    why_text = page.locator("#cpexp").inner_text()
+    assert ("Observed in Jan" if lang == "en" else "Observée en janv.") in why_text
+    assert page.locator('#cpexp a[href="terms.html#seasonality"]').count() == 1
     assert errors == []
+    ctx.close()
+
+
+def test_circular_window_avoids_month_boundary_and_year_wrap_false_alarms(browser):
+    refs_js = (
+        Path(__file__).parents[1] / "src" / "what_to_id" / "identify_assets" / "identify_refs.js"
+    ).read_text()
+    ctx = browser.new_context()
+    page = ctx.new_page()
+    page.route("**/*", lambda r: r.abort())
+    page.route(
+        ORIGIN + "p.html",
+        lambda r: r.fulfill(body=f"<script>{refs_js}</script>", content_type="text/html"),
+    )
+    page.goto(ORIGIN + "p.html", wait_until="domcontentloaded")
+    got = page.evaluate("""() => ({
+      // May 31 right before a June-July peak: 0% in May, but 40% in Apr-May-Jun -> NOT odd.
+      boundary: IdentifyRefs.seasonStat([0,0,0,0,0,10,15,0,0,0,0,0], 4),
+      // Jan observation flanked by Dec (12) and Feb (12): circular wrap -> NOT odd.
+      wrap: IdentifyRefs.seasonStat([0,12,0,0,0,0,0,0,0,0,0,12], 0),
+      // True off-season Jan sighting when Dec/Jan/Feb has 1/26 (3.8%) -> odd.
+      offSeason: IdentifyRefs.seasonStat([1,0,0,0,0,10,15,0,0,0,0,0], 0),
+      // Sparse species (< 10 dated records) -> omitted (null).
+      sparse: IdentifyRefs.seasonStat([0,0,0,0,0,4,5,0,0,0,0,0], 0),
+    })""")
+    assert got["boundary"]["odd"] is False and got["boundary"]["pct"] == 0
+    assert got["wrap"]["odd"] is False and got["wrap"]["pct"] == 0
+    assert got["offSeason"]["odd"] is True and got["offSeason"]["pct"] == 4
+    assert got["sparse"] is None
     ctx.close()
 
 
@@ -296,3 +330,5 @@ def test_print_and_forced_colors_rules_present():
     assert "-webkit-text-size-adjust:100%" in page_nav.CSS
     assert "text-wrap:balance" in page_nav.CSS
     assert "@media print{" in terms_page.CSS
+    assert "seasonality" in terms_page.GROUPS["Records"]
+    assert "Canada" in page_nav.worded("seasonality", "Canada")

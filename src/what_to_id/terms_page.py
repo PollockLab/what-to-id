@@ -56,7 +56,7 @@ GROUPS = {
         *("needs-id", "research-grade", "left-needs-id", "batch", "identify-only"),
         "identify-keys",
         *("location-hidden", "location-uncertain", "location-accuracy"),
-        *("observed", "uploaded", "introduced", "threatened", "agreeing-ids"),
+        *("observed", "uploaded", "seasonality", "introduced", "threatened", "agreeing-ids"),
     ],
     "Levels": [  # the tabs in Identify's order, each kind under its tab
         *("levels", "level-clear-matches", "level-might-be-wrong"),

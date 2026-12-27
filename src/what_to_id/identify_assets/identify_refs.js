@@ -15,7 +15,16 @@ function gist(html){
   var d=html?(new DOMParser().parseFromString(html,'text/html').body.textContent||'').trim():'',s=(/^.*?[.!?](?=\s|$)/.exec(d)||[d])[0];
   return d?[s.length>140?s.slice(0,139).replace(/\s+\S*$/,'')+'…':s,d]:null;
 }
-return function(ctx){
+function seasonStat(counts,mo){
+  if(!counts||counts.length!==12)return null;
+  var total=0,most=1,k;for(k=0;k<12;k++){total+=counts[k];if(counts[k]>most)most=counts[k];}
+  if(total<10)return null;
+  var pct=mo>=0?Math.round(100*counts[mo]/total):0;
+  var win=mo>=0?counts[(mo+11)%12]+counts[mo]+counts[(mo+1)%12]:total;
+  var odd=mo>=0&&total>=20&&pct<5&&(win/total)<0.15;
+  return {total:total,most:most,pct:pct,odd:odd};
+}
+var fn=function(ctx){
   var T=ctx.T,maps=[],slow=matchMedia('(prefers-reduced-motion: reduce)');
   function strip(t,role){
     var ps=(t.taxon_photos||[]).map(function(x){return x.photo;}).filter(Boolean).slice(0,MAXP),w=el('div','cpphw'),s=el('div','cpph');
@@ -37,10 +46,8 @@ return function(ctx){
     s.scrollBy({left:d*(k.offsetWidth+6),behavior:slow.matches?'auto':'smooth'});
   }
   function drawSeason(box,t,counts,mo){
-    if(!counts||counts.length!==12){box.hidden=true;return;}
-    var total=0,most=1,k;for(k=0;k<12;k++){total+=counts[k];if(counts[k]>most)most=counts[k];}
-    if(total<10){box.hidden=true;return;}
-    var pct=mo>=0?Math.round(100*counts[mo]/total):0,odd=mo>=0&&total>=20&&pct<5;
+    var st=seasonStat(counts,mo);if(!st){box.hidden=true;return;}
+    var total=st.total,most=st.most,pct=st.pct,odd=st.odd,k;
     var NS='http://www.w3.org/2000/svg',s=document.createElementNS(NS,'svg');
     s.setAttribute('viewBox','0 -10 120 44');s.setAttribute('class','cpsea-svg');
     s.setAttribute('role','img');s.setAttribute('aria-label',T.seasonLabel(t.name,total,mo,pct));
@@ -87,4 +94,6 @@ return function(ctx){
   return {row:row,paint:function(c){c.paint();},step:function(c,d){if(c)c.step(d);},
     repaint:function(){maps=maps.filter(function(c){return c.isConnected;});maps.forEach(function(c){c.paint();});}};
 };
+fn.seasonStat=seasonStat;
+return fn;
 })();

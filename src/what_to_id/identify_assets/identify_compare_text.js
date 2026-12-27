@@ -29,6 +29,7 @@ var IdentifyText={
   rangeLabel:function(n,inside){return 'Range of '+n+' in __REGION_LONG__: the record is '+(inside?'inside':'outside')+' it';},
   months:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
   seasonCap:function(mo,pct,total,odd){return mo<0?'Season (needs-ID, n='+total+')':odd?'Unusual month · '+pct+'% (needs-ID)':this.months[mo]+': '+pct+'% (needs-ID)';},
+  seasonWhy:function(mo,pct,total){return 'Observed in '+this.months[mo]+' ('+pct+'% of '+total+' dated needs-ID records; under 15% in the 3-month window).';},
   seasonLabel:function(n,total,mo,pct){return 'Monthly needs-ID records of '+n+' ('+total+' dated)'+(mo>=0?': observed in '+this.months[mo]+' ('+pct+'%)':'');},
   keys:'Up and down: species. Left and right: its photos, with Shift the record’s. Z: zoom. j and k: other records. s: skip. u: undo. c: copy the name. Esc: close.',
   dot:'The dot on each map is this record.'

@@ -26,6 +26,7 @@ function fill(ul,d){
     line(ul,'best-match','Best '+n+'%',['Ranks in the best '+n+'% of this level by how closely the photo points to one species. A rank, not a measured accuracy.']);}
   if(d.look)line(ul,'',d.look[0],[d.look[0]+' ',I18N.nm(d.look[1])]);
   if(d.range)line(ul,'',d.range[0],d.range[0]?[d.range[0],': ',d.range[1]]:[d.range[1]]);
+  if(d.season)line(ul,'seasonality','Seasonality',[el('b',null,'Seasonality'),': ',d.season]);
   d.by.forEach(function(x){g=x[0]&&gloss(x[0]);line(ul,x[0],x[1],['Raised by ',el('b',null,x[1]),x[2]||g?': ':'',x[2]||(g?g[0]:'')],x[3]);});
   d.kept.forEach(function(x){line(ul,x[0],x[1],['Kept by ',el('b',null,x[1])]);});
   return ul.children.length;
