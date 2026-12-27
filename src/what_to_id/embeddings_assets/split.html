@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Explore: map and photo space</title>
+<script>(function(){var t=/[?&]theme=(light|dark)\b/.exec(location.search);if(t)document.documentElement.dataset.theme=t[1];})();</script>
 <style>
 __SITE_CSS__
 *{box-sizing:border-box}
@@ -30,13 +31,13 @@ body{display:flex;flex-direction:column}
 #sg li span{display:block;color:var(--muted);font-size:12px}
 #sg li i{float:right;margin-left:8px;font-style:normal;font-size:11px;color:var(--muted)}
 #sg li[aria-selected="true"]{background:var(--chip)}
-#sq{font:inherit;font-size:13px;width:min(230px,30vw);min-width:120px;flex:0 1 auto;min-height:28px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink)}
-#sf button{font:inherit;font-size:12px;min-height:28px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);cursor:pointer}
-.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:20px;background:var(--panel)}
+#sq{font:inherit;font-size:13px;width:min(230px,30vw);min-width:120px;flex:0 1 auto;min-height:28px;padding:0 10px;border:1px solid var(--border);border-radius:999px;background:var(--panel);color:var(--ink)}
+#sf button{font:inherit;font-size:12px;min-height:28px;padding:0 11px;border:1px solid var(--border);border-radius:999px;background:var(--chip);color:var(--ink);cursor:pointer}
+.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--border);border-radius:20px;background:var(--panel)}
 .seg button{font:inherit;font-size:var(--fs-label);min-height:28px;padding:0 11px;border:0;border-radius:999px;background:none;color:var(--ink);cursor:pointer}
 /* the bar is full below 1440 px: offer only the other language, so the record counts keep their place */
 @media (max-width:1439px){.lng{white-space:nowrap}.lng [aria-current],.lng span{display:none}#sq{width:min(205px,30vw)}}
-.xbar .back{display:inline-flex;align-items:center;font-size:var(--fs-label);min-height:28px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);text-decoration:none;white-space:nowrap}
+.xbar .back{display:inline-flex;align-items:center;font-size:var(--fs-label);min-height:28px;padding:0 11px;border:1px solid var(--border);border-radius:999px;background:var(--chip);color:var(--ink);text-decoration:none;white-space:nowrap}
 .seg button{touch-action:none}
 .seg button.dr{position:relative;z-index:2;box-shadow:var(--shadow);cursor:grabbing}
 .seg button[aria-pressed="true"]{background:var(--on);color:var(--onink);font-weight:650}
@@ -63,7 +64,7 @@ body{display:flex;flex-direction:column}
 .sbc li{display:inline-flex;align-items:center;flex:none;min-height:28px;padding:0 2px 0 10px;border-radius:999px;background:var(--chip);color:var(--ink)}
 .sbc button{width:24px;height:24px;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);font:inherit;font-size:14px;cursor:pointer}
 .sbc button:hover{color:var(--ink);background:var(--line)}
-.sbar>button{flex:none;font:inherit;font-size:12px;min-height:28px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);cursor:pointer}
+.sbar>button{flex:none;font:inherit;font-size:12px;min-height:28px;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:var(--chip);color:var(--ink);cursor:pointer}
 .sbar>button[aria-expanded="true"]{background:var(--on);color:var(--onink);border-color:var(--on);font-weight:650}
 #main-content #tree{min-width:260px}
 #main-content.drag iframe{pointer-events:none}
@@ -160,7 +161,8 @@ function sendSel(n,sel){post(n,{type:'wtid-selection',sel:sel});}
 function mk(n){
   var f=document.createElement('iframe');f.id=n;f.title={identify:'Identify',map:'Map',space:'Photo space',tree:'Taxonomy'}[n];
   if(n==='map')f.allow='geolocation';  // the map's locate button
-  f.src=new URL(FILES[n],location.href).href.replace(/#.*/,'')+'?embed=1'+(PL?'&plants='+PL:'')+(n==='space'&&view.indexOf('map')>=0?'&peer=1':'')+'#'+hashFor(n);
+  var th=document.documentElement.dataset.theme;
+  f.src=new URL(FILES[n],location.href).href.replace(/#.*/,'')+'?embed=1'+(th?'&theme='+th:'')+(PL?'&plants='+PL:'')+(n==='space'&&view.indexOf('map')>=0?'&peer=1':'')+'#'+hashFor(n);
   // what the other frame sent while this one was still loading
   f.addEventListener('load',function(){Object.keys(late).forEach(function(k){if(k!=='wtid-view'||visible('map'))post(n,late[k]);});
     if(n==='tree')tally(true);if(n==='map'){colour();rail();}});

@@ -1,7 +1,7 @@
 .area{max-width:min(240px,calc(100vw - 80px));background:var(--panel);color:var(--ink);
   border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px}
 .abtns{display:flex;flex-wrap:wrap;gap:4px}
-.abtns button,.afile{border:1px solid var(--line);background:var(--chip);color:var(--ink);font:inherit;
+.abtns button,.afile{border:1px solid var(--border);background:var(--chip);color:var(--ink);font:inherit;
   font-size:12px;padding:3px 9px;min-height:28px;cursor:pointer;border-radius:999px;display:inline-flex;
   align-items:center}
 .abtns button[hidden],.afile[hidden]{display:none}
@@ -18,7 +18,7 @@
 .apark[hidden]{display:none}
 .acombo{position:relative}
 .acombo input{width:100%;box-sizing:border-box;font:inherit;font-size:12px;padding:4px 28px 4px 8px;min-height:28px;
-  border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink)}
+  border:1px solid var(--border);border-radius:999px;background:var(--panel);color:var(--ink)}
 .atog{position:absolute;right:2px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted);
   font:inherit;font-size:13px;width:24px;height:24px;cursor:pointer;border-radius:12px}
 .atog:hover{background:var(--chip)}
@@ -52,7 +52,7 @@
 .alive{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .atoggle{display:none}
 @media (max-width:760px){
-  html .atoggle{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--chip);color:var(--ink);
+  html .atoggle{display:inline-flex;align-items:center;border:1px solid var(--border);background:var(--chip);color:var(--ink);
     font:inherit;font-size:12px;padding:3px 9px;min-height:28px;cursor:pointer;border-radius:999px}
   html .area:not(.acol) .atoggle{margin-bottom:4px}
   html .area.acol>:not(.atoggle){display:none}
@@ -70,7 +70,7 @@
 .achips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .achips[hidden]{display:none}
 .achip{display:inline-flex;align-items:center;gap:2px;max-width:100%;font-size:12px;padding:2px 2px 2px 9px;
-  border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink)}
+  border:1px solid var(--border);border-radius:999px;background:var(--chip);color:var(--ink)}
 .achip.aload{opacity:.6}
 .achip button{border:0;background:none;color:inherit;font:inherit;font-size:14px;line-height:1;cursor:pointer;
   min-width:24px;min-height:24px;border-radius:12px}

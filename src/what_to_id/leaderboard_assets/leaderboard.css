@@ -1,6 +1,6 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:760px;margin:0 auto;padding:0 12px 24px}
-h1{font-size:20px;margin:12px 0 4px}
+h1{font-size:var(--fs-display);margin:12px 0 4px}
 a{color:var(--bar)}
 .lead{margin:0 0 12px;max-width:60ch;text-wrap:pretty}
 .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 12px}
@@ -55,14 +55,14 @@ tfoot td{border-top:2px solid var(--line)}
 .you{margin-left:4px;padding:0 6px;border-radius:999px;background:var(--on);color:var(--onink);font-size:11px;font-weight:600}
 #me{margin:12px 0 0;min-height:1.4em;text-wrap:pretty}
 .how{margin:16px 0 0;color:var(--muted);max-width:70ch}
-.how summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
-@media (max-width:480px){th.rk,td.rk{width:36px}th.x,td.x{width:44px}th.n,td.n{width:62px}th,td{padding:0 3px}thead th{font-size:11px}}
+.how summary{cursor:pointer;padding:12px 0}
+@media (max-width:480px){th.rk,td.rk{width:36px}th.x,td.x{width:44px}th.n,td.n{width:74px}th,td{padding:0 4px}thead th{font-size:11px}}
 tr.more td{text-align:left;padding:4px 8px 10px;background:var(--bg)}
 .mh{margin:0 0 4px;color:var(--muted)}.mh b{color:var(--ink)}
 .pl{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0;padding:0;list-style:none}
 .pl li{white-space:nowrap}.pl a{display:inline-flex;align-items:center;min-height:44px}
 .ck{display:flex;align-items:center;gap:6px;min-height:44px}.ck input{width:20px;height:20px;accent-color:var(--on)}
-.net{margin:8px 0 0}.net summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.net{margin:8px 0 0}.net summary{cursor:pointer;padding:12px 0;font-weight:600}
 .net[hidden]{display:none}
 .tl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0 14px;margin:0;padding:0;list-style:none}
 .tl li{display:flex;align-items:center;gap:6px;min-width:0;font-variant-numeric:tabular-nums}

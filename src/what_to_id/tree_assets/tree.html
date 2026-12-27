@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Taxonomy</title>
-<script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');</script>
+<script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');
+(function(){var t=/[?&]theme=(light|dark)\b/.exec(location.search);if(t)document.documentElement.dataset.theme=t[1];})();</script>
 <style>
 __SITE_CSS__
 __SELECT_CSS__
@@ -17,14 +18,14 @@ h1{font-size:24px;margin:0}
 .sub{flex-basis:100%;color:var(--muted);font-size:12px;margin:0}
 .embed .sub{display:none}
 .embed h1{display:none}
-button,.btn{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:4px 10px;
+button,.btn{font:inherit;font-size:12px;border:1px solid var(--border);background:var(--chip);color:var(--ink);padding:4px 10px;
   border-radius:999px;cursor:pointer;text-decoration:none;display:inline-block;min-height:28px}
 button:disabled{opacity:.5;cursor:default}
 button[aria-pressed="true"],.btn.primary{background:var(--on);color:var(--onink);border-color:var(--on)}
 .link{border:0;background:none;padding:5px 0;margin:-5px 0;min-height:24px;min-width:24px;color:var(--muted);text-decoration:underline}
 .link[aria-current]{color:var(--ink);font-weight:650;text-decoration:none}
 .picker{position:relative;flex:0 1 240px}
-#q{font:inherit;font-size:13px;width:100%;min-height:28px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink)}
+#q{font:inherit;font-size:13px;width:100%;min-height:28px;padding:0 10px;border:1px solid var(--border);border-radius:999px;background:var(--panel);color:var(--ink)}
 #mode{display:none}
 [data-explain]:not(h1 *){display:inline-block;padding:5px 0;margin:-5px 0;min-height:24px;box-sizing:border-box}
 .muted,#qn,#status{color:var(--muted);font-size:12px;margin:0}

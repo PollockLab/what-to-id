@@ -124,3 +124,6 @@ def test_picker_radii_tokens_and_no_dead_dot_token():
         assert set(v.split()) <= ok, v
     assert "var(--shadow" in picker
     assert "outline:2px" not in (SRC / "terms_page.py").read_text()
+    lb_css = (SRC / "leaderboard_assets" / "leaderboard.css").read_text()
+    assert ".how summary{cursor:pointer;padding:12px 0}" in lb_css
+    assert ".net summary{cursor:pointer;padding:12px 0;" in lb_css
