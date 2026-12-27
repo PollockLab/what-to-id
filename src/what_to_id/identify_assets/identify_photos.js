@@ -65,20 +65,21 @@ return function(ctx){
     ph.classList.add('bad');ph.replaceChildren(el('span',null,'Photo unavailable'),b);CARD.face(li);
   }
   // a card whose image URL failed to load: "Photo unavailable" and Retry without another API call
-  function imgLost(li,ph,u){
+  function imgLost(li,ph,img,u){
+    img.removeAttribute('src');
     var b=el('button','lnk','Retry');b.type='button';
     b.onclick=function(e){
       e.stopPropagation();
       if(document.activeElement===b)li.focus({preventScroll:true});
       loadImg(li,ph,u);
     };
-    ph.classList.add('bad','in');ph.replaceChildren(el('span',null,'Photo unavailable'),b);CARD.face(li);
+    ph.classList.add('bad','in');ph.replaceChildren(img,el('span',null,'Photo unavailable'),b);CARD.face(li);
   }
   function loadImg(li,ph,u){
     ph.classList.remove('bad','in');ph.textContent='';
     var img=el('img');CARD.hi(img,li.e);
     img.onload=function(){ph.classList.add('in');};
-    img.onerror=function(){if(ctx.bt()){img.removeAttribute('src');ph.classList.add('in');}else imgLost(li,ph,u);};
+    img.onerror=function(){if(ctx.bt()){img.removeAttribute('src');ph.classList.add('in');}else imgLost(li,ph,img,u);};
     img.src=u;ph.appendChild(img);IdentifyAlt(li);
   }
   // A card's photo, date and place (and a batch record's name) from its observation; a photo already shown stays.

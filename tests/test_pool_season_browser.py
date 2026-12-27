@@ -316,12 +316,61 @@ def test_broken_cdn_photo_shows_retry_button_and_recovers(browser, tmp_path):
     page.goto(f"{ORIGIN}identify.html?lang=en", wait_until="domcontentloaded")
     page.wait_for_selector("#grid .card .ph.bad button", timeout=8000)
     assert "Photo unavailable" in page.locator("#grid .card .ph.bad").first.inner_text()
+    # Keep broken <img> detached of src and visibility:hidden (test_identify_flow_browser).
+    assert page.evaluate("""() => {
+      const i = document.querySelector('#grid .card .ph img');
+      return !!i && !i.hasAttribute('src') && getComputedStyle(i).visibility === 'hidden';
+    }""")
     # Click Retry on the first broken card and verify image loads cleanly on retry.
     attempts["n"] = 10
     page.locator("#grid .card .ph.bad button").first.click()
     page.wait_for_selector("#grid .card .ph.in img", timeout=5000)
     assert errors == []
     ctx.close()
+
+
+def test_french_compare_text_coverage(browser, tmp_path):
+    """Exact IdentifyText French check matching test_identify_i18n_browser."""
+    files, _ = _make_site(tmp_path)
+    ctx = browser.new_context()
+    try:
+        page = ctx.new_page()
+        page.route("**/*", lambda r: r.abort())
+
+        def serve(route):
+            fname = route.request.url.split(ORIGIN, 1)[1].split("?")[0].split("#")[0]
+            if fname in files:
+                ct = "text/html" if fname.endswith(".html") else "application/octet-stream"
+                route.fulfill(body=files[fname], content_type=ct)
+            else:
+                route.fulfill(status=404, body="")
+
+        page.route(ORIGIN + "**", serve)
+        page.route(
+            "https://api.inaturalist.org/v1/**",
+            lambda r: r.fulfill(json={"results": []}, headers={"access-control-allow-origin": "*"}),
+        )
+        page.goto(f"{ORIGIN}identify.html?lang=fr", wait_until="domcontentloaded")
+        page.wait_for_function(
+            "() => typeof IdentifyText !== 'undefined' && typeof I18N !== 'undefined'"
+        )
+        left = page.evaluate("""() => {
+          const t = IdentifyText, two = ['obsPhoto', 'thumb', 'zoomIn', 'zoomOut'];
+          const lines = Object.entries(t).flatMap(([k, v]) =>
+            k === 'photos' ? [] : k === 'role' ? Object.values(v)
+            : k === 'refPhoto' ? Object.values(t.role).map(r => v(r, 'Rana luteiventris'))
+            : k === 'rangeLabel' ? [v('Rana luteiventris', true), v('Rana luteiventris', false)]
+            : k === 'seasonCap' ? [v(-1, 0, 26, false), v(0, 4, 26, true), v(5, 38, 26, false)]
+            : k === 'seasonWhy' ? [v(0, 4, 26)]
+            : k === 'seasonLabel'
+              ? [v('Rana luteiventris', 26, -1, 0), v('Rana luteiventris', 26, 0, 4)]
+            : typeof v !== 'function' ? [v]
+            : two.includes(k) ? [v(1, 4), v(2, 4)] : [v('Rana luteiventris')]);
+          return lines.concat('Show the current ID (r)').filter(s => I18N.tr(s) === s);
+        }""")
+        assert left == [], left
+    finally:
+        ctx.close()
 
 
 def test_print_and_forced_colors_rules_present():
