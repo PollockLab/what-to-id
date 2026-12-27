@@ -99,8 +99,13 @@ def patches(files: list[Path], there: dict[str, int], hold: dict, fetch) -> tupl
     site = {p.name: p for p in files}
     have = {m.group(1, 2, 4): n for n in there if (m := PATCH.fullmatch(n))}
     new, after, raw, end = {}, {}, {}, time.monotonic() + BUDGET
-    # the newest old version of every file first, for when the time runs out
-    for i, stem in ((i, s) for i in range(1, BACK + 1) for s in hold if i < len(hold[s])):
+    # newest old version first, largest current file first, so a tight budget saves the most bytes
+    stems = sorted(
+        hold,
+        key=lambda s: site[n].stat().st_size if (n := f"{s}.{hold[s][0]}.bin") in site else 0,
+        reverse=True,
+    )
+    for i, stem in ((i, s) for i in range(1, BACK + 1) for s in stems if i < len(hold[s])):
         if time.monotonic() > end:
             print("::warning::out of time for patches; the oldest versions have none")
             break

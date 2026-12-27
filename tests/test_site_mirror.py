@@ -298,3 +298,33 @@ def test_province_stems_each_get_independent_delta_patches(tmp_path, hub, mirror
         to = now[s].split(".")[1]
         assert value["next"][was].startswith(f"{to}.")
         assert value["raw"][to] == hashlib.sha256(v1[s]).hexdigest()
+
+
+def test_largest_files_get_patches_first_under_budget(tmp_path, hub, mirror, monkeypatch):
+    rnd = random.Random(11)
+    small0 = rnd.randbytes(1_100_000)
+    small1 = small0[:500] + rnd.randbytes(5_000) + small0[5_500:]
+    big0 = rnd.randbytes(2_200_000)
+    big1 = big0[:500] + rnd.randbytes(5_000) + big0[5_500:]
+    root = tmp_path / "site"
+    root.mkdir()
+    files = {
+        "a0": (site_files.hashed("pool-a.bin", gzip.compress(small0, mtime=0)), small0),
+        "a1": (site_files.hashed("pool-a.bin", gzip.compress(small1, mtime=0)), small1),
+        "z0": (site_files.hashed("pool-z.bin", gzip.compress(big0, mtime=0)), big0),
+        "z1": (site_files.hashed("pool-z.bin", gzip.compress(big1, mtime=0)), big1),
+    }
+    for name, raw in files.values():
+        (root / name).write_bytes(gzip.compress(raw, mtime=0))
+    (root / "index.html").write_text(PAGE)
+    site_files.write_meta(
+        root,
+        {"shards": [], "taxa": files["a1"][0], "files": {"a": files["a1"][0], "z": files["z1"][0]}},
+    )
+    clock = iter([0, 0, site_mirror.BUDGET + 1])
+    monkeypatch.setattr(site_mirror.time, "monotonic", lambda: next(clock))
+    hub(mirror)
+    assert run(root) == 0
+    value = json.loads((root / "index.html").read_text().split("M=")[1].split(";<")[0])
+    assert files["z0"][0].split(".")[1] in value["next"]
+    assert files["a0"][0].split(".")[1] not in value["next"]
