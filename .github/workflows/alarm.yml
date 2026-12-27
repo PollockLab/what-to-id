@@ -4,7 +4,7 @@ name: alarm
 # (what_to_id.alarm). It checks after each of those jobs and twice a day, and closes the issue itself.
 on:
   workflow_run:
-    workflows: [daily, daily-ca, atlas-ca, map, blitz, network]
+    workflows: [daily, daily-ca, atlas-ca, map, blitz, network, reference]
     types: [completed]
     branches: [main]
   schedule:
