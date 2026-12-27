@@ -57,6 +57,14 @@
 .cpmap canvas{display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--line);box-sizing:border-box}
 .cpmapcap{margin:3px 0 0;font-size:12px;line-height:1.3;color:var(--muted)}
 .cpmap.none{display:flex;align-items:center;min-height:56px}
+.cpsea{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}.cpsea[hidden]{display:none}
+.cpsea-svg{display:block;width:100%;height:auto;overflow:visible}
+.cpsea-bar{fill:var(--bar)}.cpsea-bar.now{fill:var(--share)}
+.cpsea-ax{stroke:var(--border);stroke-width:1}
+.cpsea-pin{stroke:var(--share);stroke-width:1.4;stroke-dasharray:2 1.5}.cpsea-dot{fill:var(--share)}
+.cpsea-lbl{font-size:8.5px;fill:var(--muted);text-anchor:middle}
+.cpsea-cap{margin:2px 0 0;font-size:11px;line-height:1.25;color:var(--muted);font-variant-numeric:tabular-nums}
+.cpsea-cap.odd{color:var(--warn);font-weight:600}
 .cpsum{margin:0;font-size:12px;max-width:68ch}
 .cpref a{font-size:12px}
 .cpbar{position:sticky;bottom:0;z-index:3;margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 1px;margin-inline:-1px;background:var(--panel);border-top:1px solid var(--line)}  /* 1px wider: covers the chosen candidate's outline */

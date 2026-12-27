@@ -33,7 +33,7 @@ function say(){if(!MF)status(POOL.asked()?'Loading all the records…'+POOL.pct(
 function failed(e,again){console.error(e);status('Could not load the records. Check your connection, or retry in a few minutes.',1);$('retry').hidden=false;$('retry').onclick=again;}
 // the compare panel over the first lists' columns, then over the pool's; embedded, once the records are in (the map beside it takes the pick until then)
 function compare(){
-  if(!CMP)CMP=IdentifyCompare({inat:IN,similar:CFG.similar,place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain,end:ended});
+  if(!CMP)CMP=IdentifyCompare({inat:IN,similar:CFG.similar,season:function(){return META&&META.files&&META.files.season||null;},place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain,end:ended});
   else CMP.data(TAXA,P.tax);
 }
 function get(url){return fetchOnce(url).then(L.gunzip,function(e){
@@ -297,7 +297,12 @@ function tabs(){
   IdentifyTabs.tabs($('tabs'),CFG.levels,function(lv){if(MF||FIRST)choose(lv);});
   IO=window.IntersectionObserver&&new IntersectionObserver(function(es){
     if(es.some(function(x){return x.isIntersecting;})){shown+=LIMIT;more();}},{rootMargin:'400px'});
-  $('more').onclick=function(){shown+=LIMIT;more();};
+  $('more').onclick=function(){
+    var prev=$('grid').children.length,had=document.activeElement===$('more');
+    shown+=LIMIT;more();
+    var first=$('grid').children[prev];
+    if(first&&(had||$('more').hidden))first.focus();
+  };
   $('unpick').onclick=function(){pick([]);};
   $('go').addEventListener('click',function(){track('batch-'+LV+(KF?'-'+KF:''));});
   $('prev').onclick=function(){NAV.step(-1);};$('next').onclick=function(){NAV.step(1);};

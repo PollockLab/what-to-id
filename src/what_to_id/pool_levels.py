@@ -112,6 +112,7 @@ from what_to_id import (
     pool_first_narrow,
     pool_first_prov,
     pool_prov,
+    pool_season,
     site_files,
     survey_gap,
 )
@@ -558,6 +559,7 @@ def build(
     site_files.publish(site, "rows", ROWS_NAME, listed)
     site_files.publish(site, "places", PLACES_NAME, places)
     pool_prov.publish(site)
+    pool_season.build(site)
     # the map's Outside usual range chip shows only with the file
     site_files.flag(site, "range", site_files.path(site, "range") is not None)
     if site_files.path(site, "range") is None:

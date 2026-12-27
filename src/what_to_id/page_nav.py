@@ -145,6 +145,8 @@ CSS = """
 :root{--fs-meta:12px;--fs-label:13px;--fs-body:14px;--fs-title:16px;--fs-head:18px;--fs-display:22px}
 /* a finger's smallest target, set only for a coarse pointer: a mouse keeps the compact sizes */
 @media (pointer:coarse){:root{--tap:44px}}
+html{-webkit-text-size-adjust:100%}
+h1,h2,h3{text-wrap:balance}
 ::selection{background:var(--total);color:var(--ink)}
 :focus-visible{outline:3px solid var(--bar);outline-offset:2px}
 ::placeholder{color:var(--muted);opacity:1}  /* the browser's grey is under 4.5:1 on dark panels */
@@ -219,6 +221,11 @@ color:var(--onink);background:var(--on)}.acctm[open]~.acctn{display:none}
 @media (max-width:480px){.site-bc:not(.site-ca){display:none}}
 .site-prov{max-width:1100px;margin:24px auto 0;padding:8px 12px 16px;font-size:12px;
 color:var(--muted)}
+@media (forced-colors:active){.site-nav a[aria-current="page"]{border-bottom-color:Highlight}
+[aria-selected="true"],[aria-pressed="true"],[aria-checked="true"]{outline:3px solid Highlight;
+outline-offset:-3px}}
+@media print{.site-skip,.site-shell,.appbar,.hm,.acct,.site-held{display:none!important}
+h1,h2,h3{break-after:avoid}tr,figure,.card,.use{break-inside:avoid}}
 """.strip()
 
 # Points the switcher at what is open: the map keeps record=, the photo pages keep id=. One group

@@ -170,6 +170,14 @@ GLOSSARY: dict[str, tuple[str, str | None]] = {
     "in-view": ("Counts the records in the map view.", None),
     "all-of-bc": ("Counts every record in BC, wherever the map is.", None),
     "observed": ("The date the photo was taken.", None),
+    "seasonality": (
+        "Monthly count of dated BC records that still need an ID for that species, shown when"
+        " at least 10 exist. An unusual month is flagged when under 5% fall in that month and"
+        " under 15% in the three-month window around it (with at least 20 dated records)."
+        " Needs-ID counts are not Research Grade phenology, and an off-season sighting can still"
+        " be real.",
+        None,
+    ),
     "uploaded": ("The date the record was added to iNaturalist.", None),
     "backlog-per-identifier": (
         "The records here that need an ID, divided by the number of people who have ever"
