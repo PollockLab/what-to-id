@@ -105,3 +105,22 @@ def test_identify_and_explore_headings_sit_on_the_type_scale():
     ]:
         # 15 px was the heading size a pixel off the body text
         assert not re.search(r"font-size:(15|18|22)px", p.read_text()), p
+
+
+def test_control_border_holds_three_to_one_in_light_and_dark():
+    light = tokens("light")
+    light_surfaces = [light["bg"], light["chip"], (255, 255, 255)]  # --panel is #fff
+    assert min(ratio(light["border"], s) for s in light_surfaces) >= 3
+    dark = tokens("dark")
+    dark_surfaces = [dark[k] for k in ("bg", "panel", "chip")]
+    assert min(ratio(dark["border"], s) for s in dark_surfaces) >= 3
+
+
+def test_picker_radii_tokens_and_no_dead_dot_token():
+    assert "--dot:" not in page_nav.CSS
+    ok = {"0", "3px", "6px", "12px", "20px", "999px", "50%", "inherit"}
+    picker = (SRC / "identify_assets" / "identify_inat.js").read_text()
+    for v in re.findall(r"border-radius:\s*([^;}']*)", picker):
+        assert set(v.split()) <= ok, v
+    assert "var(--shadow" in picker
+    assert "outline:2px" not in (SRC / "terms_page.py").read_text()

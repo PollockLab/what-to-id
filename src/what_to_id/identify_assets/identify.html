@@ -21,7 +21,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0 4px 0 0;vertical-align:midd
 .about dt{font-weight:600;margin-top:6px}
 .about dd{margin:0 0 0 1em}
 #status{margin:6px 0;font-size:13px}#serr:empty{display:none}
-.tabs{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border:1px solid var(--line);border-radius:20px;background:var(--panel)}
+.tabs{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border:1px solid var(--border);border-radius:20px;background:var(--panel)}
 .tab{min-width:0;display:flex;align-items:baseline;gap:6px;padding:6px 12px;font:inherit;font-size:var(--fs-label);line-height:1.2;color:var(--ink);background:none;
   border:0;border-radius:999px;cursor:pointer;white-space:nowrap}
 @media (pointer:coarse){.tab{align-items:center}}
@@ -36,7 +36,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0 4px 0 0;vertical-align:midd
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}  /* the batch caption: read aloud, the count line shows its number */
 .batch .nav{display:inline-flex;align-items:center;gap:6px}  /* wraps as one group */
 .arrow{font:inherit;min-width:32px;min-height:32px;cursor:pointer;color:var(--ink);
-  border:1px solid var(--line);border-radius:6px;background:var(--chip)}
+  border:1px solid var(--border);border-radius:6px;background:var(--chip)}
 .arrow svg{display:block;margin:auto}
 .arrow:disabled{opacity:.4;cursor:default}
 ol{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px;
@@ -68,10 +68,10 @@ ol{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px;
 .card .sp:hover{text-decoration:underline}
 .card .btn{align-self:flex-start}
 .more{font:inherit;color:inherit;cursor:pointer;min-height:36px;padding:0 14px;
-  border:1px solid var(--line);border-radius:6px;background:var(--chip)}
+  border:1px solid var(--border);border-radius:6px;background:var(--chip)}
 #end{text-align:center;margin:8px 0}
 .rout{margin:6px 0;font-size:12px}
-.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--border);border-radius:999px;overflow:hidden}
 .segb{font:inherit;color:var(--ink);cursor:pointer;min-height:30px;padding:0 12px;border:0;background:var(--chip)}
 .segb+.segb{border-left:1px solid var(--line)}
 .segb[aria-checked=true]{background:var(--on);color:var(--onink)}
@@ -100,7 +100,7 @@ ol{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px;
 #usrbox summary{cursor:pointer;color:var(--muted);min-height:24px}
 .prow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:6px}
 .prow label{flex:1 1 100%}
-.padd,.prow select{font:inherit;min-height:28px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.padd,.prow select{font:inherit;min-height:28px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--ink)}
 .prow input.padd{flex:1 1 11em;min-width:0}
 button.padd{cursor:pointer;background:var(--chip)}
 #usrbox p{margin:4px 0}

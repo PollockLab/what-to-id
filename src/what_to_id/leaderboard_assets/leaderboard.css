@@ -6,18 +6,18 @@ a{color:var(--bar)}
 .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 12px}
 .ctl label{display:flex;align-items:center;gap:8px}
 .seg{display:flex}
-.seg button{min-height:44px;padding:2px 14px;font:inherit;color:var(--ink);background:var(--chip);border:1px solid var(--line);margin-left:-1px;cursor:pointer;white-space:nowrap}
+.seg button{min-height:44px;padding:2px 14px;font:inherit;color:var(--ink);background:var(--chip);border:1px solid var(--border);margin-left:-1px;cursor:pointer;white-space:nowrap}
 .seg button:first-child{border-radius:999px 0 0 999px;margin-left:0}.seg button:last-child{border-radius:0 999px 999px 0}
 .seg button:hover{border-color:var(--muted)}
 @media (max-width:400px){:lang(fr) .seg button{white-space:normal;padding-inline:8px}}  /* the French periods are longer */
 .seg button[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
-select{min-height:44px;max-width:100%;padding:0 10px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px}
+select{min-height:44px;max-width:100%;padding:0 10px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--border);border-radius:6px}
 .find{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.find input{box-sizing:border-box;min-height:44px;width:20ch;max-width:100%;padding:0 10px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.find input{box-sizing:border-box;min-height:44px;width:20ch;max-width:100%;padding:0 10px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--border);border-radius:6px}
 .find input::placeholder{color:var(--muted)}
 .find button{min-height:44px;padding:0 16px;font:inherit;font-weight:600;color:var(--onink);background:var(--on);border:0;border-radius:999px;cursor:pointer}
 #found{margin:0 0 8px;text-wrap:pretty}#found:empty{margin:0}
-#found button{min-height:44px;margin-left:6px;padding:0 12px;font:inherit;color:var(--ink);background:var(--chip);border:1px solid var(--line);border-radius:999px;cursor:pointer}
+#found button{min-height:44px;margin-left:6px;padding:0 12px;font:inherit;color:var(--ink);background:var(--chip);border:1px solid var(--border);border-radius:999px;cursor:pointer}
 #status{margin:0 0 8px;min-height:1.4em;color:var(--muted)}
 #status.err{color:var(--warn);background:var(--warnbg);padding:8px 12px;border-radius:6px}
 #status button{min-height:44px;margin-left:8px;padding:0 16px;font:inherit;font-weight:600;color:var(--onink);background:var(--on);border:0;border-radius:999px;cursor:pointer}
@@ -31,7 +31,7 @@ th.x,td.x{width:44px;padding:0}
 td.x .dt{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--ink);background:none;border:0;border-radius:50%;cursor:pointer}
 td.x .dt:focus-visible{outline-offset:-2px}
 html:has(#foot tr.hit):not(:has(#foot tr.more:not([hidden]))){scroll-padding-bottom:56px}
-td.x .dt::before{content:'';position:absolute;inset:5px;border-radius:50%;background:var(--chip);border:1px solid var(--line);transition:background-color .15s,border-color .15s}
+td.x .dt::before{content:'';position:absolute;inset:5px;border-radius:50%;background:var(--chip);border:1px solid var(--border);transition:background-color .15s,border-color .15s}
 td.x .dt svg{position:relative;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
 td.x .dt[aria-expanded=true]{color:var(--onink)}td.x .dt[aria-expanded=true]::before{background:var(--on);border-color:var(--on)}
 td.x .dt[aria-expanded=true] svg{transform:rotate(180deg)}

@@ -126,18 +126,19 @@ SITE_MARK = (
 MORE_LINKS = {"survey-days": BLITZ + "?res=25000&goal=cl"}  # its checklist layer
 
 CSS = """
-:root{--bg:#fdfdfb;color-scheme:light;--panel:#fff;--ink:#1a2e1a;--muted:#4f5f4b;--line:#dce5d8;--dot:42,120,214;
+:root{--bg:#fdfdfb;color-scheme:light;--panel:#fff;--ink:#1a2e1a;--muted:#4f5f4b;--line:#dce5d8;--border:#7d8c79;
   --bar:#2d5a27;--total:#d1e7d1;--share:#c2410c;--chip:#f1f7f1;--on:#2d5a27;--onink:#fff;
 --warn:#8a4b00;--warnbg:#fdf0dc;--good:#1a7f37;
-  --shadow:0 4px 16px rgba(20,40,17,.16)}
+  --shadow:0 4px 16px rgba(20,40,17,.16);accent-color:var(--on);caret-color:var(--bar);
+  text-underline-offset:.18em;scrollbar-color:var(--line) transparent}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
   --bg:#121a11;--panel:#1a2419;
-  --ink:#f1f7f1;--muted:#b9c7b5;--line:#33402f;--dot:57,135,229;--bar:#8fc48a;--total:#2a3d27;
+  --ink:#f1f7f1;--muted:#b9c7b5;--line:#33402f;--border:#70826c;--bar:#8fc48a;--total:#2a3d27;
 --share:#fb923c;--chip:#222e20;--on:#b8d8b8;
   --onink:#0a1409;--warn:#ffc27a;--warnbg:#3a2a14;--good:#57d17a;
   --shadow:0 4px 16px rgba(0,0,0,.5)}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#121a11;--panel:#1a2419;--ink:#f1f7f1;--muted:#b9c7b5;--line:#33402f;
-  --dot:57,135,229;--bar:#8fc48a;--total:#2a3d27;--share:#fb923c;--chip:#222e20;--on:#b8d8b8;
+  --border:#70826c;--bar:#8fc48a;--total:#2a3d27;--share:#fb923c;--chip:#222e20;--on:#b8d8b8;
 --onink:#0a1409;--warn:#ffc27a;
   --warnbg:#3a2a14;--good:#57d17a;--shadow:0 4px 16px rgba(0,0,0,.5)}
 /* the type scale: from body size up a step is 2 px or more, so a heading stands off its text */
@@ -152,7 +153,7 @@ CSS = """
   scroll-behavior:auto!important}}
 .site-skip{position:absolute;left:8px;top:8px;z-index:100;transform:translateY(-200%);
 padding:12px 14px;
-  background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+  background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:6px}
 .site-skip:focus{transform:none}
 .site-shell{grid-area:nav;min-width:0;display:flex;align-items:center;gap:0 16px;padding:0 16px;
   background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line);
@@ -169,7 +170,7 @@ color:var(--muted);
 .site-nav a[aria-current="page"]{color:var(--ink);font-weight:650;border-bottom-color:var(--on)}
 .site-nav .ext{margin-left:auto;font-size:.875em}
 .infob{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;
-height:28px;padding:0;border:1px solid var(--line);border-radius:999px;background:var(--panel);
+height:28px;padding:0;border:1px solid var(--border);border-radius:999px;background:var(--panel);
 color:var(--ink);cursor:pointer}
 .infob:hover{border-color:var(--ink)}
 @media (pointer:coarse){.infob{width:var(--tap);height:var(--tap)}}
@@ -184,7 +185,8 @@ white-space:nowrap}
 .acct:empty{display:none}
 .acctb{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:36px;
 padding:0 14px;font:inherit;font-weight:600;color:var(--ink);background:var(--panel);
-border:1px solid var(--line);border-radius:999px;cursor:pointer;white-space:nowrap;list-style:none}
+border:1px solid var(--border);border-radius:999px;cursor:pointer;white-space:nowrap;
+list-style:none}
 .acctu{max-width:min(10em,30vw);overflow:hidden;text-overflow:ellipsis}
 .acctb::-webkit-details-marker{display:none}
 .acctb::after{content:"";position:absolute;inset:-5px 0}  /* drawn 36px, 44px to tap */
