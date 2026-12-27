@@ -115,3 +115,24 @@ def test_the_workflow_watches_every_job_it_judges():
     flow = yaml.safe_load(Path(".github/workflows/alarm.yml").read_text())
     # YAML 1.1 reads the key `on` as true.
     assert sorted(flow[True]["workflow_run"]["workflows"]) == sorted(alarm.NIGHTLY)
+
+
+def test_one_gh_error_does_not_stop_checking_other_jobs_or_site(monkeypatch, capsys):
+    def flaky(*args):
+        wf = args[args.index("-w") + 1]
+        if wf == "daily.yml":
+            raise subprocess.CalledProcessError(1, "gh")
+        if wf == "map.yml":
+            return json.dumps([run("failure", 2), run("success", 26)])
+        return json.dumps([run("success", 2)])
+
+    monkeypatch.setattr(alarm, "gh", flaky)
+    monkeypatch.setattr(alarm.time, "time", NOW.timestamp)
+    monkeypatch.setattr(
+        alarm, "site_problems", lambda site, mirror, now: ["https://s/ could not be read: OSError"]
+    )
+    alarm.main(["--repo", "o/r", "--site", "https://s/", "--dry-run"])
+    out = capsys.readouterr().out
+    assert "`daily` could not be checked" in out
+    assert "`map` failed" in out
+    assert "https://s/ could not be read: OSError" in out
