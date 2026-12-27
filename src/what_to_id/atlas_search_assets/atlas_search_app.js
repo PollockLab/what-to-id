@@ -337,6 +337,7 @@ function render(message,append){
 function cardEl(c,i){
   var title=c.common||c.name||'Unidentified',alt=title+(c.common&&c.name?' ('+c.name+')':'');
   var img=c.photo?el('img',{src:c.photo,alt:alt,loading:'lazy','data-raw':alt==='Unidentified'?null:''}):el('span',{'class':'muted'},['No photo']);
+  if(c.photo)img.addEventListener('error',function(){img.replaceWith(el('span',{'class':'muted'},['Photo unavailable']));});
   var more=el('button',{type:'button'},['More like this']);
   more.setAttribute('aria-label','More photos like observation '+c.id);
   more.addEventListener('click',function(){go({kind:'id',id:c.id});});
