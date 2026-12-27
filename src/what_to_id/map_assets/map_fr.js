@@ -78,6 +78,7 @@ Object.assign(W,{
 "Identify only":"Identifier seulement","Paste a project number, like 90486, or its iNaturalist URL.":"Collez un numéro de projet, comme 90486, ou son URL iNaturalist.","That project is already picked.":"Ce projet est déjà choisi.",
 "Added for Identify only; it does not change the map.":"Ajouté pour Identifier seulement; cela ne change pas la carte.",
 
+"Introduced to __REGION__, per iNaturalist":"Introduites __IN_FR__, selon iNaturalist",
 "Species at risk, listed in Canada or ranked N1-N3 by NatureServe Canada":"Espèces en péril, inscrites au Canada ou classées N1 à N3 par NatureServe Canada",
 "Species where one more agreeing ID makes the record Research Grade, so agree only with an ID you would make yourself from the photos":"Espèces pour lesquelles une identification en accord de plus fait passer l'observation en Qualité recherche; n'approuvez donc qu'une identification que vous feriez vous-même d'après les photos",
 "Records more than 50 km outside the iNaturalist range map of their label, so the ID or the location deserves a second look":"Observations à plus de 50 km hors de la carte de répartition iNaturalist de leur étiquette; l'identification ou la localisation mérite donc un second regard",
@@ -225,7 +226,7 @@ F.rules.unshift(R('(Park|Ecological reserve|Protected area|Recreation area|Conse
 // BC only
 Object.assign(W,{"Identify opens records in this order: species listed under SARA or assessed at risk by COSEWIC; then species NatureServe ranks S1 or S2 in BC (critically imperiled or imperiled); then S3 (vulnerable); then the rest in map order. At most 5 records of a species a round, and within a round the species with the fewest BC Research Grade records first.":RISK+"S1 ou S2 en C.-B. (gravement en péril ou en péril); puis S3 (vulnérables)"+ROUND+"en C.-B.",
 "sorted by At risk first: listed by SARA or COSEWIC, then BC S1-S2, then BC S3, at most 5 records of a species a round":"triées avec les espèces à risque d'abord : inscrites à la LEP ou évaluées par le COSEPAC, puis S1-S2 en C.-B., puis S3 en C.-B., au plus 5 observations d'une espèce par tour",
-"Introduced to BC, per iNaturalist":"Introduites en C.-B., selon iNaturalist","Species at risk, listed in Canada or BC S1-S3":"Espèces à risque, inscrites au Canada ou classées S1-S3 en C.-B."});
+"Species at risk, listed in Canada or BC S1-S3":"Espèces à risque, inscrites au Canada ou classées S1-S3 en C.-B."});
 F.rules.unshift(R('All of BC','Toute la C.-B.'));
 // end BC only
 F.rules.push.apply(F.rules,POST);

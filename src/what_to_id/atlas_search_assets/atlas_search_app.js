@@ -40,9 +40,13 @@ function own(){return S.prov||hashProv()?['prov']:[];}
 // has(id) for a province: its observation ids, one file read once when the province is first searched
 function keepFor(name){
   if(!S.keeps[name]){
-    S.keeps[name]=fetch(new URL(provOf(name)[2],location.href)).then(function(r){
-      if(!r.ok)throw new Error('The province list returned '+r.status+'. Reload the page.');
-      return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    S.keeps[name]=fetchOnce(new URL(provOf(name)[2],location.href)).then(function(buf){
+      var u=new Uint8Array(buf);
+      if(u.length>=2&&u[0]===31&&u[1]===139)return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      return buf;
+    },function(e){
+      if(/^\d+$/.test(e.message))throw new Error('The province list returned '+e.message+'. Reload the page.');
+      throw e;
     }).then(function(buf){return Meta.idSet(new Uint8Array(buf));});
     S.keeps[name].catch(function(){delete S.keeps[name];});
   }

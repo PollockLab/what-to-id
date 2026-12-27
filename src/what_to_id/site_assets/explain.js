@@ -29,7 +29,7 @@ function prep(){
     x.setAttribute('role','button');if(!x.hasAttribute('tabindex'))x.tabIndex=0;
     x.setAttribute('aria-expanded','false');x.setAttribute('aria-controls','explain-pop');});
 }
-pop=el('div','xpop');pop.id='explain-pop';pop.setAttribute('role','dialog');pop.popover='manual';pop.hidden=true;  // the top layer, so it also shows over an open popover
+pop=el('div','xpop');pop.id='explain-pop';pop.setAttribute('role','dialog');var hasPop=typeof pop.showPopover==='function';if(hasPop)pop.popover='manual';pop.hidden=true;  // the top layer, so it also shows over an open popover
 pop.tabIndex=-1;
 var X=el('button','xx');X.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';X.type='button';X.setAttribute('aria-label','Close');
 X.onclick=function(){close(true);};
@@ -46,7 +46,7 @@ function open(x,p,kb){
   pop.children[2].textContent=g[1]||'';pop.children[2].hidden=!g[1];
   var u=x.dataset.more||g[2];  // a trigger about one place links to that place
   if(u)more.href=u;else more.removeAttribute('href');more.hidden=!u;more.firstChild.data=g[3]||'More';
-  ax(x,'true');pop.hidden=false;if(!pop.matches(':popover-open'))pop.showPopover();
+  ax(x,'true');pop.hidden=false;if(hasPop&&!pop.matches(':popover-open'))pop.showPopover();
   if(innerWidth>=600||hover()){var r=x.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
     pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
     pop.style.top=Math.max(8,Math.min(r.bottom+h+12>innerHeight&&r.top>h+12?r.top-h-6:r.bottom+6,innerHeight-h-8))+'px';}
@@ -56,7 +56,7 @@ function open(x,p,kb){
 function close(refocus){
   clearTimeout(t);
   if(pop.hidden)return;
-  pop.hidden=true;if(pop.matches(':popover-open'))pop.hidePopover();ax(cur,'false');
+  pop.hidden=true;if(hasPop&&pop.matches(':popover-open'))pop.hidePopover();ax(cur,'false');
   if(refocus)cur.focus();
   cur=null;
 }

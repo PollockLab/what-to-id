@@ -224,6 +224,15 @@ def test_a_failed_patch_still_sends_the_files(site, hub, monkeypatch, error):
     assert '"next":{}' in (root / "index.html").read_text()
 
 
+def test_one_bad_older_version_does_not_drop_other_patches(tmp_path, hub, mirror):
+    v = random.Random(6).randbytes(1_200_000)
+    _, a, b = build(tmp_path / "1", mirror, hub, v, v[1:])
+    # Break only the older mirrored file (i=2) while i=1 stays readable in _site.
+    mirror.blobs[f"pool-1.{a}.bin"] = b"not-gzip"
+    said, _, c = build(tmp_path / "2", mirror, hub, v[1:], v[2:])
+    assert said["next"] == {b: c}
+
+
 def test_a_failed_upload_leaves_the_pages_on_the_site_alone(site, hub):
     root, *_ = site
     hub(Api(fail=True))
@@ -244,3 +253,17 @@ def test_the_step_is_off_by_default_cannot_stop_a_deploy_and_runs_on_the_finishe
     keep = max(i for i, s in enumerate(steps) if s.get("name") == "Keep the live site's data files")
     pack = next(i for i, s in enumerate(steps) if "upload-pages-artifact" in s.get("uses", ""))
     assert keep < at[0] < pack
+
+
+def test_search_page_uses_fetch_once_and_gets_stamped_for_province_files(tmp_path, monkeypatch):
+    from what_to_id import atlas_search_page
+
+    monkeypatch.setattr(atlas_search_page, "PLACE_ID", 6712)
+    target = atlas_search_page.build(tmp_path)
+    html = target.read_text()
+    assert site_mirror.OFF in html
+    assert "fetchOnce(new URL(provOf(name)[2],location.href))" in html
+    prov = tmp_path / site_files.hashed("search-prov.bin", BIG)
+    prov.write_bytes(BIG)
+    assert site_mirror.stamp(tmp_path, "me/data", [prov], {"next": {}, "raw": {}}) == 1
+    assert hashlib.sha256(BIG).hexdigest() in target.read_text()

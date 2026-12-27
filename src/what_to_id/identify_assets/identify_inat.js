@@ -19,7 +19,7 @@ function sign(){
 }
 // the sign in leaves this browser first, whatever iNaturalist answers; a kept key is then revoked there
 function forget(){var s=ls(KEY);ls(KEY,null);return revoke(s);}
-function revoke(s){return s&&s.key?fetch(WWW+'/oauth/revoke',{method:'POST',keepalive:true,body:new URLSearchParams({client_id:CLIENT,token:s.key})}).then(ok):Promise.resolve();}
+function revoke(s){return s&&s.key?fetch(WWW+'/oauth/revoke',{method:'POST',keepalive:true,body:new URLSearchParams({client_id:CLIENT,token:s.key})}).then(function(r){return r.ok?null:ok(r);}):Promise.resolve();}
 function login(v){try{return JSON.parse(v).user.login;}catch(e){return null;}}
 // the batch links opened here (identify_links.js): {t, ids}, kept 7 days
 function receipts(){var n=Date.now(),l=ls(RECEIPTS)||[],k=l.filter(function(r){return n-r.t<7*DAY&&r.ids&&r.ids.length;});if(k.length!==l.length)ls(RECEIPTS,k);return k;}
@@ -219,7 +219,7 @@ return function(cfg){
   visit();sweep();
   // A closing tab sends the adds still waiting at once: keepalive lets them outlive the page. Their outcome is not counted.
   addEventListener('pagehide',function(){
-    var s=sign();if(!P||!s)return;
+    var s=sign();if(!P||!s||!s.jwt)return;
     LATER.splice(0).filter(due).forEach(function(l){
       fetch(API+'projects/'+encodeURIComponent(P.id)+'/add',{method:'POST',keepalive:true,headers:{Authorization:s.jwt,'Content-Type':'application/json'},body:JSON.stringify({observation_id:l.obs})}).catch(function(){});
     });
@@ -287,7 +287,7 @@ return function(cfg){
         if(q0!==q)return;list(j.results||[]);if(!hits.length)m.textContent='No taxon named '+q;},function(){m.textContent='iNaturalist did not answer';});},200);
     };
     i.onkeydown=function(e){
-      e.stopPropagation();var d={ArrowDown:1,ArrowUp:-1}[e.key],n=picks().length;
+      if(e.key!=='Tab')e.stopPropagation();var d={ArrowDown:1,ArrowUp:-1}[e.key],n=picks().length;
       if(d&&n){e.preventDefault();sel=(sel+d+n)%n;show();}
       else if(e.key==='Escape'){if(!ul.hidden){e.preventDefault();list([]);}else i.blur();}
     };
@@ -299,7 +299,7 @@ return function(cfg){
     rm.rows=2;rm.placeholder='Tell us why (optional)';rm.setAttribute('aria-label','Remark');go.type='submit';no.type='button';
     cp.hidden=rm.hidden=bar.hidden=true;bar.append(go,no);
     // keys stay in the box; Esc puts the search back, and Cmd or Ctrl+Enter in the remark posts
-    f.onkeydown=function(e){e.stopPropagation();if(!pick)return;if(e.key==='Escape'){e.preventDefault();reset();}else if(e.key==='Enter'&&e.target===rm&&(e.metaKey||e.ctrlKey)){e.preventDefault();post();}};
+    f.onkeydown=function(e){if(e.key!=='Tab')e.stopPropagation();if(!pick)return;if(e.key==='Escape'){e.preventDefault();reset();}else if(e.key==='Enter'&&e.target===rm&&(e.metaKey||e.ctrlKey)){e.preventDefault();post();}};
     no.onclick=function(){reset();};
     function choose(x){
       back=[hits,sel];pick=x;list([]);var c=row(x,-1);c.removeAttribute('role');c.removeAttribute('id');c.onmousedown=c.onclick=null;
@@ -312,7 +312,7 @@ return function(cfg){
     // a Suggest ID pressed before the answer is in waits for it, and posts only if there was nothing to ask
     function ask(x){
       dq.hidden=true;busy=true;want=false;
-      (now||(now=fetch(named(API+'observations/'+obs+'?fields=taxon.id,taxon.name,taxon.preferred_common_name,taxon.ancestor_ids'),{signal:AbortSignal.timeout(4000)}).then(ok)
+      (now||(now=fetch(named(API+'observations/'+obs+'?fields=taxon.id,taxon.name,taxon.preferred_common_name,taxon.ancestor_ids'),typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(4000)}:{}).then(ok)
         .then(function(j){return (j.results[0]||{}).taxon||null;},function(){now=null;return null;}))).then(function(t){
         if(pick!==x)return;busy=false;
         if(!t||t.id===x.id||(t.ancestor_ids||[]).indexOf(x.id)<0){if(want){want=false;go.disabled=no.disabled=rm.disabled=false;post();}return;}

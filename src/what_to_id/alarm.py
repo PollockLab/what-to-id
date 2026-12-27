@@ -98,7 +98,11 @@ def main(argv: list[str] | None = None) -> None:
     now, problems = time.time(), []
     for name in NIGHTLY:
         flags = ("-R", a.repo, "-w", f"{name}.yml", "-b", "main", "-s", "completed", "-L", "20")
-        runs = json.loads(gh("run", "list", *flags, "--json", "conclusion,createdAt,url"))
+        try:
+            runs = json.loads(gh("run", "list", *flags, "--json", "conclusion,createdAt,url"))
+        except (subprocess.CalledProcessError, ValueError) as e:
+            problems.append(f"`{name}` could not be checked: {type(e).__name__}")
+            continue
         problems += filter(None, [job_problem(name, runs, now)])
     problems += site_problems(a.site, a.mirror, now)
     print("\n".join(problems) or "no problems")

@@ -103,19 +103,23 @@ def patches(files: list[Path], there: dict[str, int], hold: dict, fetch) -> tupl
             print("::warning::out of time for patches; the oldest versions have none")
             break
         to, was = hold[stem][0], hold[stem][i]
-        whole = site[f"{stem}.{to}.bin"].read_bytes()
-        plain = gzip.decompress(whole)
-        if len(plain) > MOST or plain[:2] == b"\x1f\x8b":  # a reader would take that for gzip
-            continue
-        if not (name := have.get((stem, was, to))):
-            old = f"{stem}.{was}.bin"
-            before = gzip.decompress(site[old].read_bytes() if old in site else fetch(old))
-            patch = site_patch.make(before, plain)
-            if len(patch) > WORTH * len(whole):
+        try:
+            whole = site[f"{stem}.{to}.bin"].read_bytes()
+            plain = gzip.decompress(whole)
+            if len(plain) > MOST or plain[:2] == b"\x1f\x8b":  # a reader would take that for gzip
                 continue
-            name = f"{stem}.{was}.{to}.{hashlib.sha256(patch).hexdigest()}.bin"
-            new[name] = patch
-        after[was], raw[to] = PATCH.fullmatch(name)[3], hashlib.sha256(plain).hexdigest()
+            if not (name := have.get((stem, was, to))):
+                old = f"{stem}.{was}.bin"
+                before = gzip.decompress(site[old].read_bytes() if old in site else fetch(old))
+                patch = site_patch.make(before, plain)
+                if len(patch) > WORTH * len(whole):
+                    continue
+                name = f"{stem}.{was}.{to}.{hashlib.sha256(patch).hexdigest()}.bin"
+                new[name] = patch
+            after[was], raw[to] = PATCH.fullmatch(name)[3], hashlib.sha256(plain).hexdigest()
+        except Exception as exc:
+            print(f"::warning::no patch for {stem} {was}->{to}: {exc}")
+            continue
     return new, {"next": after, "raw": raw}
 
 

@@ -108,7 +108,7 @@ return function(ctx){
     box.addEventListener('keydown',function(e){
       var t=e.target,k=e.key;
       if(k==='Tab'){  // focus stays in the open panel: Tab and Shift+Tab cycle its controls
-        var f=[].filter.call(box.querySelectorAll('a[href],button,summary'),function(x){return x.offsetParent&&!x.disabled&&!x.matches('details:not([open]) :not(summary)');}),a=f.indexOf(t);  // a posted Agree and a closed fold's links take no focus
+        var f=[].filter.call(box.querySelectorAll('a[href],button,summary,input:not([type=radio]),input[type=radio]:checked,textarea,select,[tabindex="0"]'),function(x){return x.offsetParent&&!x.disabled&&!x.matches('details:not([open]) :not(summary)');}),a=f.indexOf(t);  // a posted Agree and a closed fold's links take no focus
         e.preventDefault();if(!f.length)return;
         var n=f[e.shiftKey?(a<=0?f.length-1:a-1):(a+1)%f.length];n.focus({preventScroll:!!n.closest('#cpmini')});return;}  // the bar is in view already
       if(e.metaKey||e.ctrlKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
