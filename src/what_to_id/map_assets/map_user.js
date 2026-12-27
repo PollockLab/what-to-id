@@ -73,7 +73,7 @@ function usrPages(get,cap,per,step){var out=[];
 // the next no sooner than gap ms after the last began, each answer (and each request in flight) kept for the session. A throttled reply (429 comes
 // without CORS headers, so it reads as a TypeError) or a 5xx is tried again after 5 and 15 gaps, saying so through
 // say; live() false on a queued request drops it unsent. api(path[, live]) gives the parsed JSON.
-function inatGate(o){var cache={},q=Promise.resolve(),last=0,gap=o.gap==null?1000:o.gap,fetcher=o.fetch||function(u){return fetch(u,{signal:AbortSignal.timeout(20000)});};  // one that never answers must not hold up the rest
+function inatGate(o){var cache={},q=Promise.resolve(),last=0,gap=o.gap==null?1000:o.gap,fetcher=o.fetch||function(u){return fetch(u,typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(20000)}:{});};  // one that never answers must not hold up the rest
   return function(path,live){var url=(typeof I18N!=='undefined'?I18N.api:String)('https://api.inaturalist.org/v1/'+path);if(cache[url])return cache[url];
     function wait(ms){return new Promise(function(r){setTimeout(r,Math.max(0,ms));});}
     function go(n){return wait(last+gap-Date.now()).then(function(){last=Date.now();return fetcher(url);})

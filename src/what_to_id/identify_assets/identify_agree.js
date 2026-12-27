@@ -19,11 +19,11 @@ return function(ctx){
   function acts(li,t,o){
     var id=+li.dataset.id,pr=li.dataset.i&&ctx.pair(+li.dataset.i),row=el('div','acts'),TAXA=ctx.taxa();
     function act(text,taxon,label){
-      var b=el('button','act',text),k=id+':'+taxon;b.type='button';b.dataset.k=k;b.dataset.t=text;b.setAttribute('aria-label',label);
+      var b=el('button','act',text),k=id+':'+taxon,u=IN.user();b.type='button';b.dataset.k=k;b.dataset.t=text;b.setAttribute('aria-label',label);
       if(POSTED.has(k)){b.textContent=POSTED.get(k);b.disabled=true;}
-      else if((o.identifications||[]).some(function(x){return x.current&&x.user&&x.user.id===IN.user().id&&x.taxon&&x.taxon.id===taxon;})){b.textContent='Your ID';b.disabled=true;}  // posted before this visit
+      else if(u&&(o.identifications||[]).some(function(x){return x.current&&x.user&&x.user.id===u.id&&x.taxon&&x.taxon.id===taxon;})){b.textContent='Your ID';b.disabled=true;}  // posted before this visit
       b.onclick=function(){mark(k,'Posting…',true);
-        IN.identify(id,taxon).catch(function(){mark(k,'Not posted. Use Identify',false);signin();});};
+        IN.identify(id,taxon).catch(function(e){mark(k,e&&e.message?'Not posted: '+e.message:'Not posted. Use Identify',false);signin();});};
       row.appendChild(b);
     }
     act('Agree',t.id,'Agree with '+t.name+' on iNaturalist');

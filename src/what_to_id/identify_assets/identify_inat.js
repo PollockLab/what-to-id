@@ -19,7 +19,7 @@ function sign(){
 }
 // the sign in leaves this browser first, whatever iNaturalist answers; a kept key is then revoked there
 function forget(){var s=ls(KEY);ls(KEY,null);return revoke(s);}
-function revoke(s){return s&&s.key?fetch(WWW+'/oauth/revoke',{method:'POST',keepalive:true,body:new URLSearchParams({client_id:CLIENT,token:s.key})}).then(ok):Promise.resolve();}
+function revoke(s){return s&&s.key?fetch(WWW+'/oauth/revoke',{method:'POST',keepalive:true,body:new URLSearchParams({client_id:CLIENT,token:s.key})}).then(function(r){return r.ok?null:ok(r);}):Promise.resolve();}
 function login(v){try{return JSON.parse(v).user.login;}catch(e){return null;}}
 // the batch links opened here (identify_links.js): {t, ids}, kept 7 days
 function receipts(){var n=Date.now(),l=ls(RECEIPTS)||[],k=l.filter(function(r){return n-r.t<7*DAY&&r.ids&&r.ids.length;});if(k.length!==l.length)ls(RECEIPTS,k);return k;}
@@ -219,7 +219,7 @@ return function(cfg){
   visit();sweep();
   // A closing tab sends the adds still waiting at once: keepalive lets them outlive the page. Their outcome is not counted.
   addEventListener('pagehide',function(){
-    var s=sign();if(!P||!s)return;
+    var s=sign();if(!P||!s||!s.jwt)return;
     LATER.splice(0).filter(due).forEach(function(l){
       fetch(API+'projects/'+encodeURIComponent(P.id)+'/add',{method:'POST',keepalive:true,headers:{Authorization:s.jwt,'Content-Type':'application/json'},body:JSON.stringify({observation_id:l.obs})}).catch(function(){});
     });
@@ -312,7 +312,7 @@ return function(cfg){
     // a Suggest ID pressed before the answer is in waits for it, and posts only if there was nothing to ask
     function ask(x){
       dq.hidden=true;busy=true;want=false;
-      (now||(now=fetch(named(API+'observations/'+obs+'?fields=taxon.id,taxon.name,taxon.preferred_common_name,taxon.ancestor_ids'),{signal:AbortSignal.timeout(4000)}).then(ok)
+      (now||(now=fetch(named(API+'observations/'+obs+'?fields=taxon.id,taxon.name,taxon.preferred_common_name,taxon.ancestor_ids'),typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(4000)}:{}).then(ok)
         .then(function(j){return (j.results[0]||{}).taxon||null;},function(){now=null;return null;}))).then(function(t){
         if(pick!==x)return;busy=false;
         if(!t||t.id===x.id||(t.ancestor_ids||[]).indexOf(x.id)<0){if(want){want=false;go.disabled=no.disabled=rm.disabled=false;post();}return;}
