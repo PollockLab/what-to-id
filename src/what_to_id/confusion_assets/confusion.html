@@ -16,7 +16,7 @@ a{color:var(--bar)}
 .about dt{font-weight:600;margin-top:6px}
 .about dd{margin:0 0 0 1em}
 .tabs{display:flex;flex-wrap:wrap;gap:2px;width:fit-content;max-width:100%;padding:3px;margin:12px 0 8px;border:1px solid var(--border);
-  border-radius:20px;background:var(--panel)}
+  border-radius:20px;background:var(--panel)}.tabs:empty{display:none}
 .tabs button,.more,.pair{font:inherit;color:inherit;cursor:pointer}
 .tabs button{padding:6px 12px;font-size:13px;line-height:1.2;border:0;border-radius:999px;background:none}
 .tabs button[aria-pressed="true"]{background:var(--on);color:var(--onink)}
@@ -34,6 +34,7 @@ a{color:var(--bar)}
 .cols{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:16px;align-items:start}
 #pairs-col{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto;
   border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+#pairs-col:has(#pairs:empty){border:0;background:none}
 #pairs{list-style:none;margin:0;padding:0}
 .pair{display:block;width:100%;text-align:left;padding:8px 10px;border:0;
   border-bottom:1px solid var(--line);background:none}

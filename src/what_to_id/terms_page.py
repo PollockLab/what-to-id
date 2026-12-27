@@ -97,7 +97,8 @@ figure,.evalwrap{margin:12px 0;overflow-x:auto}
 figure svg{width:100%;min-width:560px;height:auto;font-size:14px;fill:var(--ink)}
 figcaption{font-size:15px;color:var(--muted,inherit)}
 table.eval th,table.eval td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left}
-dt:target{background:var(--chip);outline:3px solid var(--bar);outline-offset:2px;border-radius:3px}
+dt:target{background:var(--chip);outline:3px solid var(--bar);outline-offset:2px;border-radius:3px;
+  margin-inline:-6px;padding:2px 6px}
 .how{--mut:var(--muted);--acc:var(--bar)}
 #fr>summary{cursor:pointer;font-weight:650;padding:10px 0}
 @media print{#toc,.anc,#fr>summary{display:none!important}
