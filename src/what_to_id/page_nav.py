@@ -303,7 +303,7 @@ def footer() -> str:
 
 
 # Entries about BC itself (its lists), which stay BC's on the national pages.
-BC_ONLY = {"introduced"}
+BC_ONLY: set[str] = set()
 # The At risk sentence on the national pages: their list uses NatureServe N-ranks, not BC's S-ranks.
 NATIONAL = {
     "threatened": "A species at risk, listed in Canada or ranked N1-N3 by NatureServe Canada."

@@ -54,7 +54,8 @@ var words={
 "The main lichen-forming fungi; approximate, as lichens are no single clade":"Les principaux champignons lichénisés; approximatif, car les lichens ne forment pas un seul clade",
 "Introduced":"Introduites","Introduced to __REGION__, per iNaturalist":"Introduite __IN_FR__, selon iNaturalist","One ID from Research Grade":"À une identification de Qualité recherche",
 "Species at risk, listed in Canada or ranked N1-N3 by NatureServe Canada. Click to pick, again to leave out, again to clear.":"Espèces en péril, inscrites au Canada ou classées N1 à N3 par NatureServe Canada. Cliquez pour choisir, de nouveau pour exclure, de nouveau pour effacer.",
-"Introduced to BC, per iNaturalist. Click to pick, again to leave out, again to clear.":"Introduite en C.-B., selon iNaturalist. Cliquez pour choisir, de nouveau pour exclure, de nouveau pour effacer.",
+"Introduced to __REGION__, per iNaturalist. Click to pick, again to leave out, again to clear.":"Introduite __IN_FR__, selon iNaturalist. Cliquez pour choisir, de nouveau pour exclure, de nouveau pour effacer.",
+"A species introduced to __REGION__, per iNaturalist.":"Une espèce introduite __IN_FR__, selon iNaturalist.",
 "Species where one more agreeing ID makes the record Research Grade, so agree only with an ID you would make yourself from the photos. Click to pick, again to leave out, again to clear.":"Espèces pour lesquelles une identification concordante de plus donne la Qualité recherche; n'approuvez donc qu'une identification que vous feriez vous-même d'après les photos. Cliquez pour choisir, de nouveau pour exclure, de nouveau pour effacer.",
 "Records more than 50 km outside the iNaturalist range map of their label, so the ID or the location deserves a second look. Click to pick, again to leave out, again to clear.":"Observations à plus de 50 km de la carte de répartition iNaturalist de leur étiquette; l'identification ou la localisation mérite un second regard. Cliquez pour choisir, de nouveau pour exclure, de nouveau pour effacer.",
 "The species, subspecies and varieties of the Conservation Challenge list":"Les espèces, sous-espèces et variétés de la liste du Défi de conservation",
@@ -167,8 +168,7 @@ var words={
 };
 // BC only
 Object.assign(words,{"A species at risk, listed in Canada or BC S1-S3.":"Une espèce à risque, inscrite au Canada ou classée S1-S3 en C.-B.",
-"Species at risk, listed in Canada or BC S1-S3. Click to pick, again to leave out, again to clear.":"Espèces à risque, inscrites au Canada ou S1-S3 en C.-B. Cliquez pour choisir, de nouveau pour exclure, de nouveau pour effacer.",
-"A species introduced to BC, per iNaturalist.":"Une espèce introduite en C.-B., selon iNaturalist."});
+"Species at risk, listed in Canada or BC S1-S3. Click to pick, again to leave out, again to clear.":"Espèces à risque, inscrites au Canada ou S1-S3 en C.-B. Cliquez pour choisir, de nouveau pour exclure, de nouveau pour effacer."});
 // end BC only
 var rules=[
 // the About text with its scoring dates, and the "no level" rule with the photo download

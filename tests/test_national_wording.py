@@ -7,10 +7,10 @@ from what_to_id.page_map import render_map
 
 from .test_tree_page import write_site
 
-# BC's own: its parks, S-ranks, introduced list, page, program, projection and the word picker
+# BC's own: its parks, S-ranks, page, program, projection and the word picker
 BC_ONLY = re.compile(
-    r"BC Parks|BC parks?|BC S[123]\b|S[123]\b[^.]{0,40}\bin BC|[Ii]ntroduced to BC|BC Biodiversity"
-    r"|BC Albers|7085\?'BC'|\"BC\":\"C\.-B\.\""
+    r"BC Parks|BC parks?|BC S[123]\b|S[123]\b[^.]{0,40}\bin BC|BC Biodiversity"
+    r"|BC Albers|7085\?'BC'|7085\?'Introduced to BC, per iNaturalist'|\"BC\":\"C\.-B\.\""
     r"|href=\"(?:\.\./|bc/)identify\.html\"[^>]*>BC<|<li><a[^>]*identify\.html[^>]*>BC</a></li>"
     # with ROOT_IS_CANADA the menu items that lead to a BC page say so; French has a rule for them
     r"| \(BC\)</a>|\\\\\(BC\\\\\)"
@@ -76,6 +76,22 @@ def test_the_bc_identify_at_risk_wording_is_unchanged(monkeypatch):
     html = identify_html(monkeypatch, 7085)
     assert '"threatened":["A species at risk, listed in Canada or BC S1-S3."' in html
     assert "Une espèce à risque, inscrite au Canada ou classée S1-S3 en C.-B." in html
+
+
+def test_the_national_introduced_wording_names_canada_in_english_and_french(monkeypatch):
+    html = identify_html(monkeypatch, 6712)
+    tip = "A species introduced to Canada, per iNaturalist."
+    chip = "Introduced to Canada, per iNaturalist"
+    assert f'"introduced":["{tip}"' in html
+    assert chip in html
+    assert f'"{tip}":"Une espèce introduite au Canada, selon iNaturalist."' in html
+    assert (
+        f'"{chip}. Click to pick, again to leave out, again to clear.":"Introduite au Canada'
+        in html
+    )
+    bc = identify_html(monkeypatch, 7085)
+    assert '"introduced":["A species introduced to BC, per iNaturalist."' in bc
+    assert '"A species introduced to BC, per iNaturalist.":"Une espèce introduite en C.-B.' in bc
 
 
 def test_the_national_how_it_works_says_canada_and_labels_what_stays_bcs(monkeypatch):
