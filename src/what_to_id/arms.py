@@ -229,38 +229,118 @@ def _align(pool: pd.DataFrame, emb_ids: np.ndarray) -> tuple[np.ndarray, np.ndar
     return pos_in_emb, np.flatnonzero(has), np.flatnonzero(~has)
 
 
+def _farthest_first_seeds(X: np.ndarray, k: int, *, seed: int) -> np.ndarray:
+    """Greedy farthest-first k-center seeding (uses labelfirst.CoreSet when installed)."""
+    try:
+        from labelfirst import CoreSet
+
+        return np.asarray(
+            CoreSet(seed=seed).select(X, labeled=np.array([], dtype=int), k=k).picks, dtype=np.int64
+        )
+    except ImportError:
+        rng = np.random.default_rng(seed)
+        n = X.shape[0]
+        picks = np.empty(k, dtype=np.int64)
+        picks[0] = int(rng.integers(0, n))
+        max_sim = X @ X[picks[0]]
+        for j in range(1, k):
+            nxt = int(np.argmin(max_sim))
+            picks[j] = nxt
+            max_sim = np.maximum(max_sim, X @ X[nxt])
+        return picks
+
+
+def _load_text_vectors(source: np.ndarray | Path | str) -> np.ndarray:
+    """Load unit-normalised BioCLIP text vectors from an array or .npz file."""
+    if isinstance(source, np.ndarray):
+        T = np.asarray(source, dtype=np.float32)
+    else:
+        with np.load(Path(source), allow_pickle=False) as z:
+            key = next((k for k in ("T", "T_ca_sp", "T_clade", "E") if k in z.files), z.files[0])
+            T = np.asarray(z[key], dtype=np.float32)
+    if T.ndim == 1:
+        T = T[None, :]
+    return T / np.maximum(1e-8, np.linalg.norm(T, axis=1, keepdims=True))
+
+
+def interleave_contrastive(
+    order: np.ndarray,
+    labels: np.ndarray,
+    *,
+    batch_size: int,
+    max_run: int = 2,
+) -> np.ndarray:
+    """Cap consecutive identical-label runs within each batch at ``max_run`` (anti-echo pairing).
+
+    Within every contiguous ``batch_size`` slice of ``order``, whenever placing the next record
+    would exceed ``max_run`` consecutive items with the same non-null label, pulls forward the
+    earliest remaining record in that batch with a different label. Preserves exact batch
+    membership while bounding low-prevalence confirmation bias runs.
+    """
+    if max_run < 1 or batch_size < 2 or order.size == 0:
+        return order
+    out = order.copy()
+    for start in range(0, len(out), batch_size):
+        chunk = list(out[start : start + batch_size])
+        reordered: list[int] = []
+        run_label = None
+        run_len = 0
+        while chunk:
+            pick_i = 0
+            if run_len >= max_run and run_label is not None:
+                for j, idx in enumerate(chunk):
+                    lab = labels[idx]
+                    if pd.notna(lab) and lab != run_label:
+                        pick_i = j
+                        break
+            chosen = chunk.pop(pick_i)
+            reordered.append(chosen)
+            lab = labels[chosen]
+            if pd.notna(lab) and lab == run_label:
+                run_len += 1
+            else:
+                run_label = lab if pd.notna(lab) else None
+                run_len = 1 if run_label is not None else 0
+        out[start : start + len(reordered)] = reordered
+    return out
+
+
 class Similarity:
-    """Group records into visually similar batches via CoreSet centres.
+    """Group visually similar observations into fixed-size batches.
 
-    Within the pool handed to ``order`` (one group, one arm), n_batches = ceil(n / batch_size)
-    seeds are picked with labelfirst CoreSet (farthest-first, so seeds are spread), then each
-    seed grows into one batch of exactly batch_size by repeatedly taking the free record nearest
-    the batch's running centroid. Records are ordered by cosine to their batch centroid within
-    a batch, and batches are ordered by the mean cell_score of their members (desc) when that
-    column is present, else by seed index. Records without an embedding row go last in recency
-    order.
-
-    Batches cut from this order are therefore one grown cluster each. On the 2026-09-11 BC
-    sample with BioCLIP 2.5 this gave mean batch cohesion 0.69 against 0.63 for random batches
-    of the same size, versus 0.67 for the earlier assign-to-nearest-centre construction.
+    Each embedded record is clustered into a batch of ``batch_size`` neighbours grown greedily
+    around farthest-first CoreSet seeds. By default (``cluster_order="recency"``), clusters are
+    ranked by descending median ``created_at`` so visual cohesion is not confounded with spatial
+    ``cell_score``; pass ``cluster_order="cell_score"`` only to reproduce the legacy confounded
+    ordering, or ``cluster_order="seed"`` for seed order. Records without an embedding row go
+    last in recency order.
     """
 
     name = "similarity"
 
     def __init__(
-        self, embeddings: Mapping[str, Path] | Path | str | _EmbeddingStore, batch_size: int
+        self,
+        embeddings: Mapping[str, Path] | Path | str | _EmbeddingStore,
+        batch_size: int,
+        *,
+        cluster_order: str = "recency",
+        contrastive_max_run: int | None = None,
     ):
         if batch_size < 1:
             raise ValueError("batch_size must be >= 1")
+        if cluster_order not in ("recency", "cell_score", "seed"):
+            raise ValueError(
+                f"cluster_order must be 'recency', 'cell_score', or 'seed', got {cluster_order!r}"
+            )
         self.batch_size = int(batch_size)
+        self.cluster_order = cluster_order
+        self.contrastive_max_run = contrastive_max_run
         self._store = _store(embeddings)
 
     def _lookup(self, group: str | None) -> tuple[np.ndarray, np.ndarray]:
         return self._store.lookup(group)
 
     def order(self, pool: pd.DataFrame, *, seed: int) -> np.ndarray:
-        from labelfirst import CoreSet
-
         if len(pool) == 0:
             return np.empty(0, dtype=np.int64)
         emb_ids, E_all = self._lookup(_pool_group(pool))
@@ -270,16 +350,25 @@ class Similarity:
 
         X = E_all[pos_in_emb[embedded]]
         k = min(math.ceil(embedded.size / self.batch_size), embedded.size)
-        picks = CoreSet(seed=seed).select(X, labeled=np.array([], dtype=int), k=k).picks
+        picks = _farthest_first_seeds(X, k, seed=seed)
         member_of, member_sim = self._grow(X, picks)
 
-        if "cell_score" in pool.columns:
+        if self.cluster_order == "cell_score" and "cell_score" in pool.columns:
             cs = pool["cell_score"].to_numpy(dtype=np.float64)[embedded]
             centre_key = np.array(
                 [
                     -np.nanmean(cs[member_of == c])
                     if np.isfinite(cs[member_of == c]).any()
                     else np.inf
+                    for c in range(k)
+                ]
+            )
+            centre_rank = np.argsort(centre_key, kind="stable")
+        elif self.cluster_order == "recency" and "created_at" in pool.columns:
+            ts = _created_ns(pool)[embedded].astype(np.float64)
+            centre_key = np.array(
+                [
+                    -float(np.median(ts[member_of == c])) if (member_of == c).any() else np.inf
                     for c in range(k)
                 ]
             )
@@ -291,6 +380,13 @@ class Similarity:
 
         order_emb = np.lexsort((-member_sim, rank_of_centre[member_of]))
         head = embedded[order_emb]
+        if self.contrastive_max_run is not None and "taxon_id" in pool.columns:
+            head = interleave_contrastive(
+                head,
+                pool["taxon_id"].to_numpy(),
+                batch_size=self.batch_size,
+                max_run=self.contrastive_max_run,
+            )
         tail = rest[_recency_order(pool.iloc[rest])] if rest.size else rest
         return np.concatenate([head, tail]).astype(np.int64)
 
@@ -407,12 +503,19 @@ class Novelty:
         embeddings: Mapping[str, Path] | Path | str | _EmbeddingStore,
         reference: Mapping[str, Path] | Path | str,
         chunk: int = 4096,
+        *,
+        text_embeddings: np.ndarray | Path | str | None = None,
+        text_gate_quantile: float = 0.0,
     ):
         if chunk < 1:
             raise ValueError("chunk must be >= 1")
+        if not (0.0 <= text_gate_quantile < 1.0):
+            raise ValueError(f"text_gate_quantile must be in [0, 1), got {text_gate_quantile}")
         self._pool = _store(embeddings)
         self._ref = _EmbeddingStore(reference)
         self.chunk = int(chunk)
+        self._text = _load_text_vectors(text_embeddings) if text_embeddings is not None else None
+        self.text_gate_quantile = float(text_gate_quantile)
 
     def distances(self, X: np.ndarray, R: np.ndarray) -> np.ndarray:
         """1 - max cosine similarity of each row of X to any row of R; rows are unit norm."""
@@ -442,11 +545,123 @@ class Novelty:
         if embedded.size == 0 or R.size == 0:
             return _recency_order(pool)
 
-        dist = self.distances(E_all[pos_in_emb[embedded]], R)
+        X_emb = E_all[pos_in_emb[embedded]]
+        dist = self.distances(X_emb, R)
+        # Zero-shot biological text-cone gating (Theorem 5): demote the bottom text_gate_quantile
+        # off-cone tail behind on-manifold candidates without discarding rare morphologies.
+        gate_rank = np.zeros(embedded.size, dtype=np.int8)
+        if self._text is not None and self.text_gate_quantile > 0.0:
+            if self._text.shape[1] != X_emb.shape[1]:
+                raise ValueError(
+                    f"text_embeddings dim {self._text.shape[1]} != pool dim {X_emb.shape[1]}"
+                )
+            q_bio = (X_emb @ self._text.T).max(axis=1)
+            tau = float(np.quantile(q_bio, self.text_gate_quantile))
+            gate_rank = (q_bio < tau).astype(np.int8)
         created = _created_ns(pool)[embedded]
         ids = pool["id"].to_numpy(dtype=np.int64)[embedded]
-        head = embedded[np.lexsort((-ids, -created, -dist))]
+        head = embedded[np.lexsort((-ids, -created, -dist, gate_rank))]
         tail = rest[_recency_order(pool.iloc[rest])] if rest.size else rest
+        return np.concatenate([head, tail]).astype(np.int64)
+
+
+class CoVal:
+    """Quality-gated Cohesive Value Packing (breaks the speed-vs-biodiversity Pareto frontier).
+
+    1. Optional zero-shot BioCLIP text-cone gate drops the bottom ``text_gate_quantile`` tail.
+    2. Selects the top ``gap_fraction`` of gated records by ``cell_score``.
+    3. Packs native ``batch_size``-record CoreSet clusters (reusing ``Similarity._grow``),
+       ranked by descending cluster mean ``cell_score``.
+    4. Optionally caps consecutive identical-species runs at ``contrastive_max_run`` (default 2)
+       within each batch to mitigate low-prevalence batch-echo confirmation bias.
+    """
+
+    name = "coval"
+
+    def __init__(
+        self,
+        embeddings: Mapping[str, Path] | Path | str | _EmbeddingStore,
+        batch_size: int = 15,
+        *,
+        gap_fraction: float = 0.35,
+        text_embeddings: np.ndarray | Path | str | None = None,
+        text_gate_quantile: float = 0.15,
+        contrastive_max_run: int | None = 2,
+    ):
+        if batch_size < 1:
+            raise ValueError("batch_size must be >= 1")
+        if not (0.0 < gap_fraction <= 1.0):
+            raise ValueError(f"gap_fraction must be in (0, 1], got {gap_fraction}")
+        if not (0.0 <= text_gate_quantile < 1.0):
+            raise ValueError(f"text_gate_quantile must be in [0, 1), got {text_gate_quantile}")
+        self.batch_size = int(batch_size)
+        self.gap_fraction = float(gap_fraction)
+        self.text_gate_quantile = float(text_gate_quantile)
+        self.contrastive_max_run = contrastive_max_run
+        self._store = _store(embeddings)
+        self._text = _load_text_vectors(text_embeddings) if text_embeddings is not None else None
+        self._grower = Similarity(self._store, batch_size=self.batch_size)
+
+    def order(self, pool: pd.DataFrame, *, seed: int) -> np.ndarray:
+        if len(pool) == 0:
+            return np.empty(0, dtype=np.int64)
+        if "cell_score" not in pool.columns:
+            raise ValueError("CoVal requires a 'cell_score' column")
+        emb_ids, E_all = self._store.lookup(_pool_group(pool))
+        pos_in_emb, embedded, rest = _align(pool, emb_ids)
+        if embedded.size == 0:
+            return GapFirst().order(pool, seed=seed)
+
+        X_all = E_all[pos_in_emb[embedded]]
+        keep_mask = np.ones(embedded.size, dtype=bool)
+        if self._text is not None and self.text_gate_quantile > 0.0:
+            if self._text.shape[1] != X_all.shape[1]:
+                raise ValueError(
+                    f"text_embeddings dim {self._text.shape[1]} != pool dim {X_all.shape[1]}"
+                )
+            q_bio = (X_all @ self._text.T).max(axis=1)
+            keep_mask = q_bio >= float(np.quantile(q_bio, self.text_gate_quantile))
+
+        cs_all = pool["cell_score"].to_numpy(dtype=np.float64)[embedded]
+        finite_gated = np.flatnonzero(keep_mask & np.isfinite(cs_all))
+        if finite_gated.size == 0:
+            return GapFirst().order(pool, seed=seed)
+
+        n_top = max(
+            min(self.batch_size, finite_gated.size),
+            int(math.ceil(finite_gated.size * self.gap_fraction)),
+        )
+        top_local = finite_gated[np.argsort(-cs_all[finite_gated], kind="stable")[:n_top]]
+        X_top = X_all[top_local]
+        k = min(math.ceil(X_top.shape[0] / self.batch_size), X_top.shape[0])
+        picks = _farthest_first_seeds(X_top, k, seed=seed)
+        member_of, member_sim = self._grower._grow(X_top, picks)
+
+        cs_top = cs_all[top_local]
+        centre_key = np.array(
+            [-float(np.nanmean(cs_top[member_of == c])) for c in range(k)], dtype=np.float64
+        )
+        centre_rank = np.argsort(centre_key, kind="stable")
+        rank_of_centre = np.empty(k, dtype=np.int64)
+        rank_of_centre[centre_rank] = np.arange(k)
+
+        head_local = top_local[np.lexsort((-member_sim, rank_of_centre[member_of]))]
+        head = embedded[head_local]
+        if self.contrastive_max_run is not None and "taxon_id" in pool.columns:
+            head = interleave_contrastive(
+                head,
+                pool["taxon_id"].to_numpy(),
+                batch_size=self.batch_size,
+                max_run=self.contrastive_max_run,
+            )
+
+        chosen_set = set(head.tolist())
+        rem = np.array([i for i in range(len(pool)) if i not in chosen_set], dtype=np.int64)
+        tail = (
+            rem[GapFirst().order(pool.iloc[rem].reset_index(drop=True), seed=seed)]
+            if rem.size
+            else rem
+        )
         return np.concatenate([head, tail]).astype(np.int64)
 
 
@@ -456,6 +671,7 @@ ARMS: dict[str, type] = {
     "similarity": Similarity,
     "novelty": Novelty,
     "surprise": Surprise,
+    "coval": CoVal,
 }
 
 

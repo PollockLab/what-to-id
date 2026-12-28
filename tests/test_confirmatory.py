@@ -345,7 +345,8 @@ def test_p_pool_is_nan_without_a_pool_and_leaves_the_other_columns_alone():
     with_pool = confirmatory.confirmatory(_idents(), SERVED, pool=SERVED, **_pool_kw())
     assert base["p_pool"].isna().all()
     assert with_pool["p_pool"].between(0, 1).all()
-    pd.testing.assert_frame_equal(base.drop(columns="p_pool"), with_pool.drop(columns="p_pool"))
+    pool_cols = ["p_pool", "p_twoway", "p_twoway_wild"]
+    pd.testing.assert_frame_equal(base.drop(columns=pool_cols), with_pool.drop(columns=pool_cols))
 
 
 def test_p_pool_counts_ids_on_unserved_pool_records_and_ignores_unidentified_ones():

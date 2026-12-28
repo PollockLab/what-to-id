@@ -34,7 +34,7 @@ import numpy as np
 import pandas as pd
 
 from what_to_id import inat
-from what_to_id.analysis import _users, _utc, served_arms
+from what_to_id.analysis import SPECIES_RANKS, _users, _utc, served_arms
 
 OBS_COLUMNS = (
     "id",
@@ -160,7 +160,7 @@ def outcomes(
     ident = pd.to_numeric(df["ident_count"], errors="coerce").fillna(0).astype(float)
     is_rg = df["quality_grade"].eq("research")
     df = df.assign(
-        _species=(df["community_rank"].eq("species") | is_rg).astype(float),
+        _species=(df["community_rank"].isin(SPECIES_RANKS) | is_rg).astype(float),
         _engaged=(ident >= 2).astype(float),
         _unengaged=(ident <= 1).astype(float),
         _rg_score=np.where(is_rg, df[score_col].fillna(0.0) if score_col else 0.0, 0.0),

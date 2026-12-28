@@ -37,6 +37,8 @@ from what_to_id.analysis import (
     record_shuffle_p,
     record_totals,
     served_arms,
+    twoway_pool_p,
+    twoway_wild_p,
 )
 
 PRIMARY: dict[str, str] = {"gap_first": "cell_score", "similarity": "none", "novelty": "none"}
@@ -59,6 +61,8 @@ COLUMNS = (
     "ratio_exposure",
     "p",
     "p_pool",
+    "p_twoway",
+    "p_twoway_wild",
     "p_signflip",
     "p_sign",
     "p_holm",
@@ -86,6 +90,8 @@ def ratio_interval(
     control total is 0 or fewer than 2 rows; NaN bounds when no resample has a finite statistic.
     """
     a, c = counts[arm].to_numpy(float), counts[control].to_numpy(float)
+    active = (a + c) > 0
+    a, c = a[active], c[active]
     if len(a) < 2 or c.sum() == 0:
         return (np.nan, np.nan, np.nan)
     ratio = a.sum() / c.sum()
@@ -122,26 +128,47 @@ def exposure_ratio(counts: pd.DataFrame, expo: pd.DataFrame, arm: str, control: 
     return float(rate[arm] / rate[control])
 
 
-def primary_outcome(arm: str) -> str:
+def primary_outcome(arm: str, *, primary: Mapping[str, str] = PRIMARY) -> str:
     """The pinned primary weighting of a tested list; a clear error names a list with none."""
-    if arm not in PRIMARY:
-        raise ValueError(f"no primary outcome pinned for list {arm!r}; pinned: {sorted(PRIMARY)}")
-    return PRIMARY[arm]
+    if arm not in primary:
+        raise ValueError(f"no primary outcome pinned for list {arm!r}; pinned: {sorted(primary)}")
+    return primary[arm]
 
 
-def role(arm: str, weight: str) -> str:
-    """A row's role: primary for an H1 or H2 pinned count, exploratory for H3's, else secondary."""
-    if primary_outcome(arm) != weight:
+def role(
+    arm: str,
+    weight: str,
+    *,
+    primary: Mapping[str, str] = PRIMARY,
+    holm_family: Sequence[str] = HOLM_FAMILY,
+) -> str:
+    """Row role: primary for Holm-family pinned counts, exploratory for others, else secondary."""
+    if primary_outcome(arm, primary=primary) != weight:
         return "secondary"
-    return "primary" if arm in HOLM_FAMILY else "exploratory"
+    return "primary" if arm in holm_family else "exploratory"
 
 
-def alternative(arm: str, weight: str) -> str:
+def alternative(
+    arm: str,
+    weight: str,
+    *,
+    primary: Mapping[str, str] = PRIMARY,
+    holm_family: Sequence[str] = HOLM_FAMILY,
+) -> str:
     """The record-level test's direction: one-sided ("greater") on primary rows only."""
-    return "greater" if role(arm, weight) == "primary" else "two-sided"
+    return (
+        "greater"
+        if role(arm, weight, primary=primary, holm_family=holm_family) == "primary"
+        else "two-sided"
+    )
 
 
-def family(results: Mapping[str, pd.DataFrame]) -> pd.DataFrame:
+def family(
+    results: Mapping[str, pd.DataFrame],
+    *,
+    primary: Mapping[str, str] = PRIMARY,
+    holm_family: Sequence[str] = HOLM_FAMILY,
+) -> pd.DataFrame:
     """Primary, exploratory and secondary rows from per-weighting results, Holm on primaries.
 
     ``results`` maps each weighting in ``OUTCOME`` to a frame with one row per tested list:
@@ -156,7 +183,13 @@ def family(results: Mapping[str, pd.DataFrame]) -> pd.DataFrame:
     rows = []
     for weight, res in results.items():
         for row in res.drop(columns="p_holm", errors="ignore").to_dict("records"):
-            rows.append({**row, "outcome": OUTCOME[weight], "role": role(row["arm"], weight)})
+            rows.append(
+                {
+                    **row,
+                    "outcome": OUTCOME[weight],
+                    "role": role(row["arm"], weight, primary=primary, holm_family=holm_family),
+                }
+            )
     out = pd.DataFrame(rows, columns=[c for c in COLUMNS if c != "p_holm"])
     is_primary = out["role"].eq("primary")
     adj = holm(dict(zip(out.loc[is_primary, "arm"], out.loc[is_primary, "p"], strict=True)))
@@ -180,6 +213,8 @@ def confirmatory(
     seed: int = 0,
     obs: pd.DataFrame | None = None,
     pool: pd.DataFrame | None = None,
+    primary: Mapping[str, str] | None = None,
+    holm_family: Sequence[str] | None = None,
 ) -> pd.DataFrame:
     """Each tested list against ``control`` on its pinned outcome, Holm over H1 and H2.
 
@@ -206,13 +241,15 @@ def confirmatory(
         wrong = served.loc[on_pool.ne(served["arm"]), "id"].tolist()
         if wrong:
             raise ValueError(f"{len(wrong)} served ids missing from pool or on another list there")
+    prim_map = PRIMARY if primary is None else primary
+    h_fam = HOLM_FAMILY if holm_family is None else tuple(holm_family)
     arms = sorted(served["arm"].unique())
     if control not in arms:
         raise ValueError(f"control arm {control!r} not in {arms}")
     for arm in arms:
         if arm != control:
-            primary_outcome(arm)
-    design = sorted([control, *PRIMARY])
+            primary_outcome(arm, primary=prim_map)
+    design = sorted([control, *prim_map])
     empty = [arm for arm in design if arm not in arms]
     if empty:
         raise ValueError(f"lists with no served records: {empty}; the family needs every list")
@@ -231,7 +268,12 @@ def confirmatory(
         res = analyse(counts, control=control, reps=reps, seed=seed)
         ci = [
             ratio_interval(
-                counts, a, control, reps=reps, seed=seed, one_sided=role(a, weight) == "primary"
+                counts,
+                a,
+                control,
+                reps=reps,
+                seed=seed,
+                one_sided=role(a, weight, primary=prim_map, holm_family=h_fam) == "primary",
             )
             for a in res["arm"]
         ]
@@ -252,19 +294,49 @@ def confirmatory(
                     arms=design,
                     reps=reps,
                     seed=seed,
-                    alternative=alternative(arm, weight),
+                    alternative=alternative(arm, weight, primary=prim_map, holm_family=h_fam),
                 )
                 for arm in res["arm"]
             ]
 
         pool_p = np.nan
+        tw_p = np.nan
+        wb_p = np.nan
         if pool is not None:
             # A record nobody identified adds 0 under every redraw, so only the others are drawn.
             ided = record_totals(idents, pool, weight=None, **kw)
             pool_p = record_p(pool[pool["id"].isin(ided.index[ided > 0])])
+            tw_p = [
+                twoway_pool_p(
+                    idents,
+                    pool,
+                    arm=arm,
+                    control=control,
+                    weight=w,
+                    alternative=alternative(arm, weight, primary=prim_map, holm_family=h_fam),
+                    **kw,
+                )
+                for arm in res["arm"]
+            ]
+            wb_p = [
+                twoway_wild_p(
+                    idents,
+                    pool,
+                    arm=arm,
+                    control=control,
+                    weight=w,
+                    reps=min(reps, 2000),
+                    seed=seed,
+                    alternative=alternative(arm, weight, primary=prim_map, holm_family=h_fam),
+                    **kw,
+                )
+                for arm in res["arm"]
+            ]
         res = res.rename(columns={"p": "p_signflip"})
-        results[weight] = res.assign(p=record_p(served), p_pool=pool_p)
-    return family(results)
+        results[weight] = res.assign(
+            p=record_p(served), p_pool=pool_p, p_twoway=tw_p, p_twoway_wild=wb_p
+        )
+    return family(results, primary=prim_map, holm_family=h_fam)
 
 
 def at_risk_rows(

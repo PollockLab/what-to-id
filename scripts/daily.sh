@@ -215,7 +215,7 @@ check_leaks() {
   if find "$site" -type f ! -name '*.html' ! -name 'pool*.bin' ! -name bc-parks.bin ! -name map-meta.json ! -name study.json | grep -q .; then
     die "the site must hold only HTML pages, the map's pool*.bin files, its bc-parks.bin, map-meta.json and study.json"
   fi
-  if grep -ril -E 'recency|gap_first|gap first|similarity|novelty|surprise' "$site"; then
+  if grep -ril -E 'recency|gap_first|gap first|similarity|novelty|surprise|coval' "$site"; then
     die "a list name leaked into the site"
   fi
   if grep -rlF "$WHAT_TO_ID_KEY" "$site" "$STATE"; then

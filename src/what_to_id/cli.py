@@ -67,21 +67,52 @@ def _make_arms(
     emb: dict[str, Path],
     ref: dict[str, Path],
     keep: np.ndarray | None = None,
+    *,
+    text_embeddings: Path | None = None,
+    text_gate_quantile: float | None = None,
+    contrastive_max_run: int | None = None,
 ) -> dict[str, Arm]:
     arms: dict[str, Arm] = {}
     # One loaded copy of a group for every list that reads vectors, cut to the rows they read.
     store = _EmbeddingStore(emb, keep)
+    gate_q = (
+        float(text_gate_quantile)
+        if text_gate_quantile is not None
+        else (0.15 if text_embeddings is not None else 0.0)
+    )
     for n in names:
         if n == "similarity":
             if not emb:
                 raise SystemExit("--embeddings is required for the similarity arm")
-            arms[n] = build_arm(n, embeddings=store, batch_size=batch_size)
+            arms[n] = build_arm(
+                n,
+                embeddings=store,
+                batch_size=batch_size,
+                contrastive_max_run=contrastive_max_run,
+            )
         elif n == "novelty":
             if not emb or not ref:
                 raise SystemExit(
                     "--embeddings and --reference-embeddings are required for the novelty arm"
                 )
-            arms[n] = build_arm(n, embeddings=store, reference=ref)
+            arms[n] = build_arm(
+                n,
+                embeddings=store,
+                reference=ref,
+                text_embeddings=text_embeddings,
+                text_gate_quantile=gate_q,
+            )
+        elif n == "coval":
+            if not emb:
+                raise SystemExit("--embeddings is required for the coval arm")
+            arms[n] = build_arm(
+                n,
+                embeddings=store,
+                batch_size=batch_size,
+                text_embeddings=text_embeddings,
+                text_gate_quantile=gate_q,
+                contrastive_max_run=2 if contrastive_max_run is None else contrastive_max_run,
+            )
         else:
             arms[n] = build_arm(n)
     return arms
@@ -174,10 +205,20 @@ def build(args: argparse.Namespace) -> Path:
             },
             sort_keys=True,
         )
-    # A list orders only its own records, so the store keeps only the two vector lists' rows.
-    reads_vectors = assign_df["arm"].isin(["similarity", "novelty"])
+    # A list orders only its own records, so the store keeps only vector lists' rows.
+    reads_vectors = assign_df["arm"].isin(["similarity", "novelty", "coval"])
     keep = assign_df.loc[reads_vectors, "id"].to_numpy(dtype=np.int64)
-    arms = _make_arms(arm_names, args.batch_size, emb, ref, keep)
+    text_emb = Path(args.text_embeddings) if getattr(args, "text_embeddings", None) else None
+    arms = _make_arms(
+        arm_names,
+        args.batch_size,
+        emb,
+        ref,
+        keep,
+        text_embeddings=text_emb,
+        text_gate_quantile=getattr(args, "text_gate_quantile", None),
+        contrastive_max_run=getattr(args, "contrastive_max_run", None),
+    )
     batches_df = build_batches(
         pool,
         assign_df,
@@ -294,6 +335,23 @@ def make_parser() -> argparse.ArgumentParser:
         "--reference-embeddings",
         default=None,
         help="Research Grade reference npz pattern with {group}, or a dir (novelty arm)",
+    )
+    b.add_argument(
+        "--text-embeddings",
+        default=None,
+        help="BioCLIP biological text-cone npz for zero-shot gating (novelty and coval arms)",
+    )
+    b.add_argument(
+        "--text-gate-quantile",
+        type=float,
+        default=None,
+        help="bottom quantile demoted by text-cone gate (default 0.15 with --text-embeddings)",
+    )
+    b.add_argument(
+        "--contrastive-max-run",
+        type=int,
+        default=None,
+        help="cap consecutive identical-taxon runs per batch (default 2 on coval, off on others)",
     )
     b.add_argument(
         "--surprise-scores",

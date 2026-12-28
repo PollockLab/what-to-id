@@ -43,20 +43,30 @@ _RESTRICTIVENESS = {"open": 0, "obscured": 1, "private": 2}
 log = logging.getLogger("what_to_id")
 
 
-def at_risk_flags(pool: pd.DataFrame, status: pd.DataFrame) -> pd.Series:
-    """0/1 per pool record id: its taxon is SARA-listed or has a BC NatureServe rank of S1 to S3.
+def _is_low_rank(series: pd.Series, prefix: str) -> pd.Series:
+    pat = re.compile(rf"{prefix}(\d)")
+    return series.fillna("").map(lambda r: any(int(d) <= 3 for d in pat.findall(r)))
 
-    A taxon with no status row, or with neither value, is 0. A range rank such as S2S3 counts
-    when any end is S1 to S3; SH, SX and a rank with no digit do not.
+
+def at_risk_flags(pool: pd.DataFrame, status: pd.DataFrame) -> pd.Series:
+    """0/1 per pool record id: SARA-listed, national NatureServe N1-N3, or BC NatureServe S1-S3.
+
+    A taxon with no status row, or with none of those ranks, is 0. Range ranks such as N2N3 or
+    S2S3 count when any end is 1 to 3; NH, NX, SH, SX and ranks with no digit do not.
     """
     ranks = status.set_index(status["taxon_id"].astype("int64"))
     listed = ranks["sara_status"].notna()
-    low = (
-        ranks["natureserve_bc_srank"]
-        .fillna("")
-        .map(lambda r: any(int(d) <= 3 for d in re.findall(r"S(\d)", r)))
+    low_bc = (
+        _is_low_rank(ranks["natureserve_bc_srank"], "S")
+        if "natureserve_bc_srank" in ranks.columns
+        else pd.Series(False, index=ranks.index)
     )
-    risk = (listed | low).astype("int64")
+    low_ca = (
+        _is_low_rank(ranks["natureserve_n_rank"], "N")
+        if "natureserve_n_rank" in ranks.columns
+        else pd.Series(False, index=ranks.index)
+    )
+    risk = (listed | low_ca | low_bc).astype("int64")
     taxa = pool["taxon_id"].map(risk)
     return taxa.fillna(0).astype("int64").set_axis(pool["id"].to_numpy())
 
