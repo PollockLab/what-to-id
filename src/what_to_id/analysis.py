@@ -739,7 +739,7 @@ def batch_echo_audit(
 
     g0 = df[df["run_k"] == 0].groupby("user_id")["is_err"].agg(["count", "mean"])
     g_hi = df[df["run_k"] >= min_run].groupby("user_id")["is_err"].agg(["count", "mean"])
-    joined = g0.join(g_hi, suffixes=("_0", "_hi")).dropna()
+    joined = g0.merge(g_hi, left_index=True, right_index=True, suffixes=("_0", "_hi")).dropna()
     if joined.empty:
         return pd.DataFrame(
             columns=[

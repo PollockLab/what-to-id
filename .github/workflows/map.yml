@@ -210,7 +210,7 @@ jobs:
             --data-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/confusion-ca/" || rm -f "${files[@]}"
           if [ ! -f "${files[0]}" ]; then echo "::warning::no national Confused pairs"; exit 0; fi
           # the next step's check reads the page; the data is gzipped, so it is read here
-          if gzip -dc "${files[1]}" | grep -a -i -q -E 'recency|gap_first|gap first|similarity|novelty|surprise'; then
+          if gzip -dc "${files[1]}" | grep -a -i -q -E 'recency|gap_first|gap first|similarity|novelty|surprise|coval'; then
             echo "::error::a list name leaked into the national confused pairs data"; exit 1
           fi
           echo "NATIONAL_CONFUSION=true" >> "$GITHUB_ENV"
@@ -254,7 +254,7 @@ jobs:
             ! -name confusion-data.bin ! -name confusion-taxa.json | grep -q .; then
             echo "::error::the national map must hold only HTML pages, pool*.bin files, bc-parks.bin, map-meta.json and the confused pairs data"; exit 1
           fi
-          if grep -ril -E 'recency|gap_first|gap first|similarity|novelty|surprise' out/national; then
+          if grep -ril -E 'recency|gap_first|gap first|similarity|novelty|surprise|coval' out/national; then
             echo "::error::a list name leaked into the national map"; exit 1
           fi
       # pollination.html for Canada: GloBI's pollinator-plant pairs in a box around Canada (quartered where a box holds
@@ -481,7 +481,7 @@ jobs:
           python -m what_to_id.terms_page --out out/national "${study[@]}" || echo "::warning::no national How it works"
           python -m what_to_id.split_page --out out/national "${data[@]}" || echo "::warning::no national Explore"
           built=(); for f in out/national/{explore,split,levels,leaderboard,terms,pollination}.html; do [ -f "$f" ] && built+=("$f"); done
-          if [ ${#built[@]} -gt 0 ] && grep -il -E 'recency|gap_first|gap first|similarity|novelty|surprise' "${built[@]}"; then
+          if [ ${#built[@]} -gt 0 ] && grep -il -E 'recency|gap_first|gap first|similarity|novelty|surprise|coval' "${built[@]}"; then
             echo "::error::a list name leaked into the national pages"; exit 1
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -669,7 +669,7 @@ jobs:
           if find _site -type f ! -name '*.html' ! -name 'pool*.bin' ! -name bc-parks.bin ! -name map-meta.json | grep -q .; then
             echo "::error::the site must hold only HTML pages, the map's pool*.bin files, its bc-parks.bin and map-meta.json"; exit 1
           fi
-          if grep -ril -E 'recency|gap_first|gap first|similarity|novelty|surprise' _site; then
+          if grep -ril -E 'recency|gap_first|gap first|similarity|novelty|surprise|coval' _site; then
             echo "::error::a list name leaked into the site"; exit 1
           fi
       # pool-resolved.bin: the records that left needs-ID in the last 30 days, from resolved.parquet. An
@@ -825,7 +825,7 @@ jobs:
           python -m what_to_id.terms_page --out _site "${atlas[@]}"
           # the pages added after the first leak check get the same one; foodweb-text.json holds observers'
           # own descriptions (one says "surprise"), which cannot carry a list name
-          if grep -ril --exclude=foodweb-text.json -E 'recency|gap_first|gap first|similarity|novelty|surprise' _site; then
+          if grep -ril --exclude=foodweb-text.json -E 'recency|gap_first|gap first|similarity|novelty|surprise|coval' _site; then
             echo "::error::a list name leaked into the site"; exit 1
           fi
       - name: Include the photo-search page

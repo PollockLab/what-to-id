@@ -264,3 +264,77 @@ def test_readback_outcomes_counts_infraspecies_and_active_ratio_interval():
     r2 = confirmatory.ratio_interval(padded_df, "a", "c", reps=500, seed=0)
     assert all(np.isfinite(r1))
     assert r1 == pytest.approx(r2)
+
+
+def test_taxon_status_flags_national_natureserve_n1_to_n3():
+    from what_to_id import taxon_status
+
+    status = pd.DataFrame(
+        {
+            "taxon_id": [1, 2, 3, 4, 5, 6],
+            "natureserve_bc_srank": [None, None, None, None, "S5", None],
+            "natureserve_n_rank": ["N1", "N2N3", "N3N4", "N4", "NH", "NX"],
+            "sara_status": [None, None, None, None, None, None],
+        }
+    )
+    pool = pd.DataFrame({"id": [10, 11, 12, 13, 14, 15], "taxon_id": [1, 2, 3, 4, 5, 6]})
+    got = taxon_status.at_risk_flags(pool, status)
+    assert got.tolist() == [1, 1, 1, 0, 0, 0]
+
+
+def test_stage2_coval_cli_and_confirmatory(tmp_path):
+    from what_to_id import cli
+
+    pool, E, c_a, _ = _synthetic_pool(n=60)
+    emb_p = tmp_path / "emb_Aves.npz"
+    txt_p = tmp_path / "text_cone.npz"
+    np.savez(emb_p, ids=pool["id"].to_numpy(), E=E, backbone="synthetic")
+    np.savez(txt_p, T_clade=c_a[None, :].astype(np.float32))
+
+    # Build Stage-2 2-arm (gap_first vs coval) arms via _make_arms with text cone gating.
+    arms = cli._make_arms(
+        ["gap_first", "coval"],
+        batch_size=15,
+        emb={"Aves": emb_p},
+        ref={},
+        text_embeddings=txt_p,
+        text_gate_quantile=0.15,
+    )
+    assert set(arms) == {"gap_first", "coval"}
+    order = arms["coval"].order(pool, seed=0)
+    assert sorted(order.tolist()) == list(range(len(pool)))
+
+    # Confirmatory Stage-2 head-to-head (coval vs gap_first) with two-way p-values.
+    served = pd.DataFrame(
+        {
+            "id": np.arange(1, 21, dtype=np.int64),
+            "arm": ["gap_first"] * 10 + ["coval"] * 10,
+            "cell_score": np.r_[np.full(10, 0.4), np.full(10, 0.8)],
+        }
+    )
+    users = list(range(1, 11))
+    rows = []
+    for u in users:
+        for r in range(1, 5):
+            rows.append((r, u, "2027-01-24T12:00:00Z", "species", 999, True))
+        for r in range(11, 18):
+            rows.append((r, u, "2027-01-24T12:05:00Z", "species", 999, True))
+    idents = pd.DataFrame(
+        rows, columns=["id", "user_id", "created_at", "taxon_rank", "observer_id", "current"]
+    )
+    res = confirmatory.confirmatory(
+        idents,
+        served,
+        control="gap_first",
+        start="2027-01-23",
+        cutoff="2027-01-30",
+        users=users,
+        reps=300,
+        seed=0,
+        pool=served,
+        primary={"coval": "cell_score"},
+        holm_family=("coval",),
+    )
+    prim = res[res["role"] == "primary"].iloc[0]
+    assert prim["arm"] == "coval" and prim["outcome"] == "weighted"
+    assert prim["p_twoway"] < 0.01 and prim["p_twoway_wild"] < 0.02

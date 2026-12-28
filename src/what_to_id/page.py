@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-ARM_WORDS = ("recency", "gap_first", "similarity", "novelty", "gap first", "surprise")
+ARM_WORDS = ("recency", "gap_first", "similarity", "novelty", "gap first", "surprise", "coval")
 
 GROUP_NAMES = {
     "Actinopterygii": "Fish",
