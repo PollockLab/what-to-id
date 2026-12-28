@@ -160,21 +160,23 @@ padding:12px 14px;
 .site-hdr{grid-area:nav;min-width:0}
 .site-up{background:var(--chip);border-bottom:1px solid var(--line);
   font:13px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
-.site-up-in{display:flex;align-items:center;padding:3px 16px}
-.site-up--c .site-up-in{max-width:1100px;margin:0 auto;padding:3px 12px}
+.site-up-in{display:flex;align-items:center;padding:2px 16px}
+.site-up--c .site-up-in{max-width:1100px;margin:0 auto;padding:2px 12px}
 .site-up-a{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:26px;
-  padding:0 10px 0 8px;border:1px solid var(--border);border-radius:999px;background:var(--panel);
-  color:var(--ink);font-size:var(--fs-label);font-weight:600;text-decoration:none;
-  white-space:nowrap;transition:border-color .15s,background-color .15s,transform .1s}
-.site-up-a::after{content:"";position:absolute;inset:-4px 0}
-.site-up-a:hover{border-color:var(--ink)}
+  margin-left:-8px;padding:0 10px 0 8px;border:1px solid transparent;border-radius:999px;
+  background:transparent;color:var(--ink);font-size:var(--fs-label);font-weight:600;
+  text-decoration:none;white-space:nowrap;
+  transition:border-color .15s,background-color .15s,transform .1s}
+.site-up-a::after{content:"";position:absolute;inset:-3px 0}
+.site-up-a:hover,.site-up-a:focus-visible{background:var(--panel);border-color:var(--border)}
 .site-up-a:active{transform:scale(.98)}
 .site-up-a svg{flex:none;color:var(--muted);
   transition:transform .15s cubic-bezier(.22,1,.36,1),color .15s}
 .site-up-a:hover svg{transform:translateX(-2px);color:var(--ink)}
 .site-up-a .site-mark{display:block;height:14px;margin-right:0}
 @media (pointer:coarse){.site-up-a{min-height:36px}.site-up-a::after{inset:-4px -4px}}
-@media (max-width:640px){.site-up:not(.site-up--c) .site-up-in{padding:3px 8px}}
+@media (max-width:640px){.site-up:not(.site-up--c) .site-up-in{padding:2px 8px}}
+@media (min-width:481px){.site-up--m{display:none}}
 .site-shell{grid-area:nav;min-width:0;display:flex;align-items:center;gap:0 16px;padding:0 16px;
   background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line);
   font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -241,6 +243,7 @@ color:var(--onink);background:var(--on)}.acctm[open]~.acctn{display:none}
 .site-prov{max-width:1100px;margin:24px auto 0;padding:8px 12px 16px;font-size:12px;
 color:var(--muted)}
 @media (forced-colors:active){.site-nav a[aria-current="page"]{border-bottom-color:Highlight}
+.site-up-a{border-color:LinkText}
 [aria-selected="true"],[aria-pressed="true"],[aria-checked="true"]{outline:3px solid Highlight;
 outline-offset:-3px}}
 @media print{.site-skip,.site-hdr,.site-up,.site-shell,.appbar,.hm,.acct,
@@ -389,9 +392,9 @@ PARENT_JS = (
 )
 
 
-def _parent_bar(*, contained: bool = False) -> str:
+def _parent_bar(*, contained: bool = False, mobile_only: bool = False) -> str:
     """Slim parent-site bar back to openbiodiversity.ca, hidden when embedded or framed."""
-    cls = "site-up site-up--c" if contained else "site-up"
+    cls = "site-up" + (" site-up--c" if contained else "") + (" site-up--m" if mobile_only else "")
     arrow = (
         '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" '
         'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
@@ -463,11 +466,12 @@ def nav(
     flags = " data-probe" if available is None else ""
     return (
         f'<a class="site-skip" href="#main-content" {_SKIP}>Skip to content</a>\n'
+        f'<div class="site-hdr">{_parent_bar(mobile_only=True)}'
         f'<div class="site-shell"><a class="site-brand" href="{escape(base)}index.html">'
         f'What to ID<span class="site-bc">\u00a0· {region}</span></a>'
         f'<nav class="site-nav" aria-label="Views"{flags}>{"".join(links)}</nav>{extra}'
         f"{ACCOUNT if account else ''}"
-        "</div>\n"
+        "</div></div>\n"
         f"<script>{PARENT_JS}\n{CARRY}\n{JS}</script>\n" + explain(region)
     )
 

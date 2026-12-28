@@ -10,6 +10,8 @@ var CFG=IDENTIFY_CONFIG,L=EmbeddingsLayout,Meta=AtlasSearchMeta,PER_SPECIES=3,LI
 var MAP=new URL(CFG.mapUrl,location.href).href,nf=I18N.nf,OBS='https://www.inaturalist.ca/observations/';
 // embedded only in the split page (same origin); framed by another site, as openbiodiversity.ca does, Identify stands alone
 var SPLIT=parent!==window&&(function(){try{return parent.location.origin===location.origin;}catch(e){return false;}})();
+// framed by another site (openbiodiversity.ca/#identify): open Explore in a new tab instead of nesting it in the frame
+if(parent!==window&&!SPLIT)['xspace','xtree','xmap'].forEach(function(k){var a=document.getElementById(k);if(a){a.target='_blank';a.rel='noopener';}});
 // one record opens its own page at the ID form; iNat's Identify grid would need a click on the tile first
 function one(id){return OBS+id+'#comment-id-tabs';}
 var CARD=IdentifyCard({ref:function(n){return CMP?CMP.ref(n):Promise.resolve(null);}}),TAB=[],SUBK=[],NK=1,KIND=null,SUB=null,KF=0,KC=[],UF=null,UON=false,MINE=[],CMP=null,BT=false,ST=null,SK='',IN=IdentifyInat(CFG.oauth);
