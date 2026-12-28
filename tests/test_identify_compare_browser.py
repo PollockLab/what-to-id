@@ -399,3 +399,85 @@ def test_tab_passes_the_closed_folds_and_reaches_every_control(browser, site):
     page.focus("#cpexp summary")
     page.keyboard.press("Shift+Tab")
     assert page.evaluate("!document.activeElement.closest('#cpexp')") and page.errors == []
+
+
+def test_compare_range_map_enlarges_on_click_hover_and_zooms(browser, site):
+    """Clicking or hovering a candidate's mini range map opens #rpop with zoom and Escape focus."""
+    page = open_compare(browser, site)
+    rows = page.locator("#cprefs .cpref")
+    btn0 = rows.nth(0).locator(".cpmap-btn")
+    btn1 = rows.nth(1).locator(".cpmap-btn")
+    assert not btn0.is_disabled() and btn0.get_attribute("aria-expanded") == "false"
+    assert btn1.is_disabled()  # Sim 901 has no range map
+
+    # Hover opens enlarged popover; moving away closes it
+    pop = page.locator("#rpop")
+    btn0.hover()
+    pop.wait_for(state="visible", timeout=5000)
+    assert pop.locator("canvas").bounding_box()["width"] >= 300
+    assert "grid cell" in pop.locator(".rcap").inner_text()
+    page.mouse.move(0, 0)
+    pop.wait_for(state="hidden", timeout=5000)
+
+    # Click pins it; zoom toggle and canvas click toggle Zoom near record <-> Full map
+    btn0.click()
+    pop.wait_for(state="visible", timeout=5000)
+    assert btn0.get_attribute("aria-expanded") == "true"
+    zbtn = pop.locator(".rzbtn")
+    assert zbtn.inner_text() == "Zoom near record" and zbtn.get_attribute("aria-pressed") == "false"
+    zbtn.click()
+    assert zbtn.inner_text() == "Full map" and zbtn.get_attribute("aria-pressed") == "true"
+    assert "zoomed" in (pop.locator("canvas").get_attribute("class") or "")
+    pop.locator("canvas").click()
+    assert zbtn.inner_text() == "Zoom near record" and zbtn.get_attribute("aria-pressed") == "false"
+
+    # Escape closes #rpop first without closing #cpanel, returning focus to the map button
+    page.keyboard.press("Escape")
+    pop.wait_for(state="hidden", timeout=5000)
+    assert page.locator("#cpanel").is_visible()
+    assert page.evaluate("document.activeElement.className") == "cpmap-btn"
+
+    # Stepping to the next card closes an open range popover
+    btn0.click()
+    pop.wait_for(state="visible", timeout=5000)
+    page.locator("#cpj").click()
+    pop.wait_for(state="hidden", timeout=5000)
+    assert page.errors == []
+
+
+def test_compare_range_map_can_overlay_primary_species_on_secondary_candidate(browser, site):
+    """Inspecting a secondary candidate with a known range offers an overlay of the primary."""
+    page = open_compare(browser, site)
+    # Stub similar_species to return Bombus a (id 777) which has a range cell in rb.site
+    page.route(
+        "https://api.inaturalist.org/v1/identifications/similar_species*",
+        lambda r: r.fulfill(
+            json={"results": [{"count": 4, "taxon": {"id": 777, "name": "Bombus a"}}]},
+            headers=CORS,
+        ),
+    )
+    page.route(
+        "https://api.inaturalist.org/v1/taxa/**",
+        lambda r: r.fulfill(
+            json={"results": [{"id": 777, "name": "Bombus a", "taxon_photos": []}]},
+            headers=CORS,
+        ),
+    )
+    page.reload()
+    page.wait_for_function(eb.POOL + " && __identify.ranges()")
+    page.wait_for_selector("#grid .card .links", state="attached")
+    page.locator('#grid .card[data-id="1000"] .car').click()
+    page.wait_for_function("document.querySelectorAll('#cprefs .cpref').length === 2")
+    sec_btn = page.locator("#cprefs .cpref").nth(1).locator(".cpmap-btn")
+    assert not sec_btn.is_disabled()
+    sec_btn.click()
+    pop = page.locator("#rpop")
+    pop.wait_for(state="visible", timeout=5000)
+    cmp_btn = pop.locator(".rcmp")
+    assert cmp_btn.is_visible() and cmp_btn.inner_text().startswith("Overlay Taxon")
+    assert pop.locator(".rleg li").count() == 2
+    cmp_btn.click()
+    assert cmp_btn.get_attribute("aria-pressed") == "true"
+    assert pop.locator(".rleg li").count() == 4  # secondary, primary, both, this record
+    assert "both" in pop.locator(".rleg").inner_text()
+    assert page.errors == []
