@@ -17,7 +17,7 @@ repo="${GITHUB_REPOSITORY:-PollockLab/what-to-id}"
 export ATLAS_HF_REPO="${ATLAS_HF_REPO:-wietze/what-to-id-atlas}"  # the live variable; empty skips the photo pages
 live="https://id.openbiodiversity.ca/"
 data="https://huggingface.co/datasets/${ATLAS_HF_REPO}/resolve/main/"
-sdm="https://object-arbutus.alliancecan.ca/swift/v1/4903c6264e0c4191a74a54c93b6fe1d9/def-pollock-eckert/vertebrates_NA/ECCC_2026/manifest.json"
+sdm="https://openbiodiversity.ca/sdm-species.json"
 state="${LOCAL_SITE_STATE:-$root/out/local-site-state}"
 mkdir -p "$dir" "$state"
 dir="$(cd "$dir" && pwd)"

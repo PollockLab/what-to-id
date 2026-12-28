@@ -384,20 +384,39 @@ _SKIP = (
 
 
 # Hides the parent-site switcher inside any iframe (even without ?embed=1), carries the chosen
-# language (?lang=fr / ?lang=en) on every openbiodiversity.ca link, and exposes WtidParent for
-# contextual deep-links to a species' 1 km SDM on openbiodiversity.ca/#sdm-explorer.
+# language (?lang=fr / ?lang=en) on every openbiodiversity.ca link, exposes WtidParent for
+# contextual deep-links to openbiodiversity.ca/#sdm-explorer, and when framed inside
+# openbiodiversity.ca syncs live hash state and in-app SDM navigation via origin-checked messages.
 PARENT_JS = (
     "(function(){var f=0;try{f=window.self!==window.top;}catch(e){f=1;}"
     "if(f)document.documentElement.classList.add('framed');"
-    f"var u={json.dumps(SITE[0])},cur=null;"
+    f"var u={json.dumps(SITE[0])},cur=null,lastH=null;"
+    "function parentOrigin(){if(!f)return '';try{var r=new URL(document.referrer);"
+    "if(r.origin==='https://openbiodiversity.ca'||"
+    "r.origin==='https://www.openbiodiversity.ca')return r.origin;"
+    "if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&"
+    "(r.hostname==='127.0.0.1'||r.hostname==='localhost'))return r.origin;}catch(e){}return '';}"
+    "var po=parentOrigin();"
+    "function postState(){if(!po)return;var h=location.hash||'';if(h===lastH)return;lastH=h;"
+    "try{window.parent.postMessage({type:'wtid:state',hash:h},po);}catch(e){}}"
+    "if(po){var rs=history.replaceState;history.replaceState=function(){"
+    "var r=rs.apply(this,arguments);postState();return r;};"
+    "addEventListener('hashchange',postState);postState();}"
     "function lang(){var q=/[?&]lang=(en|fr)\\b/.exec(location.search),"
     "l=document.documentElement.lang,k='';"
     "try{k=localStorage.getItem('wtid-lang')||'';}catch(e){}"
     "return q?q[1]:l==='fr'?'fr':k==='fr'||k==='en'?k:'';}"
-    "function sdmUrl(slug,lat,lon){var c=lang(),p=['sp='+encodeURIComponent(slug)];"
+    "function sdmUrl(slug,lat,lon,view){var c=lang(),p=['sp='+encodeURIComponent(slug)];"
+    "if(view&&view!=='suitability')p.push('view='+encodeURIComponent(view));"
     "if(typeof lat==='number'&&typeof lon==='number'&&isFinite(lat)&&isFinite(lon))"
-    "p.push('at=7/'+lat.toFixed(3)+'/'+lon.toFixed(3));"
+    "p.push('at=7/'+lat.toFixed(3)+'/'+lon.toFixed(3),'pt='+lat.toFixed(3)+','+lon.toFixed(3));"
     "if(c)p.push('lang='+c);return u+'#sdm-explorer?'+p.join('&');}"
+    "function openSdm(slug,lat,lon,view){if(!po||!slug)return false;"
+    "var m={type:'wtid:open-sdm',slug:slug};"
+    "if(typeof lat==='number'&&typeof lon==='number'&&isFinite(lat)&&isFinite(lon))"
+    "{m.lat=lat;m.lon=lon;}"
+    "if(view&&view!=='suitability')m.view=view;"
+    "try{window.parent.postMessage(m,po);return true;}catch(e){return false;}}"
     "function drawCtx(){var box=document.getElementById('site-up-ctx');if(!box)return;"
     "if(!cur){box.hidden=true;box.textContent='';return;}"
     "var a=document.createElement('a');a.className='site-up-a site-up-sdm';"
@@ -419,7 +438,7 @@ PARENT_JS = (
     "function(a){a.setAttribute('href',u+p);});"
     "if(cur){var a=document.querySelector('a.site-up-sdm');"
     "if(a)a.setAttribute('href',sdmUrl(cur.slug,cur.lat,cur.lon));}}"
-    "window.WtidParent={sdmUrl:sdmUrl,sdm:function(slug,name,lat,lon){"
+    "window.WtidParent={sdmUrl:sdmUrl,openSdm:openSdm,sdm:function(slug,name,lat,lon){"
     "cur=slug?{slug:slug,name:name,lat:lat,lon:lon}:null;drawCtx();}};"
     "sync();if(document.readyState==='loading')addEventListener('DOMContentLoaded',sync);"
     "new MutationObserver(sync).observe(document.documentElement,"

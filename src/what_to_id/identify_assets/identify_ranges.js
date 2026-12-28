@@ -158,43 +158,85 @@ return function(buf,ctx){
     pop.setAttribute('aria-label','Range map');pop.tabIndex=-1;
     var x=el('button','rx');x.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';x.type='button';x.setAttribute('aria-label','Close range map');
     x.onclick=function(){closePop(true);};
-    var lk=el('a','rsdml','Explore habitat map on openbiodiversity.ca');lk.target='_blank';lk.rel='noopener';lk.hidden=true;
+    var lk=el('a','rsdml');lk.target='_blank';lk.rel='noopener';lk.hidden=true;
+    lk.append(document.createTextNode('Explore habitat map on openbiodiversity.ca'));
     lk.insertAdjacentHTML('beforeend','<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>');
+    lk.onclick=function(e){var d=lk._sdm;if(d&&window.WtidParent&&WtidParent.openSdm&&WtidParent.openSdm(d.s,d.lat,d.lon,d.view))e.preventDefault();};
     pop.append(x,el('canvas'),el('ul','rleg'),el('p','rcap'),el('p','rsdm'),lk);
     pop.onmouseenter=function(){clearTimeout(Q.t);};
     pop.onmouseleave=leave;
     document.body.appendChild(pop);return pop;
   }
-  // The habitat model at the record's point (0-99 %), read once per model and record; a later open or a close drops it.
-  function habText(i,v){
+  // The habitat model at the record's point (0-99 %, plus optional 4-model agreement 0..4), read once per model and record.
+  function tilerVal(url,signal,max){
+    var ask=function(u){return fetch(u,{signal:signal}).then(function(r){if(r.status>=500)throw new Error('5xx');return r.json();});};
+    return ask(url).catch(function(e){if(signal.aborted)throw e;
+      return ask(url+'&cb='+Date.now().toString(36)+Math.random().toString(36).slice(2,6));})
+      .then(function(j){var v=j&&j.values&&j.values[0];return typeof v==='number'&&v>=0&&v<=max?v:null;})
+      .catch(function(){return null;});
+  }
+  function setSdmLink(lk,s,lat,lon,disagree){
+    if(!lk)return;
+    var view=disagree?'uncertainty':null;
+    lk._sdm={s:s,lat:lat,lon:lon,view:view};
+    lk.href=window.WtidParent?WtidParent.sdmUrl(s,lat,lon,view):
+      'https://openbiodiversity.ca/#sdm-explorer?sp='+encodeURIComponent(s)+
+      (view?'&view='+view:'')+'&at=7/'+lat.toFixed(3)+'/'+lon.toFixed(3)+
+      '&pt='+lat.toFixed(3)+','+lon.toFixed(3);
+    lk.firstChild.nodeValue=disagree?'Model disagreement on openbiodiversity.ca':
+      'Explore habitat map on openbiodiversity.ca';
+  }
+  function habText(i,v,ag){
     if(v==null)return SDM+'no value here';
     // shortcut: the 50 and 20 % cut-offs sit in the trough of the live distribution (2026-11-06, 480 far-outside
     // modelled records: 348 at 50 % and up, 62 under 20 %), not yet set against expert-checked records
     var t=SDM+Math.round(v)+' % suitable here',fl=P.flags||P.fl,intro=fl&&(fl[i]&1);
-    return !far(i)?t:v>=50?t+(intro?'. Habitat suits it and the species is introduced: the range map may lag its spread':
-      '. Habitat suits it: possibly a range extension, worth an expert look'):
-      v<20?t+'. Habitat does not suit it either: check the ID or the location':t;
+    if(far(i)){
+      if(v>=50)t+=intro?'. Habitat suits it and the species is introduced: the range map may lag its spread':
+        '. Habitat suits it: possibly a range extension, worth an expert look';
+      else if(v<20)t+='. Habitat does not suit it either: check the ID or the location';
+    }
+    if(ag!=null){
+      t+=' · '+ag+' of 4 models agree'+(ag>=1&&ag<=3?' (models disagree here: an expert ID helps test the model)':'');
+    }
+    return t;
   }
   function habitat(h,i){
-    var m=ctx.sdm,s=m&&m.taxa[P.tax[i]],cog=s&&m.cog.replace('{slug}',s),k=cog+' '+i,lk=h.nextElementSibling;
+    var m=ctx.sdm,s=m&&m.taxa[P.tax[i]],cog=s&&m.cog.replace(/\{slug\}/g,s),
+      unc=s&&m.unc&&m.unc.replace(/\{slug\}/g,s),k=cog+' '+(unc||'')+' '+i,lk=h.nextElementSibling;
     if(AB){AB.abort();AB=null;}
     h.hidden=!s||P.wait;
-    if(lk){
-      lk.hidden=h.hidden;
-      if(!lk.hidden){
-        var lat=P.lonlat[2*i+1],lon=P.lonlat[2*i];
-        lk.href=window.WtidParent?WtidParent.sdmUrl(s,lat,lon):'https://openbiodiversity.ca/#sdm-explorer?sp='+encodeURIComponent(s)+'&at=7/'+lat.toFixed(3)+'/'+lon.toFixed(3);
-      }
-    }
+    if(lk)lk.hidden=h.hidden;
     if(h.hidden)return;
-    if(HAB.has(k)){h.textContent=habText(i,HAB.get(k));return;}
+    var lat=P.lonlat[2*i+1],lon=P.lonlat[2*i];
+    if(HAB.has(k)){
+      var c=HAB.get(k);
+      h.textContent=habText(i,c.v,c.ag);
+      setSdmLink(lk,s,lat,lon,c.ag!=null&&c.ag>=1&&c.ag<=3);
+      return;
+    }
+    setSdmLink(lk,s,lat,lon,false);
     h.textContent=SDM+'checking…';
-    var ab=AB=new AbortController();
-    fetch(SDM_POINT+P.lonlat[2*i].toFixed(5)+','+P.lonlat[2*i+1].toFixed(5)+'?url='+encodeURIComponent(cog),{signal:ab.signal})
-      .then(function(r){return r.json();})
-      .then(function(j){var v=j.values[0];v=v>=0&&v<=99?v:null;HAB.set(k,v);return v;})  // nodata is 255 or null
-      .catch(function(){return null;})
-      .then(function(v){if(AB!==ab)return;AB=null;h.textContent=habText(i,v);});
+    var ab=AB=new AbortController(),pt=SDM_POINT+lon.toFixed(5)+','+lat.toFixed(5)+'?url=';
+    var pSuit=tilerVal(pt+encodeURIComponent(cog),ab.signal,99),
+      pUnc=unc?tilerVal(pt+encodeURIComponent(unc),ab.signal,100):Promise.resolve(null);
+    Promise.all([pSuit,pUnc]).then(function(res){
+      if(AB!==ab)return;AB=null;
+      var v=res[0],ag=res[1]==null?null:Math.round(res[1]/25);
+      HAB.set(k,{v:v,ag:ag});
+      h.textContent=habText(i,v,ag);
+      setSdmLink(lk,s,lat,lon,ag!=null&&ag>=1&&ag<=3);
+      placePop();
+    });
+  }
+  function placePop(){
+    if(!pop||pop.hidden||!Q.chip)return;
+    if(innerWidth>=600||matchMedia('(hover:hover)').matches){
+      var r=Q.chip.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
+      pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+      var top=r.bottom+h+12<=innerHeight?r.bottom+6:r.top-h-6>=8?r.top-h-6:Math.max(8,innerHeight-h-8);
+      pop.style.top=top+'px';
+    }else{pop.style.left=pop.style.top='';}
   }
   function openPop(chip,i,lv,pinned,kb){
     clearTimeout(Q.t);
@@ -211,11 +253,9 @@ return function(buf,ctx){
       li.appendChild(x[2]?el('i',null,x[1]):document.createTextNode(x[1]));lg.appendChild(li);});
     p.children[3].textContent=t.cap;p.children[3].hidden=!t.cap;habitat(p.children[4],i);
     p.hidden=false;
-    if(innerWidth>=600||matchMedia('(hover:hover)').matches){var r=chip.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight;
-      p.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
-      p.style.top=(r.bottom+h+12>innerHeight&&r.top>h+12?r.top-h-6:r.bottom+6)+'px';}
-    else{p.style.left=p.style.top='';}
+    placePop();
     drawMap(cv,i,lv);
+    placePop();
     if(kb)p.focus();
   }
   function closePop(refocus){

@@ -234,6 +234,7 @@ function mark(lv){[].forEach.call($('tabs').children,function(t){var on=BT?!t.da
 function paint(){
   if(BAR)BAR.update();mark(LV);
   if(BT){$('grid').removeAttribute('aria-busy');LKF();study().then(function(t){if(BT)t.show();});return;}
+  if(SPMISS){$('grid').removeAttribute('aria-busy');empty();return;}
   var x=CFG.levels.filter(function(l){return l[0]===LV;})[0];
   if(GP)GP.draw(LV);else IdentifyGaps.all(LV===3&&!!META.files.rank);  // before any wait for photos: its panel may be open
   $('desc').textContent=x[2];kinds();$('panel').setAttribute('aria-labelledby','tab'+LV);
@@ -383,7 +384,7 @@ function only(g){
 // beside a phone it is hidden and posts ''. Any other selection waits for the records, but the address's province alone, which has its own file (IdentifyList.prov).
 function early(){
   var h=location.hash.slice(1),b=FIRST.bbox,I=VIEW&&SpaceMask.areaIndex(VIEW),sv=IdentifyList.saved(CFG.levels),six=(sv||CFG.levels[0][0])===6,pv=MPROV===null?IdentifyList.prov(h):'',
-    s=(!six||!CFG.bc&&!VIEW&&!PIDS&&IdentifyList.plain(h))&&!AREA&&!MPROV&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
+    s=(!six||!CFG.bc&&!VIEW&&!PIDS&&IdentifyList.plain(h))&&!AREA&&!MPROV&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|out|rg|species)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
       return MapArea.inside(I,b[c[0]],b[c[1]]);}))&&FIRST.s[sel()+(pv&&sel()?'&':'')+pv]||null;
   if(six&&s&&!s.rows[6])s=null;  // All needing ID: the national default's list only, and only a first file that holds it
   if(!s&&POOL.settled()||s&&!POOL.plain())POOL.want();

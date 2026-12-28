@@ -25,6 +25,7 @@ return function(map,ctx){
     leg=el('div','sdmleg'),bar=el('span','sdmbar'),line=el('span','sdmline'),
     openLink=el('a','sdmlink','Open full model on openbiodiversity.ca');
   openLink.target='_blank';openLink.rel='noopener';openLink.hidden=true;
+  openLink.onclick=function(e){var t=one();if(t&&window.WtidParent&&WtidParent.openSdm&&WtidParent.openSdm(t.slug))e.preventDefault();};
   bar.style.background=VIRIDIS;leg.hidden=true;
   [[bar,'Habitat model (ECCC 1 km, 1980-2010 climate): low to high'],[line,'iNaturalist range map']].forEach(function(x){
     var r=el('p');r.append(x[0],el('span',null,x[1]));leg.appendChild(r);});
@@ -35,7 +36,7 @@ return function(map,ctx){
     var p=ctx.picks(),T=ctx.TAXA(),m=ctx.META.sdm;
     if(!btn||!m||!T||p.length!==1||p[0].not)return null;
     var r=T.findIndex(function(t){return t[2]===p[0].id;}),s=r>=0&&m.taxa[r];
-    return s?{name:T[r][0],slug:s,cog:m.cog.replace('{slug}',s)}:null;
+    return s?{name:T[r][0],slug:s,cog:m.cog.replace(/\{slug\}/g,s)}:null;
   }
   function off(){
     ['sdm-range','sdm-mask','sdm'].forEach(function(id){if(map.getLayer(id))map.removeLayer(id);if(map.getSource(id))map.removeSource(id);});
