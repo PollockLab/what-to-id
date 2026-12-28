@@ -4,10 +4,12 @@ ECCC model's value at the record's point from the tiler (stubbed), read beside t
 import functools
 import gzip
 import http.server
+import io
 import json
 import threading
 from urllib.parse import parse_qs, urlparse
 
+import numpy as np
 import pytest
 
 from what_to_id.page_map import _ASSETS
@@ -61,16 +63,31 @@ def site(tmp_path_factory):
     server.shutdown()
 
 
+def npy_tile(value: float, mask: int = 255) -> bytes:
+    """Build a minimal 2x4x4 uint8 `.npy` tile (band 0 = value, band 1 = validity mask)."""
+    arr = np.empty((2, 4, 4), dtype=np.uint8)
+    arr[0] = int(value)
+    arr[1] = mask
+    buf = io.BytesIO()
+    np.save(buf, arr)
+    return buf.getvalue()
+
+
 def tiler(page):
-    """Answers the point lookup per model as the tiler does; logs each request's URL."""
+    """Answers the .npy tile lookup per model as tiler2 does; logs each request's URL."""
     page.asked = []
 
-    def point(route):
+    def tile(route):
         page.asked.append(route.request.url)
         slug = parse_qs(urlparse(route.request.url).query)["url"][0].rsplit("/", 1)[1][:-4]
-        route.fulfill(json={"values": VALUES[slug]}, headers={"access-control-allow-origin": "*"})
+        v = VALUES[slug][0]
+        route.fulfill(
+            body=npy_tile(v, mask=0 if v == 255 else 255),
+            content_type="application/x-binary",
+            headers={"access-control-allow-origin": "*"},
+        )
 
-    page.route("**/cog/point/**", point)
+    page.route("**/cog/tiles/WebMercatorQuad/**/*.npy*", tile)
 
 
 def habitat(page, chip_text):
@@ -91,8 +108,12 @@ def test_identify_reads_the_model_at_the_point_beside_the_range_map(browser, sit
     tiler(page)
     assert habitat(page, "In range") == SDM + "43 % suitable here"
     url = urlparse(page.asked[0])
-    assert url.netloc == "tiler2.biodiversite-quebec.ca" and url.path.startswith("/cog/point/-")
+    assert url.netloc == "tiler2.biodiversite-quebec.ca" and url.path.startswith(
+        "/cog/tiles/WebMercatorQuad/8/"
+    )
+    assert url.path.endswith(".npy")
     assert parse_qs(url.query)["url"] == ["https://example.org/sdm/taxon-0.tif"]
+    assert parse_qs(url.query)["bidx"] == ["1"]
     assert habitat(page, "Just outside range") == SDM + "no value here"  # 255 is nodata
     assert habitat(page, "1,200 km outside") == (
         SDM + "70 % suitable here. Habitat suits it and the species is introduced: "
@@ -169,9 +190,21 @@ def test_far_outside_and_unsuitable_or_unreadable(browser, site):
         VALUES["taxon-2"] = [70.0]
     page.close()
     page = rb.opened(browser, site, "#lvl=1&out=0")
-    page.route("**/cog/point/**", lambda r: r.abort())  # the tiler is down
+    page.route("**/cog/tiles/WebMercatorQuad/**/*.npy*", lambda r: r.abort())  # the tiler is down
     assert habitat(page, "1,200 km outside") == SDM + "no value here"
     assert page.errors == []
+    page.close()
+    # 404 (outside COG bounds) resolves to no value here without retrying
+    page = rb.opened(browser, site, "#lvl=1&out=0")
+    hits = []
+
+    def missing(route):
+        hits.append(route.request.url)
+        route.fulfill(status=404, body=b"", headers={"access-control-allow-origin": "*"})
+
+    page.route("**/cog/tiles/WebMercatorQuad/**/*.npy*", missing)
+    assert habitat(page, "In range") == SDM + "no value here"
+    assert len(hits) == 1 and page.errors == hits
 
 
 def test_a_label_without_a_model_has_no_habitat_line(browser, site):
@@ -258,17 +291,21 @@ def test_model_agreement_layer_flags_disagreement_and_deep_links_to_uncertainty(
     page.route("**/map-meta.json", patch_meta)
     asked = []
 
-    def point(route):
+    def tile(route):
         url = route.request.url
         asked.append(url)
         target = parse_qs(urlparse(url).query)["url"][0]
         if "_unc.tif" in target:
-            val = [50.0] if "taxon-0" in target else [100.0]
+            val = 50 if "taxon-0" in target else 100
         else:
-            val = [48.0] if "taxon-0" in target else [82.0]
-        route.fulfill(json={"values": val}, headers={"access-control-allow-origin": "*"})
+            val = 48 if "taxon-0" in target else 100
+        route.fulfill(
+            body=npy_tile(val),
+            content_type="application/x-binary",
+            headers={"access-control-allow-origin": "*"},
+        )
 
-    page.route("**/cog/point/**", point)
+    page.route("**/cog/tiles/WebMercatorQuad/**/*.npy*", tile)
     page.goto(f"{site}/identify.html#lvl=1&out=0")
     page.wait_for_selector("#grid .card")
     # taxon-0 has 50% agreement (2 of 4 models) -> disagreement + uncertainty link
@@ -284,9 +321,10 @@ def test_model_agreement_layer_flags_disagreement_and_deep_links_to_uncertainty(
     decoded = [parse_qs(urlparse(u).query)["url"][0] for u in asked]
     assert any("viewer/taxon-0/taxon-0_suit.tif" in u for u in decoded)
     assert any("viewer/taxon-0/taxon-0_unc.tif" in u for u in decoded)
-    # taxon-2 has 100% agreement (4 of 4 models) -> standard habitat map link without uncertainty
+    # taxon-2 has 100% suitability + 100% agreement (4 of 4 models) -> standard habitat map link
     text2 = habitat(page, "1,200 km outside")
-    assert "· 4 of 4 models agree" in text2 and "models disagree" not in text2
+    assert "100 % suitable here" in text2 and "· 4 of 4 models agree" in text2
+    assert "models disagree" not in text2
     assert pop_link.inner_text().strip() == "Explore habitat map on openbiodiversity.ca"
     assert "view=uncertainty" not in pop_link.get_attribute("href")
     assert page.errors == []
@@ -299,8 +337,12 @@ def test_framed_identify_posts_state_and_in_app_sdm_navigation_to_parent(browser
     host.on("pageerror", lambda e: host.errors.append(str(e)))
     rb.ib.eb.stub_inat(host, None)
     host.route(
-        "**/cog/point/**",
-        lambda r: r.fulfill(json={"values": [43.0]}, headers={"access-control-allow-origin": "*"}),
+        "**/cog/tiles/WebMercatorQuad/**/*.npy*",
+        lambda r: r.fulfill(
+            body=npy_tile(43),
+            content_type="application/x-binary",
+            headers={"access-control-allow-origin": "*"},
+        ),
     )
     # serve a tiny parent page on the same loopback server to host the iframe
     host.route(
