@@ -821,6 +821,243 @@ def batch_echo_audit(
     ).reset_index(drop=True)
 
 
+def _arm_blocks(
+    idents: pd.DataFrame,
+    pool: pd.DataFrame,
+    *,
+    start,
+    cutoff,
+    users: Sequence[int] | None = None,
+    weight: str | None = None,
+    session_gap_s: float = 1800.0,
+) -> pd.DataFrame:
+    """Segment each participant's readback stream into contiguous same-arm blitz blocks."""
+    if weight is not None and weight not in WEIGHTS:
+        raise ValueError(f"weight must be one of {WEIGHTS}, got {weight!r}")
+    if session_gap_s <= 0:
+        raise ValueError(f"session_gap_s must be > 0, got {session_gap_s}")
+    lookup = _served_lookup(pool)
+    t0, t1 = _utc(start), _utc(cutoff)
+    ts = pd.to_datetime(idents["created_at"], utc=True, errors="coerce")
+    by = pd.to_numeric(idents["user_id"], errors="coerce")
+    own = by.eq(pd.to_numeric(idents["observer_id"], errors="coerce")).fillna(False).astype(bool)
+    keep = (
+        idents["id"].isin(lookup.index)
+        & by.notna()
+        & ~own
+        & ts.ge(t0)
+        & ts.lt(t1)
+        & idents["taxon_rank"].isin(SPECIES_RANKS)
+    )
+    if "current" in idents.columns:
+        keep &= idents["current"].fillna(True).astype(bool)
+    if users is not None:
+        keep &= idents["user_id"].isin({int(u) for u in users})
+    cols = ["user_id", "arm", "n_ids", "value", "is_session_end"]
+    if not keep.any():
+        return pd.DataFrame(columns=cols)
+    df = idents.loc[keep, ["id", "user_id"]].assign(ts=ts[keep])
+    df["arm"] = df["id"].map(lookup["arm"])
+    if weight in ("cell_score", "at_risk"):
+        df["val"] = df["id"].map(_score(lookup, weight)).fillna(0.0).astype(np.float64)
+    else:
+        df["val"] = 1.0
+    df = df.sort_values(["user_id", "ts"]).drop_duplicates(["user_id", "id"])
+    g = df.groupby("user_id", sort=False)
+    dt_prev = g["ts"].diff().dt.total_seconds()
+    dt_next = -g["ts"].diff(-1).dt.total_seconds()
+    prev_arm = g["arm"].shift(1)
+    new_sess = dt_prev.isna() | (dt_prev > session_gap_s)
+    new_block = new_sess | df["arm"].ne(prev_arm)
+    df["block_id"] = new_block.cumsum()
+    df["is_end"] = dt_next.isna() | (dt_next > session_gap_s)
+    out = (
+        df.groupby(["user_id", "block_id", "arm"], sort=False)
+        .agg(n_ids=("id", "size"), value=("val", "sum"), is_session_end=("is_end", "any"))
+        .reset_index()
+        .drop(columns=["block_id"])
+    )
+    out["user_id"] = out["user_id"].astype(int)
+    out["n_ids"] = out["n_ids"].astype(int)
+    out["value"] = out["value"].astype(float)
+    out["is_session_end"] = out["is_session_end"].astype(bool)
+    return out
+
+
+def _expected_reach_from_quits(quit_rates: Mapping[str, float]) -> dict[str, float]:
+    """Closed-form expected reach probability per cycle in K-arm random-permutation rotation."""
+    arms = list(quit_rates.keys())
+    k = len(arms)
+    if k == 0:
+        return {}
+    if k == 1:
+        return {arms[0]: 1.0}
+    q = {a: float(np.clip(quit_rates[a], 0.0, 0.999)) for a in arms}
+    # Exact DP over subset survival weights handles arbitrary K without K! blowup.
+    # For each target arm a, E[surv before a] = (1/K) * sum_{r=0}^{K-1} e_r(S \ {a}) / C(K-1, r)
+    out: dict[str, float] = {}
+    for a in arms:
+        others = [1.0 - q[b] for b in arms if b != a]
+        # Elementary symmetric polynomials e_0..e_{K-1} of survival probs of other arms
+        e = [0.0] * k
+        e[0] = 1.0
+        for s in others:
+            for r in range(k - 1, 0, -1):
+                e[r] += e[r - 1] * s
+        reach = sum(e[r] / math.comb(k - 1, r) for r in range(k)) / k
+        out[a] = float(reach)
+    return out
+
+
+def session_attrition_audit(
+    idents: pd.DataFrame,
+    pool: pd.DataFrame,
+    *,
+    control: str,
+    start,
+    cutoff,
+    users: Sequence[int] | None = None,
+    session_gap_s: float = 1800.0,
+    min_block_ids: int = 2,
+) -> pd.DataFrame:
+    """Zero-telemetry audit of endogenous session-stopping bias ('Quitter's Bonus').
+
+    Segments public timestamped identifications into contiguous same-arm blitz blocks
+    (filtering length-1 ambient singletons via ``min_block_ids``) and tests whether any
+    treatment arm terminates volunteer sessions more often than ``control``. Also reports
+    the closed-form K-arm exposure inflation ratio implied by the empirical quit hazards.
+    """
+    if min_block_ids < 1:
+        raise ValueError(f"min_block_ids must be >= 1, got {min_block_ids}")
+    lookup = _served_lookup(pool)
+    arms = sorted(lookup["arm"].unique())
+    if control not in arms:
+        raise ValueError(f"control arm {control!r} not in {arms}")
+    blocks = _arm_blocks(
+        idents,
+        pool,
+        start=start,
+        cutoff=cutoff,
+        users=users,
+        session_gap_s=session_gap_s,
+    )
+    blocks = blocks[blocks["n_ids"] >= min_block_ids]
+    n_blk = {a: int((blocks["arm"] == a).sum()) for a in arms}
+    n_end = {a: int(((blocks["arm"] == a) & blocks["is_session_end"]).sum()) for a in arms}
+    q_hat = {a: (n_end[a] / n_blk[a] if n_blk[a] > 0 else 0.0) for a in arms}
+    reach = _expected_reach_from_quits(q_hat)
+    rows = []
+    for arm in arms:
+        if arm == control:
+            continue
+        tot_ends = n_end[arm] + n_end[control]
+        share = float(n_end[arm] / tot_ends) if tot_ends > 0 else np.nan
+        p_val = (
+            float(binomtest(n_end[arm], tot_ends, 0.5, alternative="two-sided").pvalue)
+            if tot_ends > 0
+            else 1.0
+        )
+        bias_ratio = float(reach[arm] / reach[control]) if reach[control] > 0 else np.nan
+        rows.append(
+            {
+                "arm": arm,
+                "control": control,
+                "n_blocks": n_blk[arm],
+                "n_blocks_ctrl": n_blk[control],
+                "n_ends": n_end[arm],
+                "n_ends_ctrl": n_end[control],
+                "quit_rate": float(q_hat[arm]),
+                "quit_rate_ctrl": float(q_hat[control]),
+                "end_share_vs_ctrl": share,
+                "p_end_share": p_val,
+                "exposure_bias_ratio": bias_ratio,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def block_mean_contrast(
+    idents: pd.DataFrame,
+    pool: pd.DataFrame,
+    *,
+    arm: str,
+    control: str,
+    start,
+    cutoff,
+    users: Sequence[int] | None = None,
+    weight: str | None = None,
+    session_gap_s: float = 1800.0,
+    min_block_ids: int = 2,
+    alternative: str = "two-sided",
+) -> dict[str, float]:
+    """Paired within-participant per-block mean contrast robust to endogenous quitting.
+
+    Divides each participant's arm total by their observed contiguous arm-block count
+    (excluding length < ``min_block_ids`` ambient singletons) and weights paired contrasts
+    by ``min(B_arm, B_ctrl)``, neutralizing post-batch Quitter's Bonus exposure inflation.
+    """
+    if alternative not in ALTERNATIVES:
+        raise ValueError(f"alternative must be one of {ALTERNATIVES}, got {alternative!r}")
+    if min_block_ids < 1:
+        raise ValueError(f"min_block_ids must be >= 1, got {min_block_ids}")
+    blocks = _arm_blocks(
+        idents,
+        pool,
+        start=start,
+        cutoff=cutoff,
+        users=users,
+        weight=weight,
+        session_gap_s=session_gap_s,
+    )
+    blocks = blocks[blocks["arm"].isin((arm, control)) & (blocks["n_ids"] >= min_block_ids)]
+    empty = {
+        "n_paired": 0,
+        "mean_per_block": float("nan"),
+        "mean_per_block_ctrl": float("nan"),
+        "ratio": float("nan"),
+        "p_t": 1.0,
+    }
+    if blocks.empty:
+        return empty
+    agg = blocks.groupby(["user_id", "arm"])["value"].agg(["count", "mean"]).unstack("arm")
+    if ("count", arm) not in agg.columns or ("count", control) not in agg.columns:
+        return empty
+    valid = (agg[("count", arm)] >= 1) & (agg[("count", control)] >= 1)
+    sub = agg.loc[valid]
+    n = len(sub)
+    if n < 2:
+        return {**empty, "n_paired": int(n)}
+    w = np.minimum(
+        sub[("count", arm)].to_numpy(dtype=np.float64),
+        sub[("count", control)].to_numpy(dtype=np.float64),
+    )
+    ma = sub[("mean", arm)].to_numpy(dtype=np.float64)
+    mc = sub[("mean", control)].to_numpy(dtype=np.float64)
+    diffs = w * (ma - mc)
+    tot_a = float((w * ma).sum())
+    tot_c = float((w * mc).sum())
+    w_sum = float(w.sum())
+    ratio = tot_a / tot_c if tot_c > 0 else float("nan")
+    dm = diffs - diffs.mean()
+    v_u = float(np.sum(dm**2)) * (n / (n - 1))
+    if v_u <= 1e-12:
+        p_t = 1.0
+    else:
+        t_stat = float(diffs.sum()) / math.sqrt(v_u)
+        p_t = (
+            float(student_t.sf(t_stat, n - 1))
+            if alternative == "greater"
+            else float(2.0 * student_t.sf(abs(t_stat), n - 1))
+        )
+    return {
+        "n_paired": int(n),
+        "mean_per_block": tot_a / w_sum,
+        "mean_per_block_ctrl": tot_c / w_sum,
+        "ratio": float(ratio),
+        "p_t": p_t,
+    }
+
+
 def holm(p: Mapping[str, float]) -> dict[str, float]:
     """Holm step-down adjusted p values, same keys."""
     keys = sorted(p, key=lambda k: p[k])
