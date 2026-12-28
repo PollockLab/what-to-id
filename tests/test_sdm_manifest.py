@@ -5,7 +5,16 @@ import pytest
 
 from what_to_id import sdm_manifest
 from what_to_id.page_map import main, write_map
-from what_to_id.sdm_manifest import BASE, COG, load, match, sdm_meta
+from what_to_id.sdm_manifest import (
+    BASE,
+    COG,
+    FRACTIONAL_BASE,
+    FRACTIONAL_COG,
+    FRACTIONAL_UNC,
+    load,
+    match,
+    sdm_meta,
+)
 from what_to_id.site_files import read_meta
 
 from .conftest import make_pool
@@ -96,3 +105,20 @@ def test_write_map_goes_on_without_the_manifest(tmp_path):
     out = tmp_path / "site"
     write_map(out, _pool(), sdm_manifest=tmp_path / "missing.json")
     assert "sdm" not in read_meta((out / "map.html").read_text())
+
+
+def test_openbiodiversity_species_list_catalog_matches_plants_and_ships_uncertainty(tmp_path):
+    catalog = [
+        {"slug": "acer-saccharum", "sci": "Acer saccharum", "class": "Plants"},
+        {"slug": "rangifer-tarandus", "sci": "Rangifer tarandus", "class": "Mammals"},
+        {"slug": "broken-entry", "sci": ""},
+    ]
+    f = tmp_path / "sdm-species.json"
+    f.write_text(json.dumps(catalog))
+    got = sdm_meta(f, ["acer saccharum ", "Unknown sp", "Rangifer tarandus"])
+    assert got == {
+        "cog": f"{FRACTIONAL_BASE}/{FRACTIONAL_COG}",
+        "unc": f"{FRACTIONAL_BASE}/{FRACTIONAL_UNC}",
+        "taxa": {"0": "acer-saccharum", "2": "rangifer-tarandus"},
+    }
+    assert got["cog"].count("{slug}") == 2 and got["unc"].count("{slug}") == 2

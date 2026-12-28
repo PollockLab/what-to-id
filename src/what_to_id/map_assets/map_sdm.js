@@ -22,17 +22,21 @@ function edges(g){
 }
 return function(map,ctx){
   var btn=document.getElementById('sdmbtn'),ON=false,KEY=null,  // KEY: the model drawn
-    leg=el('div','sdmleg'),bar=el('span','sdmbar'),line=el('span','sdmline');
+    leg=el('div','sdmleg'),bar=el('span','sdmbar'),line=el('span','sdmline'),
+    openLink=el('a','sdmlink','Open full model on openbiodiversity.ca');
+  openLink.target='_blank';openLink.rel='noopener';openLink.hidden=true;
+  openLink.onclick=function(e){var t=one();if(t&&window.WtidParent&&WtidParent.openSdm&&WtidParent.openSdm(t.slug))e.preventDefault();};
   bar.style.background=VIRIDIS;leg.hidden=true;
   [[bar,'Habitat model (ECCC 1 km, 1980-2010 climate): low to high'],[line,'iNaturalist range map']].forEach(function(x){
     var r=el('p');r.append(x[0],el('span',null,x[1]));leg.appendChild(r);});
+  leg.appendChild(openLink);
   if(btn)btn.after(leg);  // in the panel under the toggle: over the map it would cover the area controls
   // the one included pick's name and model, or null
   function one(){
     var p=ctx.picks(),T=ctx.TAXA(),m=ctx.META.sdm;
     if(!btn||!m||!T||p.length!==1||p[0].not)return null;
     var r=T.findIndex(function(t){return t[2]===p[0].id;}),s=r>=0&&m.taxa[r];
-    return s?{name:T[r][0],cog:m.cog.replace('{slug}',s)}:null;
+    return s?{name:T[r][0],slug:s,cog:m.cog.replace(/\{slug\}/g,s)}:null;
   }
   function off(){
     ['sdm-range','sdm-mask','sdm'].forEach(function(id){if(map.getLayer(id))map.removeLayer(id);if(map.getSource(id))map.removeSource(id);});
@@ -62,6 +66,9 @@ return function(map,ctx){
   function sync(){
     var t=one();
     if(btn)btn.hidden=!t;
+    openLink.hidden=!t;
+    if(t)openLink.href=window.WtidParent?WtidParent.sdmUrl(t.slug):'https://openbiodiversity.ca/#sdm-explorer?sp='+encodeURIComponent(t.slug);
+    if(window.WtidParent)WtidParent.sdm(t?t.slug:null,t?t.name:null);
     if(!t||KEY&&KEY!==t.cog)ON=false;  // a new pick starts with the overlay off
     if(btn)btn.setAttribute('aria-pressed',String(ON));
     if(ON)draw(t);else off();

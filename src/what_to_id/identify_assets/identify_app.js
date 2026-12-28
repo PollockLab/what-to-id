@@ -17,7 +17,7 @@ function one(id){return OBS+id+'#comment-id-tabs';}
 var CARD=IdentifyCard({ref:function(n){return CMP?CMP.ref(n):Promise.resolve(null);}}),TAB=[],SUBK=[],NK=1,KIND=null,SUB=null,KF=0,KC=[],UF=null,UON=false,MINE=[],CMP=null,BT=false,ST=null,SK='',IN=IdentifyInat(CFG.oauth);
 // CFG.merge: the kinds (levels) a tab shows, in order; SUBK a kind's place in its tab
 Object.keys(CFG.merge).forEach(function(t){CFG.merge[t].forEach(function(k,j){TAB[k]=+t;SUBK[k]=j;});NK=Math.max(NK,CFG.merge[t].length);});
-var SP=null,META=null,SYNC=null,MORE=new Map(),TAXA=null,P=null,BYID=null,LEVEL=null,Q=null,LOOKS=null,LKS=false,WHY=null,WHYF=null,RK=null,PC=null,FT=null,N3=0,GP=null,R=null,MF=null,TF=null,PEND=null,WANT=null,RING=null,OX=null,PIDS=null,REC=-1,S={},KEEPIDS=null,SUBIDS=null,AREA='',VIEW='',ADM=null,ADMF=null,PROV=-1,MPROV=null,SEL=null,view=[],shown=0,drawn=0,SW=0,LV=0,FROM=0,CACHE=new Map(),KEPT=[],PT=0,GO=false,FIRST=null,SHOWN,STAY=false,X=null,WW=null,BAR=null;
+var SP=null,META=null,SYNC=null,MORE=new Map(),TAXA=null,P=null,BYID=null,LEVEL=null,Q=null,LOOKS=null,LKS=false,WHY=null,WHYF=null,RK=null,PC=null,FT=null,N3=0,GP=null,R=null,MF=null,TF=null,PEND=null,WANT=null,RING=null,OX=null,PIDS=null,REC=-1,S={},KEEPIDS=null,SUBIDS=null,AREA='',VIEW='',ADM=null,ADMF=null,PROV=-1,MPROV=null,SEL=null,view=[],shown=0,drawn=0,SW=0,LV=0,FROM=0,CACHE=new Map(),KEPT=[],PT=0,GO=false,FIRST=null,SHOWN,STAY=false,X=null,WW=null,BAR=null,SPMISS='',SPJUMP=false;
 var RKF=function(){},LKF=RKF,PCF=RKF,RKW=true,HOLD=false;  // fetch rank (level 3 only) / look-alikes (levels 2, 3, 5, Batches, Compare) once; level 3's count waits for the percentiles (the rank when the map lists none) under Best x%
 // a card's Agree row and the Batches account line (identify_agree.js), its observation (identify_photos.js), the batch links (identify_batch.js)
 var AG=IdentifyAgree({inat:IN,taxa:function(){return TAXA;},pair:function(i){return CMP&&CMP.pair(i);},track:track,study:CFG.study}),signin=AG.signin,
@@ -234,6 +234,7 @@ function mark(lv){[].forEach.call($('tabs').children,function(t){var on=BT?!t.da
 function paint(){
   if(BAR)BAR.update();mark(LV);
   if(BT){$('grid').removeAttribute('aria-busy');LKF();study().then(function(t){if(BT)t.show();});return;}
+  if(SPMISS){$('grid').removeAttribute('aria-busy');empty();return;}
   var x=CFG.levels.filter(function(l){return l[0]===LV;})[0];
   if(GP)GP.draw(LV);else IdentifyGaps.all(LV===3&&!!META.files.rank);  // before any wait for photos: its panel may be open
   $('desc').textContent=x[2];kinds();$('panel').setAttribute('aria-labelledby','tab'+LV);
@@ -274,7 +275,36 @@ function counts(){  // a count the range file or the percentiles will change wai
 }
 // An empty level here points at the levels that do have records, rather than a dead end. Before the records land an
 // empty list means not loaded yet, which the status line says, so the box stays shut.
+function syncParentSdm(recIdx){
+  if(!window.WtidParent)return;
+  if(BT||!META||!META.sdm||!META.sdm.taxa||!TAXA){WtidParent.sdm(null);return;}
+  if(recIdx>=0&&P&&P.tax&&P.tax[recIdx]<TAXA.length){
+    var tx=P.tax[recIdx],sl=META.sdm.taxa[tx];
+    if(sl){var ok=!P.wait&&P.lonlat;WtidParent.sdm(sl,TAXA[tx][0],ok?P.lonlat[2*recIdx+1]:null,ok?P.lonlat[2*recIdx]:null);return;}
+  }
+  if(S.picks&&S.picks.length===1&&!S.picks[0].not){
+    var r=TAXA.findIndex(function(t){return t[2]===S.picks[0].id;}),s2=r>=0&&META.sdm.taxa[r];
+    if(s2){WtidParent.sdm(s2,TAXA[r][0]);return;}
+  }
+  WtidParent.sdm(null);
+}
+function resolveSpecies(sp){
+  var q=String(sp||'').trim().toLowerCase().replace(/-/g,' ');
+  if(!q||!TAXA)return null;
+  for(var i=0;i<TAXA.length;i++)if(TAXA[i][0].toLowerCase()===q)return {id:TAXA[i][2],not:false};
+  for(var j=0;j<TAXA.length;j++)if(TAXA[j][1]&&TAXA[j][1].toLowerCase()===q)return {id:TAXA[j][2],not:false};
+  return null;
+}
 function empty(){
+  if(SPMISS){
+    $('grid').textContent='';$('more').hidden=true;$('fin').hidden=true;
+    var p=el('span',null,'No records needing ID in __REGION__ right now for '),
+      nm=el('i',null,SPMISS),dot=document.createTextNode('. '),
+      btn=el('button',null,'Show all species');
+    nm.setAttribute('data-raw','');btn.type='button';
+    btn.onclick=function(){SPMISS='';rewrite(function(x){return /^species=/.test(x);},[]);refresh();};
+    $('none').replaceChildren(p,nm,dot,btn);$('none').hidden=false;return;
+  }
   if(!LEVEL){$('none').hidden=true;return;}
   var others=CFG.levels.filter(function(l){return l[0]!==LV&&(S.total[l[0]]||S.total[l[0]]===null);}).map(function(l){return [l[0],l[1],S.total[l[0]]];});
   $('none').hidden=!!(view[LV]||[]).length;if($('none').hidden){$('none').textContent='';return;}
@@ -320,7 +350,10 @@ function refresh(){
   var why=el('a',null,'in a level');why.href='#about';why.onclick=function(e){e.preventDefault();$('about').open=true;$('about').scrollIntoView({block:'nearest'});};
   $('status').append(why,MORE.size?' · '+PER_SPECIES+' per species':'');
   counts();if(WW)WW.sync();$('unpick').hidden=SPLIT||!S.picks.length;
+  if(SPJUMP){SPJUMP=false;if(!(view[LV]||[]).length){var f=IdentifyList.first(CFG.levels,S.total);if(f&&f!==LV){LV=f;IdentifyList.level(LV);}else if(S.total[6]&&LV!==6){LV=6;IdentifyList.level(6);if(P.all)return IdentifyListed.whole();else build();}}}
   if(!LV)LV=IdentifyList.first(CFG.levels,S.total);
+  syncParentSdm(-1);
+  if(SPMISS){empty();return;}
   paint();
 }
 // The map's viewport moves often: one refresh once it rests for a moment, on a frame.
@@ -351,7 +384,7 @@ function only(g){
 // beside a phone it is hidden and posts ''. Any other selection waits for the records, but the address's province alone, which has its own file (IdentifyList.prov).
 function early(){
   var h=location.hash.slice(1),b=FIRST.bbox,I=VIEW&&SpaceMask.areaIndex(VIEW),sv=IdentifyList.saved(CFG.levels),six=(sv||CFG.levels[0][0])===6,pv=MPROV===null?IdentifyList.prov(h):'',
-    s=(!six||!CFG.bc&&!VIEW&&!PIDS&&IdentifyList.plain(h))&&!AREA&&!MPROV&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|out|rg)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
+    s=(!six||!CFG.bc&&!VIEW&&!PIDS&&IdentifyList.plain(h))&&!AREA&&!MPROV&&!KEEPIDS&&!SUBIDS&&!/(^|&)(area|out|rg|species)=/.test(h)&&(!VIEW||I&&[[0,1],[2,1],[2,3],[0,3]].every(function(c){
       return MapArea.inside(I,b[c[0]],b[c[1]]);}))&&FIRST.s[sel()+(pv&&sel()?'&':'')+pv]||null;
   if(six&&s&&!s.rows[6])s=null;  // All needing ID: the national default's list only, and only a first file that holds it
   if(!s&&POOL.settled()||s&&!POOL.plain())POOL.want();
@@ -371,9 +404,14 @@ function early(){
 }
 // A selection: the dates, months, groups, show only, accuracy and taxa out of a hash string; the area only when asked.
 function take(str,withArea){
-  var r=MF.read(new URLSearchParams(str));
+  var qs=new URLSearchParams(str),r=MF.read(qs),sp=qs.get('species');
   ['up','lo','hi','months','groups','only','acc','picks','user','umode','umin'].forEach(function(k){S[k]=r[k];});
-  if(withArea){AREA=r.area;PROV=META.files.admin1?META.admin1.indexOf(MPROV!==null?MPROV:new URLSearchParams(str).get('prov')):-1;}
+  if(sp&&!S.picks.length&&TAXA){
+    var hit=resolveSpecies(sp);
+    if(hit){S.picks=[hit];SPMISS='';SPJUMP=true;rewrite(function(x){return /^(species|taxa)=/.test(x);},['taxa='+hit.id]);}
+    else{SPMISS=sp;}
+  }else if(!sp){SPMISS='';}
+  if(withArea){AREA=r.area;PROV=META.files.admin1?META.admin1.indexOf(MPROV!==null?MPROV:qs.get('prov')):-1;}
   TF=TX.filter(TAXA,S.picks);
   if(P)refresh();
 }
@@ -456,7 +494,7 @@ async function load(){
   var lkd=false;LKF=function(){if(lkd)return;lkd=true;if(P.wait)P.place().then(function(){if(LV===3&&!FT)redraw(true);},function(){});lk().then(function(b){LKS=true;if(!b){if(LV===3&&WW){STAY=true;redraw();}return;}LOOKS=D.looks(b,0,KIND);retitle();
     var cs=[].slice.call($('grid').querySelectorAll('.card'));CMP.fill(cs);cs.forEach(CARD.paint);CMP.again();if(BT)paint();
     if(LV===3){STAY=true;redraw();}else rebuild();});};  // level 3's cap reads the suggestions; LKS: at-risk ranks only once they settle, so the order does not jump when they land, and falls back to each record's own taxon when there are none
-  var co=CMP.open;CMP.open=function(){LKF();return co.apply(this,arguments);};if(WW.active()||CMP.shown())LKF();
+  var co=CMP.open;CMP.open=function(li){LKF();if(li&&li.dataset&&li.dataset.i)syncParentSdm(+li.dataset.i);return co.apply(this,arguments);};if(WW.active()||CMP.shown())LKF();
   ok(function(){rng(d[8]);});if(R)R.level(LV||IdentifyList.saved(CFG.levels),true);STAY=!!SHOWN;take(location.hash.slice(1),AREA==='');
   F.opt('varied').then(function(b){if(!VR&&(VR=D.varied(b,P.n))&&(LV===3||/[#&]base=var/.test(location.hash)))redraw(true);});
   function rrf(){F.opt('rare').then(function(b){if(RR)return;RR=D.rare(b,P.n)||0;if(RR&&GP.weights().rare)redraw(true);else if(LV<6)GP.draw(LV);});}  // the rarity file waits for a rarity weight (RR: null not asked, 0 failed)

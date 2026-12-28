@@ -107,6 +107,8 @@ button.padd{cursor:pointer;background:var(--chip)}
 .sdmbtn[hidden],.sdmleg[hidden]{display:none}
 .sdmleg{margin:-4px 0 8px;font-size:12px;color:var(--ink)}
 .sdmleg p{display:flex;gap:6px;align-items:center;margin:2px 0}
+.sdmlink{display:inline-block;margin-top:4px;font-size:12px;font-weight:600;color:var(--bar);text-decoration:underline}
+.sdmlink[hidden]{display:none}
 .sdmbar,.sdmline{flex:none;width:36px;height:10px;border-radius:6px;opacity:.8}
 .sdmline{height:6px;border:2px solid var(--rlab);background:none;opacity:1}
 /* offered over the map when a new filter's records may sit outside the view the viewer chose */

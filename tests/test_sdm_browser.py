@@ -74,9 +74,10 @@ def tiler(page):
 
 
 def habitat(page, chip_text):
-    chip = page.locator(".rchip", has_text=chip_text)
+    chip = page.locator(".rchip", has_text=chip_text).first
     if not chip.is_visible():  # Identify's chips sit in the compare panel, the map card's show
-        rb.ib.panel(page, page.locator(".card", has=chip))
+        rb.ib.panel(page, page.locator(".card", has=chip).first)
+        chip = page.locator("#cpdet .rchip", has_text=chip_text).first
     chip.click()
     line = page.locator("#rpop .rsdm")
     page.wait_for_function(
@@ -188,5 +189,151 @@ def test_the_map_card_popover_has_the_habitat_line(browser, site):
     tiler(page)
     page.locator("#card .rchip").wait_for()
     assert habitat(page, "In range") == SDM + "43 % suitable here"
+    link = page.locator("#rpop .rsdml")
+    assert link.is_visible() and link.get_attribute("href").startswith(
+        "https://openbiodiversity.ca/#sdm-explorer?sp=taxon-0&at=7/"
+    )
     assert page.errors == []
     page.close()
+
+
+def test_range_popover_and_parent_bar_link_to_openbiodiversity_sdm(browser, site):
+    page = rb.opened(browser, site, "#lvl=1&out=0&taxa=1000")
+    tiler(page)
+    ctx = page.locator(".site-up-sdm")
+    ctx.wait_for()
+    assert ctx.get_attribute("href") == "https://openbiodiversity.ca/#sdm-explorer?sp=taxon-0"
+    assert habitat(page, "In range") == SDM + "43 % suitable here"
+    pop_link = page.locator("#rpop .rsdml")
+    assert pop_link.is_visible()
+    href = pop_link.get_attribute("href")
+    assert href.startswith("https://openbiodiversity.ca/#sdm-explorer?sp=taxon-0&at=7/")
+    # the open compare card also passes its observation coordinate into the parent-bar SDM link
+    assert ctx.get_attribute("href").startswith(
+        "https://openbiodiversity.ca/#sdm-explorer?sp=taxon-0&at=7/"
+    )
+    assert page.errors == []
+    page.close()
+
+
+def test_species_hash_filters_to_matching_taxon_or_shows_clear_empty_notice(browser, site):
+    page = rb.opened(browser, site, "#species=Taxon%200")
+    tiler(page)
+    page.wait_for_function("location.hash.includes('taxa=1000')")
+    assert page.locator(".site-up-sdm").get_attribute("href") == (
+        "https://openbiodiversity.ca/#sdm-explorer?sp=taxon-0"
+    )
+    assert page.locator("#grid .card").count() > 0
+    assert page.errors == []
+    page.close()
+    # a species with zero unverified records in the pool shows an honest notice with a reset button
+    page = browser.new_page()
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    rb.ib.eb.stub_inat(page, None)
+    page.goto(f"{site}/identify.html#species=Abatia%20mexicana")
+    page.wait_for_selector("#none button")
+    assert "Abatia mexicana" in page.locator("#none").inner_text()
+    assert page.locator("#grid .card").count() == 0
+    page.locator("#none button").click()
+    page.wait_for_selector("#grid .card")
+    assert "species=" not in page.url
+    assert page.errors == []
+    page.close()
+
+
+def test_model_agreement_layer_flags_disagreement_and_deep_links_to_uncertainty(browser, site):
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    rb.ib.eb.stub_inat(page, None)
+
+    def patch_meta(route):
+        resp = route.fetch()
+        meta = resp.json()
+        meta["sdm"]["cog"] = "https://example.org/viewer/{slug}/{slug}_suit.tif"
+        meta["sdm"]["unc"] = "https://example.org/viewer/{slug}/{slug}_unc.tif?v=2026-12-09"
+        route.fulfill(json=meta)
+
+    page.route("**/map-meta.json", patch_meta)
+    asked = []
+
+    def point(route):
+        url = route.request.url
+        asked.append(url)
+        target = parse_qs(urlparse(url).query)["url"][0]
+        if "_unc.tif" in target:
+            val = [50.0] if "taxon-0" in target else [100.0]
+        else:
+            val = [48.0] if "taxon-0" in target else [82.0]
+        route.fulfill(json={"values": val}, headers={"access-control-allow-origin": "*"})
+
+    page.route("**/cog/point/**", point)
+    page.goto(f"{site}/identify.html#lvl=1&out=0")
+    page.wait_for_selector("#grid .card")
+    # taxon-0 has 50% agreement (2 of 4 models) -> disagreement + uncertainty link
+    text = habitat(page, "In range")
+    assert text == (
+        SDM + "48 % suitable here · 2 of 4 models agree "
+        "(models disagree here: an expert ID helps test the model)"
+    )
+    pop_link = page.locator("#rpop .rsdml")
+    assert pop_link.inner_text().strip() == "Model disagreement on openbiodiversity.ca"
+    href = pop_link.get_attribute("href")
+    assert "sp=taxon-0&view=uncertainty&at=7/" in href
+    decoded = [parse_qs(urlparse(u).query)["url"][0] for u in asked]
+    assert any("viewer/taxon-0/taxon-0_suit.tif" in u for u in decoded)
+    assert any("viewer/taxon-0/taxon-0_unc.tif" in u for u in decoded)
+    # taxon-2 has 100% agreement (4 of 4 models) -> standard habitat map link without uncertainty
+    text2 = habitat(page, "1,200 km outside")
+    assert "· 4 of 4 models agree" in text2 and "models disagree" not in text2
+    assert pop_link.inner_text().strip() == "Explore habitat map on openbiodiversity.ca"
+    assert "view=uncertainty" not in pop_link.get_attribute("href")
+    assert page.errors == []
+    page.close()
+
+
+def test_framed_identify_posts_state_and_in_app_sdm_navigation_to_parent(browser, site):
+    host = browser.new_page(viewport={"width": 1280, "height": 800})
+    host.errors = []
+    host.on("pageerror", lambda e: host.errors.append(str(e)))
+    rb.ib.eb.stub_inat(host, None)
+    host.route(
+        "**/cog/point/**",
+        lambda r: r.fulfill(json={"values": [43.0]}, headers={"access-control-allow-origin": "*"}),
+    )
+    # serve a tiny parent page on the same loopback server to host the iframe
+    host.route(
+        f"{site}/__parent_host.html",
+        lambda r: r.fulfill(
+            content_type="text/html",
+            body=(
+                "<!doctype html><html><body style='margin:0'>"
+                "<script>window.__msgs=[];addEventListener('message',e=>window.__msgs.push(e.data));</script>"
+                f"<iframe id='f' style='width:1200px;height:760px;border:0' "
+                f"src='{site}/identify.html?embed=1#lvl=1&out=0'></iframe>"
+                "</body></html>"
+            ),
+        ),
+    )
+    host.goto(f"{site}/__parent_host.html")
+    frame = host.frame_locator("#f")
+    frame.locator("#grid .card").first.wait_for()
+    host.wait_for_function(
+        "window.__msgs.some(m => m.type === 'wtid:state' && m.hash.includes('lvl=1'))"
+    )
+    # clicking the range popover SDM link posts wtid:open-sdm instead of opening a new tab
+    chip = frame.locator(".rchip", has_text="In range").first
+    if not chip.is_visible():
+        frame.locator(".card", has=chip).first.locator(".ph").click()
+        chip = frame.locator("#cpdet .rchip", has_text="In range").first
+    chip.click()
+    frame.locator("#rpop .rsdml").wait_for(state="visible")
+    frame.locator("#rpop .rsdml").click()
+    host.wait_for_function(
+        "window.__msgs.some(m => m.type === 'wtid:open-sdm' && m.slug === 'taxon-0')"
+    )
+    msg = host.evaluate("window.__msgs.find(m => m.type === 'wtid:open-sdm')")
+    assert msg["slug"] == "taxon-0" and isinstance(msg["lat"], (int, float))
+    assert host.errors == []
+    host.close()

@@ -77,6 +77,30 @@ def test_account_project_menu_sort_tags_and_carried_filters_translate_in_french(
             "Lecture des observations de Qualité recherche dans cette zone…"
         ),
         "Switch to openbiodiversity.ca": "Aller sur openbiodiversity.ca",
+        "Habitat model": "Modèle d'habitat",
+        "Explore habitat map on openbiodiversity.ca": (
+            "Explorer la carte d'habitat sur openbiodiversity.ca"
+        ),
+        "Model disagreement on openbiodiversity.ca": (
+            "Désaccord des modèles sur openbiodiversity.ca"
+        ),
+        "Open full model on openbiodiversity.ca": (
+            "Ouvrir le modèle complet sur openbiodiversity.ca"
+        ),
+        "Habitat model (ECCC 1 km): 65 % suitable here · 4 of 4 models agree": (
+            "Modèle d'habitat (ECCC 1 km) : 65\xa0% favorable ici · 4 modèles sur 4 concordent"
+        ),
+        (
+            "Habitat model (ECCC 1 km): 48 % suitable here · 2 of 4 models agree "
+            "(models disagree here: an expert ID helps test the model)"
+        ): (
+            "Modèle d'habitat (ECCC 1 km) : 48\xa0% favorable ici · 2 modèles sur 4 concordent "
+            "(désaccord entre modèles ici : une identification experte aide à tester le modèle)"
+        ),
+        "Show all species": "Afficher toutes les espèces",
+        "No records needing ID in Canada right now for ": (
+            "Aucune observation à identifier au Canada pour l'instant pour "
+        ),
     }
     keys = list(cases)
     got = dict(zip(keys, translate(keys), strict=True))
