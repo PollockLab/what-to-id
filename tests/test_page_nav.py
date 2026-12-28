@@ -91,7 +91,9 @@ def test_unknown_availability_is_probed_by_the_page():
 
 
 def test_external_link_opens_a_new_tab_and_says_so():
-    link = re.search(rf'<a [^>]*href="{re.escape(SITE[0])}"[^>]*>.*?</a>', nav("map.html")).group()
+    link = re.search(
+        rf'<a [^>]*href="{re.escape(SITE[0])}"[^>]*>.*?</a>', nav("map.html").split("<nav", 1)[1]
+    ).group()
     assert 'target="_blank"' in link and 'rel="noopener"' in link
     assert '<img class="site-mark" src="data:image/png;base64,' in link and 'alt="">' in link
     assert SITE[1] in link and "<svg" in link and "opens in a new tab" in link
@@ -292,3 +294,130 @@ def test_share_button_copies_the_link_and_says_so(browser):
         == "https://site.test/map.html#record=7&groups=Aves"
     )
     ctx.close()
+
+
+def test_parent_site_switcher_shows_standalone_and_hides_when_embedded_or_framed(browser):
+    css = f"{CSS}\n{page_nav.HELP_CSS}"
+    standalone = (
+        "<!doctype html><html lang=en><head><script>"
+        "if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');"
+        f"</script><style>{css}</style></head>"
+        f"<body>{page_nav.help_bar(region='Canada')}<main id=main-content>x</main></body></html>"
+    )
+    explore = (
+        f"<!doctype html><html lang=en><style>{css}</style><body>"
+        f"{nav('explore.html', menu=True, region='Canada')}"
+        "<main id=main-content>x</main></body></html>"
+    )
+    terms = (
+        f"<!doctype html><html lang=en><style>{css}</style><body>"
+        f"{nav('terms.html', region='Canada')}"
+        "<main id=main-content>x</main></body></html>"
+    )
+    host = (
+        '<!doctype html><body><iframe id="f1" src="http://site.test/identify.html?embed=1"></iframe>'
+        '<iframe id="f2" src="http://site.test/identify.html"></iframe>'
+        '<iframe id="f3" src="http://site.test/explore.html"></iframe>'
+        '<iframe id="f4" src="http://site.test/terms.html"></iframe></body>'
+    )
+
+    def serve(pg):
+        def route(r):
+            u = r.request.url
+            body = (
+                host
+                if "host.html" in u
+                else explore
+                if "explore.html" in u
+                else terms
+                if "terms.html" in u
+                else standalone
+            )
+            r.fulfill(body=body, content_type="text/html")
+
+        pg.route("http://site.test/**", route)
+
+    pg = browser.new_page(viewport={"width": 1280, "height": 600})
+    serve(pg)
+    pg.goto("http://site.test/identify.html")
+    btn = pg.locator(".site-up-a")
+    assert btn.is_visible() and btn.get_attribute("href") == SITE[0]
+    assert btn.get_attribute("target") is None
+    # the leading arrow aligns optically flush with the wordmark below
+    assert (
+        abs(
+            pg.locator(".site-up-a svg").bounding_box()["x"]
+            - pg.locator(".site-brand").bounding_box()["x"]
+        )
+        <= 1
+    )
+    assert pg.locator(".site-up").bounding_box()["height"] <= 38
+    # carries the chosen language to openbiodiversity.ca
+    pg.evaluate("document.documentElement.lang = 'fr'")
+    pg.wait_for_function(
+        "document.querySelector('.site-up-a').getAttribute('href').endsWith('?lang=fr')"
+    )
+    pg.goto("http://site.test/identify.html?lang=en")
+    assert pg.locator(".site-up-a").get_attribute("href") == f"{SITE[0]}?lang=en"
+    # phone: still visible and fits without horizontal overflow
+    pg.set_viewport_size({"width": 390, "height": 800})
+    assert pg.locator(".site-up-a").is_visible()
+    assert pg.evaluate("document.documentElement.scrollWidth") <= 390
+    # secondary pages (terms.html): desktop uses .site-nav .ext, phones hand off to .site-up--m
+    pg.set_viewport_size({"width": 1280, "height": 600})
+    pg.goto("http://site.test/terms.html")
+    assert pg.locator(".site-nav .ext").is_visible() and not pg.locator(".site-up").is_visible()
+    pg.set_viewport_size({"width": 390, "height": 800})
+    assert not pg.locator(".site-nav .ext").is_visible() and pg.locator(".site-up-a").is_visible()
+    assert pg.evaluate("document.documentElement.scrollWidth") <= 390
+    # embedded (?embed=1) hides the switcher
+    pg.set_viewport_size({"width": 1280, "height": 600})
+    pg.goto("http://site.test/identify.html?embed=1")
+    assert not pg.locator(".site-up").is_visible()
+    # framed inside a host page hides every parent-site link even without ?embed=1
+    pg.goto("http://site.test/host.html")
+    for fid in ("#f1", "#f2", "#f3", "#f4"):
+        pg.frame_locator(fid).locator("#main-content").wait_for()
+        assert not pg.frame_locator(fid).locator(".site-up").is_visible(), fid
+    assert not pg.frame_locator("#f4").locator(".site-nav .ext").is_visible()
+    pg.close()
+
+
+def test_cross_origin_framed_identify_opens_explore_links_in_new_tab(browser):
+    from what_to_id import page_identify
+
+    html = page_identify.render(has_map=True, levelled=True)
+    host = (
+        '<!doctype html><body><iframe id="f" '
+        'src="http://id.site.test/identify.html?embed=1"></iframe></body>'
+    )
+    pg = browser.new_page(viewport={"width": 1280, "height": 800})
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+
+    def route(r):
+        u = r.request.url
+        if "parent.test" in u:
+            r.fulfill(body=host, content_type="text/html")
+        elif u.endswith("explore.html"):
+            r.fulfill(status=200, body="ok")
+        elif "identify.html" in u:
+            r.fulfill(body=html, content_type="text/html")
+        else:
+            r.abort()
+
+    pg.route("**/*", route)
+    pg.goto("http://id.site.test/identify.html")
+    pg.wait_for_selector("#xmap", state="attached")
+    assert pg.locator("#xmap").get_attribute("target") is None
+    assert pg.locator("#xtree").get_attribute("target") is None
+    # cross-origin parent (like openbiodiversity.ca/#identify): Explore links open in a new tab
+    pg.goto("http://parent.test/index.html")
+    fr = pg.frame_locator("#f")
+    fr.locator("#xmap").wait_for(state="attached")
+    assert fr.locator("#xmap").get_attribute("target") == "_blank"
+    assert fr.locator("#xmap").get_attribute("rel") == "noopener"
+    assert fr.locator("#xtree").get_attribute("target") == "_blank"
+    assert not fr.locator(".site-up").is_visible()
+    assert errors == []
+    pg.close()

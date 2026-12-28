@@ -76,6 +76,7 @@ def test_account_project_menu_sort_tags_and_carried_filters_translate_in_french(
         "Reading Research Grade records in this area…": (
             "Lecture des observations de Qualité recherche dans cette zone…"
         ),
+        "Switch to openbiodiversity.ca": "Aller sur openbiodiversity.ca",
     }
     keys = list(cases)
     got = dict(zip(keys, translate(keys), strict=True))

@@ -31,7 +31,7 @@ var words={
 "A species at risk, listed in Canada or ranked N1-N3 by NatureServe Canada.":"Une espèce en péril, inscrite au Canada ou classée N1 à N3 par NatureServe Canada.",
 "How strongly the record fits its level's rule (on Narrow it down: how closely the photo points to one species).":"Dans quelle mesure l'observation répond à la règle de son niveau (pour À préciser : à quel point la photo désigne une seule espèce).","Close (Esc)":"Fermer (Échap)","Loading…":"Chargement…","Names":"Noms","Language":"Langue","Species names":"Noms des espèces",
 "English":"English","Français":"Français","Latin":"Latin","Common":"Commun","Both":"Les deux","Methods":"Méthodes","Identify":"Identifier",
-"Identify (Enter)":"Identifier (Entrée)","Identify on iNaturalist":"Identifier sur iNaturalist","Identify on iNaturalist (Enter)":"Identifier sur iNaturalist (Entrée)","openbiodiversity.ca":"openbiodiversity.ca",
+"Identify (Enter)":"Identifier (Entrée)","Identify on iNaturalist":"Identifier sur iNaturalist","Identify on iNaturalist (Enter)":"Identifier sur iNaturalist (Entrée)","openbiodiversity.ca":"openbiodiversity.ca","Switch to openbiodiversity.ca":"Aller sur openbiodiversity.ca",
 "(opens in a new tab)":"(s'ouvre dans un nouvel onglet)","· __REGION__":"· __FR__","About":"À propos","About this page":"À propos de cette page",
 "About, notes and keys":"À propos, notes et raccourcis","Notes and keys":"Notes et raccourcis","Notes":"Notes",
 // groups and bar
