@@ -416,6 +416,7 @@ def test_french_compare_text_coverage(browser, tmp_path):
             : k === 'refPhoto' ? Object.values(t.role).map(r => v(r, 'Rana luteiventris'))
             : k === 'rangeLabel' ? [v('Rana luteiventris', true), v('Rana luteiventris', false)]
             : k === 'seasonCap' ? [v(-1, 0, 26, false), v(0, 4, 26, true), v(5, 38, 26, false)]
+            : k === 'byPeople' ? [v(1), v(12), v(1234), v()]
             : k === 'seasonWhy' ? [v(0, 4, 26)]
             : k === 'seasonLabel'
               ? [v('Rana luteiventris', 26, -1, 0), v('Rana luteiventris', 26, 0, 4)]

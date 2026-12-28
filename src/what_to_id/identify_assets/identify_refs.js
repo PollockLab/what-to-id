@@ -1,8 +1,8 @@
 // One candidate species in the compare panel: its name, a row of its iNaturalist reference photos to step through, a small BC
 // range map with the record's point on it, and the first sentence of its Wikipedia summary.
 // IdentifyRefs(ctx), ctx {T (IdentifyText), size(url, name), link(a) (sends a link to the shared iNaturalist tab),
-// range() the IdentifyRanges or null}. row(t, role, i) is the section for taxon t (iNaturalist API v1, whole) in the role's
-// words, for the record with index i; paint(sec) draws its map once it is on the page; step(sec, d) moves its photos by one;
+// range() the IdentifyRanges or null}. row(t, role, i, from) is the section for taxon t (iNaturalist API v1, whole) in the role's
+// words, for the record with index i, from the lines that say who linked it to the record; paint(sec) draws its map once it is on the page; step(sec, d) moves its photos by one;
 // repaint() draws the maps again (the theme changed).
 var IdentifyRefs=(function(){
 'use strict';
@@ -67,7 +67,7 @@ var fn=function(ctx){
     var p=el('p',odd?'cpsea-cap odd':'cpsea-cap',T.seasonCap(mo,pct,total,odd));
     box.hidden=false;box.replaceChildren(s,p);
   }
-  function row(t,role,i){
+  function row(t,role,i,from){
     var c=el('section','cpref'),head=el('div','cphead'),h=el('h3'),tools=el('div','cptools'),body=el('div','cprow'),ph=strip(t,role),a,
       g=gist(t.wikipedia_summary),m=el('div','cpmap'),cv=el('canvas'),cap=el('p','cpmapcap'),sea=el('div','cpsea');
     sea.hidden=true;
@@ -75,7 +75,7 @@ var fn=function(ctx){
     if(t.id){a=el('a',null,T.taxonPage);a.href=TAXON+t.id;ctx.link(a);a.setAttribute('aria-label',T.taxonPageOf(t.name));tools.append(IdentifyNarrow.copy(t.name),a);}
     if(ph[1])tools.prepend(el('span','muted cpn',T.photos(ph[1].childElementCount)));
     body.append(ph[0]);m.append(cv,cap,sea);body.append(m);
-    head.append(h,tools);c.append(head,body);
+    head.append(h,tools);c.append(head);from.forEach(function(s){c.append(el('p','cpsrc muted',s));});c.append(body);
     if(g){var w=el('p','cpsum muted',g[0]);w.title=g[1];c.append(w);}
     c.step=function(d){if(ph[1])step(ph[1],d);};
     c.paint=function(){

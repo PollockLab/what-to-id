@@ -87,7 +87,7 @@ def open_compare(browser, base, size=(1280, 900)):
 def test_each_candidate_has_a_photo_row_and_a_range_map(browser, site):
     page = open_compare(browser, site)
     rows = page.locator("#cprefs .cpref")
-    names = [t.split(" ", 1)[1] for t in rows.locator("h3").all_inner_texts()]
+    names = rows.locator("h3 .cn, h3 i").all_inner_texts()
     assert names[0].startswith("Taxon") and names[1:] == [
         "Sim 901",
         "Sim 902",
@@ -211,13 +211,35 @@ def test_a_refused_lookup_says_so_and_retry_fills_it_in(browser, site):
     page.wait_for_selector("#cpobs .lnk")
     panel = page.locator("#cpanel").inner_text()
     assert "iNaturalist did not answer" in page.locator("#cprefs").inner_text()
-    for untrue in ("No reference photo", "lists no similar species", "No photo on iNaturalist"):
+    for untrue in ("No reference photo", "no mix-ups", "No photo on iNaturalist"):
         assert untrue not in panel, untrue
     refuse["on"] = False
     page.locator("#cprefs .lnk").click()
     page.wait_for_function("document.querySelectorAll('#cprefs .cpref').length === 4")
     page.wait_for_selector("#cpobs img")
     assert "did not answer" not in page.locator("#cpanel").inner_text()
+    assert page.errors == []
+
+
+def test_a_label_above_genus_is_never_called_easy_to_tell(browser, site):
+    page = open_compare(browser, site)
+    page.route(  # iNaturalist refuses look-alikes above genus; the observation gives no rank here
+        "https://api.inaturalist.org/v1/identifications/similar_species*",
+        lambda r: r.fulfill(status=422, body="{}", headers=CORS),
+    )
+
+    def family(route):
+        ids = route.request.url.split("/taxa/", 1)[1].split("?")[0].split(",")
+        body = {"results": [{"id": int(i), "name": f"Fam {i}", "rank_level": 30} for i in ids]}
+        route.fulfill(json=body, headers=CORS)
+
+    page.route("https://api.inaturalist.org/v1/taxa/**", family)
+    page.reload()
+    page.wait_for_function(eb.POOL)
+    page.locator("#grid .card .title").first.click()
+    page.wait_for_selector("#cprefs > p:not(.cpwait)")
+    said = page.locator("#cprefs > p").inner_text()
+    assert said == "Look-alikes are listed only for a genus or a species."
     assert page.errors == []
 
 

@@ -140,8 +140,10 @@ def test_the_french_card_tags_and_look_alike_notes_are_french(browser, national)
         "Fair margin": "Marge correcte",
         "Clear margin": "Marge nette",
         "from": "de",
-        "iNaturalist lists no similar species for it.": "iNaturalist ne liste aucune espèce"
-        " semblable pour celle-ci.",
+        "People gave both names on 1 observation in Canada": "Des gens ont donné les deux noms"
+        " à 1 observation au Canada",
+        "People gave both names on 1,234 observations in Canada": "Des gens ont donné les deux"
+        " noms à 1\u202f234 observations au Canada",
     }
     for english, want in words.items():
         assert page.evaluate("s => I18N.tr(s)", english) == want

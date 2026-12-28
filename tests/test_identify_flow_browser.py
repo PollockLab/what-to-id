@@ -4,8 +4,12 @@ clipboard are stubbed; iNaturalist is stubbed."""
 
 from urllib.parse import parse_qs, urlparse
 
+import numpy as np
+import pytest
+
 from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
+from .embeddings_fixture import pool_frame
 from .identify_sheets import close, reveal
 
 browser = eb.browser
@@ -125,7 +129,7 @@ def test_enter_on_a_card_opens_the_panel_and_i_still_identifies(browser, site):
 
 
 def stub_taxa(page):
-    """Each taxon has two photos; each species' similar species are taxa 901 and 902; a name
+    """Each taxon has two photos; people confuse each species with taxa 901 to 906; a name
     search finds taxon 950 under that name."""
 
     def api(route):
@@ -136,7 +140,7 @@ def stub_taxa(page):
         elif path.startswith("identifications/similar_species"):
             body = {
                 "results": [
-                    {"count": 5, "taxon": {"id": t, "name": f"Sim {t}"}} for t in (901, 902, 903)
+                    {"count": 5, "taxon": {"id": t, "name": f"Sim {t}"}} for t in range(901, 907)
                 ]
             }
         else:
@@ -188,6 +192,8 @@ def test_the_compare_panel_shows_photos_and_works_from_the_keys(browser, site):
     rival = why[3:].split(",")[0]
     h = panel.locator(".cpref h3").all_inner_texts()
     assert h[1:] == [f"Runner-up {rival}"]  # a name with no taxon id has no similar species
+    said = panel.locator(".cpref .cpsrc").all_inner_texts()
+    assert said == ["Picked by the photo model"] * 2
     page.keyboard.press("c")
     assert page.evaluate("COPIED")[-1] == name
     page.keyboard.press("s")  # skipped, on to the next
@@ -215,7 +221,7 @@ def test_the_compare_panel_shows_photos_and_works_from_the_keys(browser, site):
     assert page.errors == []
 
 
-def test_the_compare_panel_fits_a_phone_with_the_species_and_three_similar(browser, site):
+def test_the_compare_panel_fits_a_phone_with_the_species_and_four_look_alikes(browser, site):
     base, _ = site
     page = browser.new_page(viewport={"width": 360, "height": 740})
     page.errors = []
@@ -226,13 +232,16 @@ def test_the_compare_panel_fits_a_phone_with_the_species_and_three_similar(brows
     page.goto(f"{base}/identify.html#lvl=1")
     page.wait_for_function(eb.POOL)  # the panel needs the full records
     page.locator("#grid .card .title").first.click()
-    page.wait_for_function("document.querySelectorAll('#cprefs .cpref').length === 4")
+    page.wait_for_function("document.querySelectorAll('#cprefs .cpref').length === 5")
     h = page.locator("#cprefs .cpref h3").all_inner_texts()
     assert h[0].startswith("Label") and h[1:] == [
-        "Similar Taxon 901",
-        "Similar Taxon 902",
-        "Similar Taxon 903",
+        "Confused with Taxon 901",
+        "Confused with Taxon 902",
+        "Confused with Taxon 903",
+        "Confused with Taxon 904",
     ]  # the whole record
+    said = page.locator("#cprefs .cpsrc").all_inner_texts()  # none on the label's own row
+    assert said == ["People gave both names on 5 observations in Canada"] * 4
     assert page.locator("#cprefs .cpref").first.locator("img").count() == 2
     sums = page.locator("#cprefs .cpref .cpsum")
     assert sums.nth(1).inner_text() == "Taxon 901 is a bee."  # HTML stripped, first sentence
@@ -248,6 +257,58 @@ def test_the_compare_panel_fits_a_phone_with_the_species_and_three_similar(brows
     assert box["x"] == 0 and box["width"] == 360
     assert page.evaluate("document.querySelector('#cpanel').scrollWidth <= 360")
     assert page.errors == []
+
+
+@pytest.mark.parametrize(
+    "hash_, first, said",
+    [("#lvl=6", "Label", []), ("#lvl=5", "Look-alike", ["Picked by the photo model"])],
+)
+def test_only_a_look_alike_is_called_the_models_pick(browser, site, hash_, first, said):
+    page = browser.new_page(viewport={"width": 1000, "height": 900})
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    eb.stub_inat(page, None)
+    stub_taxa(page)
+    page.goto(f"{site[0]}/identify.html{hash_}")
+    page.wait_for_function(eb.POOL)
+    card = page.locator("#grid .card")  # level 0 has no look-alike; level 5 lists some without one
+    card = (
+        card.and_(page.locator('[data-lv="0"]')) if not said else card.filter(has_text="Looks more")
+    )
+    card.first.locator(".title").click()
+    row = page.locator("#cprefs .cpref").first
+    row.wait_for()
+    assert row.locator("h3").inner_text().startswith(first)
+    assert row.locator(".cpsrc").all_inner_texts() == said
+    assert page.errors == []
+
+
+def test_a_runner_up_people_confuse_too_has_both_sources_on_one_row(browser, tmp_path, monkeypatch):
+    names = ["Taxon 0", "Taxon 1", "Taxon 2"]  # in the taxa table, so with taxon ids 1000 to 1002
+    monkeypatch.setattr(ib, "LOOKS", names)
+    ids = np.arange(1, 211)
+    server, _ = ib.serve(tmp_path, pool_frame(ids), np.linspace(0, 1, 210, dtype="float32"))
+    page = level_3(browser, f"http://127.0.0.1:{server.server_port}")
+
+    def api(route):
+        path = route.request.url.split("/v1/", 1)[1]
+        asked = path.split("?")[0].split("/")[1].split(",") if path.startswith("taxa/") else []
+        taxa = [{"id": int(i), "name": f"Taxon {int(i) - 1000}"} for i in asked]
+        both = [{"count": 7, "taxon": {"id": 1000 + k, "name": n}} for k, n in enumerate(names)]
+        route.fulfill(json={"results": taxa or both}, headers={"access-control-allow-origin": "*"})
+
+    page.route("https://api.inaturalist.org/v1/taxa/**", api)
+    page.route("https://api.inaturalist.org/v1/identifications/similar_species*", api)
+    page.locator("#grid .card .title").first.click()
+    page.wait_for_function("document.querySelectorAll('#cprefs .cpref').length === 3")
+    said = [r.locator(".cpsrc").all_inner_texts() for r in page.locator("#cprefs .cpref").all()]
+    model, people = (
+        "Picked by the photo model",
+        "People gave both names on 7 observations in Canada",
+    )
+    assert said == [[model], [model, people], [people]]
+    assert page.errors == []
+    server.shutdown()
 
 
 def test_the_panel_asks_for_its_observation_when_the_cards_have_not_got_it(browser, site):

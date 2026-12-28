@@ -39,7 +39,7 @@ def site(tmp_path_factory):
 
 def test_a_batch_shares_its_look_alike_requests(browser, site):
     base, batch, _ = site
-    similar, details = work_through(browser, base, batch)
+    similar, details, _ = work_through(browser, base, batch)
     assert sorted(similar) == [100 + i for i in range(10) if 100 + i != COARSE]
     asked = [t for ids in details for t in ids]
     assert len(asked) == len(set(asked)) and len(details) <= 4  # not one for each record
@@ -47,13 +47,21 @@ def test_a_batch_shares_its_look_alike_requests(browser, site):
 
 def test_the_look_alikes_file_spares_the_calls_for_the_taxa_it_holds(browser, site):
     base, batch, root = site
-    held = {100 + i: [(100 + i) * 10 + k for k in range(2)] for i in range(10) if i != 5}
+    held = {t: [[t * 10, 1234], [t * 10 + 1, 1]] for t in range(100, 110) if t != 105}
+    held[107] = [1070, 1071]  # a line from before the counts
     path = look_alikes.publish(root, "similar", look_alikes.NAME, look_alikes.pack(held))
     page_identify.build(root, study=root / "study.json")
-    similar, details = work_through(browser, base, batch)
+    similar, details, said = work_through(browser, base, batch)
     assert similar == [105]
+    assert said[0] == [
+        "People gave both names on 1,234 observations in Canada",
+        "People gave both names on 1 observation in Canada",
+    ]
+    assert said[2] == ["Look-alikes are listed only for a genus or a species."]
+    assert said[5] == ["People gave both names on 7 observations in Canada"] * 2
+    assert said[7] == ["People gave both names on some observations in Canada"] * 2
     path.unlink()  # a file that does not load leaves the calls
-    similar, _ = work_through(browser, base, batch)
+    similar, *_ = work_through(browser, base, batch)
     assert sorted(similar) == [100 + i for i in range(10) if 100 + i != COARSE]
 
 
@@ -70,9 +78,10 @@ def test_a_batches_address_downloads_no_file_the_batches_do_not_read(browser, si
 
 
 def work_through(browser, base, batch):
-    """Opens each card of the batch; the taxa asked of iNaturalist: look-alikes, then details."""
+    """Opens each card of the batch; the taxa asked of iNaturalist: look-alikes,
+    then details; and the panel's lines on where they come from, by taxon."""
     page = browser.new_page(viewport={"width": 1280, "height": 900})
-    errors, similar, details = [], [], []
+    errors, similar, details, said = [], [], [], {}
     page.on("pageerror", lambda e: errors.append(str(e)))
     eb.stub_inat(page, None)
 
@@ -97,7 +106,10 @@ def work_through(browser, base, batch):
             assert query["place_id"] == [str(look_alikes.PLACE)]
             t = int(query["taxon_id"][0])
             similar.append(t)
-            body = [{"taxon": {"id": t * 10 + k, "name": f"Like {t * 10 + k}"}} for k in range(2)]
+            body = [
+                {"count": 7, "taxon": {"id": t * 10 + k, "name": f"Like {t * 10 + k}"}}
+                for k in range(2)
+            ]
         else:
             ids = [int(i) for i in path.split("/")[1].split(",")]
             details.append(ids)
@@ -122,6 +134,8 @@ def work_through(browser, base, batch):
         assert rows == (
             1 if 100 + batch.index(int(record)) == COARSE else 3
         )  # itself, and its two look-alikes
+        lines = page.locator("#cprefs .cpsrc, #cprefs > p").all_inner_texts()
+        said[batch.index(int(record))] = lines
     assert errors == []
     page.close()
-    return similar, details
+    return similar, details, said

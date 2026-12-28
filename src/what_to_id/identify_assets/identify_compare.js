@@ -5,13 +5,13 @@
 // similar (the URL of the look-alikes file, look_alikes.py, or null)}. fill(lis) adds them to the cards just drawn, 30 taxa to a request. Each photo links to its taxon page
 // on iNaturalist and names its photographer and licence on hover, as the licences ask. Needs map_user.js (inatGate).
 // open(li) shows the side panel: the observation's photos large and zoomable on the left, on the right the species the card
-// names and its look-alikes (the model's runner-up, iNaturalist's similar species) each with a row of reference photos and a
+// names and its look-alikes (the model's runner-up, the species people confuse it with on iNaturalist) each with a row of reference photos and a
 // small range map (identify_refs.js), as in iNaturalist's Compare. Up and down pick the species, left and right step its photos
 // (with Shift the record's), z zooms; j, k, Enter, c, s, u (undo) and Esc work through the cards without a tab.
 // ctx.range() is the IdentifyRanges once loaded, else null; ctx.explain(i,lv) the data of "Why this card?" (identify_why.js). Strings: identify_compare_text.js. Needs identify_zoom.js, identify_refs.js.
 var IdentifyCompare=(function(){
 'use strict';
-var AO=null,AHEAD=3,MAX=30,ROWS=4,MINI=104,NOTAX=65535,TAXON='https://www.inaturalist.org/taxa/',TXT=IdentifyText;  // AHEAD: cards whose references load while the user is in iNat
+var AO=null,AHEAD=3,MAX=30,ROWS=4,MINI=104,NOTAX=65535,TAXON='https://www.inaturalist.org/taxa/',TXT=IdentifyText;  // ROWS: look-alikes from people (look_alikes.py's KEEP). AHEAD: cards whose references load while the user is in iNat
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function ic(d){return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';}
 function size(u,s){return String(u).replace(/\/(square|small|medium)\./,'/'+s+'.');}
@@ -170,20 +170,20 @@ return function(ctx){
     act=k;rows.forEach(function(c,j){c.classList.toggle('on',j===k);if(j===k)c.setAttribute('aria-current','true');else c.removeAttribute('aria-current');});
     if(!still)rows[k].scrollIntoView({block:'nearest'});
   }
-  // the look-alikes file, {taxon id: [ids]}, read once; empty without one, and asked again after a failure
+  // the look-alikes file, {taxon id: [[id, observations with both names]]} or, from an older table, [ids], read once; empty without one, and asked again after a failure
   var file=null;
   function table(){return file||(file=ctx.similar?fetchOnce(ctx.similar).then(EmbeddingsLayout.gunzip).then(function(b){return JSON.parse(new TextDecoder().decode(b));})
     .catch(function(){file=null;return {};}):Promise.resolve({}));}
-  // each species' closest look-alikes, whole: from the file, else a request a species (in Canada, look_alikes.py's PLACE), then one for the details of them all, kept for a repeat unless
+  // each species' closest look-alikes, [taxon, whole; observations with both names, if known]: from the file, else a request a species (in Canada, look_alikes.py's PLACE), then one for the details of them all, kept for a repeat unless
   // iNaturalist did not answer. Above genus (t[3]) it has no look-alikes to give, so only the details are asked.
   var sims=new Map();
   function similar(ts){
     ts=ts.filter(function(t,k){return t[2]&&!sims.has(t[2])&&ts.findIndex(function(x){return x[2]===t[2];})===k;});if(!ts.length)return;
-    var bad=new Set(),all=Promise.all(ts.map(function(t){return t[3]?[]:table().then(function(m){return m[t[2]]?m[t[2]].slice(0,ROWS).map(function(id){return {id:id};}):now('identifications/similar_species?place_id=6712&taxon_id='+t[2]).then(function(j){
-      return (j.results||[]).slice(0,ROWS).map(function(x){return x.taxon;}).filter(Boolean);},function(e){if(e instanceof TypeError)bad.add(t[2]);return [];});});}))
-      .then(function(l){return taxa(ts.map(function(t){return t[2];}).concat(l.flat().map(function(x){return x.id;})),now).then(function(){return l;});});
-    ts.forEach(function(t,k){sims.set(t[2],all.then(function(l){if(bad.has(t[2])||!photo.has(t[2])||l[k].some(function(x){return !photo.has(x.id);}))sims.delete(t[2]);
-      return l[k].map(function(x){return full.get(x.id)||x;}).filter(function(x){return x.name;});}));});
+    var bad=new Set(),all=Promise.all(ts.map(function(t){return t[3]?[]:table().then(function(m){return m[t[2]]?m[t[2]].slice(0,ROWS).map(function(x){x=[].concat(x);return [{id:x[0]},x[1]];}):now('identifications/similar_species?place_id=6712&taxon_id='+t[2]).then(function(j){
+      return (j.results||[]).filter(function(x){return x.taxon;}).slice(0,ROWS).map(function(x){return [x.taxon,x.count];});},function(e){if(e instanceof TypeError)bad.add(t[2]);return [];});});}))
+      .then(function(l){return taxa(ts.map(function(t){return t[2];}).concat(l.flat().map(function(x){return x[0].id;})),now).then(function(){return l;});});
+    ts.forEach(function(t,k){sims.set(t[2],all.then(function(l){if(bad.has(t[2])||!photo.has(t[2])||l[k].some(function(x){return !photo.has(x[0].id);}))sims.delete(t[2]);
+      return l[k].map(function(x){return [full.get(x[0].id)||x[0],x[1]];}).filter(function(x){return x[0].name;});}));});
   }
   // the card's species, with whether it is above genus, once the observation says so
   function species(li){
@@ -208,27 +208,28 @@ return function(ctx){
     return rivals.get(name);
   }
   function why(li){return li.dataset.lv==='3'&&ctx.why?ctx.why(+li.dataset.i):null;}
-  function role(li){return li.dataset.lv==='3'?TXT.role.suggested:li.dataset.lv==='1'||!li.dataset.i?TXT.role.label:TXT.role.lookalike;}
+  function role(li){  // without a look-alike the species is the card's own label, whatever its level
+    return !li.dataset.i||li.dataset.lv==='1'||ctx.look(+li.dataset.i)==null?TXT.role.label:li.dataset.lv==='3'?TXT.role.suggested:TXT.role.lookalike;}
   // iNaturalist did not answer: say that, never that there is nothing. Opening the card again asks again.
   function refused(){
     var m=el('p','muted',TXT.refused+' '),b=el('button','lnk',TXT.retry);b.type='button';b.onclick=function(){open(cur,true);};
     m.append(b);box.querySelector('#cplive').textContent=TXT.refused;return m;
   }
   function refs(li){
-    var t=species(li),r=box.querySelector('#cprefs'),id=li.dataset.id,y=why(li),i=+li.dataset.i;r.replaceChildren();rows=[];
+    var t=species(li),as=role(li),r=box.querySelector('#cprefs'),id=li.dataset.id,y=why(li),i=+li.dataset.i;r.replaceChildren();rows=[];
     curMo=cardMo(li);if(li.dataset.i)loadSeason();
     if(!t){var o=ctx.obs(+id)||own.get(+id);if(o!==false)r.append(el('p',o===undefined?'muted cpwait':'muted',o===undefined?TXT.loading:TXT.noSpecies));return;}  // refused: #cpobs says so
     r.append(el('p','muted cpwait',TXT.loading));
     similar([t]);
     Promise.all([sims.get(t[2])||[],y&&rival(y[0])]).then(function(d){if(!cur||cur.dataset.id!==id)return;
-        var main=full.get(t[2])||{id:t[2],name:t[0],preferred_common_name:t[1]},rv=d[1],sim=d[0],list=[[main,role(li)]];
-        if(rv)list.push([rv,TXT.role.runnerup]);
-        sim.filter(function(s){return s.name!==main.name&&!(rv&&s.name===rv.name);}).forEach(function(s){list.push([full.get(s.id)||s,TXT.role.similar]);});
-        list=list.slice(0,ROWS);r.replaceChildren();  // as many as fit a phone's scroll; the order is the data's
-        rows=list.map(function(x){return RF.row(x[0],x[1],i);});r.append.apply(r,rows);rows.forEach(RF.paint);
+        var main=full.get(t[2])||{id:t[2],name:t[0],preferred_common_name:t[1]},rv=d[1],sim=d[0],list=[[main,as,as===TXT.role.label?[]:[TXT.byModel]]];
+        if(rv)list.push([rv,TXT.role.runnerup,[TXT.byModel].concat(sim.filter(function(s){return s[0].name===rv.name;}).map(function(s){return TXT.byPeople(s[1]);}))]);
+        sim.filter(function(s){return s[0].name!==main.name&&!(rv&&s[0].name===rv.name);}).forEach(function(s){list.push([s[0],TXT.role.similar,[TXT.byPeople(s[1])]]);});
+        r.replaceChildren();  // the order is the data's
+        rows=list.map(function(x){return RF.row(x[0],x[1],i,x[2]);});r.append.apply(r,rows);rows.forEach(RF.paint);
         if(t[2]&&!sims.has(t[2])){  // not kept: iNaturalist refused part of it, so nothing here says a photo or a look-alike does not exist
           r.querySelectorAll('.cpnone').forEach(function(x){x.textContent='';});r.prepend(refused());
-        }else if(list.length===1&&!rv&&t[2])r.append(el('p','muted',TXT.noSimilar));
+        }else if(list.length===1&&!rv&&t[2])r.append(el('p','muted',t[3]||main.rank_level>20?TXT.coarse:TXT.noSimilar));
         pick_(0,true);
         ahead(li);});
   }

@@ -65,7 +65,7 @@
 .cpsea-lbl{font-size:8.5px;fill:var(--muted);text-anchor:middle}
 .cpsea-cap{margin:2px 0 0;font-size:11px;line-height:1.25;color:var(--muted);font-variant-numeric:tabular-nums}
 .cpsea-cap.odd{color:var(--warn);font-weight:600}
-.cpsum{margin:0;font-size:12px;max-width:68ch}
+.cpsum,.cpsrc{margin:0;font-size:12px;max-width:68ch}
 .cpref a{font-size:12px}
 .cpbar{position:sticky;bottom:0;z-index:3;margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 1px;margin-inline:-1px;background:var(--panel);border-top:1px solid var(--line)}  /* 1px wider: covers the chosen candidate's outline */
 #cpt{order:1;flex-basis:100%;height:1.4em;line-height:1.4em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}  /* its own reserved line (on a phone it floats over the photos), so the toast never moves Identify */

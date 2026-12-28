@@ -4,11 +4,13 @@
     python -m what_to_id.look_alikes publish --table look-alikes.jsonl --out SITE_DIR
 
 ``collect`` asks ``similar_species`` once per taxon of the JSON list, one call every `GAP` seconds,
-and appends a line ``[taxon id, [look-alike ids, closest first]]``. It skips the taxa the table
-holds, so a rerun goes on where the last stopped (start a new table when `PLACE` changes). A taxon
-iNaturalist refuses (4xx) gets an empty list, as the page shows it; one it could not answer is left
-for the next run. ``publish`` writes the table as gzipped JSON ``{taxon id: [ids]}``,
-META.files.similar. The page asks iNaturalist for a taxon the file lacks.
+and appends a line ``[taxon id, [[look-alike id, count], ...]]``, highest count first. The count is
+the observations in Canada that people gave both names; older lines hold the ids alone. It skips
+the taxa the table holds, so a rerun goes on where the last stopped (start a new table when `PLACE`
+changes). A taxon iNaturalist refuses (4xx) gets an empty list, as the page shows it; one it could
+not answer is left for the next run. ``publish`` writes the table as gzipped JSON
+``{taxon id: [[id, count], ...]}``, META.files.similar. The page asks iNaturalist for a taxon the
+file lacks.
 """
 
 import argparse
@@ -25,12 +27,12 @@ from what_to_id.site_files import publish
 URL = "https://api.inaturalist.org/v1/identifications/similar_species"
 NAME = "pool-similar.bin"
 GAP = 4.0  # seconds between calls
-KEEP = 4  # ROWS in identify_compare.js
+KEEP = 4  # look-alikes a taxon, ROWS in identify_compare.js
 PLACE = 6712  # Canada, on the BC page too, as identify_compare.js asks
 GIVE_UP = 10  # failed calls in a row
 
 
-def read_table(path: Path) -> dict[int, list[int]]:
+def read_table(path: Path) -> dict[int, list]:
     """The table's taxa; a last line cut short by a stop is left out."""
     table = {}
     lines = path.read_text().split("\n") if path.exists() else []
@@ -56,19 +58,19 @@ def collect(taxa: list[int], path: Path, session: requests.Session, sleep=time.s
                 if r.status_code == 429 or r.status_code >= 500:
                     r.raise_for_status()
                 results = r.json().get("results", []) if r.ok else []
-                ids = [x["taxon"]["id"] for x in results if x.get("taxon")][:KEEP]
+                pairs = [[x["taxon"]["id"], x["count"]] for x in results if x.get("taxon")][:KEEP]
             except requests.RequestException:
                 failed, row = failed + 1, row + 1
                 if row == GIVE_UP:
                     raise
                 continue
             row = 0
-            out.write(json.dumps([taxon, ids]) + "\n")
+            out.write(json.dumps([taxon, pairs]) + "\n")
             out.flush()
     return failed
 
 
-def pack(table: dict[int, list[int]]) -> bytes:
+def pack(table: dict[int, list]) -> bytes:
     return gzip.compress(json.dumps(table, separators=(",", ":")).encode(), mtime=0)
 
 
