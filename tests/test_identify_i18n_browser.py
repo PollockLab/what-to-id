@@ -231,6 +231,11 @@ def test_french_has_every_line_of_the_compare_panel(browser, site):
         : k === 'seasonWhy' ? [v(0, 4, 26)]
         : k === 'seasonLabel'
           ? [v('Rana luteiventris', 26, -1, 0), v('Rana luteiventris', 26, 0, 4)]
+        : k === 'seasonTotal' ? [v(12), v(1234)]
+        : k === 'seasonMonth'
+          ? [v(7, 57, 23, true, false), v(8, 89, 36, false, true), v(0, 1, 1, false, false)]
+        : k === 'seasonSummary'
+          ? [v(8, 36, -1, 0, false), v(8, 36, 7, 68, false), v(8, 36, 0, 9, true)]
         : typeof v !== 'function' ? [v]
         : two.includes(k) ? [v(1, 4), v(2, 4)] : [v('Rana luteiventris')]);
       return lines.concat('Show the current ID (r)').filter(s => I18N.tr(s) === s);

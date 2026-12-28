@@ -411,6 +411,11 @@ def test_french_compare_text_coverage(browser, tmp_path):
             : k === 'seasonWhy' ? [v(0, 4, 26)]
             : k === 'seasonLabel'
               ? [v('Rana luteiventris', 26, -1, 0), v('Rana luteiventris', 26, 0, 4)]
+            : k === 'seasonTotal' ? [v(12), v(1234)]
+            : k === 'seasonMonth'
+              ? [v(7, 57, 23, true, false), v(8, 89, 36, false, true), v(0, 1, 1, false, false)]
+            : k === 'seasonSummary'
+              ? [v(8, 36, -1, 0, false), v(8, 36, 7, 68, false), v(8, 36, 0, 9, true)]
             : typeof v !== 'function' ? [v]
             : two.includes(k) ? [v(1, 4), v(2, 4)] : [v('Rana luteiventris')]);
           return lines.concat('Show the current ID (r)').filter(s => I18N.tr(s) === s);
@@ -428,3 +433,129 @@ def test_print_and_forced_colors_rules_present():
     assert "@media print{" in terms_page.CSS
     assert "seasonality" in terms_page.GROUPS["Records"]
     assert "Canada" in page_nav.worded("seasonality", "Canada")
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_seasonality_popover_enlarges_scrubs_months_and_closes_cleanly(browser, tmp_path, lang):
+    """Clicking or hovering the seasonality mini chart opens #cpseapop with 12-month scrubber."""
+    files, obs_list = _make_site(tmp_path)
+    obs_by_id = {o["id"]: o for o in obs_list}
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    try:
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/*", lambda r: r.abort())
+
+        def serve(route):
+            fname = route.request.url.split(ORIGIN, 1)[1].split("?")[0].split("#")[0]
+            if fname in files:
+                ct = "text/html" if fname.endswith(".html") else "application/octet-stream"
+                route.fulfill(body=files[fname], content_type=ct)
+            else:
+                route.fulfill(status=404, body="")
+
+        def inat_obs(route):
+            url = route.request.url
+            if "id=" in url:
+                ids = [
+                    int(x) for x in url.split("id=", 1)[1].split("&")[0].split(",") if x.isdigit()
+                ]
+                res = [obs_by_id[i] for i in ids if i in obs_by_id]
+            else:
+                res = obs_list[:12]
+            route.fulfill(json={"results": res}, headers={"access-control-allow-origin": "*"})
+
+        page.route(ORIGIN + "**", serve)
+        page.route(
+            "https://api.inaturalist.org/v1/**",
+            lambda r: r.fulfill(json={"results": []}, headers={"access-control-allow-origin": "*"}),
+        )
+        page.route("https://api.inaturalist.org/v1/observations*", inat_obs)
+
+        page.goto(f"{ORIGIN}identify.html?lang={lang}#record=300099", wait_until="domcontentloaded")
+        btn = page.locator("#cpanel:not([hidden]) .cpsea:not([hidden]) .cpsea-btn").first
+        btn.wait_for(state="visible", timeout=8000)
+
+        pop = page.locator("#cpseapop")
+        # Hover opens; moving away dismisses
+        btn.hover()
+        pop.wait_for(state="visible", timeout=5000)
+        assert pop.locator(".spop-col").count() == 12
+        page.mouse.move(0, 0)
+        pop.wait_for(state="hidden", timeout=5000)
+
+        # Click pins it and allows inspecting individual months by hover and keyboard
+        btn.click()
+        pop.wait_for(state="visible", timeout=5000)
+        assert btn.get_attribute("aria-expanded") == "true"
+        read = pop.locator(".spop-read")
+        assert ("January (observed)" if lang == "en" else "Janvier (observée)") in read.inner_text()
+        assert pop.locator('.spop-lnk[href="terms.html#seasonality"]').count() == 1
+        # Inspect July (index 6, peak month in fixture)
+        july = pop.locator(".spop-col").nth(6)
+        july.click()
+        txt = read.inner_text()
+        assert ("July" if lang == "en" else "Juillet") in txt
+        assert ("peak" if lang == "en" else "pic") in txt
+        # ArrowRight moves to August (index 7)
+        july.focus()
+        page.keyboard.press("ArrowRight")
+        assert ("August" if lang == "en" else "Août") in read.inner_text()
+        # Escape closes #cpseapop without closing #cpanel and restores focus to .cpsea-btn
+        page.keyboard.press("Escape")
+        pop.wait_for(state="hidden", timeout=5000)
+        assert page.locator("#cpanel").is_visible()
+        assert page.evaluate("document.activeElement.className") == "cpsea-btn"
+        assert errors == []
+    finally:
+        ctx.close()
+
+
+def test_seasonality_popover_is_a_bottom_sheet_on_touch_phone(browser, tmp_path):
+    """On a touch phone, tapping the seasonality mini chart opens a full-width bottom sheet."""
+    files, obs_list = _make_site(tmp_path)
+    obs_by_id = {o["id"]: o for o in obs_list}
+    ctx = browser.new_context(viewport={"width": 390, "height": 800}, has_touch=True)
+    try:
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/*", lambda r: r.abort())
+
+        def serve(route):
+            fname = route.request.url.split(ORIGIN, 1)[1].split("?")[0].split("#")[0]
+            if fname in files:
+                ct = "text/html" if fname.endswith(".html") else "application/octet-stream"
+                route.fulfill(body=files[fname], content_type=ct)
+            else:
+                route.fulfill(status=404, body="")
+
+        def inat_obs(route):
+            url = route.request.url
+            if "id=" in url:
+                ids = [
+                    int(x) for x in url.split("id=", 1)[1].split("&")[0].split(",") if x.isdigit()
+                ]
+                res = [obs_by_id[i] for i in ids if i in obs_by_id]
+            else:
+                res = obs_list[:12]
+            route.fulfill(json={"results": res}, headers={"access-control-allow-origin": "*"})
+
+        page.route(ORIGIN + "**", serve)
+        page.route(
+            "https://api.inaturalist.org/v1/**",
+            lambda r: r.fulfill(json={"results": []}, headers={"access-control-allow-origin": "*"}),
+        )
+        page.route("https://api.inaturalist.org/v1/observations*", inat_obs)
+        page.goto(f"{ORIGIN}identify.html?lang=en#record=300099", wait_until="domcontentloaded")
+        btn = page.locator("#cpanel:not([hidden]) .cpsea:not([hidden]) .cpsea-btn").first
+        btn.wait_for(state="visible", timeout=8000)
+        btn.tap()
+        pop = page.locator("#cpseapop")
+        pop.wait_for(state="visible", timeout=5000)
+        box = pop.bounding_box()
+        assert box["x"] == 0 and box["width"] == 390 and abs(box["y"] + box["height"] - 800) <= 2
+        assert errors == []
+    finally:
+        ctx.close()

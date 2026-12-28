@@ -112,7 +112,7 @@ return function(ctx){
         e.preventDefault();if(!f.length)return;
         var n=f[e.shiftKey?(a<=0?f.length-1:a-1):(a+1)%f.length];n.focus({preventScroll:!!n.closest('#cpmini')});return;}  // the bar is in view already
       if(e.metaKey||e.ctrlKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
-      if(k==='Escape'&&document.querySelector('#rpop:not([hidden])'))return;  // the range map over the panel closes first
+      if(k==='Escape'&&document.querySelector('#rpop:not([hidden]),#cpseapop:not([hidden])'))return;  // any open popover over the panel closes first
       if(k==='u'){var u=IdentifyFlow.undo();if(u){e.preventDefault();e.stopPropagation();open(u);}return;}
       var d={ArrowUp:-1,ArrowDown:1}[k];
       if(d){e.preventDefault();pick_(Math.max(0,Math.min(rows.length-1,act+d)));return;}
@@ -150,11 +150,12 @@ return function(ctx){
     var m=/(?:^#|&)record=(\d+)/.exec(location.hash),li=m&&cards().filter(function(c){return c.dataset.id===m[1];})[0];
     if(!li)close();else if(shown()!==li)open(li);});
   var was=null;  // the card that opened the panel and the list's place then: the panel narrows the list beside it, which moves every card
-  function close(){if(!box||box.hidden)return;box.hidden=true;mark(0);if(ctx.lend)ctx.lend(null);document.body.classList.remove('cpon');
+  function close(){if(!box||box.hidden)return;RF.closePop();if(ctx.range&&ctx.range())ctx.range().close();box.hidden=true;mark(0);if(ctx.lend)ctx.lend(null);document.body.classList.remove('cpon');
     if(cur&&cur.isConnected){cur.focus({preventScroll:true});if(was&&was[0]===cur)scrollTo(0,was[1]);cur.scrollIntoView({block:'nearest'});}cur=null;}  // nearest: a card opened out of view (Forward) is still brought in
   // the candidate on show: its row is ringed and its photos answer the arrow keys
   var rows=[],act=0,ZM=IdentifyZoom(TXT,size),sfile=null,smap=null,curMo=-1,
     RF=IdentifyRefs({T:TXT,size:size,link:IdentifyFlow.link,range:function(){return ctx.range?ctx.range():null;},
+      taxRow:function(n){var r=row.get(n);return r===undefined?null:r;},
       season:function(tid){return smap&&smap[tid]||null;},obsMonth:function(){return curMo;}});
   function loadSeason(){
     var u=typeof ctx.season==='function'?ctx.season():ctx.season;
@@ -227,7 +228,8 @@ return function(ctx){
         if(rv)list.push([rv,TXT.role.runnerup,[TXT.byModel].concat(sim.filter(function(s){return s[0].name===rv.name;}).map(function(s){return TXT.byPeople(s[1]);}))]);
         sim.filter(function(s){return s[0].name!==main.name&&!(rv&&s[0].name===rv.name);}).forEach(function(s){list.push([s[0],TXT.role.similar,[TXT.byPeople(s[1])]]);});
         r.replaceChildren();  // the order is the data's
-        rows=list.map(function(x){return RF.row(x[0],x[1],i,x[2]);});r.append.apply(r,rows);rows.forEach(RF.paint);
+        var primary={id:main.id,name:main.name};
+        rows=list.map(function(x){return RF.row(x[0],x[1],i,x[2],primary);});r.append.apply(r,rows);rows.forEach(RF.paint);
         if((t[2]?!sims.has(t[2]):!rivals.has(t[0]))||rv&&!rv.id&&!rivals.has(rv.name)){  // not kept: iNaturalist refused part of it, so nothing here says a photo or a look-alike does not exist
           r.querySelectorAll('.cpnone').forEach(function(x){x.textContent='';});r.prepend(refused());
         }else if(list.length===1&&!rv&&t[2])r.append(el('p','muted',t[3]||main.rank_level>20?TXT.coarse:TXT.noSimilar));
@@ -285,7 +287,7 @@ return function(ctx){
   function reveal(li){if(!li)return;li.classList.add('rev');IdentifyAlt(li);if(li===cur&&box)box.classList.add('rev');}
   document.addEventListener('wtid-posted',function(e){if(e.detail.on)reveal(document.querySelector('li.card[data-id="'+e.detail.obs+'"]'));});
   function open(li,quiet){
-    if(!box)build();if(own.get(+li.dataset.id)===false)own.delete(+li.dataset.id);
+    if(!box)build();RF.closePop();if(ctx.range&&ctx.range())ctx.range().close();if(own.get(+li.dataset.id)===false)own.delete(+li.dataset.id);
     cur=li;var all=cards(),t=named(li),c=box.querySelector('#cpc'),nm=li.querySelector('.title i'),
       sug=t&&li.dataset.lv!=='1'&&!(nm&&nm.textContent===t[0]);  // a name other than the record's own
     var h=box.querySelector('#cphead');h.replaceChildren(nm?I18N.nm(nm.textContent):el('i',null,'Record'));

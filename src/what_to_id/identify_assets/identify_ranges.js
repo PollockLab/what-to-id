@@ -33,7 +33,7 @@ return function(buf,ctx){
   if(buf.byteLength!==4+size+2*n)throw new Error('the range file holds '+buf.byteLength+' bytes, expected '+(4+size+2*n));
   var D=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,size))),OKM=new Uint8Array(buf,4+size,n),NOTE=new Uint8Array(buf,4+size+n,n),
     RI=new Map(D.names.map(function(x,k){return [x,k];})),memo=[],CB=[],BOX=null,OUTL=null,FAR=null,BIN=null,CELL=null,
-    S={lv:0,o:0},Q={i:-1,lv:0,chip:null,pin:false,t:0},pop=null,HAB=new Map(),TILE=new Map(),AB=null,M=null,MK='',MV=null;  // S.o: 0 all, 1 only far outside, -1 hide far outside
+    S={lv:0,o:0},Q={i:-1,lv:0,only:null,other:null,cmp:null,zoom:false,chip:null,pin:false,t:0},pop=null,HAB=new Map(),TILE=new Map(),AB=null,M=null,MK='',MV=null;  // S.o: 0 all, 1 only far outside, -1 hide far outside
   // a name's bitset over the grid cells, null when its range is unknown
   function bits(name){
     var k=name==null?undefined:RI.get(name);
@@ -114,16 +114,43 @@ return function(buf,ctx){
     return{aria:'Range map: this record is '+(la?'inside':'outside')+' the range of '+a+
       (t?', '+(lb?'inside':'outside')+' the range of '+b:'')+(cap.length?'. '+cap.join(' '):''),cap:cap.join(' ')};
   }
-  // only: one species' range alone (the compare panel's small maps), without the reference towns
-  function drawMap(cv,i,lv,only){
-    var r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1,B=box(),b=only?null:two(i,lv);
+  // Cell count and approximate distance (km) from the record's point to any species' range.
+  function rangeStats(i,name){
+    var a=bits(name);if(!a)return null;
+    var cells=0,c,best=1e9,px=P.lonlat[2*i]*1000,py=P.lonlat[2*i+1]*1000,inCell=!P.wait&&has(a,cellOf(i));
+    for(c=0;c<D.grid.length;c++){
+      if(!has(a,c))continue;
+      cells++;
+      if(!inCell&&!P.wait){
+        var g=D.grid[c];
+        for(var q=0;q<g.length;q+=2){var d=Math.hypot((g[q]-px)*KX,g[q+1]-py);if(d<best)best=d;}
+      }
+    }
+    var dist=inCell||P.wait||best===1e9?0:Math.round(best*0.11132);
+    if(dist>=50)dist=Math.round(dist/10)*10;
+    return {cells:cells,inside:inCell,km:dist};
+  }
+  // only: one species' range alone (or with `other` overlaid in --rlook/--rboth); zoom: crop near the record
+  function drawMap(cv,i,lv,only,other,zoom){
+    var r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1,B=box(),b=only?(other||null):two(i,lv);
     if(!r.width)return;
     cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);
-    var g=cv.getContext('2d'),st=getComputedStyle(cv),pad=2*dpr,k=(cv.width-2*pad)/B.w;
-    function X(v){return pad+(v-B.x0)*KX*k;}
-    function Y(v){return cv.height-pad-(v-B.y0)*k;}
+    var g=cv.getContext('2d'),st=getComputedStyle(cv),pad=2*dpr,big=r.width>=180;
+    var vx0=B.x0,vy0=B.y0,vw=B.w,vh=B.h;
+    var px0=P.lonlat[2*i]*1000,py0=P.lonlat[2*i+1]*1000;
+    if(zoom&&!P.wait){
+      vh=Math.min(B.h/2.5,Math.max(B.h/7,3500));
+      vw=vh*(B.w/B.h);
+      var spanX=vw/KX,maxX=B.x0+B.w/KX-spanX,maxY=B.y0+B.h-vh;
+      vx0=Math.max(B.x0,Math.min(maxX,px0-spanX/2));
+      vy0=Math.max(B.y0,Math.min(maxY,py0-vh/2));
+    }
+    var k=(cv.width-2*pad)/vw;
+    function X(v){return pad+(v-vx0)*KX*k;}
+    function Y(v){return cv.height-pad-(v-vy0)*k;}
     function col(c){return st.getPropertyValue(c);}
     var A=bits(only||ctx.name(i)),L=b?bits(b):A;
+    g.clearRect(0,0,cv.width,cv.height);
     g.lineWidth=dpr*.5;g.lineJoin='round';
     D.grid.forEach(function(p,c){
       var a=has(A,c),l=has(L,c);
@@ -133,15 +160,35 @@ return function(buf,ctx){
       g.closePath();g.fill();g.stroke();});
     g.strokeStyle=col('--muted');g.lineWidth=dpr;g.beginPath();
     outline().forEach(function(e){g.moveTo(X(e[1]),Y(e[2]));g.lineTo(X(e[3]),Y(e[4]));});g.stroke();
-    var px=X(P.lonlat[2*i]*1000),py=Y(P.lonlat[2*i+1]*1000);
-    g.font=10*dpr+'px system-ui,sans-serif';g.textBaseline='middle';g.fillStyle=col('--muted');
-    if(!only)REFS.forEach(function(x){
+    var px=X(px0),py=Y(py0);
+    g.font=10*dpr+'px system-ui,sans-serif';g.textBaseline='middle';
+    if(big)REFS.forEach(function(x){
       var rx=X(x[1]),ry=Y(x[2]);
-      g.beginPath();g.arc(rx,ry,2*dpr,0,7);g.fill();
-      if(Math.hypot(rx-px,ry-py)>15*dpr)g.fillText(x[0],rx+4*dpr,ry);});
-    var u=only?.8:1;
-    g.beginPath();g.arc(px,py,5*u*dpr,0,7);g.fillStyle='#fff';g.fill();
-    g.beginPath();g.arc(px,py,3.2*u*dpr,0,7);g.fillStyle='#111';g.fill();
+      if(rx<10*dpr||rx>cv.width-50*dpr||ry<10*dpr||ry>cv.height-22*dpr)return;
+      g.beginPath();g.arc(rx,ry,2.2*dpr,0,7);g.fillStyle=col('--panel');g.fill();
+      g.beginPath();g.arc(rx,ry,1.5*dpr,0,7);g.fillStyle=col('--ink');g.fill();
+      if(Math.hypot(rx-px,ry-py)>15*dpr){
+        g.save();g.lineJoin='round';g.lineWidth=2.6*dpr;g.strokeStyle=col('--panel');g.strokeText(x[0],rx+4*dpr,ry);
+        g.fillStyle=col('--ink');g.fillText(x[0],rx+4*dpr,ry);g.restore();
+      }});
+    if(!P.wait){
+      var u=big?1:.8;
+      if(zoom){g.beginPath();g.arc(px,py,9*dpr,0,7);g.strokeStyle='rgba(17,17,17,.35)';g.lineWidth=1.5*dpr;g.stroke();}
+      g.beginPath();g.arc(px,py,5*u*dpr,0,7);g.fillStyle='#fff';g.fill();
+      g.beginPath();g.arc(px,py,3.2*u*dpr,0,7);g.fillStyle='#111';g.fill();
+    }
+    if(big){
+      var kmPerPx=(vh/1000*111.32)/(cv.height-2*pad),steps=[10,20,50,100,200,500,1000,2000],kmW=100;
+      for(var s=0;s<steps.length;s++){var pxW=steps[s]/kmPerPx;if(pxW>=34*dpr&&pxW<=96*dpr){kmW=steps[s];break;}}
+      var bw=kmW/kmPerPx,bx=8*dpr,by=cv.height-10*dpr,lbl=kmW.toLocaleString(LOC)+' km';
+      g.font=9.5*dpr+'px system-ui,sans-serif';
+      var tw=Math.max(bw,g.measureText(lbl).width)+10*dpr,bh=18*dpr;
+      g.save();g.globalAlpha=.86;g.fillStyle=col('--panel');
+      g.fillRect(bx-4*dpr,by-bh+4*dpr,tw,bh);g.restore();
+      g.strokeStyle=col('--ink');g.lineWidth=1.4*dpr;g.beginPath();
+      g.moveTo(bx,by-3*dpr);g.lineTo(bx,by);g.lineTo(bx+bw,by);g.lineTo(bx+bw,by-3*dpr);g.stroke();
+      g.fillStyle=col('--ink');g.textBaseline='bottom';g.fillText(lbl,bx,by-3.5*dpr);
+    }
   }
   // level 3's range words: whether the suggestion's range holds the record
   function says(i){return !bits(ctx.look(i))?'No range map for the suggestion':fits(i)?"Range: fits the suggestion":"Range: outside the suggestion's";}
@@ -156,16 +203,55 @@ return function(buf,ctx){
     if(pop)return pop;
     pop=el('div','rpop');pop.id='rpop';pop.setAttribute('role','dialog');pop.hidden=true;
     pop.setAttribute('aria-label','Range map');pop.tabIndex=-1;
-    var x=el('button','rx');x.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';x.type='button';x.setAttribute('aria-label','Close range map');
+    var top=el('div','rtop'),acts=el('div','rtop-acts'),
+      zb=el('button','rzbtn'),cb=el('button','rcmp'),x=el('button','rx');
+    zb.type='button';zb.setAttribute('aria-pressed','false');zb.textContent='Zoom near record';
+    cb.type='button';cb.setAttribute('aria-pressed','false');cb.hidden=true;
+    x.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';x.type='button';x.setAttribute('aria-label','Close range map');
     x.onclick=function(){closePop(true);};
+    function toggleZoom(){
+      if(P.wait||!pop||pop.hidden)return;
+      Q.zoom=!Q.zoom;Q.pin=true;
+      syncZoom();
+      drawMap(pop._cv,Q.i,Q.lv,Q.only,Q.other,Q.zoom);
+    }
+    zb.onclick=toggleZoom;
+    cb.onclick=function(){
+      if(!Q.cmp||!pop||pop.hidden)return;
+      Q.other=Q.other?null:Q.cmp;Q.pin=true;
+      cb.setAttribute('aria-pressed',String(!!Q.other));
+      renderInspectLegend();
+      drawMap(pop._cv,Q.i,Q.lv,Q.only,Q.other,Q.zoom);
+      placePop();
+    };
+    var cv=el('canvas'),lg=el('ul','rleg'),cap=el('p','rcap'),sdm=el('p','rsdm');
+    cv.onclick=toggleZoom;
     var lk=el('a','rsdml');lk.target='_blank';lk.rel='noopener';lk.hidden=true;
     lk.append(document.createTextNode('Explore habitat map on openbiodiversity.ca'));
     lk.insertAdjacentHTML('beforeend','<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>');
     lk.onclick=function(e){var d=lk._sdm;if(d&&window.WtidParent&&WtidParent.openSdm&&WtidParent.openSdm(d.s,d.lat,d.lon,d.view))e.preventDefault();};
-    pop.append(x,el('canvas'),el('ul','rleg'),el('p','rcap'),el('p','rsdm'),lk);
+    acts.append(zb,cb);top.append(acts,x);
+    pop.append(top,cv,lg,cap,sdm,lk);
+    pop._zb=zb;pop._cb=cb;pop._cv=cv;pop._lg=lg;pop._cap=cap;pop._sdm=sdm;pop._lk=lk;
     pop.onmouseenter=function(){clearTimeout(Q.t);};
     pop.onmouseleave=leave;
     document.body.appendChild(pop);return pop;
+  }
+  function syncZoom(){
+    if(!pop)return;
+    var ok=!P.wait;
+    pop._zb.hidden=!ok;
+    pop._zb.setAttribute('aria-pressed',String(!!Q.zoom));
+    pop._zb.textContent=Q.zoom?'Full map':'Zoom near record';
+    pop._cv.classList.toggle('canz',ok);
+    pop._cv.classList.toggle('zoomed',ok&&!!Q.zoom);
+  }
+  function renderInspectLegend(){
+    var lg=pop._lg,a=Q.only,b=Q.other;
+    lg.textContent='';
+    (b?[['lab',a,1],['look',b,1],['both','both']]:[['lab',a,1]]).concat([[null,'this record']]).forEach(function(x){
+      var li=el('li');li.appendChild(x[0]?el('span','sw '+x[0]):el('span','sw dot'));
+      li.appendChild(x[2]?el('i',null,x[1]):document.createTextNode(x[1]));lg.appendChild(li);});
   }
   // The habitat model at the record's point (0-100 %, plus optional 4-model agreement 0..4), read from a z=8 .npy tile
   // because tiler2's /cog/point omits CORS headers while its tiles return Access-Control-Allow-Origin: *.
@@ -239,9 +325,9 @@ return function(buf,ctx){
     }
     return t;
   }
-  function habitat(h,i){
-    var m=ctx.sdm,s=m&&m.taxa[P.tax[i]],cog=s&&m.cog.replace(/\{slug\}/g,s),
-      unc=s&&m.unc&&m.unc.replace(/\{slug\}/g,s),k=cog+' '+(unc||'')+' '+i,lk=h.nextElementSibling;
+  function habitat(h,i,taxRow){
+    var m=ctx.sdm,rowIdx=taxRow!=null?taxRow:P.tax[i],s=m&&rowIdx!=null&&m.taxa[rowIdx],cog=s&&m.cog.replace(/\{slug\}/g,s),
+      unc=s&&m.unc&&m.unc.replace(/\{slug\}/g,s),k=cog+' '+(unc||'')+' '+i,lk=pop._lk;
     if(AB){AB.abort();AB=null;}
     h.hidden=!s||P.wait;
     if(lk)lk.hidden=h.hidden;
@@ -271,41 +357,75 @@ return function(buf,ctx){
     if(!pop||pop.hidden||!Q.chip)return;
     if(innerWidth>=600||matchMedia('(hover:hover)').matches){
       var r=Q.chip.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
-      pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+      var left=r.left+w+8<=innerWidth?r.left:r.right-w>=8?r.right-w:Math.max(8,innerWidth-w-8);
+      pop.style.left=Math.max(8,left)+'px';
       var top=r.bottom+h+12<=innerHeight?r.bottom+6:r.top-h-6>=8?r.top-h-6:Math.max(8,innerHeight-h-8);
       pop.style.top=top+'px';
     }else{pop.style.left=pop.style.top='';}
   }
   function openPop(chip,i,lv,pinned,kb){
     clearTimeout(Q.t);
+    document.dispatchEvent(new CustomEvent('wtid-pop-open',{detail:'rpop'}));
     if(Q.chip&&Q.chip!==chip)Q.chip.setAttribute('aria-expanded','false');
-    var p=popEl(),cv=p.children[1],lg=p.children[2],t=mapText(i,lv),b=two(i,lv),a=ctx.name(i);
-    Q={i:i,lv:lv,chip:chip,pin:pinned,t:0};
+    var p=popEl(),cv=p._cv,lg=p._lg,t=mapText(i,lv),b=two(i,lv),a=ctx.name(i);
+    Q={i:i,lv:lv,only:null,other:null,cmp:null,zoom:false,chip:chip,pin:pinned,t:0};
     if(P.wait)P.place().then(function(){if(Q.chip===chip&&!p.hidden)openPop(chip,i,lv,Q.pin);},function(){});
     chip.setAttribute('aria-expanded','true');
+    p._cb.hidden=true;syncZoom();
     cv.setAttribute('role','img');cv.setAttribute('aria-label',t.aria);
     cv.style.aspectRatio=box().w+'/'+box().h;
     lg.textContent='';
     (b?[['lab',a,1],['look',b,1],['both','both']]:[['lab',a,1]]).concat([[null,'this record']]).forEach(function(x){
       var li=el('li');li.appendChild(x[0]?el('span','sw '+x[0]):el('span','sw dot'));
       li.appendChild(x[2]?el('i',null,x[1]):document.createTextNode(x[1]));lg.appendChild(li);});
-    p.children[3].textContent=t.cap;p.children[3].hidden=!t.cap;habitat(p.children[4],i);
+    p._cap.textContent=t.cap;p._cap.hidden=!t.cap;habitat(p._sdm,i);
     p.hidden=false;
     placePop();
     drawMap(cv,i,lv);
     placePop();
     if(kb)p.focus();
   }
+  // Enlarged range map popover for a candidate species in Compare (reuses #rpop, with zoom and optional primary overlay).
+  function inspectPop(btn,i,name,opts){
+    opts=opts||{};
+    if(!bits(name))return;
+    clearTimeout(Q.t);
+    document.dispatchEvent(new CustomEvent('wtid-pop-open',{detail:'rpop'}));
+    if(Q.chip&&Q.chip!==btn)Q.chip.setAttribute('aria-expanded','false');
+    var p=popEl(),cv=p._cv,st=rangeStats(i,name),cmp=opts.compare&&opts.compare!==name&&bits(opts.compare)?opts.compare:null;
+    Q={i:i,lv:0,only:name,other:null,cmp:cmp,zoom:false,chip:btn,pin:!!opts.pinned,t:0};
+    if(P.wait)P.place().then(function(){if(Q.chip===btn&&!p.hidden)inspectPop(btn,i,name,opts);},function(){});
+    btn.setAttribute('aria-expanded','true');
+    p._cb.hidden=!cmp;
+    if(cmp){p._cb.setAttribute('aria-pressed','false');p._cb.textContent='Overlay '+cmp;}
+    syncZoom();
+    var aria='Range map: this record is '+(st&&st.inside?'inside':'outside')+' the range of '+name;
+    cv.setAttribute('role','img');cv.setAttribute('aria-label',aria);
+    cv.style.aspectRatio=box().w+'/'+box().h;
+    renderInspectLegend();
+    var cap='';
+    if(st&&!P.wait){
+      cap=st.inside?'Record in range':'About '+(st.km||1).toLocaleString(LOC)+' km outside known range';
+      if(st.cells)cap+=' · '+st.cells.toLocaleString(LOC)+(st.cells===1?' grid cell':' grid cells')+' in __REGION__';
+    }
+    p._cap.textContent=cap;p._cap.hidden=!cap;
+    habitat(p._sdm,i,opts.taxRow!=null?opts.taxRow:ctx.name(i)===name?P.tax[i]:-1);
+    p.hidden=false;
+    placePop();
+    drawMap(cv,i,0,name,null,false);
+    placePop();
+    if(opts.kb)p.focus();
+  }
   function closePop(refocus){
     if(!pop||pop.hidden)return;
-    clearTimeout(Q.t);pop.hidden=true;Q.chip.setAttribute('aria-expanded','false');
+    clearTimeout(Q.t);pop.hidden=true;if(Q.chip)Q.chip.setAttribute('aria-expanded','false');
     if(AB){AB.abort();AB=null;}
-    if(refocus)Q.chip.focus();
+    if(refocus&&Q.chip)Q.chip.focus();
     Q.chip=null;
   }
   function leave(){
     clearTimeout(Q.t);
-    if(Q.chip&&!Q.pin)Q.t=setTimeout(function(){closePop(false);},200);
+    if(Q.chip&&!Q.pin)Q.t=setTimeout(function(){closePop(false);},220);
   }
   function chip(i,lv){
     var b=el('button','rchip'),v=verdict(i,lv);
@@ -325,8 +445,10 @@ return function(buf,ctx){
   addEventListener('keydown',function(e){if(e.key==='Escape')closePop(true);});
   addEventListener('pointerdown',function(e){
     if(pop&&!pop.hidden&&!pop.contains(e.target)&&!(Q.chip&&Q.chip.contains(e.target)))closePop(false);});
-  matchMedia('(prefers-color-scheme:dark)').addEventListener('change',function(){
-    if(pop&&!pop.hidden)drawMap(pop.children[1],Q.i,Q.lv);});
+  document.addEventListener('wtid-pop-open',function(e){if(e.detail!=='rpop')closePop(false);});
+  function repaintPop(){if(pop&&!pop.hidden)drawMap(pop._cv,Q.i,Q.lv,Q.only,Q.other,Q.zoom);}
+  matchMedia('(prefers-color-scheme:dark)').addEventListener('change',repaintPop);
+  new MutationObserver(repaintPop).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   // The toggle state is kept in the hash under out=, only when it is not the level's default.
   function hash(){
     var t=location.hash.slice(1).split('&').filter(function(x){return x&&x.indexOf('out=')!==0;});
@@ -367,6 +489,18 @@ return function(buf,ctx){
     // the chip alone, or null when the label's range is unknown; close drops its popover
     chip:function(i,lv){return bits(ctx.name(i))?chip(i,lv):null;},
     close:function(){closePop(false);},
+    // Enlarged interactive popover for a candidate species in Compare (supports hover, click, keyboard, zoom, overlay).
+    inspect:function(btn,i,name,opts){
+      if(opts&&opts.hover){
+        if(!matchMedia('(hover:hover)').matches)return;
+        clearTimeout(Q.t);if(Q.chip===btn&&pop&&!pop.hidden)return;
+        Q.t=setTimeout(function(){inspectPop(btn,i,name,Object.assign({},opts,{pinned:false,kb:false}));},260);
+        return;
+      }
+      if(opts&&opts.leave){leave();return;}
+      if(Q.chip===btn&&pop&&!pop.hidden&&(Q.pin||opts&&opts.kb)){closePop(!!(opts&&opts.kb));return;}
+      inspectPop(btn,i,name,Object.assign({},opts,{pinned:true}));
+    },
     // the range line of a record's explanation: level 3 the suggestion's, else the label's chip verdict, null when unknown
     says:function(i,lv){return lv===3?says(i):bits(ctx.name(i))?verdict(i,lv):null;},
     // one name's range alone on cv, with the record's point: {inside} whether the record's cell is in it, {wait} a promise while its place is still read, null when its range is unknown
