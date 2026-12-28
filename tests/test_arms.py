@@ -112,7 +112,7 @@ def test_similarity_centre_order_by_cell_score(tmp_path):
     _two_cluster_npz(npz, pool["id"].to_numpy())
     # First cluster (rows 0..19) gets low cell score, second cluster high.
     pool["cell_score"] = np.r_[np.full(20, 0.1), np.full(20, 0.9)]
-    order = Similarity(npz, batch_size=20).order(pool, seed=3)
+    order = Similarity(npz, batch_size=20, cluster_order="cell_score").order(pool, seed=3)
     assert set(order[:20].tolist()) == set(range(20, 40))
 
 
@@ -247,7 +247,7 @@ def test_surprise_without_sinr_column_keeps_old_order(pool):
 
 
 def test_build_arm():
-    assert set(ARMS) == {"recency", "gap_first", "similarity", "novelty", "surprise"}
+    assert set(ARMS) == {"recency", "gap_first", "similarity", "novelty", "surprise", "coval"}
     assert build_arm("recency").name == "recency"
     with pytest.raises(ValueError):
         build_arm("nope")

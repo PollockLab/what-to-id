@@ -37,6 +37,8 @@ from what_to_id.analysis import (
     record_shuffle_p,
     record_totals,
     served_arms,
+    twoway_pool_p,
+    twoway_wild_p,
 )
 
 PRIMARY: dict[str, str] = {"gap_first": "cell_score", "similarity": "none", "novelty": "none"}
@@ -59,6 +61,8 @@ COLUMNS = (
     "ratio_exposure",
     "p",
     "p_pool",
+    "p_twoway",
+    "p_twoway_wild",
     "p_signflip",
     "p_sign",
     "p_holm",
@@ -86,6 +90,8 @@ def ratio_interval(
     control total is 0 or fewer than 2 rows; NaN bounds when no resample has a finite statistic.
     """
     a, c = counts[arm].to_numpy(float), counts[control].to_numpy(float)
+    active = (a + c) > 0
+    a, c = a[active], c[active]
     if len(a) < 2 or c.sum() == 0:
         return (np.nan, np.nan, np.nan)
     ratio = a.sum() / c.sum()
@@ -258,12 +264,42 @@ def confirmatory(
             ]
 
         pool_p = np.nan
+        tw_p = np.nan
+        wb_p = np.nan
         if pool is not None:
             # A record nobody identified adds 0 under every redraw, so only the others are drawn.
             ided = record_totals(idents, pool, weight=None, **kw)
             pool_p = record_p(pool[pool["id"].isin(ided.index[ided > 0])])
+            tw_p = [
+                twoway_pool_p(
+                    idents,
+                    pool,
+                    arm=arm,
+                    control=control,
+                    weight=w,
+                    alternative=alternative(arm, weight),
+                    **kw,
+                )
+                for arm in res["arm"]
+            ]
+            wb_p = [
+                twoway_wild_p(
+                    idents,
+                    pool,
+                    arm=arm,
+                    control=control,
+                    weight=w,
+                    reps=min(reps, 2000),
+                    seed=seed,
+                    alternative=alternative(arm, weight),
+                    **kw,
+                )
+                for arm in res["arm"]
+            ]
         res = res.rename(columns={"p": "p_signflip"})
-        results[weight] = res.assign(p=record_p(served), p_pool=pool_p)
+        results[weight] = res.assign(
+            p=record_p(served), p_pool=pool_p, p_twoway=tw_p, p_twoway_wild=wb_p
+        )
     return family(results)
 
 

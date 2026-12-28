@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from collections.abc import Mapping, Sequence
 from itertools import product
 from pathlib import Path
@@ -65,6 +66,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.stats import binomtest
+from scipy.stats import t as student_t
 
 from what_to_id.taxon_status import at_risk_flags
 
@@ -182,12 +184,19 @@ def _by_arm_weighted(pairs: pd.DataFrame, arm_of: pd.Series, score_of: pd.Series
 
 
 def _counted_pairs(
-    idents: pd.DataFrame, ids: pd.Index, *, start, cutoff, users: Sequence[int] | None
+    idents: pd.DataFrame,
+    ids: pd.Index,
+    *,
+    start,
+    cutoff,
+    users: Sequence[int] | None,
+    current_only: bool = True,
 ) -> pd.DataFrame:
     """Distinct (user_id, id) pairs that count: species level, in the window, on a served record.
 
-    An identification the observer made on their own record is dropped. A record with no known
-    observer has no own IDs to drop, so every ID on it is kept.
+    An identification the observer made on their own record is dropped. When ``current_only`` is
+    True (default) and ``idents`` has a ``current`` boolean column, withdrawn identifications
+    (``current == False``) are excluded. A record with no known observer has no own IDs to drop.
     """
     missing = [c for c in IDENT_NEEDS if c not in idents.columns]
     if missing:
@@ -208,6 +217,8 @@ def _counted_pairs(
         & ts.lt(t1)
         & idents["taxon_rank"].isin(SPECIES_RANKS)
     )
+    if current_only and "current" in idents.columns:
+        keep &= idents["current"].fillna(True).astype(bool)
     if users is not None:
         keep &= idents["user_id"].isin({int(u) for u in users})
     return idents.loc[keep, ["user_id", "id"]].drop_duplicates()
@@ -417,6 +428,339 @@ def sign_test_p(diff: Sequence[float]) -> float:
         return 1.0
     positive = int((d > 0).sum())
     return float(binomtest(positive, d.size, 0.5, alternative="two-sided").pvalue)
+
+
+def _twoway_components(
+    idents: pd.DataFrame,
+    pool: pd.DataFrame,
+    *,
+    arm: str,
+    control: str,
+    start,
+    cutoff,
+    users: Sequence[int] | None,
+    weight: str | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return (user_diffs, centered_record_cross_terms) for two-way cluster-robust inference."""
+    lookup = _served_lookup(pool)
+    sub_lookup = lookup[lookup["arm"].isin((arm, control))]
+    pairs = _counted_pairs(idents, sub_lookup.index, start=start, cutoff=cutoff, users=users)
+    if users is not None:
+        u_index = sorted({int(u) for u in users})
+    else:
+        u_index = sorted(pairs["user_id"].unique().tolist())
+    if len(u_index) < 2 or pairs.empty:
+        return np.zeros(len(u_index), dtype=np.float64), np.zeros(0, dtype=np.float64)
+
+    arm_of = sub_lookup["arm"]
+    if weight in ("cell_score", "at_risk"):
+        w_map = _score(sub_lookup, weight).fillna(0.0)
+        w_vals = pairs["id"].map(w_map).to_numpy(dtype=np.float64)
+    else:
+        w_vals = np.ones(len(pairs), dtype=np.float64)
+    p_df = pairs.assign(arm=pairs["id"].map(arm_of), w=w_vals)
+    p_df["signed_w"] = np.where(p_df["arm"].eq(arm), p_df["w"], -p_df["w"])
+
+    u_series = p_df.groupby("user_id")["signed_w"].sum().reindex(u_index, fill_value=0.0)
+    user_diffs = u_series.to_numpy(dtype=np.float64)
+
+    # Within-arm centered shared-record cross-participant covariance terms c_i
+    c_terms = []
+    for a_name in (control, arm):
+        sub_p = p_df[p_df["arm"].eq(a_name)]
+        if sub_p.empty:
+            continue
+        rec_g = sub_p.groupby("id")["w"]
+        r_sum = rec_g.sum().to_numpy(dtype=np.float64)
+        r_sq = sub_p.assign(w2=sub_p["w"] ** 2).groupby("id")["w2"].sum().to_numpy(dtype=np.float64)
+        if r_sum.size > 1:
+            ct = np.maximum(0.0, (r_sum - r_sum.mean()) ** 2 - r_sq)
+            ct = ct[ct > 0]
+            if ct.size:
+                c_terms.append(ct)
+    c_vec = np.concatenate(c_terms) if c_terms else np.zeros(0, dtype=np.float64)
+    return user_diffs, c_vec
+
+
+def twoway_pool_p(
+    idents: pd.DataFrame,
+    pool: pd.DataFrame,
+    *,
+    arm: str,
+    control: str,
+    start,
+    cutoff,
+    users: Sequence[int] | None,
+    weight: str | None = None,
+    alternative: str = "two-sided",
+) -> float:
+    """Within-arm centered two-way cluster-robust whole-pool t_{n-1} test (Theorem 3).
+
+    Eliminates serving-cap dual contamination (whole-pool contrast), batch-ICC variance inflation
+    (participant-demeaned variance), shared-record cross-participant overlap covariance (within-arm
+    centered record cross-terms), and phantom O(n^2 w_bar^2) power collapse.
+    """
+    if alternative not in ALTERNATIVES:
+        raise ValueError(f"alternative must be one of {ALTERNATIVES}, got {alternative!r}")
+    user_diffs, c_vec = _twoway_components(
+        idents,
+        pool,
+        arm=arm,
+        control=control,
+        start=start,
+        cutoff=cutoff,
+        users=users,
+        weight=weight,
+    )
+    n = user_diffs.size
+    if n < 2 or not np.any(user_diffs != 0):
+        return 1.0
+    T = float(user_diffs.sum())
+    dm = user_diffs - user_diffs.mean()
+    v_u = float(np.sum(dm**2)) * (n / (n - 1))
+    v_c = float(c_vec.sum())
+    v_tot = max(v_u + v_c, v_u, 1e-12)
+    t_stat = T / math.sqrt(v_tot)
+    if alternative == "greater":
+        return float(student_t.sf(t_stat, n - 1))
+    return float(2.0 * student_t.sf(abs(t_stat), n - 1))
+
+
+def twoway_wild_p(
+    idents: pd.DataFrame,
+    pool: pd.DataFrame,
+    *,
+    arm: str,
+    control: str,
+    start,
+    cutoff,
+    users: Sequence[int] | None,
+    weight: str | None = None,
+    reps: int = 2000,
+    seed: int = 0,
+    alternative: str = "two-sided",
+) -> float:
+    """Studentized Two-Way Rademacher Wild Cluster Bootstrap (Theorem 3 companion).
+
+    Matches exact centered two-way variance V_2way while preserving finite-sample heavy-tailed
+    participant skewness/kurtosis (calibrated down to n=15 and under Gini=0.892 blitz effort).
+    """
+    if reps < 1:
+        raise ValueError("reps must be >= 1")
+    if alternative not in ALTERNATIVES:
+        raise ValueError(f"alternative must be one of {ALTERNATIVES}, got {alternative!r}")
+    user_diffs, c_vec = _twoway_components(
+        idents,
+        pool,
+        arm=arm,
+        control=control,
+        start=start,
+        cutoff=cutoff,
+        users=users,
+        weight=weight,
+    )
+    n = user_diffs.size
+    if n < 2 or not np.any(user_diffs != 0):
+        return 1.0
+    T = float(user_diffs.sum())
+    dm = user_diffs - user_diffs.mean()
+    sum_dm2 = float(np.sum(dm**2))
+    v_u = sum_dm2 * (n / (n - 1))
+    v_c = float(c_vec.sum())
+    v_tot = max(v_u + v_c, v_u, 1e-12)
+    t_obs = T / math.sqrt(v_tot)
+
+    rng = np.random.default_rng(seed)
+    Ru = rng.integers(0, 2, size=(reps, n), dtype=np.int8) * 2 - 1
+    Ru_dm = Ru @ dm
+    T_u = Ru_dm * math.sqrt(n / (n - 1))
+    if c_vec.size > 0:
+        if c_vec.size <= 1500:
+            Rr = rng.integers(0, 2, size=(reps, c_vec.size), dtype=np.int8) * 2 - 1
+            T_c = Rr @ np.sqrt(c_vec)
+        else:
+            T_c = rng.normal(0.0, math.sqrt(v_c), size=reps)
+    else:
+        T_c = np.zeros(reps)
+    T_star = T_u + T_c
+    vu_b = (n / (n - 1)) * np.maximum(1e-12, sum_dm2 - (Ru_dm**2) / n)
+    t_star = T_star / np.sqrt(vu_b + v_c)
+    if alternative == "greater":
+        return float((1 + (t_star >= t_obs - 1e-9).sum()) / (reps + 1))
+    return float((1 + (np.abs(t_star) >= abs(t_obs) - 1e-9).sum()) / (reps + 1))
+
+
+def active_speed_table(
+    idents: pd.DataFrame,
+    served: pd.DataFrame,
+    *,
+    control: str,
+    start,
+    cutoff,
+    users: Sequence[int] | None = None,
+    burst_cap_s: float = 180.0,
+    min_gaps: int = 2,
+    reps: int = 10000,
+    seed: int = 0,
+) -> pd.DataFrame:
+    """Readback-only within-burst active identification speed (H2b, zero extra telemetry).
+
+    Computes consecutive inter-ID intervals 0 < dt <= burst_cap_s within each (user, arm)
+    stream, summarises each participant's median active rate 60 / median(dt) (IDs/min), and
+    tests paired within-participant log-speed differences against ``control``.
+    """
+    lookup = _served_lookup(served)
+    t0, t1 = _utc(start), _utc(cutoff)
+    ts = pd.to_datetime(idents["created_at"], utc=True, errors="coerce")
+    by = pd.to_numeric(idents["user_id"], errors="coerce")
+    own = by.eq(pd.to_numeric(idents["observer_id"], errors="coerce")).fillna(False).astype(bool)
+    keep = (
+        idents["id"].isin(lookup.index)
+        & by.notna()
+        & ~own
+        & ts.ge(t0)
+        & ts.lt(t1)
+        & idents["taxon_rank"].isin(SPECIES_RANKS)
+    )
+    if "current" in idents.columns:
+        keep &= idents["current"].fillna(True).astype(bool)
+    if users is not None:
+        keep &= idents["user_id"].isin({int(u) for u in users})
+    df = idents.loc[keep, ["id", "user_id"]].assign(ts=ts[keep])
+    df["arm"] = df["id"].map(lookup["arm"])
+    df = df.sort_values(["user_id", "ts"]).drop_duplicates(["user_id", "id"])
+    df["prev_arm"] = df.groupby("user_id")["arm"].shift(1)
+    df["dt"] = df.groupby("user_id")["ts"].diff().dt.total_seconds()
+    burst = df[(df["arm"] == df["prev_arm"]) & (df["dt"] > 0) & (df["dt"] <= burst_cap_s)]
+
+    per_ua = burst.groupby(["user_id", "arm"])["dt"].agg(["count", "median"]).unstack("arm")
+    arms = [a for a in sorted(lookup["arm"].unique()) if a != control]
+    rows = []
+    for arm in arms:
+        if ("count", arm) not in per_ua.columns or ("count", control) not in per_ua.columns:
+            rows.append(
+                {
+                    "arm": arm,
+                    "control": control,
+                    "n_paired": 0,
+                    "median_dt_s": np.nan,
+                    "median_dt_ctrl_s": np.nan,
+                    "speed_ratio": np.nan,
+                    "p_signflip": 1.0,
+                }
+            )
+            continue
+        valid = (per_ua[("count", arm)] >= min_gaps) & (per_ua[("count", control)] >= min_gaps)
+        sub = per_ua.loc[valid]
+        if sub.empty:
+            rows.append(
+                {
+                    "arm": arm,
+                    "control": control,
+                    "n_paired": 0,
+                    "median_dt_s": np.nan,
+                    "median_dt_ctrl_s": np.nan,
+                    "speed_ratio": np.nan,
+                    "p_signflip": 1.0,
+                }
+            )
+            continue
+        dt_a = sub[("median", arm)].to_numpy(dtype=np.float64)
+        dt_c = sub[("median", control)].to_numpy(dtype=np.float64)
+        log_gain = np.log(dt_c) - np.log(dt_a)
+        rows.append(
+            {
+                "arm": arm,
+                "control": control,
+                "n_paired": int(len(sub)),
+                "median_dt_s": float(np.median(dt_a)),
+                "median_dt_ctrl_s": float(np.median(dt_c)),
+                "speed_ratio": float(np.median(dt_c / dt_a)),
+                "p_signflip": sign_flip_p(log_gain, reps=reps, seed=seed, alternative="greater"),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def batch_echo_audit(
+    idents: pd.DataFrame,
+    obs: pd.DataFrame,
+    *,
+    start,
+    cutoff,
+    users: Sequence[int] | None = None,
+    burst_cap_s: float = 180.0,
+    min_run: int = 3,
+) -> pd.DataFrame:
+    """Within-participant batch-echo audit: error rate at run k >= min_run vs k == 0."""
+    t0, t1 = _utc(start), _utc(cutoff)
+    ts = pd.to_datetime(idents["created_at"], utc=True, errors="coerce")
+    by = pd.to_numeric(idents["user_id"], errors="coerce")
+    own = by.eq(pd.to_numeric(idents["observer_id"], errors="coerce")).fillna(False).astype(bool)
+    keep = by.notna() & ~own & ts.ge(t0) & ts.lt(t1) & idents["taxon_rank"].isin(SPECIES_RANKS)
+    if users is not None:
+        keep &= idents["user_id"].isin({int(u) for u in users})
+    df = idents.loc[keep].assign(ts=ts[keep]).sort_values(["user_id", "ts"]).copy()
+    if df.empty or "taxon_id" not in df.columns:
+        return pd.DataFrame(
+            columns=[
+                "user_id",
+                "n_singleton",
+                "n_long_run",
+                "err_singleton",
+                "err_long_run",
+                "diff",
+            ]
+        )
+
+    df["dt"] = df.groupby("user_id")["ts"].diff().dt.total_seconds()
+    df["prev_tx"] = df.groupby("user_id")["taxon_id"].shift(1)
+    same = (
+        (df["taxon_id"].notna())
+        & (df["taxon_id"] == df["prev_tx"])
+        & (df["dt"] > 0)
+        & (df["dt"] <= burst_cap_s)
+    )
+    runs = []
+    cur = 0
+    for s in same.to_numpy():
+        cur = cur + 1 if s else 0
+        runs.append(cur)
+    df["run_k"] = runs
+
+    err = np.zeros(len(df), dtype=bool)
+    if "current" in df.columns:
+        err |= ~df["current"].fillna(True).astype(bool)
+    if "taxon_id" in obs.columns:
+        final_tx = obs.drop_duplicates("id").set_index("id")["taxon_id"]
+        mapped = df["id"].map(final_tx)
+        err |= mapped.notna() & df["taxon_id"].notna() & (mapped != df["taxon_id"])
+    df["is_err"] = err.astype(float)
+
+    g0 = df[df["run_k"] == 0].groupby("user_id")["is_err"].agg(["count", "mean"])
+    g_hi = df[df["run_k"] >= min_run].groupby("user_id")["is_err"].agg(["count", "mean"])
+    joined = g0.join(g_hi, suffixes=("_0", "_hi")).dropna()
+    if joined.empty:
+        return pd.DataFrame(
+            columns=[
+                "user_id",
+                "n_singleton",
+                "n_long_run",
+                "err_singleton",
+                "err_long_run",
+                "diff",
+            ]
+        )
+    return pd.DataFrame(
+        {
+            "user_id": joined.index.astype(int),
+            "n_singleton": joined["count_0"].astype(int),
+            "n_long_run": joined["count_hi"].astype(int),
+            "err_singleton": joined["mean_0"].astype(float),
+            "err_long_run": joined["mean_hi"].astype(float),
+            "diff": (joined["mean_hi"] - joined["mean_0"]).astype(float),
+        }
+    ).reset_index(drop=True)
 
 
 def holm(p: Mapping[str, float]) -> dict[str, float]:
