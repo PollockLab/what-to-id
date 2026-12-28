@@ -130,13 +130,15 @@ def test_enter_on_a_card_opens_the_panel_and_i_still_identifies(browser, site):
 
 def stub_taxa(page):
     """Each taxon has two photos; people confuse each species with taxa 901 to 906; a name
-    search finds taxon 950 under that name."""
+    search finds a taxon of that name, 950 and up."""
+    found = []
 
     def api(route):
         path = route.request.url.split("/v1/", 1)[1]
         if path.startswith("taxa?"):
             name = parse_qs(urlparse(route.request.url).query)["q"][0]
-            body = {"results": [{"id": 950, "name": name, "taxon_photos": []}]}
+            found.extend([name] if name not in found else [])
+            body = {"results": [{"id": 950 + found.index(name), "name": name, "taxon_photos": []}]}
         elif path.startswith("identifications/similar_species"):
             body = {
                 "results": [
@@ -153,7 +155,7 @@ def stub_taxa(page):
                 "results": [
                     {
                         "id": i,
-                        "name": f"Taxon {i}",
+                        "name": found[i - 950] if 950 <= i < 950 + len(found) else f"Taxon {i}",
                         "wikipedia_summary": f"<b>Taxon {i}</b> is a bee. It flies."
                         if i != 902
                         else "A " + "very " * 40 + "long one. More.",
@@ -185,15 +187,16 @@ def test_the_compare_panel_shows_photos_and_works_from_the_keys(browser, site):
     assert "/large." in panel.locator(".cpbig").get_attribute("src")
     page.wait_for_selector(
         "#cprefs .cpref"
-    )  # the suggestion is not in the taxa table: its name, no photos
+    )  # the suggestion is not in the taxa table: iNaturalist finds it by its name
     assert name in panel.locator(".cpref h3").first.inner_text()
     why = cards.nth(0).locator(".why").inner_text()
     assert why.startswith("vs ") and panel.locator("#cpwhy").inner_text() == why
     rival = why[3:].split(",")[0]
     h = panel.locator(".cpref h3").all_inner_texts()
-    assert h[1:] == [f"Runner-up {rival}"]  # a name with no taxon id has no similar species
+    assert h[1:] == [f"Runner-up {rival}"] + [f"Confused with Taxon {t}" for t in range(901, 905)]
     said = panel.locator(".cpref .cpsrc").all_inner_texts()
-    assert said == ["Picked by the photo model"] * 2
+    people = "People gave both names on 5 observations in Canada"
+    assert said == ["Picked by the photo model"] * 2 + [people] * 4
     page.keyboard.press("c")
     assert page.evaluate("COPIED")[-1] == name
     page.keyboard.press("s")  # skipped, on to the next
