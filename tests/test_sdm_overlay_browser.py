@@ -90,6 +90,12 @@ def test_the_toggle_adds_the_model_and_the_range_outline_and_takes_them_off(brow
     assert page.evaluate("document.querySelector('#side #sdmbtn + .sdmleg') !== null")
     assert leg.is_visible()
     assert leg.locator("p").all_inner_texts() == [LEGEND, "iNaturalist range map"]
+    assert leg.locator(".sdmlink").get_attribute("href") == (
+        "https://openbiodiversity.ca/#sdm-explorer?sp=taxon-1"
+    )
+    assert page.locator(".site-up-sdm").get_attribute("href") == (
+        "https://openbiodiversity.ca/#sdm-explorer?sp=taxon-1"
+    )
     btn.click()
     assert btn.get_attribute("aria-pressed") == "false" and sources(page) == []
     assert page.evaluate("Object.keys(__lyr)") == [] and leg.is_hidden() and btn.is_visible()

@@ -160,7 +160,7 @@ padding:12px 14px;
 .site-hdr{grid-area:nav;min-width:0}
 .site-up{background:var(--chip);border-bottom:1px solid var(--line);
   font:13px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
-.site-up-in{display:flex;align-items:center;padding:4px 16px}
+.site-up-in{display:flex;align-items:center;gap:8px;padding:4px 16px}
 .site-up--c .site-up-in{max-width:1100px;margin:0 auto;padding:4px 12px}
 .site-up-a{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:26px;
   margin-left:-8px;padding:0 10px 0 8px;border:1px solid transparent;border-radius:999px;
@@ -175,6 +175,13 @@ padding:12px 14px;
   transition:transform .15s cubic-bezier(.22,1,.36,1),color .15s}
 .site-up-a:hover svg{transform:translateX(-2px);color:var(--ink)}
 .site-up-a .site-mark{display:block;height:14px;margin-right:0}
+.site-up-ctx{margin-left:auto;min-width:0;display:flex;align-items:center}
+.site-up-ctx[hidden]{display:none}
+.site-up-sdm{margin-left:0;margin-right:-8px;padding:0 8px 0 10px;max-width:min(46vw,340px);
+  color:var(--bar);font-weight:600}
+.site-up-sdm i{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.site-up-sdm:hover svg{transform:translate(1px,-1px);color:var(--bar)}
+@media (max-width:480px){.site-up-sdm .site-up-lbl{display:none}}
 @media (pointer:coarse){.site-up-a::after{inset:min(0px,(100% - var(--tap))/2) -4px}}
 @media (max-width:600px){.site-up--c .site-up-in{padding:3px 12px}
   .site-up--c .site-up-a{min-height:22px;font-size:var(--fs-meta)}}
@@ -376,19 +383,44 @@ _SKIP = (
 )
 
 
-# Hides the parent-site switcher inside any iframe (even without ?embed=1) and carries the chosen
-# language (?lang=fr / ?lang=en) on every openbiodiversity.ca link.
+# Hides the parent-site switcher inside any iframe (even without ?embed=1), carries the chosen
+# language (?lang=fr / ?lang=en) on every openbiodiversity.ca link, and exposes WtidParent for
+# contextual deep-links to a species' 1 km SDM on openbiodiversity.ca/#sdm-explorer.
 PARENT_JS = (
     "(function(){var f=0;try{f=window.self!==window.top;}catch(e){f=1;}"
     "if(f)document.documentElement.classList.add('framed');"
-    f"var u={json.dumps(SITE[0])};"
-    "function sync(){var q=/[?&]lang=(en|fr)\\b/.exec(location.search),"
+    f"var u={json.dumps(SITE[0])},cur=null;"
+    "function lang(){var q=/[?&]lang=(en|fr)\\b/.exec(location.search),"
     "l=document.documentElement.lang,k='';"
     "try{k=localStorage.getItem('wtid-lang')||'';}catch(e){}"
-    "var c=q?q[1]:l==='fr'?'fr':k==='fr'||k==='en'?k:'';"
-    "var p=c?'?lang='+c:'';"
-    "document.querySelectorAll('a.site-up-a,a.ext[href^=\"'+u+'\"]').forEach(function(a){"
-    "a.setAttribute('href',u+p);});}"
+    "return q?q[1]:l==='fr'?'fr':k==='fr'||k==='en'?k:'';}"
+    "function sdmUrl(slug,lat,lon){var c=lang(),p=['sp='+encodeURIComponent(slug)];"
+    "if(typeof lat==='number'&&typeof lon==='number'&&isFinite(lat)&&isFinite(lon))"
+    "p.push('at=7/'+lat.toFixed(3)+'/'+lon.toFixed(3));"
+    "if(c)p.push('lang='+c);return u+'#sdm-explorer?'+p.join('&');}"
+    "function drawCtx(){var box=document.getElementById('site-up-ctx');if(!box)return;"
+    "if(!cur){box.hidden=true;box.textContent='';return;}"
+    "var a=document.createElement('a');a.className='site-up-a site-up-sdm';"
+    "a.href=sdmUrl(cur.slug,cur.lat,cur.lon);a.target='_blank';a.rel='noopener';"
+    "a.title='Explore habitat map on openbiodiversity.ca';"
+    "var lb=document.createElement('span');lb.className='site-up-lbl';"
+    "lb.textContent='Habitat model';"
+    "var sep=document.createElement('span');sep.className='site-up-lbl';"
+    "sep.setAttribute('aria-hidden','true');sep.textContent=' · ';"
+    "var sp=document.createElement('i');sp.setAttribute('data-raw','');"
+    "sp.textContent=cur.name||cur.slug;"
+    "a.append(lb,sep,sp);"
+    'a.insertAdjacentHTML(\'beforeend\',\'<svg viewBox="0 0 24 24" width="12" height="12" '
+    'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" '
+    'stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>\');'
+    "box.replaceChildren(a);box.hidden=false;}"
+    "function sync(){var c=lang(),p=c?'?lang='+c:'';"
+    "document.querySelectorAll('a.site-up-a:not(.site-up-sdm),a.ext[href^=\"'+u+'\"]').forEach("
+    "function(a){a.setAttribute('href',u+p);});"
+    "if(cur){var a=document.querySelector('a.site-up-sdm');"
+    "if(a)a.setAttribute('href',sdmUrl(cur.slug,cur.lat,cur.lon));}}"
+    "window.WtidParent={sdmUrl:sdmUrl,sdm:function(slug,name,lat,lon){"
+    "cur=slug?{slug:slug,name:name,lat:lat,lon:lon}:null;drawCtx();}};"
     "sync();if(document.readyState==='loading')addEventListener('DOMContentLoaded',sync);"
     "new MutationObserver(sync).observe(document.documentElement,"
     "{attributes:true,attributeFilter:['lang']});})();"
@@ -403,11 +435,12 @@ def _parent_bar(*, contained: bool = False, mobile_only: bool = False) -> str:
         'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
         '<path d="M19 12H5M11 6l-6 6 6 6"/></svg>'
     )
+    ctx = "" if mobile_only else '<span class="site-up-ctx" id="site-up-ctx" hidden></span>'
     return (
         f'<div class="{cls}"><div class="site-up-in">'
         f'<a class="site-up-a" href="{SITE[0]}" title="Switch to {SITE[1]}">'
         f'{arrow}<img class="site-mark" src="{SITE_MARK}" alt=""><span>{SITE[1]}</span></a>'
-        "</div></div>\n"
+        f"{ctx}</div></div>\n"
     )
 
 

@@ -77,6 +77,17 @@ def test_account_project_menu_sort_tags_and_carried_filters_translate_in_french(
             "Lecture des observations de Qualité recherche dans cette zone…"
         ),
         "Switch to openbiodiversity.ca": "Aller sur openbiodiversity.ca",
+        "Habitat model": "Modèle d'habitat",
+        "Explore habitat map on openbiodiversity.ca": (
+            "Explorer la carte d'habitat sur openbiodiversity.ca"
+        ),
+        "Open full model on openbiodiversity.ca": (
+            "Ouvrir le modèle complet sur openbiodiversity.ca"
+        ),
+        "Show all species": "Afficher toutes les espèces",
+        "No records needing ID in Canada right now for ": (
+            "Aucune observation à identifier au Canada pour l'instant pour "
+        ),
     }
     keys = list(cases)
     got = dict(zip(keys, translate(keys), strict=True))

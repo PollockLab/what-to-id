@@ -17,6 +17,8 @@
   font-size:12px;color:var(--muted)}
 .rleg li{display:flex;align-items:center;gap:5px}
 .rcap,.rsdm{margin:6px 0 0;font-size:13px}
+.rsdml{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:12px;font-weight:600;color:var(--bar);text-decoration:underline;min-height:24px}
+.rsdml[hidden]{display:none}
 .sw{flex:none;width:10px;height:10px;border-radius:6px;background:var(--line)}
 .sw.lab{background:var(--rlab)}.sw.look{background:var(--rlook)}.sw.both{background:var(--rboth)}
 .sw.dot{border-radius:50%;background:#111;box-shadow:0 0 0 2px #fff;width:6px;height:6px;margin:2px}

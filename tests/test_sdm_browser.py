@@ -188,5 +188,54 @@ def test_the_map_card_popover_has_the_habitat_line(browser, site):
     tiler(page)
     page.locator("#card .rchip").wait_for()
     assert habitat(page, "In range") == SDM + "43 % suitable here"
+    link = page.locator("#rpop .rsdml")
+    assert link.is_visible() and link.get_attribute("href").startswith(
+        "https://openbiodiversity.ca/#sdm-explorer?sp=taxon-0&at=7/"
+    )
+    assert page.errors == []
+    page.close()
+
+
+def test_range_popover_and_parent_bar_link_to_openbiodiversity_sdm(browser, site):
+    page = rb.opened(browser, site, "#lvl=1&out=0&taxa=1000")
+    tiler(page)
+    ctx = page.locator(".site-up-sdm")
+    ctx.wait_for()
+    assert ctx.get_attribute("href") == "https://openbiodiversity.ca/#sdm-explorer?sp=taxon-0"
+    assert habitat(page, "In range") == SDM + "43 % suitable here"
+    pop_link = page.locator("#rpop .rsdml")
+    assert pop_link.is_visible()
+    href = pop_link.get_attribute("href")
+    assert href.startswith("https://openbiodiversity.ca/#sdm-explorer?sp=taxon-0&at=7/")
+    # the open compare card also passes its observation coordinate into the parent-bar SDM link
+    assert ctx.get_attribute("href").startswith(
+        "https://openbiodiversity.ca/#sdm-explorer?sp=taxon-0&at=7/"
+    )
+    assert page.errors == []
+    page.close()
+
+
+def test_species_hash_filters_to_matching_taxon_or_shows_clear_empty_notice(browser, site):
+    page = rb.opened(browser, site, "#species=Taxon%200")
+    tiler(page)
+    page.wait_for_function("location.hash.includes('taxa=1000')")
+    assert page.locator(".site-up-sdm").get_attribute("href") == (
+        "https://openbiodiversity.ca/#sdm-explorer?sp=taxon-0"
+    )
+    assert page.locator("#grid .card").count() > 0
+    assert page.errors == []
+    page.close()
+    # a species with zero unverified records in the pool shows an honest notice with a reset button
+    page = browser.new_page()
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    rb.ib.eb.stub_inat(page, None)
+    page.goto(f"{site}/identify.html#species=Abatia%20mexicana")
+    page.wait_for_selector("#none button")
+    assert "Abatia mexicana" in page.locator("#none").inner_text()
+    assert page.locator("#grid .card").count() == 0
+    page.locator("#none button").click()
+    page.wait_for_selector("#grid .card")
+    assert "species=" not in page.url
     assert page.errors == []
     page.close()
