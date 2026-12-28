@@ -298,7 +298,7 @@ function explain(i,lv){
 function tabs(){
   IdentifyTabs.tabs($('tabs'),CFG.levels,function(lv){if(MF||FIRST)choose(lv);});
   IO=window.IntersectionObserver&&new IntersectionObserver(function(es){
-    if(es.some(function(x){return x.isIntersecting;})){shown+=LIMIT;more();}},{rootMargin:'400px'});
+    if(es.some(function(x){return x.isIntersecting;})){shown+=LIMIT;more();}},{rootMargin:'480px'});
   $('more').onclick=function(){
     var prev=$('grid').children.length,had=document.activeElement===$('more');
     shown+=LIMIT;more();
