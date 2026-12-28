@@ -64,11 +64,7 @@ longer kept is rebuilt from the index's 3-bit refine codes; its level agrees wit
 true vector for 97.7% of such records.</p>
 
 <h3 id="methods-pairs">Confused pairs</h3>
-<p>Only records labelled at species count. A record is confused when its margin is below 0; it
-points to the species that beat its label. A species needs __MIN_PER_CLASS__ or more scored
-photos, a pair needs at least two photos pointing to the same other species, and each species
-lists at most __PAIRS_PER_SPECIES__ pairs with up to __RECORDS_PER_PAIR__ records each, the most
-negative margin first. A species' share is its confused photos divided by its scored photos.</p>
+<p>Only Needs ID records labelled at species with a two-word text prototype count. A record is confused when its margin is below 0; it points to the species that beat its label. A species needs __MIN_PER_CLASS__ or more scored photos, a pair needs at least two photos pointing to the same other species, and each species lists at most __PAIRS_PER_SPECIES__ pairs with up to __RECORDS_PER_PAIR__ records each, the most negative margin first. A pair's share is that pair's photos divided by the labelled species' scored photos; the page's default order ranks pairs by the Wilson 95% lower bound. On the national page, choosing a province or territory applies the same cut-offs within that province alone.</p>
 
 <h3 id="methods-space">Photo space</h3>
 <p>Closest matches are the __NEIGHBOR_K__ photos with the highest cosine to a photo, computed
