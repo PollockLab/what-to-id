@@ -65,7 +65,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.stats import binomtest
+from scipy.stats import binomtest, norm
 from scipy.stats import t as student_t
 
 from what_to_id.taxon_status import at_risk_flags
@@ -588,6 +588,64 @@ def twoway_wild_p(
     if alternative == "greater":
         return float((1 + (t_star >= t_obs - 1e-9).sum()) / (reps + 1))
     return float((1 + (np.abs(t_star) >= abs(t_obs) - 1e-9).sum()) / (reps + 1))
+
+
+def twoway_evalue(
+    idents: pd.DataFrame,
+    pool: pd.DataFrame,
+    *,
+    arm: str,
+    control: str,
+    start,
+    cutoff,
+    users: Sequence[int] | None,
+    weight: str | None = None,
+    rho: float | None = None,
+    alpha: float = 0.025,
+    alternative: str = "greater",
+) -> dict[str, float]:
+    """Anytime-valid two-way cluster-robust e-value (Howard et al. 2021 / Ramdas et al. 2023).
+
+    Evaluates a Gaussian-mixture e-process on cumulative whole-pool contrast T and finite-sample
+    adjusted centered two-way variance V_adj = V_2way * n / max(1, n - 3). Safe under arbitrary
+    daily peeking and optional stopping (rejects whenever e_value >= 1/alpha, anytime_p <= alpha).
+    """
+    if alternative not in ALTERNATIVES:
+        raise ValueError(f"alternative must be one of {ALTERNATIVES}, got {alternative!r}")
+    if not (0.0 < alpha < 1.0):
+        raise ValueError(f"alpha must be in (0, 1), got {alpha}")
+    user_diffs, c_vec = _twoway_components(
+        idents,
+        pool,
+        arm=arm,
+        control=control,
+        start=start,
+        cutoff=cutoff,
+        users=users,
+        weight=weight,
+    )
+    n = user_diffs.size
+    if n < 4 or not np.any(user_diffs != 0):
+        return {"e_value": 1.0, "anytime_p": 1.0, "T": 0.0, "V_2way": 0.0}
+    T = float(user_diffs.sum())
+    dm = user_diffs - user_diffs.mean()
+    v_u = float(np.sum(dm**2)) * (n / (n - 1))
+    v_c = float(c_vec.sum())
+    v_2way = max(v_u + v_c, v_u, 1e-12)
+    v_adj = v_2way * (n / (n - 3))
+    rho_val = float(rho) if rho is not None else max(v_adj / (2.0 * math.log(1.0 / alpha)), 1.0)
+    r = rho_val / (rho_val + v_adj)
+    exp_term = math.exp(min(500.0, 0.5 * (T**2) / (rho_val + v_adj)))
+    if alternative == "greater":
+        if T <= 0.0:
+            ev = 0.0
+        else:
+            z_m = T / math.sqrt(v_adj * (v_adj / rho_val + 1.0))
+            ev = float(2.0 * math.sqrt(r) * exp_term * norm.cdf(z_m))
+    else:
+        ev = float(math.sqrt(r) * exp_term)
+    anytime_p = float(min(1.0, 1.0 / ev)) if ev > 0.0 else 1.0
+    return {"e_value": ev, "anytime_p": anytime_p, "T": T, "V_2way": v_2way}
 
 
 def active_speed_table(

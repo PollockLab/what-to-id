@@ -71,6 +71,7 @@ def _make_arms(
     text_embeddings: Path | None = None,
     text_gate_quantile: float | None = None,
     contrastive_max_run: int | None = None,
+    burst_dedup_cos: float | None = 0.82,
 ) -> dict[str, Arm]:
     arms: dict[str, Arm] = {}
     # One loaded copy of a group for every list that reads vectors, cut to the rows they read.
@@ -112,6 +113,7 @@ def _make_arms(
                 text_embeddings=text_embeddings,
                 text_gate_quantile=gate_q,
                 contrastive_max_run=2 if contrastive_max_run is None else contrastive_max_run,
+                burst_dedup_cos=burst_dedup_cos,
             )
         else:
             arms[n] = build_arm(n)
@@ -218,6 +220,7 @@ def build(args: argparse.Namespace) -> Path:
         text_embeddings=text_emb,
         text_gate_quantile=getattr(args, "text_gate_quantile", None),
         contrastive_max_run=getattr(args, "contrastive_max_run", None),
+        burst_dedup_cos=getattr(args, "burst_dedup_cos", 0.82),
     )
     batches_df = build_batches(
         pool,
@@ -352,6 +355,12 @@ def make_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="cap consecutive identical-taxon runs per batch (default 2 on coval, off on others)",
+    )
+    b.add_argument(
+        "--burst-dedup-cos",
+        type=float,
+        default=0.82,
+        help="cosine threshold for unsupervised (observer, day, 1km) burst dedup on coval",
     )
     b.add_argument(
         "--surprise-scores",

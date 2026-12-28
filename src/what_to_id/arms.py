@@ -565,6 +565,57 @@ class Novelty:
         return np.concatenate([head, tail]).astype(np.int64)
 
 
+def dedup_observer_bursts(
+    pool: pd.DataFrame,
+    X: np.ndarray,
+    *,
+    cos_thresh: float = 0.82,
+) -> np.ndarray:
+    """Boolean mask keeping one visual representative per (observer, day, ~1km) burst.
+
+    Uses zero taxon labels: within each (user_id, date, 0.01-deg cell) group, iterates in row
+    order and demotes subsequent observations whose cosine similarity to an already-kept photo
+    in the same encounter reaches ``cos_thresh``. Returns all-True when metadata is absent.
+    """
+    n = len(pool)
+    if n <= 1 or cos_thresh >= 1.0 or "user_id" not in pool.columns:
+        return np.ones(n, dtype=bool)
+    if "observed_on" in pool.columns:
+        day = pool["observed_on"].astype(str)
+    elif "created_at" in pool.columns:
+        day = pd.to_datetime(pool["created_at"], utc=True, errors="coerce").dt.date.astype(str)
+    else:
+        return np.ones(n, dtype=bool)
+    if "lat" in pool.columns and "lon" in pool.columns:
+        c_lat = np.round(pool["lat"].fillna(-999.0).to_numpy(dtype=np.float64) * 100.0).astype(int)
+        c_lon = np.round(pool["lon"].fillna(-999.0).to_numpy(dtype=np.float64) * 100.0).astype(int)
+        bkey = (
+            pool["user_id"].fillna(-1).astype(str)
+            + "|"
+            + day
+            + "|"
+            + pd.Series(c_lat, index=pool.index).astype(str)
+            + "|"
+            + pd.Series(c_lon, index=pool.index).astype(str)
+        )
+    else:
+        bkey = pool["user_id"].fillna(-1).astype(str) + "|" + day
+
+    keep = np.ones(n, dtype=bool)
+    pos_df = pd.DataFrame({"pos": np.arange(n), "bkey": bkey.to_numpy()})
+    for _, grp_pos in pos_df.groupby("bkey", sort=False)["pos"]:
+        if len(grp_pos) <= 1:
+            continue
+        kept: list[int] = []
+        for idx_i in grp_pos.to_numpy():
+            i = int(idx_i)
+            if any(float(X[i] @ X[k_j]) >= cos_thresh for k_j in kept):
+                keep[i] = False
+            else:
+                kept.append(i)
+    return keep
+
+
 class CoVal:
     """Quality-gated Cohesive Value Packing (breaks the speed-vs-biodiversity Pareto frontier).
 
@@ -587,6 +638,7 @@ class CoVal:
         text_embeddings: np.ndarray | Path | str | None = None,
         text_gate_quantile: float = 0.15,
         contrastive_max_run: int | None = 2,
+        burst_dedup_cos: float | None = 0.82,
     ):
         if batch_size < 1:
             raise ValueError("batch_size must be >= 1")
@@ -594,10 +646,13 @@ class CoVal:
             raise ValueError(f"gap_fraction must be in (0, 1], got {gap_fraction}")
         if not (0.0 <= text_gate_quantile < 1.0):
             raise ValueError(f"text_gate_quantile must be in [0, 1), got {text_gate_quantile}")
+        if burst_dedup_cos is not None and not (0.0 < burst_dedup_cos <= 1.0):
+            raise ValueError(f"burst_dedup_cos must be in (0, 1], got {burst_dedup_cos}")
         self.batch_size = int(batch_size)
         self.gap_fraction = float(gap_fraction)
         self.text_gate_quantile = float(text_gate_quantile)
         self.contrastive_max_run = contrastive_max_run
+        self.burst_dedup_cos = burst_dedup_cos
         self._store = _store(embeddings)
         self._text = _load_text_vectors(text_embeddings) if text_embeddings is not None else None
         self._grower = Similarity(self._store, batch_size=self.batch_size)
@@ -621,6 +676,10 @@ class CoVal:
                 )
             q_bio = (X_all @ self._text.T).max(axis=1)
             keep_mask = q_bio >= float(np.quantile(q_bio, self.text_gate_quantile))
+
+        if self.burst_dedup_cos is not None:
+            sub_emb = pool.iloc[embedded].reset_index(drop=True)
+            keep_mask &= dedup_observer_bursts(sub_emb, X_all, cos_thresh=self.burst_dedup_cos)
 
         cs_all = pool["cell_score"].to_numpy(dtype=np.float64)[embedded]
         finite_gated = np.flatnonzero(keep_mask & np.isfinite(cs_all))
