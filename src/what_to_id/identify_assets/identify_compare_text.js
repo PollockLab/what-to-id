@@ -1,10 +1,13 @@
 // Every user-facing string the compare panel adds, in one place, so the EN/FR dictionary can take them over in one step.
 // Functions take the numbers and names a sentence needs; the panel never builds a sentence of its own.
 var IdentifyText={
-  role:{label:'Label',suggested:'Suggested',lookalike:'Look-alike',runnerup:'Runner-up',similar:'Similar'},
+  role:{label:'Label',suggested:'Suggested',lookalike:'Look-alike',runnerup:'Runner-up',similar:'Confused with'},
   loading:'Loading reference photos…',
   noSpecies:'No species named to compare with.',
-  noSimilar:'iNaturalist lists no similar species for it.',
+  byModel:'Picked by the photo model',
+  byPeople:function(n){return 'People gave both names on '+(n?n.toLocaleString('en')+(n===1?' observation':' observations'):'some observations')+' in Canada';},
+  noSimilar:'iNaturalist lists no mix-ups with it in Canada. It may be easy to tell, or few people may have identified it.',
+  coarse:'Look-alikes are listed only for a genus or a species.',
   noPhoto:'No reference photo',
   refused:'iNaturalist did not answer, so some of this could not load.',
   retry:'Retry',

@@ -3,6 +3,7 @@ proposed species line, and the detail lent to the compare panel. iNaturalist is 
 
 from . import test_embeddings_browser as eb
 from . import test_identify_browser as ib
+from . import test_identify_flow_browser as fb
 
 browser = eb.browser
 site = ib.site
@@ -42,3 +43,36 @@ def test_the_face_names_the_proposal_and_the_panel_borrows_the_detail(browser, s
     page.keyboard.press("Escape")
     page.wait_for_function("document.querySelector('#grid .card .det')")
     assert page.errors == []
+
+
+def test_a_look_alike_file_that_lands_late_does_not_turn_the_label_into_a_pick(browser, site):
+    page = browser.new_page()
+    eb.stub_inat(page, None)
+    fb.stub_taxa(page)
+    looks, asked = [], []
+    page.route("**/pool-levels-looks.*", lambda r: looks.append(r))
+    page.route(
+        "https://api.inaturalist.org/v1/identifications/similar_species*",
+        lambda r: asked.append(r),
+    )
+    page.goto(f"{site[0]}/identify.html#lvl=5")
+    page.wait_for_function(f"({eb.POOL}) && __identify.level() === 5")
+    page.locator('#grid .card[data-lv="5"], #grid .card[data-lv="2"]').first.locator(
+        ".title"
+    ).click()
+    page.wait_for_selector("#cpanel:visible")
+    for _ in range(200):
+        if looks and asked:
+            break
+        page.wait_for_timeout(50)
+    assert looks and asked
+    for r in looks:
+        r.continue_()
+    page.wait_for_function("__identify.looked()")
+    while asked:
+        asked.pop().fallback()
+        page.wait_for_timeout(100)
+    row = page.locator("#cprefs .cpref").first
+    row.wait_for()
+    assert row.locator("h3").inner_text().startswith("Label Taxon")
+    assert row.locator(".cpsrc").count() == 0

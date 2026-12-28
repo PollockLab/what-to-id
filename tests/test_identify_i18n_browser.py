@@ -225,6 +225,7 @@ def test_french_has_every_line_of_the_compare_panel(browser, site):
       const lines = Object.entries(t).flatMap(([k, v]) =>
         k === 'photos' ? [] : k === 'role' ? Object.values(v)  // "2 photos" is French too
         : k === 'refPhoto' ? Object.values(t.role).map(r => v(r, 'Rana luteiventris'))
+        : k === 'byPeople' ? [v(), v(1), v(1234)]
         : k === 'rangeLabel' ? [v('Rana luteiventris', true), v('Rana luteiventris', false)]
         : k === 'seasonCap' ? [v(-1, 0, 26, false), v(0, 4, 26, true), v(5, 38, 26, false)]
         : k === 'seasonWhy' ? [v(0, 4, 26)]

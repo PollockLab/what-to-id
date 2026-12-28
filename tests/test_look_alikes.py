@@ -24,7 +24,7 @@ class Session:
         r = requests.Response()
         r.status_code = self.bad.get(t, 200)
         r._content = json.dumps(
-            {"results": [{"taxon": {"id": t * 10 + k}} for k in range(5)]}
+            {"results": [{"count": 9 - k, "taxon": {"id": t * 10 + k}} for k in range(5)]}
         ).encode()
         return r
 
@@ -34,7 +34,7 @@ def test_a_rerun_asks_only_for_what_the_table_lacks(tmp_path):
     first = Session({2: 422, 3: 503, 4: requests.ConnectionError()})
     assert look_alikes.collect([1, 2, 3, 4, 1], path, first, waits.append) == 2
     assert first.asked == [1, 2, 3, 4] and min(waits) >= 4 and waits[3] > waits[2]
-    assert look_alikes.read_table(path) == {1: [10, 11, 12, 13], 2: []}
+    assert look_alikes.read_table(path) == {1: [[10, 9], [11, 8], [12, 7], [13, 6]], 2: []}
     with path.open("a") as f:
         f.write("[9, [1")  # stopped in the middle of a line
     again = Session()
@@ -50,6 +50,7 @@ def test_it_stops_when_inaturalist_keeps_refusing(tmp_path):
 
 
 def test_the_file_is_the_same_bytes_for_the_same_table():
-    blob = look_alikes.pack({1: [2, 3], 4: []})
-    assert json.loads(gzip.decompress(blob)) == {"1": [2, 3], "4": []}
-    assert blob == look_alikes.pack({1: [2, 3], 4: []})
+    table = {1: [[2, 9], [3, 1]], 4: [], 5: [6]}  # 5: a line from before the counts
+    blob = look_alikes.pack(table)
+    assert json.loads(gzip.decompress(blob)) == {"1": [[2, 9], [3, 1]], "4": [], "5": [6]}
+    assert blob == look_alikes.pack(table)
