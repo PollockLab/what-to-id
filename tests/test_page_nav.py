@@ -292,3 +292,60 @@ def test_share_button_copies_the_link_and_says_so(browser):
         == "https://site.test/map.html#record=7&groups=Aves"
     )
     ctx.close()
+
+
+def test_parent_site_switcher_shows_standalone_and_hides_when_embedded_or_framed(browser):
+    css = f"{CSS}\n{page_nav.HELP_CSS}"
+    standalone = (
+        "<!doctype html><html lang=en><head><script>"
+        "if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');"
+        f"</script><style>{css}</style></head>"
+        f"<body>{page_nav.help_bar(region='Canada')}<main id=main-content>x</main></body></html>"
+    )
+    explore = (
+        f"<!doctype html><html lang=en><style>{css}</style><body>"
+        f"{nav('explore.html', menu=True, region='Canada')}"
+        "<main id=main-content>x</main></body></html>"
+    )
+    host = (
+        '<!doctype html><body><iframe id="f1" src="http://site.test/identify.html?embed=1"></iframe>'
+        '<iframe id="f2" src="http://site.test/identify.html"></iframe>'
+        '<iframe id="f3" src="http://site.test/explore.html"></iframe></body>'
+    )
+
+    def serve(pg):
+        def route(r):
+            u = r.request.url
+            body = host if "host.html" in u else explore if "explore.html" in u else standalone
+            r.fulfill(body=body, content_type="text/html")
+
+        pg.route("http://site.test/**", route)
+
+    pg = browser.new_page(viewport={"width": 1280, "height": 600})
+    serve(pg)
+    pg.goto("http://site.test/identify.html")
+    btn = pg.locator(".site-up-a")
+    assert btn.is_visible() and btn.get_attribute("href") == SITE[0]
+    assert btn.get_attribute("target") is None
+    assert abs(btn.bounding_box()["x"] - pg.locator(".site-brand").bounding_box()["x"]) <= 1
+    assert pg.locator(".site-up").bounding_box()["height"] <= 38
+    # carries the chosen language to openbiodiversity.ca
+    pg.evaluate("document.documentElement.lang = 'fr'")
+    pg.wait_for_function(
+        "document.querySelector('.site-up-a').getAttribute('href').endsWith('?lang=fr')"
+    )
+    pg.goto("http://site.test/identify.html?lang=en")
+    assert pg.locator(".site-up-a").get_attribute("href") == f"{SITE[0]}?lang=en"
+    # phone: still visible and fits without horizontal overflow
+    pg.set_viewport_size({"width": 390, "height": 800})
+    assert pg.locator(".site-up-a").is_visible()
+    assert pg.evaluate("document.documentElement.scrollWidth") <= 390
+    # embedded (?embed=1) hides the switcher
+    pg.goto("http://site.test/identify.html?embed=1")
+    assert not pg.locator(".site-up").is_visible()
+    # framed inside a host page hides it even without ?embed=1 (and on menu=True pages)
+    pg.goto("http://site.test/host.html")
+    for fid in ("#f1", "#f2", "#f3"):
+        pg.frame_locator(fid).locator("#main-content").wait_for()
+        assert not pg.frame_locator(fid).locator(".site-up").is_visible(), fid
+    pg.close()
