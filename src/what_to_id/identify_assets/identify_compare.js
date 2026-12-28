@@ -197,13 +197,13 @@ return function(ctx){
     if(ts.slice(0,2).some(lack))similar(ts.filter(function(t,k){return lack(t)&&ts.findIndex(function(x){return x&&x[2]===t[2];})===k;}).slice(0,lack(ts[0])?2:4));
     all.slice(at,at+AHEAD).forEach(function(n){var y=why(n);if(y)rival(y[0]);});
   }
-  // the runner-up whole: from the taxa table, else iNaturalist's taxon of that exact name, else the name alone
+  // a species whole by its name (the runner-up, or a suggestion the first cards' short table lacks): from the taxa table, else iNaturalist's taxon of that exact name, else the name alone
   var rivals=new Map();
   function rival(name){
     if(!rivals.has(name)){var r=row.get(name),id=r===undefined?0:T[r][2];
       rivals.set(name,(id?taxa([id],now).then(function(){return full.get(id);})
         :now('taxa?rank=species&per_page=1&q='+encodeURIComponent(name)).then(function(j){var x=(j.results||[])[0];
-          if(x&&x.name===name){full.set(x.id,x);return x;}}).catch(function(){}))
+          if(x&&x.name===name){full.set(x.id,x);return x;}},function(){rivals.delete(name);}))
         .then(function(x){return x||{id:id,name:name};}));}
     return rivals.get(name);
   }
@@ -220,14 +220,15 @@ return function(ctx){
     curMo=cardMo(li);if(li.dataset.i)loadSeason();
     if(!t){var o=ctx.obs(+id)||own.get(+id);if(o!==false)r.append(el('p',o===undefined?'muted cpwait':'muted',o===undefined?TXT.loading:TXT.noSpecies));return;}  // refused: #cpobs says so
     r.append(el('p','muted cpwait',TXT.loading));
-    similar([t]);
-    Promise.all([sims.get(t[2])||[],y&&rival(y[0])]).then(function(d){if(!cur||cur.dataset.id!==id)return;
+    (t[2]?Promise.resolve():rival(t[0]).then(function(x){if(x.id)t=[x.name,x.preferred_common_name||'',x.id,false];})).then(function(){
+      if(!cur||cur.dataset.id!==id)return [];  // left while the name search was out: ask nothing more for it
+      similar([t]);return Promise.all([sims.get(t[2])||[],y&&rival(y[0])]);}).then(function(d){if(!cur||cur.dataset.id!==id)return;
         var main=full.get(t[2])||{id:t[2],name:t[0],preferred_common_name:t[1]},rv=d[1],sim=d[0],list=[[main,as,as===TXT.role.label?[]:[TXT.byModel]]];
         if(rv)list.push([rv,TXT.role.runnerup,[TXT.byModel].concat(sim.filter(function(s){return s[0].name===rv.name;}).map(function(s){return TXT.byPeople(s[1]);}))]);
         sim.filter(function(s){return s[0].name!==main.name&&!(rv&&s[0].name===rv.name);}).forEach(function(s){list.push([s[0],TXT.role.similar,[TXT.byPeople(s[1])]]);});
         r.replaceChildren();  // the order is the data's
         rows=list.map(function(x){return RF.row(x[0],x[1],i,x[2]);});r.append.apply(r,rows);rows.forEach(RF.paint);
-        if(t[2]&&!sims.has(t[2])){  // not kept: iNaturalist refused part of it, so nothing here says a photo or a look-alike does not exist
+        if((t[2]?!sims.has(t[2]):!rivals.has(t[0]))||rv&&!rv.id&&!rivals.has(rv.name)){  // not kept: iNaturalist refused part of it, so nothing here says a photo or a look-alike does not exist
           r.querySelectorAll('.cpnone').forEach(function(x){x.textContent='';});r.prepend(refused());
         }else if(list.length===1&&!rv&&t[2])r.append(el('p','muted',t[3]||main.rank_level>20?TXT.coarse:TXT.noSimilar));
         pick_(0,true);
