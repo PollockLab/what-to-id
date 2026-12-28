@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).parents[1] / "src" / "what_to_id"
 SHELL_CSS = (ROOT / "identify_assets" / "identify_shell.css").read_text()
 SHELL_JS = (ROOT / "identify_assets" / "identify_shell.js").read_text()
@@ -14,15 +12,6 @@ MAP_FILTER_JS = (ROOT / "map_assets" / "map_filter.js").read_text()
 MAP_HTML = (ROOT / "map_assets" / "map.html").read_text()
 EMB_HTML = (ROOT / "embeddings_assets" / "embeddings.html").read_text()
 ORIGIN = "https://example.test/"
-
-
-@pytest.fixture(scope="module")
-def browser():
-    pw = pytest.importorskip("playwright.sync_api")
-    with pw.sync_playwright() as p:
-        b = p.chromium.launch()
-        yield b
-        b.close()
 
 
 def test_sort_and_names_popovers_work_without_popover_api(browser):

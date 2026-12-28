@@ -69,21 +69,11 @@ SITE_ROOT = {}  # served base url -> directory, for tests that change files unde
 
 
 @pytest.fixture(scope="module")
-def browser():
-    required = os.environ.get("WHAT_TO_ID_REQUIRE_BROWSER") == "1"
-    if required:
-        from playwright import sync_api as api
-    else:
-        api = pytest.importorskip("playwright.sync_api")
-    with api.sync_playwright() as pw:
-        try:
-            instance = pw.chromium.launch()
-        except Exception as error:
-            if required:
-                pytest.fail(f"Required Chromium unavailable: {error}")
-            pytest.skip(f"Chromium unavailable: {error}")
-        yield instance
-        instance.close()
+def browser(_browser_pool):
+    instance = _browser_pool()
+    yield instance
+    for ctx in list(instance.contexts):
+        ctx.close()
 
 
 @pytest.fixture(scope="module")

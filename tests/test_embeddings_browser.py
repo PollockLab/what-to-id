@@ -8,7 +8,6 @@ import gzip
 import hashlib
 import http.server
 import json
-import os
 import re
 import threading
 from urllib.parse import parse_qs, urlparse
@@ -66,33 +65,15 @@ def no_results(route):
 
 
 @pytest.fixture(scope="module")
-def browser(request):
-    required = os.environ.get("WHAT_TO_ID_REQUIRE_BROWSER") == "1"
-    api = __import__("playwright.sync_api").sync_api if required else None
-    if not required:
-        api = pytest.importorskip("playwright.sync_api")
-    with api.sync_playwright() as pw:
-        try:
-            # no test reaches a real server: iNaturalist answers with nothing unless a test stubs it
-            hosts = ("127.0.0.1", "localhost", "gc.zgo.at")  # the last serves the counting script
-            if request.node.get_closest_marker("network"):
-                hosts += ("unpkg.com",)  # the map's real libraries
-            rules = ", ".join(["MAP * ~NOTFOUND", *(f"EXCLUDE {h}" for h in hosts)])
-            instance = pw.chromium.launch(args=[f"--host-rules={rules}"])
-        except Exception as error:
-            if required:
-                pytest.fail(f"Required Chromium unavailable: {error}")
-            pytest.skip(f"Chromium unavailable: {error}")
-        new_page = instance.new_page
-
-        def stubbed(**options):
-            page = new_page(**options)
-            page.route("https://api.inaturalist.org/**", no_results)
-            return page
-
-        instance.new_page = stubbed
-        yield instance
-        instance.close()
+def browser(request, _browser_pool):
+    hosts = ("127.0.0.1", "localhost", "gc.zgo.at")
+    if request.node.get_closest_marker("network"):
+        hosts += ("unpkg.com",)
+    rules = ", ".join(["MAP * ~NOTFOUND", *(f"EXCLUDE {h}" for h in hosts)])
+    instance = _browser_pool(args=(f"--host-rules={rules}",), stub_inat=True)
+    yield instance
+    for ctx in list(instance.contexts):
+        ctx.close()
 
 
 @pytest.fixture(scope="module")

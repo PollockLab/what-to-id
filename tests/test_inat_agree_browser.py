@@ -5,20 +5,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 ASSETS = Path(__file__).parents[1] / "src/what_to_id"
 ORIGIN = "https://example.test/"
 CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "*"}
-
-
-@pytest.fixture(scope="module")
-def browser():
-    pw = pytest.importorskip("playwright.sync_api")
-    with pw.sync_playwright() as p:
-        b = p.chromium.launch()
-        yield b
-        b.close()
 
 
 def _page(browser, scripts, body="", init=""):
