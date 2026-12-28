@@ -12,7 +12,7 @@ var LOC=typeof I18N==='undefined'?'en':I18N.loc;  // the map page shares this fi
 // OUT_KM: a res-4 cell is ~22 km across, so under 50 km is cell-edge noise, not a range outlier.
 var OUT_KM=50,NONE=255,KX=Math.cos(54*Math.PI/180),NEITHER='Outside both ranges: maybe neither.',
   REFS=[['Vancouver',-123120,49280],['Prince George',-122750,53920]],
-  SDM_POINT='https://tiler2.biodiversite-quebec.ca/cog/point/',SDM='Habitat model (ECCC 1 km): ';
+  SDM_TILE='https://tiler2.biodiversite-quebec.ca/cog/tiles/WebMercatorQuad/',SDM_Z=8,SDM='Habitat model (ECCC 1 km): ';
 function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function svg(tag,attrs){var e=document.createElementNS('http://www.w3.org/2000/svg',tag);
@@ -33,7 +33,7 @@ return function(buf,ctx){
   if(buf.byteLength!==4+size+2*n)throw new Error('the range file holds '+buf.byteLength+' bytes, expected '+(4+size+2*n));
   var D=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,size))),OKM=new Uint8Array(buf,4+size,n),NOTE=new Uint8Array(buf,4+size+n,n),
     RI=new Map(D.names.map(function(x,k){return [x,k];})),memo=[],CB=[],BOX=null,OUTL=null,FAR=null,BIN=null,CELL=null,
-    S={lv:0,o:0},Q={i:-1,lv:0,chip:null,pin:false,t:0},pop=null,HAB=new Map(),AB=null,M=null,MK='',MV=null;  // S.o: 0 all, 1 only far outside, -1 hide far outside
+    S={lv:0,o:0},Q={i:-1,lv:0,chip:null,pin:false,t:0},pop=null,HAB=new Map(),TILE=new Map(),AB=null,M=null,MK='',MV=null;  // S.o: 0 all, 1 only far outside, -1 hide far outside
   // a name's bitset over the grid cells, null when its range is unknown
   function bits(name){
     var k=name==null?undefined:RI.get(name);
@@ -167,12 +167,50 @@ return function(buf,ctx){
     pop.onmouseleave=leave;
     document.body.appendChild(pop);return pop;
   }
-  // The habitat model at the record's point (0-99 %, plus optional 4-model agreement 0..4), read once per model and record.
-  function tilerVal(url,signal,max){
-    var ask=function(u){return fetch(u,{signal:signal}).then(function(r){if(r.status>=500)throw new Error('5xx');return r.json();});};
+  // The habitat model at the record's point (0-100 %, plus optional 4-model agreement 0..4), read from a z=8 .npy tile
+  // because tiler2's /cog/point omits CORS headers while its tiles return Access-Control-Allow-Origin: *.
+  var NPY={
+    '|u1':[1,function(d,o){return d.getUint8(o);}],'|i1':[1,function(d,o){return d.getInt8(o);}],
+    '<u2':[2,function(d,o){return d.getUint16(o,true);}],'<i2':[2,function(d,o){return d.getInt16(o,true);}],
+    '<u4':[4,function(d,o){return d.getUint32(o,true);}],'<i4':[4,function(d,o){return d.getInt32(o,true);}],
+    '<f4':[4,function(d,o){return d.getFloat32(o,true);}],'<f8':[8,function(d,o){return d.getFloat64(o,true);}]
+  };
+  function parseNpy(buf){
+    if(!buf||buf.byteLength<12)return null;
+    var d=new DataView(buf);
+    if(d.getUint8(0)!==147||d.getUint8(1)!==78)return null;
+    var maj=d.getUint8(6),hlen=maj===1?d.getUint16(8,true):d.getUint32(8,true),start=maj===1?10:12;
+    if(start+hlen>buf.byteLength)return null;
+    var hdr=new TextDecoder().decode(new Uint8Array(buf,start,hlen)),
+      dm=/'descr':\s*'([^']+)'/.exec(hdr),sm=/'shape':\s*\((\d+),\s*(\d+),\s*(\d+)\)/.exec(hdr),
+      tp=dm&&NPY[dm[1]];
+    if(!tp||!sm)return null;
+    return {d:d,o:start+hlen,size:tp[0],get:tp[1],bands:+sm[1],h:+sm[2],w:+sm[3]};
+  }
+  function sampleNpy(t,fx,fy,x,y,max){
+    if(!t||!t.h||!t.w)return null;
+    var px=Math.min(t.w-1,Math.max(0,Math.floor((fx-x)*t.w))),
+      py=Math.min(t.h-1,Math.max(0,Math.floor((fy-y)*t.h))),idx=py*t.w+px;
+    if(t.bands>=2&&!t.get(t.d,t.o+((t.bands-1)*t.h*t.w+idx)*t.size))return null;
+    var v=t.get(t.d,t.o+idx*t.size);
+    return typeof v==='number'&&isFinite(v)&&v>=0&&v<=max?v:null;
+  }
+  function tileVal(cogUrl,lon,lat,signal,max){
+    var n=1<<SDM_Z,fx=(lon+180)/360*n,
+      fy=(1-Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))/Math.PI)/2*n,
+      x=Math.floor(fx),y=Math.floor(fy),tk=cogUrl+' '+SDM_Z+'/'+x+'/'+y;
+    if(TILE.has(tk))return Promise.resolve(sampleNpy(TILE.get(tk),fx,fy,x,y,max));
+    var url=SDM_TILE+SDM_Z+'/'+x+'/'+y+'.npy?url='+encodeURIComponent(cogUrl)+'&bidx=1';
+    var ask=function(u){return fetch(u,{signal:signal}).then(function(r){
+      if(r.status===404)return null;
+      if(!r.ok)throw new Error('http '+r.status);
+      return r.arrayBuffer().then(parseNpy);});};
     return ask(url).catch(function(e){if(signal.aborted)throw e;
       return ask(url+'&cb='+Date.now().toString(36)+Math.random().toString(36).slice(2,6));})
-      .then(function(j){var v=j&&j.values&&j.values[0];return typeof v==='number'&&v>=0&&v<=max?v:null;})
+      .then(function(t){
+        if(TILE.size>=64)TILE.delete(TILE.keys().next().value);
+        TILE.set(tk,t);
+        return sampleNpy(t,fx,fy,x,y,max);})
       .catch(function(){return null;});
   }
   function setSdmLink(lk,s,lat,lon,disagree){
@@ -217,9 +255,9 @@ return function(buf,ctx){
     }
     setSdmLink(lk,s,lat,lon,false);
     h.textContent=SDM+'checking…';
-    var ab=AB=new AbortController(),pt=SDM_POINT+lon.toFixed(5)+','+lat.toFixed(5)+'?url=';
-    var pSuit=tilerVal(pt+encodeURIComponent(cog),ab.signal,99),
-      pUnc=unc?tilerVal(pt+encodeURIComponent(unc),ab.signal,100):Promise.resolve(null);
+    var ab=AB=new AbortController();
+    var pSuit=tileVal(cog,lon,lat,ab.signal,100),
+      pUnc=unc?tileVal(unc,lon,lat,ab.signal,100):Promise.resolve(null);
     Promise.all([pSuit,pUnc]).then(function(res){
       if(AB!==ab)return;AB=null;
       var v=res[0],ag=res[1]==null?null:Math.round(res[1]/25);
