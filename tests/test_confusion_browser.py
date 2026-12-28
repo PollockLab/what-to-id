@@ -99,6 +99,15 @@ def test_page_explains_how_the_list_is_made(browser, site):
     assert page.locator("details.about").get_attribute("open") is None
     assert "AUROC" not in page.content() and page.locator("#caveat").count() == 0
     assert "9 of 12 photos (75%)" in page.locator("#pairs").inner_text()
+    page.locator("details.about summary").click()
+    assert page.locator("details.about").get_attribute("open") is not None
+    dts = page.locator("details.about dt").all_inner_texts()
+    assert dts == ["Model", "Confused", "Listed", "Share & order", "Provinces", "Limits", "Built"]
+    body = page.locator("details.about").inner_text()
+    assert "Wilson 95% lower bound" in body and "host-pair filter is not applied here" in body
+    assert page.locator("details.about a").get_attribute("href") == "terms.html#methods-pairs"
+    assert page.evaluate("document.documentElement.scrollWidth") <= 1280
+    assert page.errors == []
 
 
 def test_a_pair_shows_its_records_worst_first(browser, site):

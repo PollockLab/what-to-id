@@ -11,10 +11,29 @@ h2{font-size:var(--fs-title);margin:0 0 8px}
 a{color:var(--bar)}
 .muted{color:var(--muted)}
 .note{background:var(--warnbg);color:var(--warn);padding:8px 10px;border-radius:6px;margin:8px 0}
-.about{font-size:13px;margin:6px 0}
-.about summary{cursor:pointer;color:var(--muted);min-height:24px}
-.about dt{font-weight:600;margin-top:6px}
-.about dd{margin:0 0 0 1em}
+.about{font-size:13px;margin:10px 0 12px;max-width:76ch}
+.about summary{display:inline-flex;align-items:center;gap:6px;list-style:none;cursor:pointer;
+  color:var(--muted);font-weight:600;min-height:28px;padding:0 10px 0 6px;margin-left:-6px;
+  border-radius:6px;transition:color .15s,background-color .15s}
+.about summary::-webkit-details-marker{display:none}
+.about summary::before{content:"";width:6px;height:6px;margin:0 2px;
+  border-right:2px solid currentColor;border-bottom:2px solid currentColor;
+  transform:rotate(-45deg);transition:transform .15s}
+.about[open] summary::before{transform:translateY(-2px) rotate(45deg)}
+.about summary:hover,.about summary:focus-visible{color:var(--ink);background:var(--chip)}
+.about[open]{padding:10px 14px 12px;border:1px solid var(--line);border-radius:12px;
+  background:var(--panel)}
+.about[open] summary{margin-left:-6px;margin-bottom:8px;color:var(--ink)}
+.about dl{margin:0;display:grid;grid-template-columns:minmax(96px,120px) minmax(0,1fr);
+  gap:8px 16px;padding-top:8px;border-top:1px solid var(--line)}
+.about dt{font-weight:600;color:var(--ink);margin:0}
+.about dd{margin:0;color:var(--muted);line-height:1.45;text-wrap:pretty}
+.about dd:last-of-type{font-variant-numeric:tabular-nums}
+@media (max-width:599px){.about dl{grid-template-columns:1fr;gap:2px 0}
+  .about dt:not(:first-child){margin-top:8px}}
+@media (pointer:coarse){
+  .about summary,.tabs button,.find input,.find select,.find button,.more{min-height:var(--tap)}
+  .pair{min-height:var(--tap)}}
 .tabs{display:flex;flex-wrap:wrap;gap:2px;width:fit-content;max-width:100%;padding:3px;margin:12px 0 8px;border:1px solid var(--border);
   border-radius:20px;background:var(--panel)}.tabs:empty{display:none}
 .tabs button,.more,.pair{font:inherit;color:inherit;cursor:pointer}
@@ -65,11 +84,12 @@ __SITE_NAV__<main id="main-content">
 <p>A photo is confused when, to the model, it matches another species' name better than its own label. Pick a group, then a pair: its records come worst first, the ones that look most like the other species.</p>
 <details class="about"><summary>How this list is made</summary>
 <dl>
-<dt>Model</dt><dd>BioCLIP 2.5 (ViT-H/14). Each photo gets a match score (cosine) against the text "a photo of &lt;species&gt;" for every species name. Its margin is the score of its own label minus the best score of any other species. The reference is text only. The proposals are never the reference.</dd>
-<dt>Confused</dt><dd>Only records labelled at species are scored. A record is confused when its margin is below 0.</dd>
-<dt>Listed</dt><dd>A species needs at least 4 scored photos. A pair needs at least 2 of its photos pointing to the same other species. Each species lists at most 3 pairs.</dd>
-<dt>Share</dt><dd>Confused photos divided by that species' scored photos.</dd>
-<dt>Records</dt><dd>Up to 50 records per pair, the most negative margin first.</dd>
+<dt>Model</dt><dd>BioCLIP 2.5 (ViT-H/14). Each photo gets a cosine score against the text "a photo of &lt;scientific name&gt;" for every two-word species name in the pool. Its margin is the score of its own label minus the best score of any other species. Prototypes are text only; the pool's photo labels are never used as a reference.</dd>
+<dt>Confused</dt><dd>Only Needs ID records labelled at species with a text prototype are scored. A record is confused when its margin is below 0, pointing to the species that beat its label.</dd>
+<dt>Listed</dt><dd>A species needs at least 4 scored photos, and a pair needs at least 2 photos pointing to the same other species. Each species lists at most 3 pairs, keeping up to 50 records per pair (most negative margin first).</dd>
+<dt>Share &amp; order</dt><dd>That pair's photos divided by that species' scored photos. The default order ("Share, surest first") ranks by the Wilson 95% lower bound, so 2 of 2 does not outrank 900 of 1,000.</dd>
+<dt>Provinces</dt><dd>On the national page, All of Canada pools every scored photo nationwide. Picking a province or territory applies the same cut-offs (at least 4 species photos, 2 pair photos, top 3 pairs, up to 50 records) within that province alone, so local pairs can appear or drop out.</dd>
+<dt>Limits</dt><dd>A negative margin ranks photos for a human look and does not prove a label is wrong. Sister species, cryptic taxa, and organisms photographed on a host plant or background can also score low; the Photo space host-pair filter is not applied here. <a href="terms.html#methods-pairs" target="_blank" rel="noopener">How it works: Methods</a>.</dd>
 <dt>Built</dt><dd>__BUILT__</dd>
 </dl></details>
 __RECORDS_NOTE__
