@@ -10,22 +10,11 @@ import json
 import random
 from pathlib import Path
 
-import pytest
-
 from what_to_id import site_mirror, site_patch
 
 JS = (Path(__file__).parents[1] / "src/what_to_id/site_assets/fetch_once.js").read_text()
 ORIGIN = "https://example.test/"
 MIRROR = "https://mirror.test/"
-
-
-@pytest.fixture(scope="module")
-def browser():
-    pw = pytest.importorskip("playwright.sync_api")
-    with pw.sync_playwright() as p:
-        b = p.chromium.launch()
-        yield b
-        b.close()
 
 
 def _open(browser, html_map, files=None):

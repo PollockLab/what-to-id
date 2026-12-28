@@ -25,15 +25,6 @@ SCRIPTS = [
 ORIGIN = "https://example.test/"
 
 
-@pytest.fixture(scope="module")
-def browser():
-    pw = pytest.importorskip("playwright.sync_api")
-    with pw.sync_playwright() as p:
-        b = p.chromium.launch()
-        yield b
-        b.close()
-
-
 def test_tab_reaches_suggest_id_input_textarea_and_toggletip_in_compare_panel(browser):
     js = "\n".join(p.read_text() for p in SCRIPTS)
     html = f"""<!doctype html><html><body>

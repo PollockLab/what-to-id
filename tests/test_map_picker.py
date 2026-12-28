@@ -125,24 +125,6 @@ var h=new URLSearchParams(location.hash.slice(1)),PARKS=%s,
 </script>"""
 
 
-def _browser():
-    sync_api = pytest.importorskip("playwright.sync_api")
-    pw = sync_api.sync_playwright().start()
-    try:
-        return pw, pw.chromium.launch()
-    except Exception as e:  # no browser installed
-        pw.stop()
-        pytest.skip(f"no chromium for playwright: {e}")
-
-
-@pytest.fixture(scope="module")
-def browser():
-    pw, b = _browser()
-    yield b
-    b.close()
-    pw.stop()
-
-
 def _page(browser, frag="", before=""):
     html = HARNESS % (
         (_ASSETS / "map.css").read_text()

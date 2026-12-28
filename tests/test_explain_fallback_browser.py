@@ -3,20 +3,9 @@ page.route: toggletips open and close cleanly instead of throwing SyntaxError/Ty
 
 from __future__ import annotations
 
-import pytest
-
 from what_to_id import page_nav
 
 ORIGIN = "https://example.test/"
-
-
-@pytest.fixture(scope="module")
-def browser():
-    pw = pytest.importorskip("playwright.sync_api")
-    with pw.sync_playwright() as p:
-        b = p.chromium.launch()
-        yield b
-        b.close()
 
 
 def test_explain_toggletip_works_without_popover_api(browser):

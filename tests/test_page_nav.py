@@ -157,18 +157,6 @@ def test_module_is_stdlib_only():
 PAGE = "<!doctype html><style>%s</style><body>%s<main id=main-content>x</main>"
 
 
-@pytest.fixture(scope="module")
-def browser():
-    sync_api = pytest.importorskip("playwright.sync_api")
-    with sync_api.sync_playwright() as pw:
-        try:
-            instance = pw.chromium.launch()
-        except Exception as error:
-            pytest.skip(f"Chromium unavailable: {error}")
-        yield instance
-        instance.close()
-
-
 def _open(browser, current, fragment=""):
     pg = browser.new_page()
     html = PAGE % (CSS, nav(current))

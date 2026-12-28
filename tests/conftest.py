@@ -72,3 +72,66 @@ def make_pool(n: int = 200, seed: int = 1, groups=GROUPS, n_users: int = 20) -> 
 @pytest.fixture
 def pool() -> pd.DataFrame:
     return make_pool()
+
+
+def _no_inat_results(route):
+    route.fulfill(json={"results": []}, headers={"access-control-allow-origin": "*"})
+
+
+@pytest.fixture(scope="session")
+def _browser_pool():
+    """Session-scoped Playwright + Chromium pool keyed by `(args, stub_inat)`.
+
+    Playwright's sync API allows only one active event loop per thread, so every browser fixture
+    shares this single `sync_playwright()` instance and reuses launched Chromium processes.
+    """
+    import os
+
+    pw_box: list[object] = []
+    cache: dict[tuple[tuple[str, ...], bool], object] = {}
+
+    def get(args: tuple[str, ...] = (), stub_inat: bool = False):
+        key = (tuple(args), stub_inat)
+        if key in cache:
+            return cache[key]
+        required = os.environ.get("WHAT_TO_ID_REQUIRE_BROWSER") == "1"
+        if not pw_box:
+            api = __import__("playwright.sync_api").sync_api if required else None
+            if not required:
+                api = pytest.importorskip("playwright.sync_api")
+            pw_box.append(api.sync_playwright().start())
+        try:
+            instance = (
+                pw_box[0].chromium.launch(args=list(args)) if args else pw_box[0].chromium.launch()
+            )
+        except Exception as error:
+            if required:
+                pytest.fail(f"Required Chromium unavailable: {error}")
+            pytest.skip(f"Chromium unavailable: {error}")
+        if stub_inat:
+            new_page = instance.new_page
+
+            def stubbed(**options):
+                page = new_page(**options)
+                page.route("https://api.inaturalist.org/**", _no_inat_results)
+                return page
+
+            instance.new_page = stubbed
+        cache[key] = instance
+        return instance
+
+    yield get
+    try:
+        for instance in cache.values():
+            instance.close()
+    finally:
+        if pw_box:
+            pw_box[0].stop()
+
+
+@pytest.fixture(scope="module")
+def browser(_browser_pool):
+    instance = _browser_pool()
+    yield instance
+    for ctx in list(instance.contexts):
+        ctx.close()

@@ -32,15 +32,6 @@ SVG_PHOTO = (
 )
 
 
-@pytest.fixture(scope="module")
-def browser():
-    pw = pytest.importorskip("playwright.sync_api")
-    with pw.sync_playwright() as p:
-        b = p.chromium.launch()
-        yield b
-        b.close()
-
-
 def _make_site(root: Path) -> tuple[dict[str, bytes], list[dict]]:
     rows = []
     # Taxon 3001 (Danaus plexippus): 25 summer records (Jun/Jul) + 1 Jan outlier -> unusual month!

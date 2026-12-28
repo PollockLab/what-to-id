@@ -17,15 +17,12 @@ BLANK = '{"version":8,"sources":{},"layers":[]}'
 
 
 @pytest.fixture(scope="module")
-def browser():
-    api = pytest.importorskip("playwright.sync_api")
-    with api.sync_playwright() as pw:
-        args = ["--use-angle=metal"] if sys.platform == "darwin" else []  # WebGL in headless macOS
-        try:
-            instance = pw.chromium.launch(args=args)
-        except Exception as error:
-            pytest.skip(f"Chromium unavailable: {error}")
-        yield instance
+def browser(_browser_pool):
+    args = ("--use-angle=metal",) if sys.platform == "darwin" else ()  # WebGL in headless macOS
+    instance = _browser_pool(args=args)
+    yield instance
+    for ctx in list(instance.contexts):
+        ctx.close()
 
 
 def real_map(page):
