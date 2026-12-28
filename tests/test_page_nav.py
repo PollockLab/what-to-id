@@ -351,7 +351,7 @@ def test_parent_site_switcher_shows_standalone_and_hides_when_embedded_or_framed
         )
         <= 1
     )
-    assert pg.locator(".site-up").bounding_box()["height"] <= 34
+    assert pg.locator(".site-up").bounding_box()["height"] <= 38
     # carries the chosen language to openbiodiversity.ca
     pg.evaluate("document.documentElement.lang = 'fr'")
     pg.wait_for_function(

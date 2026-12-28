@@ -160,22 +160,23 @@ padding:12px 14px;
 .site-hdr{grid-area:nav;min-width:0}
 .site-up{background:var(--chip);border-bottom:1px solid var(--line);
   font:13px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
-.site-up-in{display:flex;align-items:center;padding:2px 16px}
-.site-up--c .site-up-in{max-width:1100px;margin:0 auto;padding:2px 12px}
+.site-up-in{display:flex;align-items:center;padding:4px 16px}
+.site-up--c .site-up-in{max-width:1100px;margin:0 auto;padding:4px 12px}
 .site-up-a{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:26px;
   margin-left:-8px;padding:0 10px 0 8px;border:1px solid transparent;border-radius:999px;
   background:transparent;color:var(--ink);font-size:var(--fs-label);font-weight:600;
   text-decoration:none;white-space:nowrap;
   transition:border-color .15s,background-color .15s,transform .1s}
-.site-up-a::after{content:"";position:absolute;inset:-3px 0}
+.site-up-a::after{content:"";position:absolute;inset:-4px 0}
 .site-up-a:hover,.site-up-a:focus-visible{background:var(--panel);border-color:var(--border)}
+.site-up-a:focus-visible{outline-offset:1px}
 .site-up-a:active{transform:scale(.98)}
 .site-up-a svg{flex:none;color:var(--muted);
   transition:transform .15s cubic-bezier(.22,1,.36,1),color .15s}
 .site-up-a:hover svg{transform:translateX(-2px);color:var(--ink)}
 .site-up-a .site-mark{display:block;height:14px;margin-right:0}
 @media (pointer:coarse){.site-up-a{min-height:36px}.site-up-a::after{inset:-4px -4px}}
-@media (max-width:640px){.site-up:not(.site-up--c) .site-up-in{padding:2px 8px}}
+@media (max-width:640px){.site-up:not(.site-up--c) .site-up-in{padding:4px 8px}}
 @media (min-width:481px){.site-up--m{display:none}}
 .site-shell{grid-area:nav;min-width:0;display:flex;align-items:center;gap:0 16px;padding:0 16px;
   background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line);
