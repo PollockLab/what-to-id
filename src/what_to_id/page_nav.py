@@ -175,7 +175,9 @@ padding:12px 14px;
   transition:transform .15s cubic-bezier(.22,1,.36,1),color .15s}
 .site-up-a:hover svg{transform:translateX(-2px);color:var(--ink)}
 .site-up-a .site-mark{display:block;height:14px;margin-right:0}
-@media (pointer:coarse){.site-up-a{min-height:36px}.site-up-a::after{inset:-4px -4px}}
+@media (pointer:coarse){.site-up-a::after{inset:min(0px,(100% - var(--tap))/2) -4px}}
+@media (max-width:600px){.site-up--c .site-up-in{padding:3px 12px}
+  .site-up--c .site-up-a{min-height:22px;font-size:var(--fs-meta)}}
 @media (max-width:640px){.site-up:not(.site-up--c) .site-up-in{padding:4px 8px}}
 @media (min-width:481px){.site-up--m{display:none}}
 .site-shell{grid-area:nav;min-width:0;display:flex;align-items:center;gap:0 16px;padding:0 16px;
