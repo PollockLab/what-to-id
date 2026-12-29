@@ -166,7 +166,7 @@ html.rail-only.sheet-f .xsheet .time{display:block!important}
   border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);font-size:12px;padding:6px 8px;
   pointer-events:none}
 .ptip[hidden]{display:none}
-.card{position:fixed;right:16px;top:160px;width:320px;max-height:calc(100vh - 176px);overflow:auto;
+.card{position:fixed;right:16px;top:128px;width:320px;max-height:calc(100vh - 144px);overflow:auto;
   background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);
   z-index:5;padding:0 0 12px}
 .card .ph{background:var(--chip);aspect-ratio:4/3;display:flex;align-items:center;

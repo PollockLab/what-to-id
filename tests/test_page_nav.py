@@ -331,15 +331,13 @@ def test_parent_site_switcher_shows_standalone_and_hides_when_embedded_or_framed
     btn = pg.locator(".site-up-a")
     assert btn.is_visible() and btn.get_attribute("href") == SITE[0]
     assert btn.get_attribute("target") is None
-    # the leading arrow aligns optically flush with the wordmark below
-    assert (
-        abs(
-            pg.locator(".site-up-a svg").bounding_box()["x"]
-            - pg.locator(".site-brand").bounding_box()["x"]
-        )
-        <= 1
-    )
-    assert pg.locator(".site-up").bounding_box()["height"] <= 38
+    # sits inline on the same single header row as the brand, adding no extra top bar
+    b_box = btn.bounding_box()
+    brand_box = pg.locator(".site-brand").bounding_box()
+    assert abs((b_box["y"] + b_box["height"] / 2) - (brand_box["y"] + brand_box["height"] / 2)) <= 4
+    assert b_box["x"] + b_box["width"] <= brand_box["x"]
+    assert pg.locator(".appbar").bounding_box()["height"] <= 52
+    assert pg.locator("#site-up-ctx").is_hidden()
     # carries the chosen language to openbiodiversity.ca
     pg.evaluate("document.documentElement.lang = 'fr'")
     pg.wait_for_function(
@@ -347,26 +345,28 @@ def test_parent_site_switcher_shows_standalone_and_hides_when_embedded_or_framed
     )
     pg.goto("http://site.test/identify.html?lang=en")
     assert pg.locator(".site-up-a").get_attribute("href") == f"{SITE[0]}?lang=en"
-    # phone: still visible and fits without horizontal overflow
+    # phone: collapses to compact mark inline with brand, without horizontal overflow
     pg.set_viewport_size({"width": 390, "height": 800})
     assert pg.locator(".site-up-a").is_visible()
+    assert not pg.locator(".site-up-txt").is_visible()
     assert pg.evaluate("document.documentElement.scrollWidth") <= 390
-    # secondary pages (terms.html): desktop uses .site-nav .ext, phones hand off to .site-up--m
+    # secondary pages (terms.html): desktop uses .site-nav .ext, phones use inline .site-up--m
     pg.set_viewport_size({"width": 1280, "height": 600})
     pg.goto("http://site.test/terms.html")
-    assert pg.locator(".site-nav .ext").is_visible() and not pg.locator(".site-up").is_visible()
+    assert pg.locator(".site-nav .ext").is_visible() and not pg.locator(".site-up-a").is_visible()
     pg.set_viewport_size({"width": 390, "height": 800})
     assert not pg.locator(".site-nav .ext").is_visible() and pg.locator(".site-up-a").is_visible()
+    assert pg.locator(".site-shell").bounding_box()["height"] <= 56
     assert pg.evaluate("document.documentElement.scrollWidth") <= 390
     # embedded (?embed=1) hides the switcher
     pg.set_viewport_size({"width": 1280, "height": 600})
     pg.goto("http://site.test/identify.html?embed=1")
-    assert not pg.locator(".site-up").is_visible()
+    assert not pg.locator(".site-up-a").is_visible() and not pg.locator(".site-sep").is_visible()
     # framed inside a host page hides every parent-site link even without ?embed=1
     pg.goto("http://site.test/host.html")
     for fid in ("#f1", "#f2", "#f3", "#f4"):
         pg.frame_locator(fid).locator("#main-content").wait_for()
-        assert not pg.frame_locator(fid).locator(".site-up").is_visible(), fid
+        assert not pg.frame_locator(fid).locator(".site-up-a").is_visible(), fid
     assert not pg.frame_locator("#f4").locator(".site-nav .ext").is_visible()
     pg.close()
 
@@ -406,6 +406,6 @@ def test_cross_origin_framed_identify_opens_explore_links_in_new_tab(browser):
     assert fr.locator("#xmap").get_attribute("target") == "_blank"
     assert fr.locator("#xmap").get_attribute("rel") == "noopener"
     assert fr.locator("#xtree").get_attribute("target") == "_blank"
-    assert not fr.locator(".site-up").is_visible()
+    assert not fr.locator(".site-up-a").is_visible()
     assert errors == []
     pg.close()
