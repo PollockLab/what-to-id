@@ -158,7 +158,7 @@ padding:12px 14px;
   background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:6px}
 .site-skip:focus{transform:none}
 .site-hdr{grid-area:nav;min-width:0}
-.site-crumb{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.site-crumb{display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0}
 .site-up-a{position:relative;display:inline-flex;align-items:center;gap:5px;min-height:26px;
   margin-left:-6px;padding:0 6px;border:1px solid transparent;border-radius:6px;
   background:transparent;color:var(--muted);font-size:var(--fs-meta);font-weight:500;
@@ -186,6 +186,8 @@ padding:12px 14px;
 @media (max-width:480px){.site-up-sdm .site-up-lbl{display:none}}
 @media (pointer:coarse){.site-up-a::after{inset:min(0px,(100% - var(--tap))/2) -6px}}
 @media (max-width:899px){.site-up-txt{display:none}}
+@media (max-width:640px){.site-crumb{gap:4px}.site-up-a{margin-left:-2px;padding:0 2px}
+  .site-up-a svg,.site-sep{display:none}.site-up-a .site-mark{height:13px}}
 .cpon .appbar .site-up-txt{display:none}
 @media (min-width:1100px){html[lang=fr] .appbar .site-up-txt{display:none}}
 @media (min-width:481px){.site-up--m{display:none}}
@@ -558,10 +560,10 @@ HELP_CSS = """
 .appbar{max-width:1100px;margin:0 auto;padding:0 12px;display:flex;align-items:center;
   justify-content:space-between;gap:8px;min-height:44px;
   font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
-.appbar .site-brand{color:var(--ink);white-space:normal}  /* two lines, not under Sign in */
+.appbar .site-brand{color:var(--ink);white-space:normal;min-width:0}  /* wraps before Sign in */
 .appbar .acct~.hm{margin-left:0}
 /* room for the account on a phone: Menu keeps its icon and its name */
-@media (max-width:480px){.appbar{gap:4px}
+@media (max-width:480px){.appbar{gap:4px}.bl{column-gap:8px}
 .appbar .acct:not(:empty)~.hm>button>span{position:absolute;width:1px;height:1px;overflow:hidden;
 clip-path:inset(50%)}
 /* Menu sits right of the account: align its popover to the bar's edge, not off screen */
