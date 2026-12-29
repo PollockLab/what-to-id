@@ -172,7 +172,8 @@ def test_twoway_pool_and_wild_p_and_confirmatory_columns():
     assert 0.0 < p_tw < 0.01
     assert 0.0 < p_wb < 0.02
 
-    # Withdrawn current=False rows are excluded by default in identifier_counts.
+    # Primary counts stay fixed at blitz end (current_only=False default) even if a participant
+    # later refines or withdraws an ID before read-back; current_only=True is the sensitivity row.
     idents_w = pd.DataFrame(
         [
             (1, 1, "2026-11-05T12:00:00Z", "species", 999, True),
@@ -180,8 +181,10 @@ def test_twoway_pool_and_wild_p_and_confirmatory_columns():
         ],
         columns=["id", "user_id", "created_at", "taxon_rank", "observer_id", "current"],
     )
-    cnts = analysis.identifier_counts(idents_w, pool, **kw)
-    assert int(cnts.loc[1, "recency"]) == 1
+    cnts_primary = analysis.identifier_counts(idents_w, pool, **kw)
+    cnts_sens = analysis.identifier_counts(idents_w, pool, current_only=True, **kw)
+    assert int(cnts_primary.loc[1, "recency"]) == 2
+    assert int(cnts_sens.loc[1, "recency"]) == 1
 
 
 def test_active_speed_table_and_batch_echo_audit():

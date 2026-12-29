@@ -190,13 +190,15 @@ def _counted_pairs(
     start,
     cutoff,
     users: Sequence[int] | None,
-    current_only: bool = True,
+    current_only: bool = False,
 ) -> pd.DataFrame:
     """Distinct (user_id, id) pairs that count: species level, in the window, on a served record.
 
-    An identification the observer made on their own record is dropped. When ``current_only`` is
-    True (default) and ``idents`` has a ``current`` boolean column, withdrawn identifications
-    (``current == False``) are excluded. A record with no known observer has no own IDs to drop.
+    An identification the observer made on their own record is dropped. Primary counts keep
+    ``current_only=False`` so counts stay fixed at blitz end (``docs/protocol.md``) even if an
+    identifier later refines or replaces an ID before read-back; pass ``current_only=True`` for
+    the read-back sensitivity check that drops ``current == False`` rows. A record with no known
+    observer has no own IDs to drop.
     """
     missing = [c for c in IDENT_NEEDS if c not in idents.columns]
     if missing:
@@ -232,6 +234,7 @@ def identifier_counts(
     cutoff,
     users: Sequence[int] | None = None,
     weight: str | None = None,
+    current_only: bool = False,
 ) -> pd.DataFrame:
     """Records given a species-level identification, per identifier (rows) and arm (columns).
 
@@ -245,7 +248,9 @@ def identifier_counts(
         raise ValueError(f"weight must be one of {WEIGHTS}, got {weight!r}")
     lookup = _served_lookup(served)
     arm_of = lookup["arm"]
-    pairs = _counted_pairs(idents, arm_of.index, start=start, cutoff=cutoff, users=users)
+    pairs = _counted_pairs(
+        idents, arm_of.index, start=start, cutoff=cutoff, users=users, current_only=current_only
+    )
     if weight in ("cell_score", "at_risk"):
         return _by_arm_weighted(pairs, arm_of, _score(lookup, weight))
     return _by_arm(pairs, arm_of)
@@ -320,6 +325,7 @@ def record_totals(
     cutoff,
     users: Sequence[int] | None = None,
     weight: str | None = None,
+    current_only: bool = False,
 ) -> pd.Series:
     """Per served record: what it contributes to the summed per-identifier difference.
 
@@ -334,7 +340,9 @@ def record_totals(
         raise ValueError(f"weight must be one of {WEIGHTS}, got {weight!r}")
     lookup = _served_lookup(served)
     ids = lookup.index
-    pairs = _counted_pairs(idents, ids, start=start, cutoff=cutoff, users=users)
+    pairs = _counted_pairs(
+        idents, ids, start=start, cutoff=cutoff, users=users, current_only=current_only
+    )
     per_id = pairs.groupby("id").size().astype("float64")
     if weight in ("cell_score", "at_risk"):
         per_id = per_id * _score(lookup, weight).reindex(per_id.index).fillna(0.0)
@@ -440,11 +448,14 @@ def _twoway_components(
     cutoff,
     users: Sequence[int] | None,
     weight: str | None = None,
+    current_only: bool = False,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return (user_diffs, centered_record_cross_terms) for two-way cluster-robust inference."""
     lookup = _served_lookup(pool)
     sub_lookup = lookup[lookup["arm"].isin((arm, control))]
-    pairs = _counted_pairs(idents, sub_lookup.index, start=start, cutoff=cutoff, users=users)
+    pairs = _counted_pairs(
+        idents, sub_lookup.index, start=start, cutoff=cutoff, users=users, current_only=current_only
+    )
     if users is not None:
         u_index = sorted({int(u) for u in users})
     else:
@@ -493,6 +504,7 @@ def twoway_pool_p(
     users: Sequence[int] | None,
     weight: str | None = None,
     alternative: str = "two-sided",
+    current_only: bool = False,
 ) -> float:
     """Within-arm centered two-way cluster-robust whole-pool t_{n-1} test (Theorem 3).
 
@@ -511,6 +523,7 @@ def twoway_pool_p(
         cutoff=cutoff,
         users=users,
         weight=weight,
+        current_only=current_only,
     )
     n = user_diffs.size
     if n < 2 or not np.any(user_diffs != 0):
@@ -539,6 +552,7 @@ def twoway_wild_p(
     reps: int = 2000,
     seed: int = 0,
     alternative: str = "two-sided",
+    current_only: bool = False,
 ) -> float:
     """Studentized Two-Way Rademacher Wild Cluster Bootstrap (Theorem 3 companion).
 
@@ -558,6 +572,7 @@ def twoway_wild_p(
         cutoff=cutoff,
         users=users,
         weight=weight,
+        current_only=current_only,
     )
     n = user_diffs.size
     if n < 2 or not np.any(user_diffs != 0):
@@ -603,6 +618,7 @@ def twoway_evalue(
     rho: float | None = None,
     alpha: float = 0.025,
     alternative: str = "greater",
+    current_only: bool = False,
 ) -> dict[str, float]:
     """Anytime-valid two-way cluster-robust e-value (Howard et al. 2021 / Ramdas et al. 2023).
 
@@ -623,6 +639,7 @@ def twoway_evalue(
         cutoff=cutoff,
         users=users,
         weight=weight,
+        current_only=current_only,
     )
     n = user_diffs.size
     if n < 4 or not np.any(user_diffs != 0):
