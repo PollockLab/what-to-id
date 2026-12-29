@@ -19,7 +19,7 @@ from . import test_identify_ranges_browser as rb
 from .test_map_oneid_browser import open_map
 
 browser = rb.browser
-SDM = "Habitat model (ECCC 1 km): "
+SDM = "Habitat model (1 km): "
 COG = "https://example.org/sdm/{slug}.tif"
 # Taxon 0 in range, Taxon 1 just outside (80 km at level 5), Taxon 2 1,234 km outside and introduced
 # (record 2); Taxon 4 has no model
@@ -164,7 +164,7 @@ def test_the_french_range_popover_is_french_throughout(browser, site):
     assert said == [
         "Taxon 2cette observation",
         "À environ 1 200 km hors de l'aire habituelle de l'étiquette.",
-        "Modèle d'habitat (ECCC 1 km) : 70 % favorable ici. L'habitat lui convient et l'espèce est "
+        "Modèle d'habitat (1 km) : 70 % favorable ici. L'habitat lui convient et l'espèce est "
         "introduite : la carte de répartition peut être en retard sur sa progression",
         "Carte de répartition",
         "Fermer la carte de répartition",

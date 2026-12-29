@@ -73,7 +73,7 @@ Object.assign(W,{
 "start over":"recommencer",
 // the rail: selection, groups, taxa, flags, accuracy
 "Hide":"Masquer","Hide What":"Masquer Quoi","Show What: groups, taxa and flags":"Afficher Quoi : groupes, taxons et indicateurs","Your selection":"Votre sélection","Clear all":"Tout effacer",
-"Show modelled range":"Afficher l'aire modélisée","Habitat model (ECCC 1 km, 1980-2010 climate): low to high":"Modèle d'habitat (ECCC 1 km, climat de 1980 à 2010) : de faible à élevé","iNaturalist range map":"Carte de répartition d'iNaturalist",
+"Show modelled range":"Afficher l'aire modélisée","Habitat model (1 km, 1981-2010 climate): low to high":"Modèle d'habitat (1 km, climat de 1981 à 2010) : de faible à élevé","iNaturalist range map":"Carte de répartition d'iNaturalist",
 "Groups":"Groupes","Taxa":"Taxons","Forget these groups":"Oublier ces groupes","Open with all groups again":"Ouvrir de nouveau avec tous les groupes","Type one more letter":"Tapez une lettre de plus","No taxon matches":"Aucun taxon ne correspond",
 "Identify only":"Identifier seulement","Paste a project number, like 90486, or its iNaturalist URL.":"Collez un numéro de projet, comme 90486, ou son URL iNaturalist.","That project is already picked.":"Ce projet est déjà choisi.",
 "Added for Identify only; it does not change the map.":"Ajouté pour Identifier seulement; cela ne change pas la carte.",

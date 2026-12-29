@@ -22,7 +22,7 @@ TRACK = """addSource(id, s) { (window.__src ??= {})[id] = s; }
     getSource(id) { return (window.__src || {})[id] || null; }
     getLayer(id) { return (window.__lyr || {})[id] || null; } isStyleLoaded() { return true; }"""
 assert PLAIN in STUB
-LEGEND = "Habitat model (ECCC 1 km, 1980-2010 climate): low to high"
+LEGEND = "Habitat model (1 km, 1981-2010 climate): low to high"
 
 
 def opened(browser, site, hash_, range_file=True):
@@ -69,11 +69,11 @@ def test_the_toggle_adds_the_model_and_the_range_outline_and_takes_them_off(brow
     assert sources(page) == ["sdm", "sdm-mask", "sdm-range"]
     raster = page.evaluate("__src.sdm")
     assert raster["type"] == "raster" and raster["tileSize"] == 256
-    assert raster["attribution"] == "ECCC SDM via Biodiversité Québec"
+    assert raster["attribution"] == "OpenBiodiversity.ca SDM via Biodiversité Québec"
     assert raster["tiles"] == [
         "https://tiler2.biodiversite-quebec.ca/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png"
         "?url=https%3A%2F%2Fexample.org%2Fsdm%2Ftaxon-1.tif"
-        "&colormap_name=viridis&rescale=0,99&nodata=255"
+        "&colormap_name=viridis&rescale=0,100&nodata=255"
     ]
     # Taxon 1's two cells share one edge, so the outline is the six outer edges, in degrees
     geom = page.evaluate("__src['sdm-range'].data.geometry")
