@@ -184,10 +184,11 @@ padding:12px 14px;
 .site-up-sdm i{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .site-up-sdm:hover svg{transform:translate(1px,-1px);color:var(--bar)}
 @media (max-width:480px){.site-up-sdm .site-up-lbl{display:none}}
-@media (pointer:coarse){.site-up-a::after{inset:min(0px,(100% - var(--tap))/2) -6px}}
+@media (pointer:coarse){.site-up-a::after{inset:-10px -16px -10px -8px}}
 @media (max-width:899px){.site-up-txt{display:none}}
 @media (max-width:640px){.site-crumb{gap:4px}.site-up-a{margin-left:-2px;padding:0 2px}
   .site-up-a svg,.site-sep{display:none}.site-up-a .site-mark{height:13px}}
+@media (max-width:480px){.site-crumb{gap:3px}.site-up-a{margin-left:0;padding:0}}
 .cpon .appbar .site-up-txt{display:none}
 @media (min-width:1100px){html[lang=fr] .appbar .site-up-txt{display:none}}
 @media (min-width:481px){.site-up--m{display:none}}
@@ -563,7 +564,8 @@ HELP_CSS = """
 .appbar .site-brand{color:var(--ink);white-space:normal;min-width:0}  /* wraps before Sign in */
 .appbar .acct~.hm{margin-left:0}
 /* room for the account on a phone: Menu keeps its icon and its name */
-@media (max-width:480px){.appbar{gap:4px}.bl{column-gap:8px}
+@media (max-width:480px){.appbar{gap:4px;padding:0 8px}.bl{column-gap:6px}
+.appbar .acctb{padding:0 8px}.appbar .hm>button{padding:0 6px}
 .appbar .acct:not(:empty)~.hm>button>span{position:absolute;width:1px;height:1px;overflow:hidden;
 clip-path:inset(50%)}
 /* Menu sits right of the account: align its popover to the bar's edge, not off screen */
