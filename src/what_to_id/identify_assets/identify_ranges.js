@@ -12,7 +12,7 @@ var LOC=typeof I18N==='undefined'?'en':I18N.loc;  // the map page shares this fi
 // OUT_KM: a res-4 cell is ~22 km across, so under 50 km is cell-edge noise, not a range outlier.
 var OUT_KM=50,NONE=255,KX=Math.cos(54*Math.PI/180),NEITHER='Outside both ranges: maybe neither.',
   REFS=[['Vancouver',-123120,49280],['Prince George',-122750,53920]],
-  SDM_TILE='https://tiler2.biodiversite-quebec.ca/cog/tiles/WebMercatorQuad/',SDM_Z=8,SDM='Habitat model (ECCC 1 km): ';
+  SDM_TILE='https://tiler2.biodiversite-quebec.ca/cog/tiles/WebMercatorQuad/',SDM_Z=8,SDM='Habitat model (1 km): ';
 function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function svg(tag,attrs){var e=document.createElementNS('http://www.w3.org/2000/svg',tag);

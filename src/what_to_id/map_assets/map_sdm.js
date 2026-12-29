@@ -8,7 +8,7 @@ var MapSdm=(function(){
 'use strict';
 var dark=MapFilter.dark(),
   TILES='https://tiler2.biodiversite-quebec.ca/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=',
-  STYLE='&colormap_name=viridis&rescale=0,99&nodata=255',
+  STYLE='&colormap_name=viridis&rescale=0,100&nodata=255',
   LAND=dark?'#0e0e0e':'#fafaf8',SEA=dark?'#2c353c':'#d4dadc',  // the Carto basemap's background and water
   VIRIDIS='linear-gradient(to right,#440154,#3b528b,#21918c,#5ec962,#fde725)';
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
@@ -27,7 +27,7 @@ return function(map,ctx){
   openLink.target='_blank';openLink.rel='noopener';openLink.hidden=true;
   openLink.onclick=function(e){var t=one();if(t&&window.WtidParent&&WtidParent.openSdm&&WtidParent.openSdm(t.slug))e.preventDefault();};
   bar.style.background=VIRIDIS;leg.hidden=true;
-  [[bar,'Habitat model (ECCC 1 km, 1980-2010 climate): low to high'],[line,'iNaturalist range map']].forEach(function(x){
+  [[bar,'Habitat model (1 km, 1981-2010 climate): low to high'],[line,'iNaturalist range map']].forEach(function(x){
     var r=el('p');r.append(x[0],el('span',null,x[1]));leg.appendChild(r);});
   leg.appendChild(openLink);
   if(btn)btn.after(leg);  // in the panel under the toggle: over the map it would cover the area controls
@@ -47,7 +47,7 @@ return function(map,ctx){
     var under=map.getLayer('area-line')?'area-line':undefined,g;  // the drawn area stays on top
     if(!map.getSource('sdm')){
       map.addSource('sdm',{type:'raster',tiles:[TILES+encodeURIComponent(t.cog)+STYLE],tileSize:256,
-        attribution:'ECCC SDM via Biodiversité Québec'});
+        attribution:'OpenBiodiversity.ca SDM via Biodiversité Québec'});
       map.addLayer({id:'sdm',type:'raster',source:'sdm',paint:{'raster-opacity':.55}},under);
     }
     if(!map.getSource('sdm-range')&&(g=ctx.cells(t.name))){
