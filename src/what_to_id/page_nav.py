@@ -158,34 +158,36 @@ padding:12px 14px;
   background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:6px}
 .site-skip:focus{transform:none}
 .site-hdr{grid-area:nav;min-width:0}
-.site-up{background:var(--chip);border-bottom:1px solid var(--line);
-  font:13px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
-.site-up-in{display:flex;align-items:center;gap:8px;padding:4px 16px}
-.site-up--c .site-up-in{max-width:1100px;margin:0 auto;padding:4px 12px}
-.site-up-a{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:26px;
-  margin-left:-8px;padding:0 10px 0 8px;border:1px solid transparent;border-radius:999px;
-  background:transparent;color:var(--ink);font-size:var(--fs-label);font-weight:600;
+.site-crumb{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.site-up-a{position:relative;display:inline-flex;align-items:center;gap:5px;min-height:26px;
+  margin-left:-6px;padding:0 6px;border:1px solid transparent;border-radius:6px;
+  background:transparent;color:var(--muted);font-size:var(--fs-meta);font-weight:500;
   text-decoration:none;white-space:nowrap;
-  transition:border-color .15s,background-color .15s,transform .1s}
-.site-up-a::after{content:"";position:absolute;inset:-4px 0}
-.site-up-a:hover,.site-up-a:focus-visible{background:var(--panel);border-color:var(--border)}
+  transition:border-color .15s,background-color .15s,color .15s,transform .1s}
+.site-up-a::after{content:"";position:absolute;inset:-9px -2px}
+.site-up-a:hover,.site-up-a:focus-visible{background:var(--chip);border-color:var(--line);color:var(--ink)}
 .site-up-a:focus-visible{outline-offset:1px}
 .site-up-a:active{transform:scale(.98)}
 .site-up-a svg{flex:none;color:var(--muted);
   transition:transform .15s cubic-bezier(.22,1,.36,1),color .15s}
 .site-up-a:hover svg{transform:translateX(-2px);color:var(--ink)}
 .site-up-a .site-mark{display:block;height:14px;margin-right:0}
-.site-up-ctx{margin-left:auto;min-width:0;display:flex;align-items:center}
-.site-up-ctx[hidden]{display:none}
-.site-up-sdm{margin-left:0;margin-right:-8px;padding:0 8px 0 10px;max-width:min(46vw,340px);
+.site-sep{color:var(--border);font-size:var(--fs-meta);line-height:1;user-select:none}
+.site-up-bar{background:var(--chip);border-bottom:1px solid var(--line);
+  font:12px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding:2px 16px;
+  display:flex;align-items:center;justify-content:flex-end}
+.site-up-bar.site-up--c{max-width:1100px;margin:0 auto;padding:2px 12px;
+  background:transparent;border-bottom:0}
+.site-up-bar[hidden]{display:none}
+.site-up-sdm{margin-left:0;margin-right:-6px;padding:0 6px;max-width:min(80vw,360px);
   color:var(--bar);font-weight:600}
 .site-up-sdm i{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .site-up-sdm:hover svg{transform:translate(1px,-1px);color:var(--bar)}
 @media (max-width:480px){.site-up-sdm .site-up-lbl{display:none}}
-@media (pointer:coarse){.site-up-a::after{inset:min(0px,(100% - var(--tap))/2) -4px}}
-@media (max-width:600px){.site-up--c .site-up-in{padding:3px 12px}
-  .site-up--c .site-up-a{min-height:22px;font-size:var(--fs-meta)}}
-@media (max-width:640px){.site-up:not(.site-up--c) .site-up-in{padding:4px 8px}}
+@media (pointer:coarse){.site-up-a::after{inset:min(0px,(100% - var(--tap))/2) -6px}}
+@media (max-width:899px){.site-up-txt{display:none}}
+.cpon .appbar .site-up-txt{display:none}
+@media (min-width:1100px){html[lang=fr] .appbar .site-up-txt{display:none}}
 @media (min-width:481px){.site-up--m{display:none}}
 .site-shell{grid-area:nav;min-width:0;display:flex;align-items:center;gap:0 16px;padding:0 16px;
   background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line);
@@ -243,8 +245,9 @@ padding:0 12px 10px 40px;margin-top:-6px}  /* under the words of the box it expl
 color:var(--onink);background:var(--on)}.acctm[open]~.acctn{display:none}
 @media (max-width:640px){.acctb{padding:0 10px}}
 [data-acct=out] .idpick,[data-acct=out] .acts,[data-acct=out] .post{display:none}
-.embed .site-hdr,.embed .site-shell,.embed .site-skip,.embed .site-held,.embed .site-up,
-.framed .site-up,.framed .site-nav .ext{display:none}
+.embed .site-hdr,.embed .site-shell,.embed .site-skip,.embed .site-held,.embed .site-up-bar,
+.embed .site-up-a,.embed .site-sep,.framed .site-up-bar,.framed .site-up-a,.framed .site-sep,
+.framed .site-nav .ext{display:none}
 .site-held{max-width:1100px;margin:4px auto;padding:0 12px;font-size:13px;color:var(--muted)}
 @media (max-width:640px){.site-shell{padding:0 8px;gap:0 8px}.site-nav a{padding:0 9px}
 .site-nav{--fade:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);
@@ -256,7 +259,7 @@ color:var(--muted)}
 .site-up-a{border-color:LinkText}
 [aria-selected="true"],[aria-pressed="true"],[aria-checked="true"]{outline:3px solid Highlight;
 outline-offset:-3px}}
-@media print{.site-skip,.site-hdr,.site-up,.site-shell,.appbar,.hm,.acct,
+@media print{.site-skip,.site-hdr,.site-up-bar,.site-up-a,.site-sep,.site-shell,.appbar,.hm,.acct,
 .site-held{display:none!important}
 h1,h2,h3{break-after:avoid}tr,figure,.card,.use{break-inside:avoid}}
 """.strip()
@@ -446,21 +449,27 @@ PARENT_JS = (
 )
 
 
-def _parent_bar(*, contained: bool = False, mobile_only: bool = False) -> str:
-    """Slim parent-site bar back to openbiodiversity.ca, hidden when embedded or framed."""
-    cls = "site-up" + (" site-up--c" if contained else "") + (" site-up--m" if mobile_only else "")
+def _parent_link(*, mobile_only: bool = False) -> str:
+    """Minimal inline parent-site link back to openbiodiversity.ca, hidden when embedded/framed."""
+    m = " site-up--m" if mobile_only else ""
     arrow = (
-        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" '
+        '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" '
         'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-        '<path d="M19 12H5M11 6l-6 6 6 6"/></svg>'
+        '<path d="M15 6l-6 6 6 6"/></svg>'
     )
-    ctx = "" if mobile_only else '<span class="site-up-ctx" id="site-up-ctx" hidden></span>'
     return (
-        f'<div class="{cls}"><div class="site-up-in">'
-        f'<a class="site-up-a" href="{SITE[0]}" title="Switch to {SITE[1]}">'
-        f'{arrow}<img class="site-mark" src="{SITE_MARK}" alt=""><span>{SITE[1]}</span></a>'
-        f"{ctx}</div></div>\n"
+        f'<a class="site-up-a{m}" href="{SITE[0]}" title="Switch to {SITE[1]}" '
+        f'aria-label="Switch to {SITE[1]}">'
+        f'{arrow}<img class="site-mark" src="{SITE_MARK}" alt="">'
+        f'<span class="site-up-txt">{SITE[1]}</span></a>'
+        f'<span class="site-sep{m}" aria-hidden="true">/</span>'
     )
+
+
+def _sdm_ctx_bar(*, contained: bool = False) -> str:
+    """Contextual habitat-model strip shown only while a single modelled species is active."""
+    cls = "site-up-bar" + (" site-up--c" if contained else "")
+    return f'<div class="{cls}" id="site-up-ctx" hidden></div>\n'
 
 
 def nav(
@@ -486,11 +495,12 @@ def nav(
         skip = {current} | (OPTIONAL - (available or OPTIONAL))
         return (
             f'<a class="site-skip" href="#main-content" {_SKIP}>Skip to content</a>\n'
-            f'<div class="site-hdr">{_parent_bar()}'
-            f'<div class="site-shell"><a class="site-brand" href="{escape(base)}index.html">'
+            f'<div class="site-hdr">'
+            f'<div class="site-shell"><span class="site-crumb">{_parent_link()}'
+            f'<a class="site-brand" href="{escape(base)}index.html">'
             f'What to ID<span class="site-bc{" site-ca" * (region == "Canada")}">'
-            f"\u00a0· {region}</span></a>{extra}"
-            f"{_help_menu(base, skip)}</div></div>\n"
+            f"\u00a0· {region}</span></a></span>{extra}"
+            f"{_help_menu(base, skip)}</div>{_sdm_ctx_bar()}</div>\n"
             f"<script>{PARENT_JS}\n{CARRY}\n{HELP_JS}</script>\n" + explain(region)
         )
     links = []
@@ -521,9 +531,10 @@ def nav(
     flags = " data-probe" if available is None else ""
     return (
         f'<a class="site-skip" href="#main-content" {_SKIP}>Skip to content</a>\n'
-        f'<div class="site-hdr">{_parent_bar(mobile_only=True)}'
-        f'<div class="site-shell"><a class="site-brand" href="{escape(base)}index.html">'
-        f'What to ID<span class="site-bc">\u00a0· {region}</span></a>'
+        f'<div class="site-hdr">'
+        f'<div class="site-shell"><span class="site-crumb">{_parent_link(mobile_only=True)}'
+        f'<a class="site-brand" href="{escape(base)}index.html">'
+        f'What to ID<span class="site-bc">\u00a0· {region}</span></a></span>'
         f'<nav class="site-nav" aria-label="Views"{flags}>{"".join(links)}</nav>{extra}'
         f"{ACCOUNT if account else ''}"
         "</div></div>\n"
@@ -581,7 +592,8 @@ clip-path:inset(50%)}
   .hm li a{padding:0 10px}}
 /* in a frame the host page has the header; the account stays, it is the only way to sign in */
 .embed .appbar>:not(.acct),.embed .appbar:not(:has(.acct:not(:empty))){display:none}
-.embed .appbar{justify-content:flex-end}
+.embed .appbar{max-width:none;min-height:36px;padding:4px clamp(12px,1.5vw,24px) 0;
+  justify-content:flex-end}
 """.strip()
 HELP_JS = """
 (function(){var b=document.getElementById('hmbtn'),m=document.getElementById('hmenu');if(!b)return;
@@ -624,10 +636,10 @@ def help_bar(base: str = "", region: str = "BC") -> str:
     `region` names the pool's place in the glossary, as in `nav`."""
     return (
         f'<a class="site-skip" href="#main-content" {_SKIP}>Skip to content</a>\n'
-        f"{_parent_bar(contained=True)}"
-        f'<header class="appbar"><div class="bl">'
+        f'<header class="appbar"><div class="bl"><span class="site-crumb">{_parent_link()}'
         f'<a class="site-brand" href="{escape(base)}index.html">'
-        'What to ID<span class="site-bc">\u00a0· BC</span></a>'
+        'What to ID<span class="site-bc">\u00a0· BC</span></a></span>'
         f"{LNG}</div>{ACCOUNT}{_help_menu(base)}</header>\n"
+        f"{_sdm_ctx_bar(contained=True)}"
         f"<script>{PARENT_JS}\n{CARRY}\n{HELP_JS}</script>\n" + explain(region)
     )
