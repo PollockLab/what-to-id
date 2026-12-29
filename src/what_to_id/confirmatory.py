@@ -215,6 +215,7 @@ def confirmatory(
     pool: pd.DataFrame | None = None,
     primary: Mapping[str, str] | None = None,
     holm_family: Sequence[str] | None = None,
+    current_only: bool = False,
 ) -> pd.DataFrame:
     """Each tested list against ``control`` on its pinned outcome, Holm over H1 and H2.
 
@@ -253,7 +254,7 @@ def confirmatory(
     empty = [arm for arm in design if arm not in arms]
     if empty:
         raise ValueError(f"lists with no served records: {empty}; the family needs every list")
-    kw = {"start": start, "cutoff": cutoff, "users": users}
+    kw = {"start": start, "cutoff": cutoff, "users": users, "current_only": current_only}
     results = {}
     for weight in OUTCOME:
         w = None if weight == "none" else weight
@@ -349,6 +350,7 @@ def at_risk_rows(
     users: Sequence[int] | None,
     reps: int = 10000,
     seed: int = 0,
+    current_only: bool = False,
 ) -> pd.DataFrame:
     """The at-risk outcome beside the family: species-level IDs on SARA or BC S1-S3 records.
 
@@ -361,7 +363,7 @@ def at_risk_rows(
     served = served_arms(served)
     if "at_risk" not in served.columns:
         raise ValueError("served has no at_risk column")
-    kw = {"start": start, "cutoff": cutoff, "users": users}
+    kw = {"start": start, "cutoff": cutoff, "users": users, "current_only": current_only}
     counts = identifier_counts(idents, served, weight="at_risk", **kw)
     res = analyse(counts, control=control, reps=reps, seed=seed)
     totals = record_totals(idents, served, weight="at_risk", **kw)
