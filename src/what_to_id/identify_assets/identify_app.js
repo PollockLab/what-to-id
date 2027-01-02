@@ -35,7 +35,7 @@ function say(){if(!MF)status(POOL.asked()?'Loading all the records…'+POOL.pct(
 function failed(e,again){console.error(e);status('Could not load the records. Check your connection, or retry in a few minutes.',1);$('retry').hidden=false;$('retry').onclick=again;}
 // the compare panel over the first lists' columns, then over the pool's; embedded, once the records are in (the map beside it takes the pick until then)
 function compare(){
-  if(!CMP)CMP=IdentifyCompare({inat:IN,similar:CFG.similar,season:function(){return META&&META.files&&META.files.season||null;},obsMonth:function(i){return MF&&P&&P.obs&&P.obs[i]!=null&&P.obs[i]!==MF.NO?+MF.iso(P.obs[i]).slice(5,7)-1:-1;},place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain,end:ended});
+  if(!CMP)CMP=IdentifyCompare({inat:IN,similar:CFG.similar,season:function(){return META&&META.files&&META.files.season||null;},obsMonth:function(i){return MF&&P&&P.obs&&P.obs[i]!=null&&P.obs[i]!==MF.NO?+MF.iso(P.obs[i]).slice(5,7)-1:-1;},place:META.place_id,taxa:TAXA,tax:P.tax,look:looksOf,why:whyOf,obs:function(id){return CACHE.get(id);},range:function(){return R;},maps:function(){return META&&!META.files.range?'none':!POOL.asked()?'ask':HOLD||!MF?'wait':'fail';},more:function(){shown+=LIMIT;more();},lend:CARD.lend,explain:explain,end:ended});
   else CMP.data(TAXA,P.tax);
 }
 function get(url){return fetchOnce(url).then(L.gunzip,function(e){
@@ -462,7 +462,7 @@ async function load(){
     await POOL.gate();await CARD.row(2e4);part=!SPLIT&&IdentifyListed.serves(META,LV||IdentifyList.saved(CFG.levels));F=POOL.files(META,part);
     // the varied file is the farthest-first order (level 3's default order weighs variety), rare the rarity weight's: both optional, and waited for only when this address orders by them; level 3 opens on its rank
     var h=location.hash,l3=IdentifyList.saved(CFG.levels)===3,w=l3&&SHOWN,rec=part?F.listed():F.shards(),no=function(){},T=Promise.all([rec,new Promise(function(r){setTimeout(r,3e3);})]).then(no,no),lt=function(k){return w&&META.files[k]?Promise.race([F.opt(k),T]):null;};try{d=await Promise.all([rec,F.taxa(),F.file('levels'),l3?F.opt('rank'):null,l3||/[#&]base=var/.test(h)?F.opt('varied'):null,/[#&]pri=[^&]*rare/.test(h)?F.opt('rare'):null,/[#&]prov=/.test(h)?F.opt('admin1'):null,part&&/[#&]area=/.test(h)?F.file('places'):null,lt('range'),lt('fit'),lt('looks'),lt('why')]);}  // lt: level 3's count reads its ranges, fits and suggestions (the cards per species), its cards say their runner-up, and drawn without them it moves: the first cards stay until they are in, 3 s at most, so a file that never answers holds nothing up
-    catch(e){POOL.fail();$('grid').removeAttribute('aria-busy');failed(e,function(){POOL.want();});}  // the first cards stay, and Retry or the next press asks again
+    catch(e){POOL.fail();$('grid').removeAttribute('aria-busy');failed(e,function(){POOL.want();});if(CMP)CMP.again();}  // the first cards stay, and Retry or the next press asks again
   }
   HOLD=!!META.files.range;var VR=null,RR=null,rg=F.opt('range'),ftp=META.files.fit?F.opt('fit'):null;  // no range maps without range; fit: level 3's fits-the-suggestion bits
   function lk(){return F.opt('looks');}function rk(){return F.opt('rank');}  // level 3 by score bucket without the rank

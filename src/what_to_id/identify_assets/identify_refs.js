@@ -2,7 +2,7 @@
 // range map (opens the enlarged #rpop popover with zoom and optional primary overlay), an interactive monthly seasonality chart
 // (opens #cpseapop with all 12 months, per-month readout, and optional primary comparison curve), and its Wikipedia summary.
 // IdentifyRefs(ctx), ctx {T (IdentifyText), size(url, name), link(a) (sends a link to the shared iNaturalist tab),
-// range() the IdentifyRanges or null, season(tid), obsMonth(), taxRow(name)}.
+// range() the IdentifyRanges or null, maps() why it is null ('none', 'ask', 'wait' or 'fail'), askMaps() asks for it, season(tid), obsMonth(), taxRow(name)}.
 var IdentifyRefs=(function(){
 'use strict';
 var TAXON='https://www.inaturalist.org/taxa/',MAXP=12,NS='http://www.w3.org/2000/svg',
@@ -15,10 +15,17 @@ function expandIc(){
   s.appendChild(mk('path',{d:'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'}));
   var w=el('span','cpexp-ic');w.setAttribute('aria-hidden','true');w.appendChild(s);return w;
 }
-// the first sentence of iNaturalist's Wikipedia summary as text, at most 140 characters, and the whole summary; null without one
+// the first sentence of iNaturalist's Wikipedia summary as text, at most 140 characters, and the whole summary; null without one. Many French
+// summaries are only a page notice, a style sheet, or the name or infobox word above the text.
+var SENT=/^(?:[^.!?]*\([Ss]yn\.)?.*?(?:[.!?](?=\s+[^a-zà-ÿ\s])|[.!?:]\s*$)/,NOTICE=/^(Cet article (est une ébauche|ne cite pas)|Cette page d.homonymie|Pour (les|l.) ?articles? homonymes?|Vous pouvez (partager|améliorer)|Si vous disposez|Ne doit pas être confondu)/;
 function gist(html){
-  var d=html?(new DOMParser().parseFromString(html,'text/html').body.textContent||'').trim():'',s=(/^.*?[.!?](?=\s|$)/.exec(d)||[d])[0];
-  return d?[s.length>140?s.slice(0,139).replace(/\s+\S*$/,'')+'…':s,d]:null;
+  if(!html)return null;
+  var b=new DOMParser().parseFromString(html,'text/html').body,d,s;
+  b.querySelectorAll('style,script').forEach(function(x){x.remove();});
+  d=b.textContent.replace(/\.mw-parser-output[^{}]*\{[^{}]*\}/g,'').replace(/[ \t\n]+/g,' ').trim();
+  while(NOTICE.test(d))d=d.slice((SENT.exec(d)||[d])[0].length).trim();
+  s=(SENT.exec(d)||[d.length>140?d:''])[0];
+  return s.split(/\s+/).length>3?[s.length>140?s.slice(0,139).replace(/\s+\S*$/,'')+'…':s,d]:null;
 }
 function seasonStat(counts,mo){
   if(!counts||counts.length!==12)return null;
@@ -235,7 +242,7 @@ var fn=function(ctx){
     var mOpts=function(){return {compare:primary&&primary.name!==t.name?primary.name:null,taxRow:ctx.taxRow?ctx.taxRow(t.name):null};};
     mbtn.onclick=function(ev){
       ev.stopPropagation();
-      var r=ctx.range();if(!r||!r.inspect||mbtn.disabled)return;
+      var r=ctx.range();if(!r&&!mbtn.disabled)return ctx.askMaps();if(!r||!r.inspect||mbtn.disabled)return;
       r.inspect(mbtn,i,t.name,Object.assign(mOpts(),{kb:ev.detail===0}));
     };
     mbtn.onmouseenter=function(){
@@ -245,17 +252,17 @@ var fn=function(ctx){
     mbtn.onmouseleave=function(){
       var r=ctx.range();if(r&&r.inspect)r.inspect(mbtn,i,t.name,{leave:true});
     };
-    c.step=function(d){if(ph[1])step(ph[1],d);};
+    c.name=t.name;c.step=function(d){if(ph[1])step(ph[1],d);};
     c.paint=function(){
-      var r=ctx.range(),x=r&&r.mini(cv,i,t.name);
+      var r=ctx.range(),x=r&&r.mini(cv,i,t.name),why=!r&&ctx.maps?ctx.maps():'none';
       if(ph[0].edge)ph[0].edge();
       drawSeason(sea,t,ctx.season&&t.id?ctx.season(t.id):null,ctx.obsMonth?ctx.obsMonth():-1,primary);
-      m.classList.toggle('none',!x&&sea.hidden);cv.hidden=!x;
+      m.classList.toggle('none',!x&&sea.hidden);m.classList.toggle('ask',why==='ask');cv.hidden=!x;
       if(maps.indexOf(c)<0)maps.push(c);
       if(!x){
-        mbtn.disabled=true;mic.hidden=true;mbtn.removeAttribute('aria-haspopup');mbtn.removeAttribute('aria-controls');
+        mbtn.disabled=why!=='ask';mic.hidden=true;mbtn.removeAttribute('aria-haspopup');mbtn.removeAttribute('aria-controls');
         mbtn.removeAttribute('aria-expanded');mbtn.removeAttribute('title');
-        cap.textContent=T.rangeNone;return;
+        cap.textContent={none:T.rangeNone,ask:T.rangeAsk,wait:T.rangeWait,fail:T.rangeFail}[why];return;
       }
       if(x.wait){mbtn.disabled=true;mic.hidden=true;cap.textContent='';x.wait.then(function(){if(c.isConnected)c.paint();},function(){});return;}
       mbtn.disabled=false;mic.hidden=false;
@@ -271,6 +278,6 @@ var fn=function(ctx){
     closePop:function(){closeSeasonPop(false);},
     repaint:function(){maps=maps.filter(function(c){return c.isConnected;});maps.forEach(function(c){c.paint();});if(spop&&!spop.hidden)renderSeasonPop();}};
 };
-fn.seasonStat=seasonStat;
+fn.seasonStat=seasonStat;fn.gist=gist;
 return fn;
 })();

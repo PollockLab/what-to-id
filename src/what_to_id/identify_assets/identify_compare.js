@@ -101,7 +101,7 @@ return function(ctx){
     box.querySelector('#cpk').onclick=function(){go(-1);};box.querySelector('#cpj').onclick=function(){go(1);};
     box.querySelector('#cps').onclick=function(){IdentifyFlow.mark(cur,'Skipped');go(1);var l=box.querySelector('#cplive');if(!box.hidden)l.textContent='Skipped. '+l.textContent;};
     box.querySelector('#cpo').onclick=function(){
-      var a=cur.querySelector('a.btn'),t=named(cur),m=box.querySelector('#cpt'),c=navigator.clipboard;if(!a)return;
+      var a=cur.querySelector('a.btn'),t=rows[act]?[rows[act].name]:named(cur),m=box.querySelector('#cpt'),c=navigator.clipboard;if(!a)return;
       if(t&&c&&c.writeText&&!(document.documentElement.hasAttribute('data-blind')&&!cur.classList.contains('rev')))c.writeText(t[0]).then(function(){m.textContent='Copied '+t[0]+', paste in iNat';clearTimeout(m.t);
         m.t=setTimeout(function(){m.textContent='';},4000);},function(){});
       a.click();IdentifyFlow.mark(cur,'Opened');go(1);};
@@ -152,9 +152,13 @@ return function(ctx){
   var was=null;  // the card that opened the panel and the list's place then: the panel narrows the list beside it, which moves every card
   function close(){if(!box||box.hidden)return;RF.closePop();if(ctx.range&&ctx.range())ctx.range().close();box.hidden=true;mark(0);if(ctx.lend)ctx.lend(null);document.body.classList.remove('cpon');
     if(cur&&cur.isConnected){cur.focus({preventScroll:true});if(was&&was[0]===cur)scrollTo(0,was[1]);cur.scrollIntoView({block:'nearest'});}cur=null;}  // nearest: a card opened out of view (Forward) is still brought in
+  // the name Copy and c take: the picked species, the card's own until its rows are in
+  function take(n){var c=box.querySelector('#cpc');if(c.dataset.name===n)return;c.dataset.name=n;c.replaceChildren();if(n)c.append(IdentifyNarrow.copy(n));}
+  // the range file comes with the records: a press asks for both, and the page opens this card again with its maps
+  function askMaps(){document.dispatchEvent(new Event('wtid-pool'));RF.repaint();box.focus({preventScroll:true});box.querySelector('#cplive').textContent=TXT.rangeWait;}
   // the candidate on show: its row is ringed and its photos answer the arrow keys
   var rows=[],act=0,ZM=IdentifyZoom(TXT,size),sfile=null,smap=null,curMo=-1,
-    RF=IdentifyRefs({T:TXT,size:size,link:IdentifyFlow.link,range:function(){return ctx.range?ctx.range():null;},
+    RF=IdentifyRefs({T:TXT,size:size,link:IdentifyFlow.link,range:function(){return ctx.range?ctx.range():null;},maps:ctx.maps,askMaps:askMaps,
       taxRow:function(n){var r=row.get(n);return r===undefined?null:r;},
       season:function(tid){return smap&&smap[tid]||null;},obsMonth:function(){return curMo;}});
   function loadSeason(){
@@ -168,7 +172,7 @@ return function(ctx){
   function cardMo(li){var id=+li.dataset.id,m=monthOf(ctx.obs(id)||own.get(id));return m>=0?m:li.dataset.i&&ctx.obsMonth?ctx.obsMonth(+li.dataset.i):-1;}
   function pick_(k,still){  // still: chosen by the page, so the panel stays at the photo
     if(k<0||k>=rows.length)return;
-    act=k;rows.forEach(function(c,j){c.classList.toggle('on',j===k);if(j===k)c.setAttribute('aria-current','true');else c.removeAttribute('aria-current');});
+    act=k;rows.forEach(function(c,j){c.classList.toggle('on',j===k);if(j===k)c.setAttribute('aria-current','true');else c.removeAttribute('aria-current');});take(rows[k].name);
     if(!still)rows[k].scrollIntoView({block:'nearest'});
   }
   // the look-alikes file, {taxon id: [[id, observations with both names]]} or, from an older table, [ids], read once; empty without one, and asked again after a failure
@@ -213,27 +217,29 @@ return function(ctx){
     return !li.dataset.i||li.dataset.lv==='1'||ctx.look(+li.dataset.i)==null?TXT.role.label:li.dataset.lv==='3'?TXT.role.suggested:TXT.role.lookalike;}
   // iNaturalist did not answer: say that, never that there is nothing. Opening the card again asks again.
   function refused(){
-    var m=el('p','muted',TXT.refused+' '),b=el('button','lnk',TXT.retry);b.type='button';b.onclick=function(){open(cur,true);};
+    var m=el('p','muted',TXT.refused+' '),b=el('button','lnk',TXT.retry);b.type='button';b.onclick=function(){rows=[];open(cur,true);};
     m.append(b);box.querySelector('#cplive').textContent=TXT.refused;return m;
   }
-  function refs(li){
-    var t=species(li),as=role(li),r=box.querySelector('#cprefs'),id=li.dataset.id,y=why(li),i=+li.dataset.i;r.replaceChildren();rows=[];
+  // same: the card on show, opened again (the records landed): its rows, pick and place stay until the new rows are in
+  function refs(li,same){
+    var t=species(li),as=role(li),r=box.querySelector('#cprefs'),id=li.dataset.id,y=why(li),i=+li.dataset.i,
+      lab=as===TXT.role.lookalike&&ctx.tax[i]<T.length?T[ctx.tax[i]][0]:null,nx=y?[y[0],TXT.role.runnerup,[TXT.byModel]]:lab&&t&&lab!==t[0]?[lab,TXT.role.label,[]]:null;if(!same){r.replaceChildren();rows=[];}
     curMo=cardMo(li);if(li.dataset.i)loadSeason();
     if(!t){var o=ctx.obs(+id)||own.get(+id);if(o!==false)r.append(el('p',o===undefined?'muted cpwait':'muted',o===undefined?TXT.loading:TXT.noSpecies));return;}  // refused: #cpobs says so
-    r.append(el('p','muted cpwait',TXT.loading));
+    if(!same)r.append(el('p','muted cpwait',TXT.loading));
     (t[2]?Promise.resolve():rival(t[0]).then(function(x){if(x.id)t=[x.name,x.preferred_common_name||'',x.id,false];})).then(function(){
       if(!cur||cur.dataset.id!==id)return [];  // left while the name search was out: ask nothing more for it
-      similar([t]);return Promise.all([sims.get(t[2])||[],y&&rival(y[0])]);}).then(function(d){if(!cur||cur.dataset.id!==id)return;
+      similar([t]);return Promise.all([sims.get(t[2])||[],nx&&rival(nx[0])]);}).then(function(d){if(!cur||cur.dataset.id!==id)return;
         var main=full.get(t[2])||{id:t[2],name:t[0],preferred_common_name:t[1]},rv=d[1],sim=d[0],list=[[main,as,as===TXT.role.label?[]:[TXT.byModel]]];
-        if(rv)list.push([rv,TXT.role.runnerup,[TXT.byModel].concat(sim.filter(function(s){return s[0].name===rv.name;}).map(function(s){return TXT.byPeople(s[1]);}))]);
+        if(rv)list.push([rv,nx[1],nx[2].concat(sim.filter(function(s){return s[0].name===rv.name;}).map(function(s){return TXT.byPeople(s[1]);}))]);
         sim.filter(function(s){return s[0].name!==main.name&&!(rv&&s[0].name===rv.name);}).forEach(function(s){list.push([s[0],TXT.role.similar,[TXT.byPeople(s[1])]]);});
-        r.replaceChildren();  // the order is the data's
+        var on=rows[act]&&rows[act].name,top=box.scrollTop,had=r.contains(document.activeElement);r.replaceChildren();  // the order is the data's
         var primary={id:main.id,name:main.name};
         rows=list.map(function(x){return RF.row(x[0],x[1],i,x[2],primary);});r.append.apply(r,rows);rows.forEach(RF.paint);
         if((t[2]?!sims.has(t[2]):!rivals.has(t[0]))||rv&&!rv.id&&!rivals.has(rv.name)){  // not kept: iNaturalist refused part of it, so nothing here says a photo or a look-alike does not exist
           r.querySelectorAll('.cpnone').forEach(function(x){x.textContent='';});r.prepend(refused());
         }else if(list.length===1&&!rv&&t[2])r.append(el('p','muted',t[3]||main.rank_level>20?TXT.coarse:TXT.noSimilar));
-        pick_(0,true);
+        pick_(Math.max(0,list.findIndex(function(x){return x[0].name===on;})),true);if(had)box.focus({preventScroll:true});box.scrollTop=top;
         ahead(li);});
   }
   // the observation the cards' request has not brought (yet): asked on the panel's own queue, null once iNaturalist has none, false when it did not answer
@@ -288,20 +294,21 @@ return function(ctx){
   document.addEventListener('wtid-posted',function(e){if(e.detail.on)reveal(document.querySelector('li.card[data-id="'+e.detail.obs+'"]'));});
   function open(li,quiet){
     if(!box)build();RF.closePop();if(ctx.range&&ctx.range())ctx.range().close();if(own.get(+li.dataset.id)===false)own.delete(+li.dataset.id);
-    cur=li;var all=cards(),t=named(li),c=box.querySelector('#cpc'),nm=li.querySelector('.title i'),
+    var same=cur&&cur.dataset.id===li.dataset.id&&rows.length>0,top=same?box.scrollTop:0;
+    cur=li;var all=cards(),t=named(li),nm=li.querySelector('.title i'),
       sug=t&&li.dataset.lv!=='1'&&!(nm&&nm.textContent===t[0]);  // a name other than the record's own
     var h=box.querySelector('#cphead');h.replaceChildren(nm?I18N.nm(nm.textContent):el('i',null,'Record'));
     if(sug)h.append(' → ',I18N.nm(t[0]),'?');
     box.querySelector('#cpat').textContent=(all.indexOf(li)+1)+' of '+all.length+' shown';
     box.querySelector('#cplive').textContent=(all.indexOf(li)+1)+' of '+all.length+', '+(nm?nm.textContent:'Record')+(sug?' to '+t[0]:'');
-    c.replaceChildren();if(t)c.append(IdentifyNarrow.copy(t[0]));
+    if(!same)take(t?t[0]:'');
     var y=why(li),wy=box.querySelector('#cpwhy');wy.replaceChildren();if(y)wy.append(IdentifyNarrow.why(y[0],y[1]));
     curMo=cardMo(li);explain(li);
     box.classList.toggle('rev',li.classList.contains('rev'));if(document.documentElement.hasAttribute('data-blind')&&!li.classList.contains('rev'))box.querySelector('#cplive').textContent=(all.indexOf(li)+1)+' of '+all.length;
-    agree(li);obs(li);refs(li);if(ctx.lend)ctx.lend(li,box.querySelector('#cpdet'));
+    agree(li);obs(li);refs(li,same);if(ctx.lend)ctx.lend(li,box.querySelector('#cpdet'));
     var shut=box.hidden;if(shut)was=matchMedia('(min-width:900px)').matches&&[li,scrollY];box.hidden=false;box.setAttribute('aria-modal',matchMedia('(max-width:899px)').matches);mark(li.dataset.id,shut);document.body.classList.add('cpon');li.scrollIntoView({block:'nearest'});  // the step is taken first: Back then finds the list where it was
     [].forEach.call(document.querySelectorAll('.card.cur'),function(x){x.classList.remove('cur');});li.classList.add('cur');rid=li.dataset.id;
-    if(!box.contains(document.activeElement)||document.activeElement===box)box.focus({preventScroll:true});box.scrollTop=0;mini();  // a button in use keeps focus; #cplive names the card
+    if(!box.contains(document.activeElement)||document.activeElement===box)box.focus({preventScroll:true});box.scrollTop=top;mini();  // a button in use keeps focus; #cplive names the card
     if(!quiet&&parent!==window)parent.postMessage({type:'wtid-record',id:+li.dataset.id},location.origin);  // j, k, Skip and Enter move the map's card too
   }
   // the address's card, else id (the one a framed sign in left from), opened over the first cards: the records take a phone half a minute. draw(id) makes a card not drawn yet.
@@ -319,8 +326,8 @@ return function(ctx){
   }
   // cards drawn again (a level switch, records that arrived): the ringed record's new card keeps its ring
   function ring(lis){lis.forEach(function(li){if(li.dataset.id===rid)li.classList.add('cur');});}
-  // the look-alikes have just loaded: the open panel's explanation names them
-  function again(){if(shown())explain(cur);}
+  // the look-alikes have just loaded: the open panel's explanation names them; or the records failed, and the range maps are offered again
+  function again(){if(!shown())return;explain(cur);if(!ctx.range||!ctx.range())RF.repaint();}
   function shown(){return box&&!box.hidden?cur:null;}
   // the cards' request brought the observation: the panel showing it fills in
   function landed(li){if(box&&!box.hidden&&cur===li){if(li.dataset.i)obs(li);else open(li,true);}}  // a batch record the pool lacks: its name landed too

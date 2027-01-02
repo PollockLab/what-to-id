@@ -154,7 +154,7 @@ var words={
 "Type your iNaturalist login above to see replies to your IDs.":"Saisissez votre identifiant iNaturalist ci-dessus pour voir les réponses à vos identifications.","Your IDs did not load.":"Vos identifications n'ont pas pu être chargées.",
 "See replies to your IDs":"Voir les réponses à vos identifications",
 "No records match these filters.":"Aucune observation ne correspond à ces filtres.","No records here: zoom out or widen the filters.":"Aucune observation ici : faites un zoom arrière ou élargissez les filtres.",
-"Loading records…":"Chargement des observations…","More like this":"Plus de photos semblables","Confirmed look-alikes":"Espèces semblables confirmées","No range map":"Aucune carte de répartition",
+"Loading records…":"Chargement des observations…","More like this":"Plus de photos semblables","Confirmed look-alikes":"Espèces semblables confirmées","No range map":"Aucune carte de répartition","Show range maps":"Afficher les cartes de répartition","Loading range maps…":"Chargement des cartes de répartition…","Range maps did not load":"Les cartes de répartition n’ont pas pu être chargées",
 "Up and down: species. Left and right: its photos, with Shift the record’s. Z: zoom. j and k: other records. s: skip. u: undo. c: copy the name. Esc: close.":"Haut et bas : espèces. Gauche et droite : ses photos, avec Maj celles de l’observation. Z : zoom. j et k : autres observations. s : passer. u : annuler. c : copier le nom. Échap : fermer.",
 "No species named to compare with.":"Aucune espèce nommée à comparer.","Show the current ID (r)":"Afficher l'identification actuelle (r)",
 // a range map: the compare panel's captions, and the popover this page and the map share
